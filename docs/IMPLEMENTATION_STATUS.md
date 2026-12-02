@@ -1,41 +1,53 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.492**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.493**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.493 adds `needs_bc7_material_images` to exported-game inspection
+when the verified cooked content requires BC7. The prior vertex-color field
+is independent, and legacy RGBA-only content omits the BC7 field.
+[Project and game inspection](PROJECTS.md#publication-and-immutability)
 
 Version 0.0.492 adds [rigid vertex colors](ASSETS.md#preserve-rigid-vertex-colors)
 to the opt-in import and cooked model workflow. glTF colors multiply linear
 base color and masked opacity. FBX colors retain their authored data role.
 Opaque BC7 base color can be combined with glTF tint. Masked material bindings
-still require an uncompressed base texture. Focused shader compilation,
-renderer syntax checks and the portable render schedule suite passed on
-candidate source. Exact 0.0.492 native and Vulkan qualification is pending.
+still require an uncompressed base texture. Ubuntu headless validated the
+cooked color streams and mixed package dependency closure. A relocated
+mixed packaging fixture reproduced a cold save byte for byte. On Windows,
+AMD forward and NVIDIA deferred rendered glTF tint and masked camera and
+shadow coverage from relocated exports with the original project moved
+aside. Separate mixed BC7 and glTF tint captures on both adapters saved
+9,996 logical texture upload bytes and reproduced the original RGBA8
+bitmap after restoring the texture binding.
+[Rigid vertex color qualification](evidence/m2-rigid-vertex-colors-492.json)
 
 Version 0.0.491 adds [compressed opaque base color](MATERIAL_AUTHORING.md#opt-in-to-compressed-opaque-base-color).
-A provisional Windows build cooked a standalone 4096×4096 image with
-22,369,648 block bytes across 13 mips and reopened its source-free relocated
-export with the encoder notice in the runtime inventory. Authored bindings
-that misuse the format were refused before commit. On AMD forward and NVIDIA
-deferred, a separate 67×39 fixture used 9,996 fewer logical upload bytes and
-met the fixed display color threshold at all three projected sizes after
-refining the small mips. The exact 0.0.491 qualification is pending.
-[BC7 qualification](evidence/m2-bc7-opaque-textures-491.json)
+The Windows build cooked a standalone 4096×4096 image with 22,369,648
+block bytes across 13 mips and reopened its source-free relocated export
+with the encoder notice in the runtime inventory. Invalid binding edits left
+the saved world intact. On AMD forward and NVIDIA deferred, the 67×39
+fixture used 9,996 fewer logical upload bytes and met the fixed display
+color threshold at all three projected sizes after refining the small mips.
+Linux headless reproduced the cooked asset hash and passed six native and
+service checks. [BC7 qualification](evidence/m2-bc7-opaque-textures-491.json)
 
 Version 0.0.490 reuses a [prepared acoustic scene](AUDIO.md) in timed
-streams while geometry is stable. In a separate Windows acoustic candidate
-replay with 32,140 static triangles, the complete 422,400-frame WAV matched
-the stock waveform byte for byte and the timed stream's measured DSP cost
-fell from 21.79 s to 25.18 ms. A fresh continuation from a save reproduced
-its WAV and terminal save payload. The measurements cover one retained
-offline scene and a separate Linux synthetic fixture.
-[Acoustic candidate evidence](evidence/m2-acoustic-scene-cache-candidate.json)
+streams while geometry is stable. The integrated Windows build replayed
+32,140 static triangles with byte-exact stock WAV output across 422,400
+frames. Stream DSP fell from 21.79 s to 28.17 ms over 529 path updates.
+A fresh continuation from the stock save matched its WAV and terminal
+save payload. Ubuntu passed 11 focused tests and matched 13 WAVs against
+each of 0.0.474 and 0.0.489. The audio checks ran offline.
 
-[Ordinary profiler captures](PROFILER.md#world-media-timing) report distinct
+[Ordinary profiler captures](PROFILER.md#world-media-timing) report the
 aerial table and media composite GPU intervals alongside the combined
-interval. A separate Windows Vulkan candidate qualified the split on AMD
-forward and NVIDIA deferred in frozen 4K observations.
-[Profiler candidate evidence](evidence/m2-world-media-profiler-candidate.json)
+interval. The integrated Windows build checked the partition on AMD
+forward and NVIDIA deferred across frozen 4K observations. On each
+adapter, the combined image matched across instrumentation settings and
+in a fresh relocated export with the source hidden.
+[Integrated qualification](evidence/m2-audio-media-490.json)
 
 Creator adds [attachment region selection](DESKTOP_EDITOR.md) and shows
 the selected verified build and revision during recovery. Separate staged

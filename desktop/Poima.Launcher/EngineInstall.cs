@@ -78,9 +78,9 @@ internal sealed record PackageInventory(string Version, long ArchiveBytes, strin
         return !path.Equals(".poima-install.json", StringComparison.OrdinalIgnoreCase);
     }
 
-    public async Task ExtractAsync(string archive, string destination, CancellationToken cancel)
+    public async Task ExtractAsync(Stream archive, string destination, CancellationToken cancel)
     {
-        using var package = ZipFile.OpenRead(archive);
+        using var package = new ZipArchive(archive, ZipArchiveMode.Read, leaveOpen: true);
         if (package.Entries.Count != Files.Count) throw new InvalidDataException("The archive inventory differs from the published inventory.");
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var prefix = ReleaseFeed.Folder(Version) + "/";
@@ -105,7 +105,8 @@ internal sealed record PackageInventory(string Version, long ArchiveBytes, strin
     }
 }
 
-internal sealed class EngineInstall(string root, ReleaseFeed feed)
+internal sealed class EngineInstall(string root, ReleaseFeed feed, Func<string, InstallVolume?>? measureVolume = null,
+    Action<string, InstallState>? writeState = null)
 {
     private sealed record Receipt(string Version, long EditorBytes, string EditorSha256, string? ArchiveSha256 = null);
     private string Versions => Path.Combine(root, "versions");
@@ -197,10 +198,15 @@ internal sealed class EngineInstall(string root, ReleaseFeed feed)
     private async Task InstallPublishedAsync(EngineRelease release, IProgress<string>? status,
         IProgress<double>? progress, CancellationToken cancel)
     {
-        status?.Report($"Downloading Poima {release.Version}…");
+        status?.Report($"Checking the package for Poima {release.Version}…");
         var inventory = PackageInventory.Read(await feed.InventoryAsync(release.Inventory, cancel),
             release.Version, release.Archive);
-        await InstallAsync(inventory, path => feed.DownloadAsync(release.Archive, path, progress, cancel), status, cancel);
+        await InstallAsync(inventory, inventory.ArchiveBytes, async path =>
+        {
+            status?.Report($"Downloading Poima {release.Version}…");
+            await feed.DownloadAsync(release.Archive, path, progress, cancel);
+            return File.OpenRead(path);
+        }, status, cancel);
     }
 
     public async Task<InstallResult> InstallPackageAsync(string archive, IProgress<string>? status,
@@ -247,11 +253,12 @@ internal sealed class EngineInstall(string root, ReleaseFeed feed)
         }
         else
         {
-            await InstallAsync(inventory, async path =>
+            await InstallAsync(inventory, 0, async _ =>
             {
-                await using var copy = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None,
-                    128 * 1024, FileOptions.Asynchronous);
-                await ReleaseFeed.CopyVerifiedAsync(source, copy, inventory.ArchiveBytes, inventory.ArchiveSha256, progress, cancel);
+                // Keep the same read-locked handle from verification through extraction.
+                await ReleaseFeed.CopyVerifiedAsync(source, Stream.Null, inventory.ArchiveBytes, inventory.ArchiveSha256, progress, cancel);
+                source.Position = 0;
+                return source;
             }, status, cancel);
         }
         cancel.ThrowIfCancellationRequested();
@@ -261,11 +268,18 @@ internal sealed class EngineInstall(string root, ReleaseFeed feed)
 
     private FileStream OpenInstallLock()
     {
-        Directory.CreateDirectory(root);
-        CheckDirectory(root);
-        var lockPath = Path.Combine(root, ".poima-install.lock");
-        RejectLink(lockPath);
-        return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        try
+        {
+            Directory.CreateDirectory(root);
+            CheckDirectory(root);
+            var lockPath = Path.Combine(root, ".poima-install.lock");
+            RejectLink(lockPath);
+            return new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException error) when (InstallSpaceException.IsDiskFull(error))
+        {
+            throw new InstallSpaceException(root, "prepare the installation", error);
+        }
     }
 
     private void Activate(InstallState state, string version)
@@ -293,22 +307,28 @@ internal sealed class EngineInstall(string root, ReleaseFeed feed)
         return active is not null && active.CompareTo(prior) > 0 ? state.Active : null;
     }
 
-    private async Task InstallAsync(PackageInventory inventory, Func<string, Task> stageArchive,
-        IProgress<string>? status, CancellationToken cancel)
+    private async Task InstallAsync(PackageInventory inventory, long stagedArchiveBytes,
+        Func<string, Task<Stream>> openArchive, IProgress<string>? status, CancellationToken cancel)
     {
-        Directory.CreateDirectory(Versions);
-        CheckDirectory(Versions);
-        var target = InstallFolder(inventory.Version);
-        if (Directory.Exists(target) || File.Exists(target))
-            throw new IOException("An incomplete or modified installation occupies the selected version's folder.");
-        var staging = Path.Combine(root, ".poima-staging");
-        Directory.CreateDirectory(staging);
-        CheckDirectory(staging);
-        var work = Directory.CreateDirectory(Path.Combine(staging, Guid.NewGuid().ToString("N"))).FullName;
+        string? work = null;
+        var phase = stagedArchiveBytes > 0 ? "download and install Poima" : "install Poima from the ZIP";
         try
         {
-            var archive = Path.Combine(work, "release.zip");
-            await stageArchive(archive);
+            Directory.CreateDirectory(Versions);
+            CheckDirectory(Versions);
+            var target = InstallFolder(inventory.Version);
+            if (Directory.Exists(target) || File.Exists(target))
+                throw new IOException("An incomplete or modified installation occupies the selected version's folder.");
+            var staging = Path.Combine(root, ".poima-staging");
+            Directory.CreateDirectory(staging);
+            CheckDirectory(staging);
+            work = Directory.CreateDirectory(Path.Combine(staging, Guid.NewGuid().ToString("N"))).FullName;
+            cancel.ThrowIfCancellationRequested();
+            CheckSpace(work, inventory, stagedArchiveBytes, phase);
+            await using var archive = await openArchive(Path.Combine(work, "release.zip"));
+            phase = "extract Poima";
+            cancel.ThrowIfCancellationRequested();
+            CheckSpace(work, inventory, 0, phase);
             status?.Report($"Verifying Poima {inventory.Version}…");
             var extracted = Directory.CreateDirectory(Path.Combine(work, "engine")).FullName;
             await inventory.ExtractAsync(archive, extracted, cancel);
@@ -318,10 +338,23 @@ internal sealed class EngineInstall(string root, ReleaseFeed feed)
             cancel.ThrowIfCancellationRequested();
             Directory.Move(extracted, target);
         }
+        catch (IOException error) when (InstallSpaceException.IsDiskFull(error))
+        {
+            throw new InstallSpaceException(root, phase, error);
+        }
         finally
         {
-            Directory.Delete(work, recursive: true);
+            if (work is not null) Directory.Delete(work, recursive: true);
         }
+    }
+
+    private void CheckSpace(string directory, PackageInventory inventory, long stagedArchiveBytes, string phase)
+    {
+        var volume = (measureVolume ?? InstallVolume.Measure)(directory);
+        if (volume is null) return;
+        var needed = volume.PayloadAllocation(stagedArchiveBytes) +
+            inventory.Files.Values.Sum(file => volume.PayloadAllocation(file.Bytes));
+        if (needed > volume.Available) throw new InstallSpaceException(directory, phase, needed, volume);
     }
 
     private void SaveState(InstallState state)
@@ -329,9 +362,13 @@ internal sealed class EngineInstall(string root, ReleaseFeed feed)
         var temporary = Path.Combine(root, $".poima-state-{Guid.NewGuid():N}.tmp");
         try
         {
-            WriteNew(temporary, state);
+            (writeState ?? WriteNew)(temporary, state);
             RejectLink(StatePath);
             File.Move(temporary, StatePath, overwrite: true);
+        }
+        catch (IOException error) when (InstallSpaceException.IsDiskFull(error))
+        {
+            throw new InstallSpaceException(root, "activate Poima", error);
         }
         finally
         {

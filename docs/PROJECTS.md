@@ -266,6 +266,12 @@ commands retain their ordinary absolute spelling.
 
 `game inspect` and `game run` verify the inventory and dependency closure. Missing, modified, extra or incorrectly classified files are errors. Put captures, reports, replay experiments and other added files outside the bundle. To change shipped content, edit the source project and build a fresh destination.
 
+Like `project inspect`, `game inspect` reports `needs_bc7_material_images: true`
+when the verified dependency closure contains BC7 material images. It omits the
+field when no BC7 material images are required. The field describes the cooked
+content in the bundle, even if the packaged runtime supports BC7 independently.
+`needs_model_vertex_colors` remains a separate content requirement.
+
 ## Run or replay
 
 On Windows, double-click the bundle's `launch.cmd`, or run its native executable directly:

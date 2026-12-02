@@ -5,6 +5,12 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using Poima.Launcher;
 
+if (args is ["--space", ..] && args.Length is 2 or 3)
+{
+    await InstallSpaceTests.RunAsync(args[1], args.Length == 3 ? args[2] : null);
+    return;
+}
+
 if (args is ["--local", var firstArchive, var nextArchive, var root])
 {
     await LocalInstallTests.RunAsync(firstArchive, nextArchive, root);

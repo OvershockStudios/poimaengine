@@ -154,7 +154,8 @@ python tests/world_media_timing_capture.py "$POIMA" --runtime-root "$RUNTIME_ROO
 ```
 
 Use `--windows-interop` when launching a Windows runtime from WSL Python.
-[Windows Vulkan qualification](evidence/m2-world-media-profiler-candidate.json)
+[Integrated Windows Vulkan qualification](evidence/m2-audio-media-490.json) ·
+[Candidate timing detail](evidence/m2-world-media-profiler-candidate.json)
 
 ### Measure each render pass
 

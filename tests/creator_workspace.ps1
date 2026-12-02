@@ -2028,17 +2028,52 @@ function Check-ReopenedAssetLibrary {
 
 function Play-Preview($Revision) {
     Invoke-Control 'Play project'
-    $state = Wait-For 'a presented Game frame' {
-        $candidate = Inspect-Desktop
-        if ($candidate.runtime.active -and $candidate.views.game.presented_tick -gt 0) { $candidate }
+    $first = $null
+    try {
+        $first = Wait-For 'the first native Game frame' {
+            $candidate = Inspect-Desktop
+            $view = $candidate.views.game
+            if ($candidate.runtime.active -and $null -ne $view.presented_tick -and $view.frames_presented -ge 1) {
+                $candidate
+            }
+        }
+        $state = Wait-For 'a later Game frame and advancing simulation in the same preview' {
+            $candidate = Inspect-Desktop
+            $view = $candidate.views.game
+            if ($candidate.runtime.active -and $candidate.runtime.session_id -ceq $first.runtime.session_id -and
+                $view.presented_tick -gt $first.views.game.presented_tick -and
+                $view.frames_presented -gt $first.views.game.frames_presented) {
+                $candidate
+            }
+        }
+    }
+    catch {
+        # Capture the state of the failing preview before the harness closes it.
+        # A failed diagnostic read must leave the original failure intact.
+        try {
+            $status = Find-ControlId 'preview-status'
+            $diagnostic = Inspect-Desktop
+            $report.checks.preview_failure = [ordered]@{
+                creator_status = if ($status) { $status.Current.Name }
+                first_runtime = $first.runtime
+                first_game_view = $first.views.game
+                final_runtime = $diagnostic.runtime
+                final_game_view = $diagnostic.views.game
+            }
+        }
+        catch { $report.checks.preview_diagnostic_error = $_.ToString() }
+        throw
     }
     $view = $state.views.game
-    if ($state.runtime.authored_revision -ne $Revision -or !$view.attached -or $state.views.scene.attached -or
-        $view.frames_presented -lt 1 -or !$view.render.success -or !$view.render.hardware -or $view.render.nvrhi_errors -ne 0) {
-        throw 'The reported Game frame failed the native preview checks.'
+    if ($first.runtime.authored_revision -ne $Revision -or $state.runtime.authored_revision -ne $Revision -or
+        !$view.attached -or $state.views.scene.attached -or
+        !$view.render.success -or !$view.render.hardware -or $view.render.nvrhi_errors -ne 0) {
+        throw 'The reported Game frames failed the native preview checks.'
     }
     return [ordered]@{
         session = $state.runtime.session_id
+        initial_tick = $first.views.game.presented_tick
+        initial_frames = $first.views.game.frames_presented
         tick = $view.presented_tick
         frames = $view.frames_presented
         revision = $state.runtime.authored_revision

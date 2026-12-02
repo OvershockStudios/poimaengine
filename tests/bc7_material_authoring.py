@@ -215,7 +215,46 @@ def run(root, args):
         assert deps['needs_bc7_material_images'] is True
         assert {asset['sha256'] for asset in deps['assets']} == {model['asset'], cooked['asset']}
 
-        for source in (small, translucent, large, geometry):
+        def inspect(kind, path, **kwargs):
+            reply = json.loads(invoke(kind, 'inspect', native(path), **kwargs))
+            assert reply['status'] == 'ok', reply
+            return reply['result']
+
+        fallback = rpc('world.transact', dict(base_revision=rows[6]['revision'],
+                                              request_id='3' * 32, ops=fallback_ops))
+        assert fallback['committed'], fallback
+        legacy_project = inspect('project', manifest)
+        assert 'needs_bc7_material_images' not in legacy_project, legacy_project
+        legacy = root / 'Legacy RGBA export'
+        invoke('project', 'build', native(manifest), '--output', native(legacy),
+               '--runtime', native(args.runtime_root))
+        legacy_manifest = legacy / 'game.json'
+        legacy_executable = legacy / json.loads(legacy_manifest.read_bytes())['engine']['executable']
+        legacy_info = inspect('game', legacy_manifest, binary=legacy_executable, cwd=legacy)
+        assert 'needs_bc7_material_images' not in legacy_info, legacy_info
+        assert 'needs_model_vertex_colors' not in legacy_info, legacy_info
+        legacy_images = list(legacy.rglob('*.pimage'))
+        assert len(legacy_images) == 1 and legacy_images[0].read_bytes().startswith(b'POIMAI01')
+
+        colored_doc, colored_bytes = quad([], material={'pbrMetallicRoughness': {}})
+        colors = struct.pack('<16f', *([.2, .6, .3, 1.0] * 4))
+        colored_doc['bufferViews'].append(dict(buffer=0, byteOffset=len(colored_bytes),
+                                               byteLength=len(colors)))
+        colored_doc['accessors'].append(dict(bufferView=2, componentType=5126, count=4, type='VEC4'))
+        colored_doc['meshes'][0]['primitives'][0]['attributes']['COLOR_0'] = 4
+        colored_doc['buffers'][0]['byteLength'] += len(colors)
+        colored_geometry = root / 'Synthetic colored UV geometry.glb'
+        colored_geometry.write_bytes(glb(colored_doc, colored_bytes + colors))
+        colored_model = rpc('asset.import', dict(source=native(colored_geometry), vertex_colors='preserve'))
+        assert colored_model['format'] == 'poima.model.v6', colored_model
+        saved = rpc('world.transact', dict(base_revision=fallback['revision'], request_id='4' * 32, ops=recovery_ops + [
+            component('StaticMesh', mesh_ref | dict(asset=colored_model['asset']))]))
+        assert saved['committed'], saved
+        combined_info = inspect('project', manifest)
+        assert combined_info['needs_bc7_material_images'] is True, combined_info
+        assert combined_info['needs_model_vertex_colors'] is True, combined_info
+
+        for source in (small, translucent, large, geometry, colored_geometry):
             source.unlink()
         assert rpc('asset.image.inspect', dict(asset=cooked['asset'])) == cooked
         assert rpc('entity.material', dict(id=key))['id'] == key
@@ -245,7 +284,9 @@ def run(root, args):
         frozen = list(moved.rglob('*.pimage'))
         assert len(frozen) == 1 and frozen[0].read_bytes() == content
         assert not list(moved.rglob('*.png')) and not list(moved.rglob('*.glb'))
-        invoke('game', 'inspect', native(moved / 'game.json'), binary=standalone, cwd=moved)
+        game_info = inspect('game', moved / 'game.json', binary=standalone, cwd=moved)
+        assert game_info['needs_bc7_material_images'] is True, game_info
+        assert game_info['needs_model_vertex_colors'] is True, game_info
         print(json.dumps(dict(asset=cooked['asset'], mips=len(cooked['mips']), payload_bytes=block_bytes,
                               package_bytes=len(content), notice_sha256=BC7_NOTICE_SHA256,
                               source_free_relocated_inspection=True)))
