@@ -1,8 +1,16 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.498**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.499**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.499 fits opt-in rock, log and other broad scatter variants to
+triangulated terrain using authored contact points. The world planner
+reports signed gap extrema and skips unsuitable footprints before spacing.
+On Linux, native collider rays verified contacts across a cooked tile seam.
+The legacy fixture matched the same 12 plan replies byte-for-byte, and
+source-hidden export preserved the fitted transforms.
+[Terrain footprint qualification](evidence/m2-terrain-footprint-499.md)
 
 Version 0.0.498 lets an agent discover and install the animation helper from
 the running engine into a creator project's gameplay source. On Windows,
