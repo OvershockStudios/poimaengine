@@ -1,8 +1,22 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.486**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.487**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.487 adds [primary UV selection for static FBX](FBX_IMPORT.md#import-static-meshes-with-spare-uv-sets).
+The importer retains the selected UV stream and reports which other sets it
+omitted. Used materials must resolve their direct texture bindings to the
+primary set. On Ubuntu, eight focused tests pass. Two single-UV encodings
+reproduce their 0.0.486 source inspection and cooked package bytes. The new
+ASCII and binary fixtures qualify primary UV sampling, retained exporter
+hold clips, and alternate, missing, ambiguous and layered texture refusals.
+Windows native and CLI checks also pass both encodings, with eight typed
+alternate-UV refusals and exact single-UV inspection and cooked bytes.
+Two relocated Windows exports reproduce all 77,361 pixels of the textured
+control and primary-UV candidate on AMD Vulkan with the source projects
+unavailable.
+[Qualification results](evidence/m2-fbx-static-primary-uv-487.json)
 
 Version 0.0.486 adds [CoreCLR Tick allocation samples](MANAGED_CALLBACK_METRICS.md#view-per-tick-callback-allocations)
 to the native profiler when callback profiling and capture are both active.

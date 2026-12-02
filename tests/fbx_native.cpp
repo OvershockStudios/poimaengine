@@ -213,6 +213,50 @@ void identity_white(const ModelAsset& base,const ModelAsset& white) {
         return text.find("white")!=std::string::npos && text.find("color")!=std::string::npos;
     })==1,"Identity-white omission needs one explicit diagnostic.");
 }
+void static_primary_uv(const std::filesystem::path& root) {
+    const auto original=import_model(root/"texture.fbx");
+    check(!original.importer.ends_with("/static-primary-uv-1"),"Single-UV model changed importer identity.");
+    for(const auto& [fixture,label]:std::array{
+        std::pair{"primary_uv","\"UVMap\""},std::pair{"unnamed_primary_uv","(unnamed/default)"}}) {
+        const auto imported=import_model(root/(std::string(fixture)+".fbx"));
+        check(imported.importer==original.importer+"/static-primary-uv-1","Static primary UV rule needs its own importer identity.");
+        auto copy=*imported.model;
+        const auto diagnostic=std::find_if(copy.diagnostics.begin(),copy.diagnostics.end(),[&](const auto& message) {
+            return message.find(std::string("selected primary UV set ")+label+" (source index 0); omitted 1 extra set(s).")!=std::string::npos;
+        });
+        check(diagnostic!=copy.diagnostics.end(),"Missing named or unnamed UV selection witness.");
+        const auto decoded=decode_model(encode_model(copy));
+        check(decoded->diagnostics==copy.diagnostics,"Cooked model lost the UV selection witness.");
+        copy.diagnostics.erase(diagnostic);
+        check(encode_model(copy)==encode_model(*original.model),"Extra unused UVs changed material, geometry, tangents or images.");
+    }
+    for(const auto& [fixture,reason]:std::array{
+        std::pair{"alternate_uv","alternate UV set"},std::pair{"alternate_legacy_uv","alternate UV set"},
+        std::pair{"missing_uv","missing UV set"},std::pair{"ambiguous_uv","ambiguous UV set"},
+        std::pair{"layered_uv","layered, procedural or fallback texture"}}) {
+        bool rejected=false;
+        try {import_model(root/(std::string(fixture)+".fbx"));}
+        catch(const FbxMaterialProfileError& error) {
+            rejected=true;
+            const auto& diagnostic=error.diagnostic();
+            check(diagnostic.reason==FbxMaterialProfileReason::uv_binding && diagnostic.feature=="texture.uv_set" &&
+                  diagnostic.node_name=="Mesh" && diagnostic.material_slot==0 &&
+                  std::string_view(error.what()).find(reason)!=std::string_view::npos,
+                  "Wrong material UV witness for "+std::string(fixture)+": "+error.what());
+        }
+        check(rejected,"Unverifiable material UV usage was accepted: "+std::string(fixture));
+    }
+    const auto hold=import_model(root/"hold_multi_uv.fbx");
+    check(hold.importer.ends_with("/static-primary-uv-1") && hold.model->animations.size()==1 &&
+          hold.model->animations[0].name=="Hold",
+          "An inert exporter take needs the same retained hold during primary UV selection.");
+    const auto neutral=import_model(root/"alternate_uv.fbx",FbxNormalConvention::opengl,true);
+    check(neutral.model->images.empty() && neutral.model->primitives.at(0)->has_uv &&
+          neutral.importer.ends_with("/geometry-only/static-primary-uv-1"),"Geometry-only did not preserve the primary stream with neutral materials.");
+    for(const auto* fixture:{"skinned_multi_uv","animated_multi_uv"})
+        rejects([&]{import_model(root/(std::string(fixture)+".fbx"));},fixture);
+}
+
 }
 
 int main(int argc,char** argv) {
@@ -231,6 +275,7 @@ int main(int argc,char** argv) {
             check(std::filesystem::is_regular_file(root/(std::string(name)+".fbx")),std::string("Missing fixture: ")+name);
         auto load=[&](const char* name){return import_fbx(root/(std::string(name)+".fbx"));};
         material_profile(root/"active_normal_response.fbx");
+        static_primary_uv(root);
         texture_dependency(root/"missing_texture.fbx",FbxTextureDependencyReason::unavailable,"absent.png",std::nullopt);
         texture_dependency(root/"missing_texture_donor.fbx",FbxTextureDependencyReason::unavailable,"absent.png",std::nullopt);
         texture_dependency(root/"empty_texture.fbx",FbxTextureDependencyReason::empty,"empty.png",0);

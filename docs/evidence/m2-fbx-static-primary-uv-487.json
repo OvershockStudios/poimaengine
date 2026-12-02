@@ -1,0 +1,129 @@
+{
+  "format": "poima.fbx-static-primary-uv-evidence.v1",
+  "version": "0.0.487",
+  "source": {
+    "implementation_base": "f761144cf092feb69956e6111cc88494e611e69d",
+    "implementation_patch_sha256": "d54d5a24f7b61f42d6d660b8706fda9115ea39db190223210c72d1c569725298"
+  },
+  "scope": "Static FBX primary UV selection with unused extra UV sets, using original analytic fixtures. No alternate UV mapping, vendor appearance parity or animated multi-UV import is qualified.",
+  "fixture_sources": [
+    "tests/fbx_fixture.py",
+    "tests/fbx_native.cpp",
+    "tests/fbx_contract.py",
+    "tests/fbx_material_profile.py",
+    "tests/fbx_scalar_maps_contract.py"
+  ],
+  "profile": {
+    "source_formats": [
+      "ASCII FBX",
+      "binary FBX"
+    ],
+    "importer_suffix": "/static-primary-uv-1",
+    "max_source_uv_sets": 16,
+    "max_reported_meshes": 32,
+    "positive_cases": [
+      "named primary",
+      "unnamed default primary",
+      "inert exporter hold"
+    ],
+    "rejection_cases": [
+      "alternate UV",
+      "alternate UV on a legacy material connection",
+      "unknown UV name",
+      "ambiguous UV name",
+      "layered texture",
+      "skinned geometry",
+      "bound animation"
+    ]
+  },
+  "ubuntu": {
+    "target": "Linux x86_64, Clang 21.1.8",
+    "cli_sha256": "ac19f23d7a4f47fd24ece83fab1a884e3154b5c8d87e39ec1123052bb08cd226",
+    "fbx_native_test_sha256": "00a33fe28dd0032235b2c3c1d386be0689daf9667005daa058b4f5fd48221131",
+    "fbx_scalar_native_test_sha256": "4db2b0cad79c369d7a2ee76159ba8b800558d9dbbe67c755df18cd511c03c3bd",
+    "ctest": {
+      "passed": 8,
+      "failed": 0,
+      "report_sha256": "66dd2fdeaaa86219fd21f18e81ec77b8321a9afe92f2ff654458765233b91177",
+      "tests": [
+        "fbx_fixture",
+        "fbx_native",
+        "fbx_native_binary",
+        "fbx_scalar_fixture",
+        "fbx_scalar_maps_native",
+        "fbx_scalar_maps_contract",
+        "fbx_contract",
+        "fbx_material_profile_contract"
+      ]
+    },
+    "native_cli": {
+      "baseline_version": "0.0.486",
+      "exact_single_uv_encodings": 2,
+      "single_uv_cooked_sha256": "151edc66e64d828dd49d14a6c00f610b52b5321b175b7049473b7b6e5a1cf786",
+      "primary_uv_cooked_sha256": "fd03ba4bf2849fd15a52a599046e246395f0836c0fab02afdc9c55d12efd46c5",
+      "admitted_primary_uv_encodings": 2,
+      "atomic_typed_alternate_uv_refusals": 8,
+      "material_profile_regression_cases": 24,
+      "legacy_request_pairs": 112,
+      "report_sha256": "2cc05a830860493d5031cbe5ad58fe2337cb916ad6ca130d223c995aef84488d",
+      "retained_initial_harness_failure": "Compared the source model fingerprint with the separately framed cooked-package identity. Corrected the assertion and reran on the same qualified executable."
+    },
+    "project_consumer": {
+      "rpc_calls": 29,
+      "owners_exited_zero": 4,
+      "wrong_binding_refusals": 12,
+      "checked": [
+        "discovery",
+        "source fingerprint guarded import",
+        "stale fingerprint rejection",
+        "material items",
+        "fresh source-free authoring",
+        "StaticMesh dependencies"
+      ],
+      "report_sha256": "63f830e438619ec380eb0d2400fb583ec76bea520c4c5b3ad872b5e24ad2f143"
+    },
+    "retained_qualification_archive_sha256": "07a81f5c802a38773f3a7a64db3242722558cd3252462f70811fa918d7905249"
+  },
+  "windows": {
+    "target": "Windows x86_64, Clang 23.1.2",
+    "cli_sha256": "8621b6d488c52717e52b1c370a00b4ff5ce9604dc6ef9b85da467aaa7d6d8a8b",
+    "runtime_manifest_sha256": "6866677153a9be9673c4d52926ed240b9df0df69d3dc769f41906f6615d3d94e",
+    "fbx_native_test_sha256": "44b0ded89b7a9886b9938df5eb45525765aa673dec40b32e5872dc105a854aa5",
+    "fbx_scalar_native_test_sha256": "8f61edc52ba1fdacbedf8820bbeb2db0932d363a8edba96b37a0aa910e2c3e08",
+    "native_tests_exited_zero": [
+      "fbx_native",
+      "fbx_native_binary",
+      "fbx_scalar_maps_native"
+    ],
+    "native_log_sha256": "b72817be442a0b44b86be4b39b278fe902b26076c57bf81cf246f1236e55f1f5",
+    "native_cli": {
+      "baseline_cli_sha256": "ff275dfbfd6071e39ac8a436d95a60fa7b3695e328a7659ae675c269f57e6a6a",
+      "exact_single_uv_encodings": 2,
+      "admitted_primary_uv_encodings": 2,
+      "atomic_typed_alternate_uv_refusals": 8,
+      "report_sha256": "fd5387aa2c92c8880d2efe072f0912bb2e912d80a641236cecbb814a6218a4fa"
+    },
+    "shader_inventory": {
+      "matched_spirv_digests": 108,
+      "candidate_inventory_sha256": "64fbfa630838b147e94b709443d105c860350845199462e06185140efb561c13",
+      "retained_initial_harness_failure": "Compared path-bearing inventories before normalizing their source-root spellings. Unique logical basename and digest pairs matched on recovery without rebuilding."
+    },
+    "project_consumer": {
+      "rpc_calls": 37,
+      "owners_exited_zero": 6,
+      "project_exports": 2,
+      "baseline_0_0_485_report_sha256": "c1734404f47deff492e9a643e575114a0ef9e7fe2527484cd7826fde149ba30a",
+      "render": {
+        "adapter": "AMD Vulkan",
+        "width": 321,
+        "height": 241,
+        "matched_pixels": 77361,
+        "distinct_rgb_colors": 17394,
+        "nvrhi_errors": 0,
+        "bmp_sha256": "03fb496ef73a8c70910037a70349dd206f1d698b674b1239aae70b7984876eb0",
+        "scope": "Textured single-UV control and multi-UV candidate from relocated exports, with original projects and original FBX texture sources unavailable."
+      },
+      "report_sha256": "14aaee74dcd30b7c3979b10c5e30e2ae47e3b25be9e84ab4791fdc45a39b1d3b"
+    }
+  }
+}

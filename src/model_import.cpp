@@ -120,7 +120,11 @@ ImportedModel import_model(const std::filesystem::path& source,FbxNormalConventi
     for(auto& c:extension)if(c>='A' && c<='Z')c=static_cast<char>(c-'A'+'a');
     if(extension==".fbx") {
         const auto profile=fbx_geometry_only ? "geometry-only" : (convention==FbxNormalConvention::opengl ? "normal-opengl" : "normal-directx");
-        return {import_fbx(source,convention,fbx_geometry_only),std::string("ufbx-0.23.1/poima-fbx-1/")+profile};
+        bool selected_primary_uv=false;
+        auto model=import_fbx(source,convention,fbx_geometry_only,&selected_primary_uv);
+        auto importer=std::string("ufbx-0.23.1/poima-fbx-1/")+profile;
+        if(selected_primary_uv)importer+="/static-primary-uv-1";
+        return {std::move(model),std::move(importer)};
     }
     if(fbx_geometry_only)throw std::invalid_argument("fbx_geometry_only requires an FBX source.");
     // Preserve the original content-based glTF parser, including files whose

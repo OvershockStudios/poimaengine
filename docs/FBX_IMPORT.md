@@ -37,6 +37,31 @@ fingerprint to guard the geometry-only import. The option defaults to
 standard dependency and material checks. The desktop File menu exposes
 **Import FBX geometry…**.
 
+## Import static meshes with spare UV sets
+
+A static FBX with no skin deformers or animation bindings can include up
+to 16 UV sets. An empty exporter take keeps its existing hold clip. Poima uses the primary coordinate stream selected by ufbx
+and cooks the same single UV stream the renderer already consumes.
+Use `asset.source.inspect` to see the selected set name or unnamed
+default, its source index and the number of extra sets omitted.
+The report labels up to 32 distinct meshes. The importer identity
+ends in `/static-primary-uv-1` when this rule applies. The same
+selection diagnostics remain available in the cooked asset.
+
+For material import, each texture connection on a used material
+must be a direct file texture with an omitted or empty UV set name or a
+unique exact match to the primary name. A named alternate, unknown
+or ambiguous binding is rejected. Connections to layered,
+procedural or fallback textures are rejected when their UV binding
+cannot be verified. Use `fbx_profile_diagnostics: true` to locate
+the source node and material slot for a rejected binding.
+
+Geometry-only import explicitly leaves source material connections
+unbound. It retains the primary coordinates so you can assign
+materials that use those coordinates in Poima.
+
+[ufbx mesh reference](https://ufbx.github.io/reference#struct-ufbx_mesh).
+
 ## Compose separate clips
 
 Add up to 32 animation sources to the base import:
@@ -377,7 +402,7 @@ automatic anatomical mapping and contact-aware retargeting remain separate work.
 - Opaque metallic/roughness materials from the supported shader models and
   PNG/JPEG textures embedded in the FBX or contained below its source directory.
   Lambert/Phong materials receive an explicit matte-conversion diagnostic.
-- One UV set; generated normals when absent, normalized normals and generated
+- One cooked UV set; generated normals when absent, normalized normals and generated
   tangents. FBX UVs convert to the image convention before tangent generation.
   On a nondegenerate triangle with exactly collapsed UVs and no normal map,
   an invalid generated tangent receives a deterministic orthogonal frame and
@@ -394,7 +419,7 @@ for an FBX base source and applies to FBX donors in the same import; glTF keeps
 its own convention. The chosen profile is part of cooked identity.
 
 Transparent/advanced materials, layered/procedural textures, texture transforms,
-multiple UV sets, nonwhite or multiple vertex-color layers, morph/cache
+multiple UV sets outside the static profile above, nonwhite or multiple vertex-color layers, morph/cache
 deformation, subdivision, NURBS and constraints are outside this profile. Cameras and lights retain hierarchy
 nodes with a diagnostic but do not become engine camera/light components.
 Absolute or escaping texture references reject; automatic basename search or

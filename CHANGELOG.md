@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.487
+
+- Import static FBX meshes with spare UV sets when the material bindings use
+  the primary set. Report the selected set and reject material bindings that
+  require an alternate or unverifiable set.
+  [Static FBX UV selection](docs/FBX_IMPORT.md#import-static-meshes-with-spare-uv-sets)
+
 ## 0.0.486
 
 - Record each profiled CoreCLR Tick's current-thread allocation delta in the

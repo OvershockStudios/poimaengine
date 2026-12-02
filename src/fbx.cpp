@@ -213,8 +213,29 @@ void material(MeshAsset& mesh,const ufbx_mesh& geometry,const ufbx_material* sou
     auto inactive=[&](const ufbx_material_map& map,const char* feature) {
         checked(!textured(map) && (!map.has_value || map.value_real==0),"FBX advanced material feature is unsupported.",FbxMaterialProfileReason::advanced_feature,feature);
     };
+    const bool primary_only=geometry.uv_sets.count>1;
+    auto check_primary_binding=[&](const ufbx_texture& t) {
+        checked(t.type==UFBX_TEXTURE_FILE && !t.shader && t.layers.count==0 &&
+            t.file_textures.count==1 && t.file_textures.data[0]==&t,
+            "FBX cannot verify primary UV binding for a layered, procedural or fallback texture.",
+            FbxMaterialProfileReason::uv_binding,"texture.uv_set");
+        if(!t.uv_set.length)return; // An omitted name uses ufbx's default primary stream.
+        const auto requested=std::string_view(t.uv_set.data,t.uv_set.length);
+        const auto matches=std::count_if(geometry.uv_sets.begin(),geometry.uv_sets.end(),[&](const auto& set) {
+            return std::string_view(set.name.data,set.name.length)==requested;
+        });
+        checked(matches!=0,"FBX texture references a missing UV set.",
+            FbxMaterialProfileReason::uv_binding,"texture.uv_set");
+        checked(matches==1,"FBX texture references an ambiguous UV set name.",
+            FbxMaterialProfileReason::uv_binding,"texture.uv_set");
+        const auto primary=geometry.uv_sets.data[0].name;
+        checked(std::string_view(primary.data,primary.length)==requested,
+            "FBX texture requires an alternate UV set; static import can retain only the primary UV set.",
+            FbxMaterialProfileReason::uv_binding,"texture.uv_set");
+    };
     auto texture=[&](const ufbx_texture* t,bool srgb,bool normal_map=false,bool retained=true) {
-        if(t && t->uv_set.length) {
+        if(t && primary_only)check_primary_binding(*t);
+        else if(t && t->uv_set.length) {
             checked(geometry.uv_sets.count==1,"FBX texture references a missing UV set.",FbxMaterialProfileReason::uv_binding,"texture.uv_set",geometry.uv_sets.count,1);
             const auto expected=geometry.uv_sets.data[0].name;
             checked(std::string_view(t->uv_set.data,t->uv_set.length)==std::string_view(expected.data,expected.length),"FBX texture references an unsupported UV set.",FbxMaterialProfileReason::uv_binding,"texture.uv_set");
@@ -222,6 +243,13 @@ void material(MeshAsset& mesh,const ufbx_mesh& geometry,const ufbx_material* sou
         return images.texture(t,srgb,normal_map && images.normals==FbxNormalConvention::opengl,retained);
     };
     if(!source) {mesh.material.metallic=0;mesh.material.roughness=1;return;}
+    if(primary_only) {
+        // Include authored connections outside the retained PBR slots so a
+        // materially used alternate set cannot be mistaken for spare UV data.
+        checked(source->textures.count<=256,"FBX material exceeds the primary UV texture connection budget.",
+            FbxMaterialProfileReason::uv_binding,"texture.uv_set",source->textures.count,256);
+        for(const auto& link:source->textures)if(link.texture)check_primary_binding(*link.texture);
+    }
     const auto& p=source->pbr;const auto& f=source->fbx;
     checked(!textured(p.opacity) && factor(p.opacity,1)==1 && !textured(f.transparency_factor) && factor(f.transparency_factor,0)==0 && !textured(f.transparency_color),"FBX transparent/alpha material is unsupported.",FbxMaterialProfileReason::transparency,"opacity_or_transparency");
     inactive(p.transmission_factor,"pbr.transmission_factor");inactive(p.subsurface_factor,"pbr.subsurface_factor");inactive(p.sheen_factor,"pbr.sheen_factor");inactive(p.coat_factor,"pbr.coat_factor");inactive(p.thin_film_factor,"pbr.thin_film_factor");inactive(p.matte_factor,"pbr.matte_factor");
@@ -303,7 +331,7 @@ struct Converter {
     const ufbx_scene& scene;ModelAsset& model;Images images;
     std::size_t tangent_fallback_count=0;
     std::size_t vertices=0,indices=0,joints=0,color_values=0,color_indices=0;
-    std::set<const ufbx_mesh*> neutral_color_meshes;
+    std::set<const ufbx_mesh*> neutral_color_meshes,primary_uv_meshes;
     std::map<const ufbx_node*,std::uint32_t> nodes;
     bool geometry_only;
     explicit Converter(const ufbx_scene& s,ModelAsset& m,const std::filesystem::path& root,std::size_t bytes,
@@ -346,12 +374,34 @@ struct Converter {
     }
     void geometry() {
         require(scene.meshes.count<=10000,"FBX mesh count exceeds budget.");
+        // Exporters can write a named default take with no bindings. It
+        // retains the existing hold clip and does not deform this source.
+        const bool static_uv_source=!scene.skin_deformers.count && !scene.anim_curves.count &&
+            std::none_of(scene.anim_layers.begin(),scene.anim_layers.end(),[](const auto* layer) {
+                return layer->anim_props.count || layer->anim_values.count;
+            });
         for(std::size_t n=0;n<scene.nodes.count;++n) {
             const auto& node=*scene.nodes.data[n];if(!node.mesh)continue;require(node.visible,"FBX hidden mesh visibility cannot be represented in this import profile.");const auto& source=*node.mesh;
             require(source.num_triangles>0 && source.num_triangles<=max_indices/3 && source.max_face_triangles<=max_indices/3,"FBX triangle budget exceeded or mesh has no triangles.");
             require(!source.num_empty_faces && !source.num_point_faces && !source.num_line_faces,"FBX point/line/empty polygons are unsupported.");
             require(source.vertex_position.exists && source.vertex_normal.exists && source.vertices.count==source.num_vertices,"FBX mesh attributes are unavailable.");
-            require(source.uv_sets.count<=1,"FBX multiple UV sets are unsupported.");
+            if(source.uv_sets.count>1) {
+                require(static_uv_source,
+                    "FBX multiple UV sets are only supported for static sources without skins or animated take bindings.");
+                require(source.uv_sets.count<=16 && source.vertex_uv.exists,
+                    "FBX static primary UV selection requires a readable primary set and at most 16 sets.");
+                if(primary_uv_meshes.insert(&source).second) {
+                    if(primary_uv_meshes.size()<=32) {
+                        const auto& primary=source.uv_sets.data[0];
+                        const auto label=primary.name.length ? "\""+name(primary.name,"")+"\"" : std::string("(unnamed/default)");
+                        model.diagnostics.push_back("FBX static-primary-uv-1: mesh "+std::to_string(source.typed_id)+
+                            " selected primary UV set "+label+" (source index "+std::to_string(primary.index)+
+                            "); omitted "+std::to_string(source.uv_sets.count-1)+" extra set(s).");
+                    } else if(primary_uv_meshes.size()==33) {
+                        model.diagnostics.push_back("FBX static-primary-uv-1: further mesh UV selections omitted from this report.");
+                    }
+                }
+            }
             validate_colors(source);
             require(!source.blend_deformers.count && !source.cache_deformers.count && source.skin_deformers.count<=1,"FBX morph/cache/multiple skin deformers are unsupported.");
             require(!source.subdivision_render_levels && !source.subdivision_preview_levels,"FBX subdivision surfaces are unsupported.");
@@ -437,7 +487,7 @@ struct Converter {
     }
 };
 }
-std::shared_ptr<const ModelAsset> import_fbx(const std::filesystem::path& source,FbxNormalConvention normals,bool geometry_only) {
+std::shared_ptr<const ModelAsset> import_fbx(const std::filesystem::path& source,FbxNormalConvention normals,bool geometry_only,bool* used_static_primary_uv_policy) {
     require(normals==FbxNormalConvention::opengl || normals==FbxNormalConvention::directx,"Unknown FBX normal-map convention.");
     std::error_code error;const auto path=std::filesystem::weakly_canonical(source,error);require(!error,"FBX source path is unavailable.");const auto bytes=read_file(path,source_budget);
     ufbx_load_opts options{};options.temp_allocator=allocator();options.result_allocator=allocator();options.file_format=UFBX_FILE_FORMAT_FBX;options.strict=true;options.force_single_thread_ascii_parsing=true;
@@ -468,6 +518,8 @@ std::shared_ptr<const ModelAsset> import_fbx(const std::filesystem::path& source
     if(scene->lights.count || scene->cameras.count)result->diagnostics.push_back("FBX cameras/lights are not imported; their hierarchy nodes are retained.");
     if(std::any_of(result->primitives.begin(),result->primitives.end(),[](const auto& mesh){return mesh->has_uv;}))result->diagnostics.push_back("FBX UV coordinates converted from bottom-left to top-left image origin before tangent generation.");
     if(!result->skins.empty() || !result->animations.empty())result->package_version=4;
-    validate_animation_data(*result);return result;
+    validate_animation_data(*result);
+    if(used_static_primary_uv_policy)*used_static_primary_uv_policy=!converter.primary_uv_meshes.empty();
+    return result;
 }
 }

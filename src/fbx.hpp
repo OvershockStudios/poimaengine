@@ -50,5 +50,5 @@ private:
 // Restricted normalized FBX conversion. Geometryless animation donors are
 // allowed here; ordinary cooked-model publication still requires geometry.
 std::shared_ptr<const ModelAsset> import_fbx(const std::filesystem::path& source,
-    FbxNormalConvention normals=FbxNormalConvention::opengl,bool geometry_only=false);
+    FbxNormalConvention normals=FbxNormalConvention::opengl,bool geometry_only=false,bool* used_static_primary_uv_policy=nullptr);
 }

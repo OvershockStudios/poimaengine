@@ -169,7 +169,7 @@ class Node:
 
 ARRAY_KINDS = {
     'Colors': 'd', 'ColorIndex': 'i', 'UV': 'd', 'Materials': 'i', 'Vertices': 'd', 'Normals': 'd', 'Weights': 'd',
-    'Transform': 'd', 'TransformLink': 'd',
+    'Transform': 'd', 'TransformLink': 'd', 'BlendModes': 'i', 'Alphas': 'd',
     'PolygonVertexIndex': 'i', 'Indexes': 'i',
     'KeyTime': 'l', 'KeyValueFloat': 'f', 'KeyAttrFlags': 'i',
     'KeyAttrDataFloat': 'f', 'KeyAttrRefCount': 'i',
@@ -412,6 +412,49 @@ def collapsed_uv(*, mapped=False):
 
 
 
+def with_extra_uv(text, name='LightMapUV'):
+    layer = ('LayerElementUV: 1 {\nVersion: 101\nName: "' + name + '"\n'
+             'MappingInformationType: "ByPolygonVertex"\nReferenceInformationType: "Direct"\n' +
+             array('UV', [0, 0, 0, 1, 1, 0]) + '}\n')
+    marker = 'Layer: 0 { Version: 100\n'
+    assert text.count(marker) == 1
+    text = text.replace(marker, layer + marker)
+    end = 'TypedIndex: 0 }\n}\n}\n'
+    assert text.count(end) == 1
+    return text.replace(end, 'TypedIndex: 0 }\n}\nLayer: 1 { Version: 100\n'
+                        'LayerElement: { Type: "LayerElementUV"\nTypedIndex: 1 }\n}\n}\n')
+
+
+def write_extra_uv_fixtures(directory):
+    binding = 'P: "UVSet", "KString", "", "", "UVMap"'
+    primary = with_extra_uv(textured())
+    alternate = primary.replace(binding, binding.replace('"UVMap"', '"LightMapUV"'))
+    alternative_slot = alternate.replace('610,600,"DiffuseColor"', '610,600,"AmbientColor"')
+    layered = primary.replace('Objects: {\n', 'Objects: {\n'
+                              'LayeredTexture: 630, "LayeredTexture::Composite", "" {\n'
+                              'Version: 100\n' + array('BlendModes', [0]) + array('Alphas', [1]) + '}\n')
+    layered = layered.replace('C: "OP",610,600,"DiffuseColor"', 'C: "OO",610,630\nC: "OP",630,600,"DiffuseColor"')
+    hold = primary.replace('Objects: {\n', 'Objects: {\n'
+                           'AnimationStack: 400, "AnimStack::Hold", "" {\nProperties70: {\n' +
+                           prop('LocalStart', 'KTime', [0]) + prop('LocalStop', 'KTime', [SECOND]) +
+                           '}\n}\nAnimationLayer: 401, "AnimLayer::Base", "" { }\n')
+    hold = hold.replace('Connections: {\n', 'Connections: {\nC: "OO",401,400\n')
+    cases = {
+        'primary_uv': primary,
+        'hold_multi_uv': hold,
+        'unnamed_primary_uv': primary.replace(binding, '').replace('Name: "UVMap"', 'Name: ""'),
+        'alternate_uv': alternate,
+        'alternate_legacy_uv': alternative_slot,
+        'missing_uv': primary.replace(binding, binding.replace('"UVMap"', '"AbsentUV"')),
+        'ambiguous_uv': with_extra_uv(textured(), 'UVMap'),
+        'layered_uv': layered,
+        'skinned_multi_uv': with_extra_uv(textured(skin=True)),
+        'animated_multi_uv': with_extra_uv(textured(takes=('Move',))),
+    }
+    for label, source in cases.items():
+        (directory / (label + '.fbx')).write_text(source, encoding='utf-8', newline='\n')
+
+
 def write_fixtures(directory):
     directory = write_ascii_fixtures(directory)
     color = png(2, 2, [255,0,0,255, 0,255,0,255, 0,0,255,255, 255,255,0,255])
@@ -459,6 +502,7 @@ def write_fixtures(directory):
     invalid = valid.replace(prefix+struct.pack('<d', 1), prefix+struct.pack('<d', float('nan')), 1)
     assert len(invalid) == len(valid) and invalid != valid
     (directory/'nonfinite_color.fbx').write_bytes(invalid)
+    write_extra_uv_fixtures(directory)
     binary = directory / 'binary'; binary.mkdir(exist_ok=True)
     (binary / 'color.png').write_bytes(color)
     (binary / 'normal.png').write_bytes(normal)
