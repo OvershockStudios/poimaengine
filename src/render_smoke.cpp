@@ -68,6 +68,7 @@
 #include "poima/smoke_ps.hpp"
 
 #include "render_vulkan_barriers.hpp"
+#include "render_media_timing.hpp"
 #include "render_vulkan_frame.hpp"
 #include "render_vulkan_instance.hpp"
 #include <nvrhi/vulkan.h>
@@ -268,6 +269,7 @@ struct Context {
         std::array<render_shadows::ViewWork,max_shadow_views> shadow_work;
         std::uint32_t shadow_profile_views=0;
         bool profile_schedule=false;
+        bool profile_media=false,aerial_media=false;
         std::uint32_t profiled_passes=0;
         std::array<render_schedule::PassId,render_vulkan_frame::schedule_pass_capacity> profile_pass_order;
         render_vulkan::BarrierTrace barriers;
@@ -2891,7 +2893,8 @@ struct Context {
                 timestamps.collect(device,dispatch,retire_slot%diagnostics.frame_execution.limit,{
                     .recorded=slot.timing,.deferred=deferred,.ambient_occlusion=ao_enabled,
                     .reconstruction=slot.reconstruction.active,.screen_reflections=slot.screen_reflections,
-                    .height_fog=slot.height_fog,.volumetric_clouds=slot.volumetric_clouds && slot.volumetric_clouds->active,
+                    .height_fog=slot.height_fog,.profile_media=slot.profile_media,.aerial_perspective=slot.aerial_media,
+                    .volumetric_clouds=slot.volumetric_clouds && slot.volumetric_clouds->active,
                     .cloud_shadow_baked=slot.cloud_shadow_baked,
                     .screen_diffuse_bounce=slot.diffuse_bounce && slot.diffuse_bounce->active,
                     .screen_diffuse_half_resolution=slot.diffuse_bounce && slot.diffuse_bounce->active &&
@@ -3587,6 +3590,11 @@ struct Context {
         const bool time_schedule=slot.profile_schedule && timestamps.recording();
         auto plan=make_schedule(capture_frame);
         plan.validate(true);
+        const auto media_capture=render_media_timing::select(plan.settings.height_fog,plan.settings.aerial_perspective,
+            diagnostics.profile_requested,trace_active);
+        slot.profile_media=media_capture.composite;
+        slot.aerial_media=media_capture.split_boundary;
+        const bool split_media=media_capture.split_boundary;
         // A finite acquire timeout bounds the experiment if presentation stalls.
         vk::ResultValue<std::uint32_t> next(vk::Result::eSuccess,0);
         try { profiling::Scope acquire_scope("render.acquire");PerformanceWallScope wall(performance_cpu?&performance_cpu->work.acquire_ns:nullptr);next=swapchain.acquire(device,dispatch,(editor || hosted) ? 16'000'000ULL : 5'000'000'000ULL,slot.acquired); }
@@ -3624,7 +3632,7 @@ struct Context {
         native_commands().pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,vk::PipelineStageFlagBits::eAllCommands,
             {},1,&scratch_dependency,0,nullptr,0,nullptr,dispatch);
         if(timestamps.recording())timestamps.reset_queries(native_commands(),dispatch,slot.shadow_profile_views,
-            time_schedule ? static_cast<std::uint32_t>(plan.passes.size()) : 0);
+            time_schedule ? static_cast<std::uint32_t>(plan.passes.size()) : 0,split_media);
         timestamp(0);
         // Only the acquired image is late-bound. All other resources were
         // resolved after preparation; no recording pass allocates/rebinds them.
@@ -3768,6 +3776,7 @@ struct Context {
                 break;
             case render_schedule::PassId::height_fog: {
                 if(!plan.settings.aerial_perspective)timestamp(16);
+                else if(split_media)timestamp(render_vulkan_frame::world_media_split_query);
                 static const HeightFog clear_air{};
                 const auto& authored=scene->lighting.environment.height_fog;
                 fog.dispatch(*commands.Get(),authored ? *authored : clear_air,fog_spots,

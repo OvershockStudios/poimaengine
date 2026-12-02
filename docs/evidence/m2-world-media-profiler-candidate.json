@@ -1,0 +1,943 @@
+{
+  "scope": "Native Windows Vulkan qualification of the world-media profiler split",
+  "candidate": {
+    "base_commit": "f3967d66df744ccb12c5835d7765d6cb83db1e0a",
+    "tested_git_tree": "118809666b1ead41ca15cdde00a58e422cfa0ac9",
+    "release_number_changed": false,
+    "poima_exe_sha256": "be63adafadad1afee632c1205ab6119ed93cabf83d34a8a9234cf701709cca2e",
+    "runtime_manifest_sha256": "61e643e734acec6d1ce3c5a2c662e869e9e44201d29658fadad96d7bbd5438f5",
+    "shader_inventory_sha256": "9156f64acd4c739288613e260e5165bf084232fd2270219ec9100d4c410971c0",
+    "runtime_manifest_and_110_shader_binaries_equal_to_base": true,
+    "windows_schedule_exe_sha256": "6ff2d596bd70f6ff2f1e64a3a82e682dd0be818c8dab3ee6f0977deeaed7c66e"
+  },
+  "reproduction": {
+    "harness": "tests/world_media_timing_capture.py",
+    "harness_sha256": "a2a3526e7198796da012205b584ff1a058a2dfaa4647a1e17203030542bf0cb4",
+    "arguments": "BINARY --runtime-root RUNTIME --output OUTPUT --gpu INDEX --lighting-path PATH",
+    "resolution": [
+      3840,
+      2160
+    ],
+    "frames_per_observation": 8,
+    "sample_count": 1,
+    "frames_in_flight": 2,
+    "committed_tick": 2,
+    "warm_median_scope": "Middle six submissions, excluding the first and the final readback."
+  },
+  "cpu_schedules": {
+    "valid": 671,
+    "invalid_rejected": 1663,
+    "linux_portable_exit": 0,
+    "windows_native_exit": 0
+  },
+  "checks": {
+    "ordinary_profiler_joins_session_tick_renderer_and_submissions": true,
+    "trace_export_preserves_gpu_counter_submission_and_tick": true,
+    "combined_partition_tolerance_ns": 1,
+    "water_only_composite_exactly_matches_coarse": true,
+    "no_new_cli_fields_in_trace_only_or_uninstrumented_runs": true,
+    "combined_bmp_equal_across_instrumentation_and_relocation_per_adapter": true,
+    "fresh_process_relocation_from_same_saved_tick_with_source_parked": true,
+    "validation_errors_or_warnings_observed": 0,
+    "trace_drops_observed": 0
+  },
+  "limits": [
+    "Synthetic eight-column fitted optical scene with directional sun and aerial perspective.",
+    "GPU queue intervals observed under Vulkan validation. The scene and adapter settings do not establish a production budget, FPS, or a cross-adapter speed comparison.",
+    "The composite duration covers the full dispatch. Individual media shader branches share that interval."
+  ],
+  "runs": [
+    {
+      "adapter": "AMD Radeon(TM) Graphics",
+      "adapter_index": 0,
+      "lighting_path": "forward",
+      "vulkan_validation_owners": 5,
+      "all_command_owners_exit_zero": true,
+      "fresh_relocated_export": {
+        "game_sha256": "8ed644443de1470d4561cc6b5cc4c3db4738bb72293c2b8ab21864c9f3addb79",
+        "executable_sha256": "be63adafadad1afee632c1205ab6119ed93cabf83d34a8a9234cf701709cca2e",
+        "saves": {
+          "slot-checkpoint\\.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "slot-checkpoint\\current.json": "5755fe47ea4cd9483ca9a0bc4725c65188a01c95a084f796435b921aba1a65ad",
+          "slot-checkpoint\\p-ae0261917bd407d2d193da333f704dd5.bin": "759d2bb2838eab31b232d69da1398a71b21db96e9b427df738f99918d151016f"
+        }
+      },
+      "observations": {
+        "neither": {
+          "revision": 3,
+          "tick": 2,
+          "bmp_sha256": "f67dfd6d9bc8f84363b22dc79d3a3a9aebe09ec5b5832c06300843667893d874",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {},
+          "trace_events": 331,
+          "renderer_id": 1,
+          "submissions": {
+            "4": {
+              "gpu.total.ns": 15179800
+            },
+            "5": {
+              "gpu.total.ns": 16055520
+            },
+            "6": {
+              "gpu.total.ns": 15282400
+            },
+            "7": {
+              "gpu.total.ns": 13591600
+            },
+            "8": {
+              "gpu.total.ns": 13204090
+            },
+            "9": {
+              "gpu.total.ns": 13379450
+            },
+            "10": {
+              "gpu.total.ns": 13789120
+            },
+            "11": {
+              "gpu.total.ns": 13705410
+            }
+          },
+          "warm_median_ns": {
+            "gpu.total.ns": 13690360.0
+          }
+        },
+        "water": {
+          "revision": 4,
+          "tick": 2,
+          "bmp_sha256": "5163183b30d0731b4a30ed4d9c21697951436e54797360e14661b28d17060d7a",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {
+            "world_media_composite": {
+              "last_ms": 6.09092,
+              "max_ms": 9.65028,
+              "mean_ms": 7.997796249999999,
+              "min_ms": 6.09092,
+              "samples": 8
+            }
+          },
+          "trace_events": 363,
+          "renderer_id": 1,
+          "submissions": {
+            "4": {
+              "gpu.world_media_composite.ns": 9587240,
+              "gpu.height_fog.ns": 9587240,
+              "gpu.total.ns": 25962040
+            },
+            "5": {
+              "gpu.world_media_composite.ns": 8689520,
+              "gpu.height_fog.ns": 8689520,
+              "gpu.total.ns": 24043400
+            },
+            "6": {
+              "gpu.world_media_composite.ns": 7084730,
+              "gpu.height_fog.ns": 7084730,
+              "gpu.total.ns": 19389620
+            },
+            "7": {
+              "gpu.world_media_composite.ns": 6412920,
+              "gpu.height_fog.ns": 6412920,
+              "gpu.total.ns": 17817520
+            },
+            "8": {
+              "gpu.world_media_composite.ns": 9650280,
+              "gpu.height_fog.ns": 9650280,
+              "gpu.total.ns": 27145450
+            },
+            "9": {
+              "gpu.world_media_composite.ns": 9002140,
+              "gpu.height_fog.ns": 9002140,
+              "gpu.total.ns": 23585220
+            },
+            "10": {
+              "gpu.world_media_composite.ns": 7464620,
+              "gpu.height_fog.ns": 7464620,
+              "gpu.total.ns": 20108890
+            },
+            "11": {
+              "gpu.world_media_composite.ns": 6090920,
+              "gpu.height_fog.ns": 6090920,
+              "gpu.total.ns": 18122400
+            }
+          },
+          "warm_median_ns": {
+            "gpu.world_media_composite.ns": 8077070.0,
+            "gpu.height_fog.ns": 8077070.0,
+            "gpu.total.ns": 21847055.0
+          }
+        },
+        "aerial": {
+          "revision": 5,
+          "tick": 2,
+          "bmp_sha256": "7decdd62237d051b4fbcfebd1fecccef17edb491475ca348c78b2d44b11e783f",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {
+            "aerial_table": {
+              "last_ms": 0.0344,
+              "max_ms": 0.075,
+              "mean_ms": 0.05210499999999999,
+              "min_ms": 0.0344,
+              "samples": 8
+            },
+            "world_media_composite": {
+              "last_ms": 1.48804,
+              "max_ms": 2.12959,
+              "mean_ms": 1.8520899999999998,
+              "min_ms": 1.48804,
+              "samples": 8
+            }
+          },
+          "trace_events": 400,
+          "renderer_id": 1,
+          "submissions": {
+            "5": {
+              "gpu.aerial_table.ns": 75000,
+              "gpu.world_media_composite.ns": 1875040,
+              "gpu.height_fog.ns": 1950040,
+              "gpu.total.ns": 23023920
+            },
+            "6": {
+              "gpu.aerial_table.ns": 73520,
+              "gpu.world_media_composite.ns": 2129590,
+              "gpu.height_fog.ns": 2203110,
+              "gpu.total.ns": 23407140
+            },
+            "7": {
+              "gpu.aerial_table.ns": 56600,
+              "gpu.world_media_composite.ns": 1928630,
+              "gpu.height_fog.ns": 1985230,
+              "gpu.total.ns": 19089760
+            },
+            "8": {
+              "gpu.aerial_table.ns": 53520,
+              "gpu.world_media_composite.ns": 1943520,
+              "gpu.height_fog.ns": 1997040,
+              "gpu.total.ns": 17582190
+            },
+            "9": {
+              "gpu.aerial_table.ns": 45280,
+              "gpu.world_media_composite.ns": 1606160,
+              "gpu.height_fog.ns": 1651440,
+              "gpu.total.ns": 16364320
+            },
+            "10": {
+              "gpu.aerial_table.ns": 40800,
+              "gpu.world_media_composite.ns": 1831930,
+              "gpu.height_fog.ns": 1872730,
+              "gpu.total.ns": 15190540
+            },
+            "11": {
+              "gpu.aerial_table.ns": 37720,
+              "gpu.world_media_composite.ns": 2013810,
+              "gpu.height_fog.ns": 2051530,
+              "gpu.total.ns": 14621160
+            },
+            "12": {
+              "gpu.aerial_table.ns": 34400,
+              "gpu.world_media_composite.ns": 1488040,
+              "gpu.height_fog.ns": 1522440,
+              "gpu.total.ns": 14242320
+            }
+          },
+          "warm_median_ns": {
+            "gpu.aerial_table.ns": 49400.0,
+            "gpu.world_media_composite.ns": 1936075.0,
+            "gpu.height_fog.ns": 1991135.0,
+            "gpu.total.ns": 16973255.0
+          }
+        },
+        "combined-off": {
+          "revision": 6,
+          "tick": 2,
+          "bmp_sha256": "1c4b482195b2da700e2f6bef1389fb74733e47cdac46e0a854dc69947f22eb3e",
+          "presented_frames": 8,
+          "profile_requested": false,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {}
+        },
+        "combined-on": {
+          "revision": 6,
+          "tick": 2,
+          "bmp_sha256": "1c4b482195b2da700e2f6bef1389fb74733e47cdac46e0a854dc69947f22eb3e",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {
+            "aerial_table": {
+              "last_ms": 0.02768,
+              "max_ms": 0.08671999999999999,
+              "mean_ms": 0.04655,
+              "min_ms": 0.02768,
+              "samples": 8
+            },
+            "world_media_composite": {
+              "last_ms": 4.2808399999999995,
+              "max_ms": 10.77364,
+              "mean_ms": 6.523313749999999,
+              "min_ms": 4.2808399999999995,
+              "samples": 8
+            }
+          },
+          "trace_events": 400,
+          "renderer_id": 2,
+          "submissions": {
+            "5": {
+              "gpu.aerial_table.ns": 86720,
+              "gpu.world_media_composite.ns": 10773640,
+              "gpu.height_fog.ns": 10860360,
+              "gpu.total.ns": 32401840
+            },
+            "6": {
+              "gpu.aerial_table.ns": 62320,
+              "gpu.world_media_composite.ns": 8162040,
+              "gpu.height_fog.ns": 8224360,
+              "gpu.total.ns": 27473680
+            },
+            "7": {
+              "gpu.aerial_table.ns": 49360,
+              "gpu.world_media_composite.ns": 6896030,
+              "gpu.height_fog.ns": 6945390,
+              "gpu.total.ns": 22293820
+            },
+            "8": {
+              "gpu.aerial_table.ns": 43920,
+              "gpu.world_media_composite.ns": 6308610,
+              "gpu.height_fog.ns": 6352530,
+              "gpu.total.ns": 20324260
+            },
+            "9": {
+              "gpu.aerial_table.ns": 37760,
+              "gpu.world_media_composite.ns": 5825820,
+              "gpu.height_fog.ns": 5863580,
+              "gpu.total.ns": 18493970
+            },
+            "10": {
+              "gpu.aerial_table.ns": 33960,
+              "gpu.world_media_composite.ns": 5024840,
+              "gpu.height_fog.ns": 5058800,
+              "gpu.total.ns": 16735370
+            },
+            "11": {
+              "gpu.aerial_table.ns": 30680,
+              "gpu.world_media_composite.ns": 4914690,
+              "gpu.height_fog.ns": 4945370,
+              "gpu.total.ns": 15838530
+            },
+            "12": {
+              "gpu.aerial_table.ns": 27680,
+              "gpu.world_media_composite.ns": 4280840,
+              "gpu.height_fog.ns": 4308520,
+              "gpu.total.ns": 15914520
+            }
+          },
+          "warm_median_ns": {
+            "gpu.aerial_table.ns": 40840.0,
+            "gpu.world_media_composite.ns": 6067215.0,
+            "gpu.height_fog.ns": 6108055.0,
+            "gpu.total.ns": 19409115.0
+          }
+        },
+        "combined-trace-only": {
+          "revision": 6,
+          "tick": 2,
+          "bmp_sha256": "1c4b482195b2da700e2f6bef1389fb74733e47cdac46e0a854dc69947f22eb3e",
+          "presented_frames": 8,
+          "profile_requested": false,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {},
+          "trace_events": 400,
+          "renderer_id": 3,
+          "submissions": {
+            "5": {
+              "gpu.aerial_table.ns": 78960,
+              "gpu.world_media_composite.ns": 10671520,
+              "gpu.height_fog.ns": 10750480,
+              "gpu.total.ns": 31417240
+            },
+            "6": {
+              "gpu.aerial_table.ns": 75800,
+              "gpu.world_media_composite.ns": 8089720,
+              "gpu.height_fog.ns": 8165520,
+              "gpu.total.ns": 28145320
+            },
+            "7": {
+              "gpu.aerial_table.ns": 51240,
+              "gpu.world_media_composite.ns": 6851230,
+              "gpu.height_fog.ns": 6902470,
+              "gpu.total.ns": 22053310
+            },
+            "8": {
+              "gpu.aerial_table.ns": 44760,
+              "gpu.world_media_composite.ns": 6089010,
+              "gpu.height_fog.ns": 6133770,
+              "gpu.total.ns": 19833610
+            },
+            "9": {
+              "gpu.aerial_table.ns": 37560,
+              "gpu.world_media_composite.ns": 5231680,
+              "gpu.height_fog.ns": 5269240,
+              "gpu.total.ns": 17636570
+            },
+            "10": {
+              "gpu.aerial_table.ns": 33680,
+              "gpu.world_media_composite.ns": 5204790,
+              "gpu.height_fog.ns": 5238470,
+              "gpu.total.ns": 16471030
+            },
+            "11": {
+              "gpu.aerial_table.ns": 30040,
+              "gpu.world_media_composite.ns": 4683340,
+              "gpu.height_fog.ns": 4713380,
+              "gpu.total.ns": 15261470
+            },
+            "12": {
+              "gpu.aerial_table.ns": 29280,
+              "gpu.world_media_composite.ns": 4369880,
+              "gpu.height_fog.ns": 4399160,
+              "gpu.total.ns": 15769880
+            }
+          },
+          "warm_median_ns": {
+            "gpu.aerial_table.ns": 41160.0,
+            "gpu.world_media_composite.ns": 5660345.0,
+            "gpu.height_fog.ns": 5701505.0,
+            "gpu.total.ns": 18735090.0
+          }
+        },
+        "relocated-on": {
+          "revision": 6,
+          "tick": 2,
+          "bmp_sha256": "1c4b482195b2da700e2f6bef1389fb74733e47cdac46e0a854dc69947f22eb3e",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {
+            "aerial_table": {
+              "last_ms": 0.02916,
+              "max_ms": 0.07436,
+              "mean_ms": 0.045169999999999995,
+              "min_ms": 0.02916,
+              "samples": 8
+            },
+            "world_media_composite": {
+              "last_ms": 4.47168,
+              "max_ms": 10.70032,
+              "mean_ms": 6.4561,
+              "min_ms": 4.47168,
+              "samples": 8
+            }
+          },
+          "trace_events": 400,
+          "renderer_id": 1,
+          "submissions": {
+            "5": {
+              "gpu.aerial_table.ns": 74360,
+              "gpu.world_media_composite.ns": 10700320,
+              "gpu.height_fog.ns": 10774680,
+              "gpu.total.ns": 31672880
+            },
+            "6": {
+              "gpu.aerial_table.ns": 62280,
+              "gpu.world_media_composite.ns": 7986560,
+              "gpu.height_fog.ns": 8048840,
+              "gpu.total.ns": 27990880
+            },
+            "7": {
+              "gpu.aerial_table.ns": 51960,
+              "gpu.world_media_composite.ns": 6868980,
+              "gpu.height_fog.ns": 6920940,
+              "gpu.total.ns": 22308710
+            },
+            "8": {
+              "gpu.aerial_table.ns": 44280,
+              "gpu.world_media_composite.ns": 6238010,
+              "gpu.height_fog.ns": 6282290,
+              "gpu.total.ns": 20628260
+            },
+            "9": {
+              "gpu.aerial_table.ns": 36400,
+              "gpu.world_media_composite.ns": 5663870,
+              "gpu.height_fog.ns": 5700270,
+              "gpu.total.ns": 18576690
+            },
+            "10": {
+              "gpu.aerial_table.ns": 33160,
+              "gpu.world_media_composite.ns": 4872200,
+              "gpu.height_fog.ns": 4905360,
+              "gpu.total.ns": 16892660
+            },
+            "11": {
+              "gpu.aerial_table.ns": 29760,
+              "gpu.world_media_composite.ns": 4847180,
+              "gpu.height_fog.ns": 4876940,
+              "gpu.total.ns": 15961290
+            },
+            "12": {
+              "gpu.aerial_table.ns": 29160,
+              "gpu.world_media_composite.ns": 4471680,
+              "gpu.height_fog.ns": 4500840,
+              "gpu.total.ns": 16072240
+            }
+          },
+          "warm_median_ns": {
+            "gpu.aerial_table.ns": 40340.0,
+            "gpu.world_media_composite.ns": 5950940.0,
+            "gpu.height_fog.ns": 5991280.0,
+            "gpu.total.ns": 19602475.0
+          }
+        }
+      }
+    },
+    {
+      "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "adapter_index": 1,
+      "lighting_path": "deferred",
+      "vulkan_validation_owners": 5,
+      "all_command_owners_exit_zero": true,
+      "fresh_relocated_export": {
+        "game_sha256": "ac9864a94f3a95e578574bfed2b39402252b171c370a21bc1535f8265b0dd33d",
+        "executable_sha256": "be63adafadad1afee632c1205ab6119ed93cabf83d34a8a9234cf701709cca2e",
+        "saves": {
+          "slot-checkpoint\\.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "slot-checkpoint\\current.json": "56bf25a69169a4945e4ab38c6d4aed99333edf6f12f3cd5a6c9477e690113e57",
+          "slot-checkpoint\\p-b0cef61ae51a47afe7f946a0f02e5992.bin": "032253b6367ae978b74af5460a9a271ef4d688ad4e8d146cf86f27fad5637e2d"
+        }
+      },
+      "observations": {
+        "neither": {
+          "revision": 3,
+          "tick": 2,
+          "bmp_sha256": "f67dfd6d9bc8f84363b22dc79d3a3a9aebe09ec5b5832c06300843667893d874",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {},
+          "trace_events": 349,
+          "renderer_id": 1,
+          "submissions": {
+            "4": {
+              "gpu.total.ns": 2100544
+            },
+            "5": {
+              "gpu.total.ns": 2467168
+            },
+            "6": {
+              "gpu.total.ns": 2516640
+            },
+            "7": {
+              "gpu.total.ns": 2447840
+            },
+            "8": {
+              "gpu.total.ns": 2551968
+            },
+            "9": {
+              "gpu.total.ns": 2829984
+            },
+            "10": {
+              "gpu.total.ns": 2636160
+            },
+            "11": {
+              "gpu.total.ns": 7789280
+            }
+          },
+          "warm_median_ns": {
+            "gpu.total.ns": 2534304.0
+          }
+        },
+        "water": {
+          "revision": 4,
+          "tick": 2,
+          "bmp_sha256": "719e3c2b0f0b6af754372b58c64e91c9d8d3965961736687210882b29217b445",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {
+            "world_media_composite": {
+              "last_ms": 0.881664,
+              "max_ms": 0.9103359999999999,
+              "mean_ms": 0.8897279999999999,
+              "min_ms": 0.88064,
+              "samples": 8
+            }
+          },
+          "trace_events": 383,
+          "renderer_id": 1,
+          "submissions": {
+            "4": {
+              "gpu.world_media_composite.ns": 908288,
+              "gpu.height_fog.ns": 908288,
+              "gpu.total.ns": 3054464
+            },
+            "5": {
+              "gpu.world_media_composite.ns": 891904,
+              "gpu.height_fog.ns": 891904,
+              "gpu.total.ns": 3929504
+            },
+            "6": {
+              "gpu.world_media_composite.ns": 910336,
+              "gpu.height_fog.ns": 910336,
+              "gpu.total.ns": 3569920
+            },
+            "7": {
+              "gpu.world_media_composite.ns": 880640,
+              "gpu.height_fog.ns": 880640,
+              "gpu.total.ns": 3314976
+            },
+            "8": {
+              "gpu.world_media_composite.ns": 882688,
+              "gpu.height_fog.ns": 882688,
+              "gpu.total.ns": 3530144
+            },
+            "9": {
+              "gpu.world_media_composite.ns": 881664,
+              "gpu.height_fog.ns": 881664,
+              "gpu.total.ns": 3348352
+            },
+            "10": {
+              "gpu.world_media_composite.ns": 880640,
+              "gpu.height_fog.ns": 880640,
+              "gpu.total.ns": 3311328
+            },
+            "11": {
+              "gpu.world_media_composite.ns": 881664,
+              "gpu.height_fog.ns": 881664,
+              "gpu.total.ns": 5918944
+            }
+          },
+          "warm_median_ns": {
+            "gpu.world_media_composite.ns": 882176.0,
+            "gpu.height_fog.ns": 882176.0,
+            "gpu.total.ns": 3439248.0
+          }
+        },
+        "aerial": {
+          "revision": 5,
+          "tick": 2,
+          "bmp_sha256": "e77f62ae5484ba14e8b0d475de95b8acf690caa7d269737e0d77ebaf910b4da7",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {
+            "aerial_table": {
+              "last_ms": 0.030719999999999997,
+              "max_ms": 0.031744,
+              "mean_ms": 0.030975999999999997,
+              "min_ms": 0.030719999999999997,
+              "samples": 8
+            },
+            "world_media_composite": {
+              "last_ms": 0.283648,
+              "max_ms": 0.328704,
+              "mean_ms": 0.29260800000000003,
+              "min_ms": 0.273408,
+              "samples": 8
+            }
+          },
+          "trace_events": 420,
+          "renderer_id": 1,
+          "submissions": {
+            "5": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 273408,
+              "gpu.height_fog.ns": 304128,
+              "gpu.total.ns": 3056256
+            },
+            "6": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 328704,
+              "gpu.height_fog.ns": 359424,
+              "gpu.total.ns": 3900384
+            },
+            "7": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 303104,
+              "gpu.height_fog.ns": 334848,
+              "gpu.total.ns": 3400128
+            },
+            "8": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 284672,
+              "gpu.height_fog.ns": 315392,
+              "gpu.total.ns": 3223552
+            },
+            "9": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 289792,
+              "gpu.height_fog.ns": 321536,
+              "gpu.total.ns": 3346784
+            },
+            "10": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 291840,
+              "gpu.height_fog.ns": 322560,
+              "gpu.total.ns": 3345664
+            },
+            "11": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 285696,
+              "gpu.height_fog.ns": 316416,
+              "gpu.total.ns": 3218208
+            },
+            "12": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 283648,
+              "gpu.height_fog.ns": 314368,
+              "gpu.total.ns": 8440800
+            }
+          },
+          "warm_median_ns": {
+            "gpu.aerial_table.ns": 30720.0,
+            "gpu.world_media_composite.ns": 290816.0,
+            "gpu.height_fog.ns": 322048.0,
+            "gpu.total.ns": 3346224.0
+          }
+        },
+        "combined-off": {
+          "revision": 6,
+          "tick": 2,
+          "bmp_sha256": "468b50c26d81eb0714d9c68bc7358ec8fc3e4944132ce6be0674b626c00974fa",
+          "presented_frames": 8,
+          "profile_requested": false,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {}
+        },
+        "combined-on": {
+          "revision": 6,
+          "tick": 2,
+          "bmp_sha256": "468b50c26d81eb0714d9c68bc7358ec8fc3e4944132ce6be0674b626c00974fa",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {
+            "aerial_table": {
+              "last_ms": 0.030719999999999997,
+              "max_ms": 0.032768,
+              "mean_ms": 0.031103999999999996,
+              "min_ms": 0.029696,
+              "samples": 8
+            },
+            "world_media_composite": {
+              "last_ms": 0.9871359999999999,
+              "max_ms": 1.033216,
+              "mean_ms": 0.9932799999999998,
+              "min_ms": 0.986112,
+              "samples": 8
+            }
+          },
+          "trace_events": 420,
+          "renderer_id": 2,
+          "submissions": {
+            "5": {
+              "gpu.aerial_table.ns": 32768,
+              "gpu.world_media_composite.ns": 986112,
+              "gpu.height_fog.ns": 1018880,
+              "gpu.total.ns": 3763328
+            },
+            "6": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 987136,
+              "gpu.height_fog.ns": 1017856,
+              "gpu.total.ns": 4508864
+            },
+            "7": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 989184,
+              "gpu.height_fog.ns": 1020928,
+              "gpu.total.ns": 3941280
+            },
+            "8": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 1033216,
+              "gpu.height_fog.ns": 1064960,
+              "gpu.total.ns": 4051584
+            },
+            "9": {
+              "gpu.aerial_table.ns": 29696,
+              "gpu.world_media_composite.ns": 987136,
+              "gpu.height_fog.ns": 1016832,
+              "gpu.total.ns": 3932352
+            },
+            "10": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 988160,
+              "gpu.height_fog.ns": 1018880,
+              "gpu.total.ns": 3938848
+            },
+            "11": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 988160,
+              "gpu.height_fog.ns": 1018880,
+              "gpu.total.ns": 3918336
+            },
+            "12": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 987136,
+              "gpu.height_fog.ns": 1017856,
+              "gpu.total.ns": 6840704
+            }
+          },
+          "warm_median_ns": {
+            "gpu.aerial_table.ns": 30720.0,
+            "gpu.world_media_composite.ns": 988160.0,
+            "gpu.height_fog.ns": 1018880.0,
+            "gpu.total.ns": 3940064.0
+          }
+        },
+        "combined-trace-only": {
+          "revision": 6,
+          "tick": 2,
+          "bmp_sha256": "468b50c26d81eb0714d9c68bc7358ec8fc3e4944132ce6be0674b626c00974fa",
+          "presented_frames": 8,
+          "profile_requested": false,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {},
+          "trace_events": 420,
+          "renderer_id": 3,
+          "submissions": {
+            "5": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 984064,
+              "gpu.height_fog.ns": 1015808,
+              "gpu.total.ns": 3807360
+            },
+            "6": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 1016832,
+              "gpu.height_fog.ns": 1048576,
+              "gpu.total.ns": 4647456
+            },
+            "7": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 1018880,
+              "gpu.height_fog.ns": 1050624,
+              "gpu.total.ns": 4182048
+            },
+            "8": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 987136,
+              "gpu.height_fog.ns": 1017856,
+              "gpu.total.ns": 3960000
+            },
+            "9": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 988160,
+              "gpu.height_fog.ns": 1018880,
+              "gpu.total.ns": 4034432
+            },
+            "10": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 988160,
+              "gpu.height_fog.ns": 1018880,
+              "gpu.total.ns": 3979936
+            },
+            "11": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 987136,
+              "gpu.height_fog.ns": 1017856,
+              "gpu.total.ns": 3933952
+            },
+            "12": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 986112,
+              "gpu.height_fog.ns": 1016832,
+              "gpu.total.ns": 6474560
+            }
+          },
+          "warm_median_ns": {
+            "gpu.aerial_table.ns": 30720.0,
+            "gpu.world_media_composite.ns": 988160.0,
+            "gpu.height_fog.ns": 1018880.0,
+            "gpu.total.ns": 4007184.0
+          }
+        },
+        "relocated-on": {
+          "revision": 6,
+          "tick": 2,
+          "bmp_sha256": "468b50c26d81eb0714d9c68bc7358ec8fc3e4944132ce6be0674b626c00974fa",
+          "presented_frames": 8,
+          "profile_requested": true,
+          "nvrhi_errors": 0,
+          "cli_timing_ms": {
+            "aerial_table": {
+              "last_ms": 0.030719999999999997,
+              "max_ms": 0.052224,
+              "mean_ms": 0.033792,
+              "min_ms": 0.030719999999999997,
+              "samples": 8
+            },
+            "world_media_composite": {
+              "last_ms": 0.986112,
+              "max_ms": 1.014784,
+              "mean_ms": 0.9943039999999999,
+              "min_ms": 0.986112,
+              "samples": 8
+            }
+          },
+          "trace_events": 420,
+          "renderer_id": 1,
+          "submissions": {
+            "5": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 1012736,
+              "gpu.height_fog.ns": 1044480,
+              "gpu.total.ns": 3805632
+            },
+            "6": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 992256,
+              "gpu.height_fog.ns": 1024000,
+              "gpu.total.ns": 4601216
+            },
+            "7": {
+              "gpu.aerial_table.ns": 52224,
+              "gpu.world_media_composite.ns": 1014784,
+              "gpu.height_fog.ns": 1067008,
+              "gpu.total.ns": 4251008
+            },
+            "8": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 987136,
+              "gpu.height_fog.ns": 1017856,
+              "gpu.total.ns": 3948032
+            },
+            "9": {
+              "gpu.aerial_table.ns": 31744,
+              "gpu.world_media_composite.ns": 988160,
+              "gpu.height_fog.ns": 1019904,
+              "gpu.total.ns": 4019136
+            },
+            "10": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 987136,
+              "gpu.height_fog.ns": 1017856,
+              "gpu.total.ns": 3978112
+            },
+            "11": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 986112,
+              "gpu.height_fog.ns": 1016832,
+              "gpu.total.ns": 3932256
+            },
+            "12": {
+              "gpu.aerial_table.ns": 30720,
+              "gpu.world_media_composite.ns": 986112,
+              "gpu.height_fog.ns": 1016832,
+              "gpu.total.ns": 6774176
+            }
+          },
+          "warm_median_ns": {
+            "gpu.aerial_table.ns": 31232.0,
+            "gpu.world_media_composite.ns": 987648.0,
+            "gpu.height_fog.ns": 1018880.0,
+            "gpu.total.ns": 3998624.0
+          }
+        }
+      }
+    }
+  ]
+}

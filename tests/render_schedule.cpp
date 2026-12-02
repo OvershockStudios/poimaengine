@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "poima/render_schedule.hpp"
 #include "poima/atmosphere_dimensions.hpp"
+#include "../src/render_media_timing.hpp"
 #include <iostream>
 #include <functional>
 using namespace poima::render_schedule;
@@ -2246,6 +2247,39 @@ void atmosphere_contracts() {
         resource.layers=aerial_depth;
         return id;
     };
+    for (bool water:{false,true}) for (bool aerial:{false,true}) {
+        auto media_settings=rich();
+        media_settings.height_fog=water || aerial;
+        media_settings.aerial_perspective=aerial;
+        Fixture media(media_settings);
+        if(water) {
+            environment_inputs(media,true);
+            media.f.water_columns=media.add(Kind::buffer,Lifetime::shared);
+            media.f.resources[media.f.water_columns].bytes=8*water_column_bytes;
+        }
+        if(aerial) {
+            setup(media,false,false);
+            media.f.aerial_scattering=volume(media);
+            media.f.aerial_transmittance=volume(media);
+        }
+        auto scheduled=media.plan();
+        scheduled.validate();
+        check(count(scheduled,PassId::height_fog)==(water || aerial) &&
+              count(scheduled,PassId::aerial_perspective)==aerial,
+              "World media schedule does not reflect the active media");
+        if(water)check(access(scheduled,PassId::height_fog,media.f.water_columns,Use::storage_read),
+            "World media composite omitted the water columns");
+        if(aerial)check(&pass(scheduled,PassId::aerial_perspective)+1==&pass(scheduled,PassId::height_fog),
+            "Aerial table and world media composite must share a timestamp boundary");
+        for (bool diagnostics:{false,true}) for (bool trace:{false,true}) {
+            const auto capture=poima::render_media_timing::select(scheduled.settings.height_fog,
+                scheduled.settings.aerial_perspective,diagnostics,trace);
+            check(capture.composite==((water || aerial) && (diagnostics || trace)) &&
+                  capture.split_boundary==(aerial && (diagnostics || trace)),
+                  "World media timestamp plan does not reflect active media and profiling requests");
+        }
+        ++accepted;
+    }
     auto settings=rich();
     settings.height_fog=settings.aerial_perspective=true;
     Fixture air(settings);
@@ -2494,4 +2528,24 @@ void visibility_contracts() {
 }
 }
 
-int main(){try{matrix();faults();products();motion_contracts();reconstruction_contracts();deferred_contracts();deferred_color_contracts();viewmodel_contracts();ambient_occlusion_contracts();masked_shadow_contracts();environment_contracts();bloom_contracts();post_effect_contracts();output_grade_contracts();aces2_table_contracts();shadow_reuse_contracts();displacement_contracts();immutable_geometry_contracts();streamed_geometry_contracts();mutable_geometry_contracts();particle_sprite_contracts();spotlit_sprite_contracts();surface_mark_contracts();screen_reflection_contracts();screen_diffuse_bounce_contracts();half_resolution_diffuse_contracts();height_fog_contracts();depth_of_field_contracts();composed_reconstruction_contracts();reconstructed_sprite_contracts();spatial_aa_contracts();auto_exposure_contracts();atmosphere_contracts();visibility_contracts();std::cout<<"Production render schedule: "<<accepted<<" valid variants, "<<rejected<<" rejected contract mutations.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+namespace {
+void media_timestamp_contracts() {
+    const auto expect=[](std::uint64_t start,std::uint64_t between,std::uint64_t end,
+                         std::uint64_t mask,std::uint64_t aerial,std::uint64_t composite) {
+        const auto actual=poima::render_media_timing::split(start,between,end,mask);
+        check(actual && actual->aerial_table==aerial && actual->composite==composite,
+            "Media intervals must partition the existing aggregate timestamp span.");
+    };
+    expect(4,9,19,255,5,10);
+    expect(251,254,10,255,3,12);
+    expect(251,4,10,255,9,6);
+    expect(UINT64_MAX-2,0,7,UINT64_MAX,3,7);
+    expect(10,10,10,255,0,0);
+    expect(10,10,11,255,0,1);
+    expect(10,11,11,255,1,0);
+    check(!poima::render_media_timing::split(251,11,10,255), "Timestamp past the aggregate end must drop.");
+    check(!poima::render_media_timing::split(10,9,13,255), "Timestamp before the aggregate start must drop.");
+}
+}
+
+int main(){try{media_timestamp_contracts();matrix();faults();products();motion_contracts();reconstruction_contracts();deferred_contracts();deferred_color_contracts();viewmodel_contracts();ambient_occlusion_contracts();masked_shadow_contracts();environment_contracts();bloom_contracts();post_effect_contracts();output_grade_contracts();aces2_table_contracts();shadow_reuse_contracts();displacement_contracts();immutable_geometry_contracts();streamed_geometry_contracts();mutable_geometry_contracts();particle_sprite_contracts();spotlit_sprite_contracts();surface_mark_contracts();screen_reflection_contracts();screen_diffuse_bounce_contracts();half_resolution_diffuse_contracts();height_fog_contracts();depth_of_field_contracts();composed_reconstruction_contracts();reconstructed_sprite_contracts();spatial_aa_contracts();auto_exposure_contracts();atmosphere_contracts();visibility_contracts();std::cout<<"Production render schedule: "<<accepted<<" valid variants, "<<rejected<<" rejected contract mutations.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

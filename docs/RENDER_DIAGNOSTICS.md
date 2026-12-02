@@ -89,7 +89,7 @@ CPU measurements use the native monotonic clock:
 
 - `completion_wait`: actual blocking waits for an occupied slot or an explicit graphics drain. Already completed submissions add no wait sample.
 
-GPU measurements use six 64-bit Vulkan timestamps on the same graphics queue. Availability is checked using the device period and selected queue's valid bits. Durations use the valid-bit mask; a CPU interval long enough to make wrap ambiguity possible is discarded. Each slot owns its query/readback storage. Readback occurs after that submission completes; ordinary retirement polls, while slot reuse and explicit drains may wait. Unsupported queues report unavailable timing while rendering and CPU profiling remain usable. `samples_dropped` reports unavailable/ambiguous completed samples rather than reusing prior values.
+GPU measurements use 64-bit Vulkan timestamps on the same graphics queue. Availability is checked using the device period and selected queue's valid bits. Durations use the valid-bit mask; a CPU interval long enough to make wrap ambiguity possible is discarded. Each slot owns its query/readback storage. Readback occurs after that submission completes; ordinary retirement polls, while slot reuse and explicit drains may wait. Unsupported queues report unavailable timing while rendering and CPU profiling remain usable. `samples_dropped` reports unavailable/ambiguous completed samples rather than reusing prior values.
 
 GPU intervals:
 
@@ -105,6 +105,33 @@ GPU intervals:
 The start stamp uses top-of-pipe and later boundaries use bottom-of-pipe. These are approximate intervals on an overlapping GPU pipeline, not isolated shader costs. Timestamps themselves add synchronization/measurement overhead. Neither totals nor their reciprocals establish playable FPS. A two-frame capture includes cold/warm effects and the final readback; use controlled longer workloads for performance comparisons. The CPU can retain two submissions, but a cross-submission dependency still orders shared GPU scratch. This does not establish concurrent GPU frame execution or production frame pacing.
 
 Optional reconstruction adds two timestamps for temporal input preparation and SDK dispatch. Its `diagnostics.reconstruction.gpu` duration is contained within `gpu.post`; do not add both together. The default rendering path retains its existing timestamp layout.
+
+### Attribute the world media pass
+
+With `profile: true`, `render_diagnostics.gpu.world_media_composite` measures
+the scheduled final HDR composite for local water, atmospheric aerial
+perspective and height fog. `gpu.aerial_table` measures the preceding
+aerial-perspective table dispatch when that pass executes. They partition
+the existing media span on submissions that execute both. The
+`water_optics.world_media_gpu` and `height_fog.gpu` fields continue to
+report that complete span. The media span is already part of `gpu.post`.
+
+The final media dispatch runs the selected water, foam and fog branches
+together. Its timestamp does not measure any of those branches in isolation.
+Water-aware particles execute in the separate `particle_sprites` pass.
+Use [detailed schedule profiling](PROFILER.md#measure-each-render-pass)
+for that pass and for output, bloom and other post passes.
+
+When the media composite executes alone, it reuses the existing timestamp
+pair. The split uses one extra per-slot query only when both passes execute
+and diagnostics or profiler capture requests timing. An unavailable or
+out-of-order split can omit both detailed durations and increment
+`gpu.world_media_samples_dropped` while retaining the valid coarse span.
+The new duration fields appear only after a valid sample with
+`profile: true`. A valid zero-length interval is reported as zero.
+Ordinary trace-only captures record the split counters without adding
+the duration fields to the CLI result.
+[Windows Vulkan qualification](evidence/m2-world-media-profiler-candidate.json)
 
 The frame aggregate keeps one `shadows` interval. An active profiler capture
 can show the clear and each atlas layer separately. [Shadow view profiling](PROFILER.md#shadow-views)

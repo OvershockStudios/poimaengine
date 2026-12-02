@@ -405,6 +405,8 @@ struct RenderDiagnostics {
     std::optional<CloudDiagnostics> volumetric_clouds;
     std::optional<CloudShadowDiagnostics> cloud_shadows;
     TimingSummary height_fog_gpu;
+    TimingSummary aerial_table_gpu,world_media_composite_gpu;
+    std::uint64_t world_media_samples_dropped=0;
     TimingSummary volumetric_clouds_gpu;
     TimingSummary cloud_shadow_gpu;
     std::optional<RendererSceneResult> scene_observed,scene_submitted,scene_presented;

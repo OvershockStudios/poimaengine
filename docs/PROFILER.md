@@ -130,6 +130,32 @@ Use a new directory for `SHADOW_OUTPUT`. Omit `--windows-interop` when
 running Python on Windows.
 [Measured results](evidence/m2-renderer-preparation-attribution-477.json)
 
+### World media timing
+
+Ordinary profiler capture records `gpu.world_media_composite.ns` for the
+final scheduled HDR media dispatch. When aerial perspective runs before
+it, `gpu.aerial_table.ns` reports the table dispatch from the same
+submission. The existing `gpu.height_fog.ns` covers their combined
+interval. A missing or invalid split reports
+`gpu.world_media.samples_dropped` for that submission. These are
+graphics-queue intervals, with no separate timing for the water or foam
+branches inside the media shader. The two split counters sum to the
+coarse interval on each valid submission, within integer nanosecond
+rounding. [CLI timing fields](RENDER_DIAGNOSTICS.md#attribute-the-world-media-pass)
+
+The native witness renders one frozen tick at 3840×2160 with water only,
+aerial perspective only, both, and neither. It compares explicit profiling,
+ordinary tracing, and disabled instrumentation and repeats the combined
+capture from a save in a fresh relocated export with the source hidden.
+Use an installed Vulkan runtime and a fresh output directory.
+
+```sh
+python tests/world_media_timing_capture.py "$POIMA" --runtime-root "$RUNTIME_ROOT" --output "$OUTPUT" --gpu 0 --lighting-path forward
+```
+
+Use `--windows-interop` when launching a Windows runtime from WSL Python.
+[Windows Vulkan qualification](evidence/m2-world-media-profiler-candidate.json)
+
 ### Measure each render pass
 
 Set `gpu_passes: true` in `profiler.start`. On each accepted and retired

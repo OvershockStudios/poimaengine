@@ -72,6 +72,7 @@ private:
 };
 
 inline constexpr std::size_t slot_count = 2;
+inline constexpr std::uint32_t world_media_split_query = 25;
 inline constexpr auto schedule_pass_capacity = static_cast<std::uint32_t>(render_schedule::PassId::count);
 
 struct TimestampSample {
@@ -81,6 +82,8 @@ struct TimestampSample {
     bool reconstruction;
     bool screen_reflections;
     bool height_fog;
+    bool profile_media;
+    bool aerial_perspective;
     bool volumetric_clouds;
     bool cloud_shadow_baked;
     bool screen_diffuse_bounce;
@@ -101,7 +104,7 @@ public:
     void begin(std::size_t slot, bool requested) noexcept;
     bool recording() const noexcept { return bool(recording_); }
     void reset_queries(vk::CommandBuffer commands, const Dispatch& dispatch, std::uint32_t shadow_views,
-        std::uint32_t scheduled_passes) const;
+        std::uint32_t scheduled_passes, bool split_media) const;
     void write(vk::CommandBuffer commands, const Dispatch& dispatch, std::uint32_t query) const;
     // Boundary zero follows the clear. Each subsequent boundary follows one view.
     void write_shadow_boundary(vk::CommandBuffer commands, const Dispatch& dispatch, std::uint32_t boundary) const;

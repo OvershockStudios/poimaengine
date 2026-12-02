@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "render_vulkan_frame.hpp"
+#include "render_media_timing.hpp"
 
 #include "frame_wall_scope.hpp"
 #include "poima/core.hpp"
@@ -18,9 +19,10 @@ namespace fp = frame_performance;
 namespace {
 
 constexpr std::uint64_t retirement_timeout_ns = 5'000'000'000ULL;
-constexpr std::uint32_t frame_timestamp_count = 25;
+constexpr std::uint32_t frame_timestamp_count = world_media_split_query;
+constexpr std::uint32_t shadow_query_offset = world_media_split_query + 1;
 constexpr std::uint32_t shadow_timestamp_count = max_shadow_views + 1;
-constexpr std::uint32_t schedule_query_offset = frame_timestamp_count + shadow_timestamp_count;
+constexpr std::uint32_t schedule_query_offset = shadow_query_offset + shadow_timestamp_count;
 constexpr std::uint32_t timestamp_count = schedule_query_offset + schedule_pass_capacity + 1;
 constexpr std::array shadow_view_counters = {
     std::string_view{"gpu.shadow_view.0.ns"}, std::string_view{"gpu.shadow_view.1.ns"},
@@ -240,11 +242,11 @@ void Timestamps::begin(std::size_t slot, bool requested) noexcept {
 }
 
 void Timestamps::reset_queries(vk::CommandBuffer commands, const Dispatch& dispatch, std::uint32_t shadow_views,
-    std::uint32_t scheduled_passes) const {
+    std::uint32_t scheduled_passes, bool split_media) const {
     require(shadow_views <= max_shadow_views, "Shadow timestamp view count exceeds the view limit.");
     require(scheduled_passes <= schedule_pass_capacity, "Render schedule timestamp capacity exceeded.");
     const auto count=scheduled_passes ? schedule_query_offset+scheduled_passes+1 :
-        frame_timestamp_count+(shadow_views ? shadow_views+1 : 0);
+        shadow_views ? shadow_query_offset+shadow_views+1 : frame_timestamp_count+static_cast<unsigned>(split_media);
     commands.resetQueryPool(recording_,0,count,dispatch);
 }
 
@@ -256,7 +258,7 @@ void Timestamps::write(vk::CommandBuffer commands, const Dispatch& dispatch, std
 void Timestamps::write_shadow_boundary(vk::CommandBuffer commands, const Dispatch& dispatch, std::uint32_t boundary) const {
     if(!recording_)return;
     require(boundary<shadow_timestamp_count,"Shadow timestamp boundary exceeds the view limit.");
-    commands.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe,recording_,frame_timestamp_count+boundary,dispatch);
+    commands.writeTimestamp(vk::PipelineStageFlagBits::eBottomOfPipe,recording_,shadow_query_offset+boundary,dispatch);
 }
 
 void Timestamps::write_schedule_boundary(vk::CommandBuffer commands, const Dispatch& dispatch, std::uint32_t boundary) const {
@@ -337,11 +339,40 @@ void Timestamps::collect(vk::Device device, const Dispatch& dispatch, std::size_
     }
     // GPU values are queue durations observed after completion, not CPU
     // timeline timestamps. Never fabricate cross-clock synchronization.
-    auto sample=[&](std::string_view name,std::size_t a,std::size_t b) {
-        const long double ns=static_cast<long double>((values[b]-values[a])&mask)*diagnostics.timestamp_period_ns;
+    const auto duration_ns=[&](std::uint64_t ticks) {
+        return static_cast<long double>(ticks)*diagnostics.timestamp_period_ns;
+    };
+    const auto emit=[&](std::string_view name,std::uint64_t ticks) {
+        const auto ns=duration_ns(ticks);
         if(std::isfinite(ns) && ns>=0 && ns<static_cast<long double>(std::numeric_limits<std::uint64_t>::max()))
             profiling::deferred_counter(frame.profile,name,static_cast<std::uint64_t>(ns),profiling::Kind::gpu);
     };
+    const auto sample=[&](std::string_view name,std::size_t a,std::size_t b) {
+        emit(name,(values[b]-values[a])&mask);
+    };
+    if(frame.height_fog && frame.profile_media) {
+        const auto record_media=[&](std::string_view name,TimingSummary& aggregate,std::uint64_t ticks) {
+            if(diagnostics.profile_requested)
+                timing_sample(aggregate,static_cast<double>(duration_ns(ticks)*1e-6));
+            emit(name,ticks);
+        };
+        if(frame.aerial_perspective) {
+            std::uint64_t between=0;
+            const auto read=device.getQueryPoolResults(pools_[slot],world_media_split_query,1,sizeof(between),
+                &between,sizeof(between),vk::QueryResultFlagBits::e64,dispatch);
+            const auto split=read==vk::Result::eSuccess ?
+                render_media_timing::split(values[16],between,values[17],mask) : std::nullopt;
+            if(split) {
+                record_media("gpu.aerial_table.ns",diagnostics.aerial_table_gpu,split->aerial_table);
+                record_media("gpu.world_media_composite.ns",diagnostics.world_media_composite_gpu,split->composite);
+            } else {
+                if(diagnostics.profile_requested) ++diagnostics.world_media_samples_dropped;
+                profiling::deferred_counter(frame.profile,"gpu.world_media.samples_dropped",1);
+            }
+        } else {
+            record_media("gpu.world_media_composite.ns",diagnostics.world_media_composite_gpu,(values[17]-values[16])&mask);
+        }
+    }
     sample("gpu.skinning.ns",0,1);sample("gpu.light_assignment.ns",1,2);sample("gpu.shadows.ns",2,3);sample("gpu.opaque.ns",3,4);
     if(frame.deferred)sample("gpu.deferred_lighting.ns",8,9);
     if(frame.ambient_occlusion) {sample("gpu.ambient_occlusion.ns",10,11);sample("gpu.ambient_occlusion_filter.ns",12,13);}
@@ -380,7 +411,7 @@ void Timestamps::collect(vk::Device device, const Dispatch& dispatch, std::size_
     }
     const auto boundary_count=frame.shadow_views+1;
     std::array<std::uint64_t,shadow_timestamp_count> boundaries{};
-    const auto shadow_status=device.getQueryPoolResults(pools_[slot],frame_timestamp_count,boundary_count,
+    const auto shadow_status=device.getQueryPoolResults(pools_[slot],shadow_query_offset,boundary_count,
         boundary_count*sizeof(boundaries[0]),boundaries.data(),sizeof(boundaries[0]),vk::QueryResultFlagBits::e64,dispatch);
     if(shadow_status!=vk::Result::eSuccess) {
         drop_shadow_sample();
