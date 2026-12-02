@@ -31,7 +31,7 @@ public sealed class App : Application
             else if (Program.Options is { } options) OpenEditor(desktop, options);
             else
             {
-                var launcher = new LauncherWindow(async (selected, advanced, tools) =>
+                var launcher = new LauncherWindow(async (selected, advanced, tools, created) =>
                 {
                     var previous = desktop.MainWindow!;
                     var launch = LaunchOptions.Parse([selected.World], selected) with
@@ -42,7 +42,7 @@ public sealed class App : Application
                     launch = await WindowsGameplayTools.ConfigureAsync(launch, selected, tools);
                     if (!previous.IsVisible) return;
                     if (advanced) OpenEditor(desktop, launch);
-                    else desktop.MainWindow = new CreatorWindow(selected, launch);
+                    else desktop.MainWindow = new CreatorWindow(selected, launch, beginInterview: created);
                     desktop.MainWindow!.Show();
                     previous.Close();
                 }, Program.ProjectsDirectory);

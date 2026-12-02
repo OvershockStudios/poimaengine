@@ -16,7 +16,7 @@ public sealed class CodexScopeException(string message, Exception? inner = null)
 /// </summary>
 public sealed class CodexSession : IAgentSession
 {
-    private enum Interaction { Project, Review, Draft }
+    private enum Interaction { Project, Interview, Review, Draft }
 
     private readonly AgentRpcProcess rpc;
     private readonly string directory;
@@ -45,6 +45,14 @@ public sealed class CodexSession : IAgentSession
         ConnectEndpointAsync(codexExecutable, poimaExecutable, endpoint, workingDirectory, null, cancellation,
             allowPoimaEdits, allowPoimaSourceEdits, allowPoimaBuilds, allowPoimaChecks, receiveQuestions, disableShell);
 
+    public static Task<CodexSession> ConnectInterviewAsync(string codexExecutable, string poimaExecutable,
+        string endpoint, string workingDirectory, long revision, CancellationToken cancellation)
+    {
+        if (revision is < 0 or > 9007199254740991L) throw new ArgumentOutOfRangeException(nameof(revision));
+        return ConnectEndpointAsync(codexExecutable, poimaExecutable, endpoint, workingDirectory, revision, cancellation,
+            false, false, false, false, true, disableShell: true, interview: true);
+    }
+
     internal static Task<CodexSession> ConnectReviewAsync(string codexExecutable, string poimaExecutable,
         string endpoint, string workingDirectory, long revision, CancellationToken cancellation)
     {
@@ -69,7 +77,7 @@ public sealed class CodexSession : IAgentSession
     private static async Task<CodexSession> ConnectEndpointAsync(string codexExecutable, string poimaExecutable,
         string endpoint, string workingDirectory, long? reviewRevision, CancellationToken cancellation,
         bool allowPoimaEdits, bool allowPoimaSourceEdits, bool allowPoimaBuilds, bool allowPoimaChecks, bool receiveQuestions,
-        bool disableShell = false)
+        bool disableShell = false, bool interview = false)
     {
         if (endpoint.Length is < 1 or > 64 || endpoint.Any(c => !char.IsAsciiLetterOrDigit(c) && c != '-' && c != '_'))
             throw new ArgumentException("Invalid Poima endpoint.", nameof(endpoint));
@@ -77,7 +85,7 @@ public sealed class CodexSession : IAgentSession
         if (reviewRevision is { } revision)
             engineArguments.AddRange(["--review-revision", revision.ToString(CultureInfo.InvariantCulture)]);
         return await ConnectCoreAsync(codexExecutable, poimaExecutable, [.. engineArguments], workingDirectory,
-            reviewRevision.HasValue ? Interaction.Review : Interaction.Project, cancellation,
+            interview ? Interaction.Interview : reviewRevision.HasValue ? Interaction.Review : Interaction.Project, cancellation,
             allowPoimaEdits, allowPoimaSourceEdits, allowPoimaBuilds, allowPoimaChecks, receiveQuestions, disableShell);
     }
 
@@ -141,10 +149,10 @@ public sealed class CodexSession : IAgentSession
         bool offerWorkers = false)
     {
         if (threadId is not null) ArgumentException.ThrowIfNullOrWhiteSpace(threadId);
-        var ephemeral = interaction != Interaction.Project;
+        var ephemeral = interaction is Interaction.Review or Interaction.Draft;
         if (ephemeral && threadId is not null)
             throw new ArgumentException("Specialists open a new scoped conversation.", nameof(threadId));
-        if (offerWorkers && (ephemeral || threadId is not null))
+        if (offerWorkers && (interaction != Interaction.Project || threadId is not null))
             throw new ArgumentException("Worker tools can only be added when starting a new project conversation.", nameof(offerWorkers));
         if (offerWorkers && ShellAccessEnabled)
             throw new InvalidOperationException("Scene delegation requires a Codex chat without shell access.");
@@ -193,6 +201,17 @@ public sealed class CodexSession : IAgentSession
             code.TryGetValue<int>(out var number) && number is -32601 or -32602)
         { throw ScopeError(error); }
         finally { opening.Release(); }
+    }
+
+    public async Task ConfirmInterviewToolsAsync(CancellationToken cancellation)
+    {
+        if (interaction != Interaction.Interview) throw new InvalidOperationException("Open a scoped interview first.");
+        var servers = await ListMcpServersAsync(cancellation);
+        if (servers?["data"] is not JsonArray data || !data.Any(node =>
+            node?["name"]?.GetValue<string>() == "poima" && node["toolsError"] is null &&
+            node["tools"] is JsonObject { Count: 3 } tools && tools.ContainsKey("poima_inspect") &&
+            tools.ContainsKey("poima_discover") && tools.ContainsKey("poima_reference")))
+            throw new InvalidOperationException("Couldn’t confirm that the interview has read-only project tools.");
     }
 
     private CodexScopeException ScopeError(Exception? inner = null)

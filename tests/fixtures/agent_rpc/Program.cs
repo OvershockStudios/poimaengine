@@ -17,7 +17,7 @@ if (args.Length > 0 && args[0] == "app-server")
     if (draftFixture && CodexDraftContract.IsDraftPeer(args)) await CodexDraftContract.RunPeerAsync(args);
     else if (draftFixture || Environment.GetEnvironmentVariable(CodexReviewContract.ModeVariable) == "1")
         await CodexReviewContract.RunPeerAsync(args);
-    else await QuestionPeer.RunAsync();
+    else await QuestionPeer.RunAsync(args);
     return;
 }
 if (args is ["acp"])
@@ -171,3 +171,4 @@ await AgentInstallContract.VerifyAsync(WindowsCodexInstall.Package, WindowsCodex
 await AgentInstallContract.VerifyAsync(WindowsClaudeInstall.Package, WindowsClaudeInstall.PackageUrl, WindowsClaudeInstall.ArchiveBytes);
 await AgentInstallContract.VerifyAsync(WindowsAntigravityInstall.Package, WindowsAntigravityInstall.PackageUrl, WindowsAntigravityInstall.DownloadBytes);
 CreatorConversationContract.Verify();
+await CodexInterviewContract.VerifyAsync(token);

@@ -11,14 +11,14 @@ namespace Poima.Editor;
 
 internal sealed class LauncherWindow : Window
 {
-    private readonly Func<ProjectLocation, bool, WindowsBuildToolchain?, Task> openProject;
+    private readonly Func<ProjectLocation, bool, WindowsBuildToolchain?, bool, Task> openProject;
     private readonly string projectsDirectory;
     private readonly TextBox projectName = new() { PlaceholderText = "Project name", MaxLength = 96, MinHeight = 34 };
     private readonly StackPanel actions = new() { Spacing = 10 };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly CheckBox advanced = new() { Content = "Open in the full editor" };
 
-    public LauncherWindow(Func<ProjectLocation, bool, WindowsBuildToolchain?, Task> openProject, string? projectsDirectory = null)
+    public LauncherWindow(Func<ProjectLocation, bool, WindowsBuildToolchain?, bool, Task> openProject, string? projectsDirectory = null)
     {
         this.openProject = openProject;
         this.projectsDirectory = projectsDirectory ?? Path.Combine(
@@ -143,16 +143,16 @@ internal sealed class LauncherWindow : Window
         string[] arguments = ["create", Path.Combine(parent, name), "--name", name];
         if (WindowsGameplayTools.HasAuthoringPack) arguments = [.. arguments, "--gameplay"];
         var created = await ProjectFiles.Command(arguments);
-        await Open(created.GetProperty("manifest").GetString()!, tools);
+        await Open(created.GetProperty("manifest").GetString()!, tools, created: true);
     }
 
     private static bool CanSetUpBuilds => OperatingSystem.IsWindows() && WindowsGameplayTools.HasAuthoringPack &&
         Program.LauncherDevelopmentProfiles is null;
 
-    private async Task Open(string manifest, WindowsBuildToolchain? tools = null)
+    private async Task Open(string manifest, WindowsBuildToolchain? tools = null, bool created = false)
     {
         var selected = await ProjectFiles.Open(manifest);
-        if (IsVisible) await openProject(selected, advanced.IsChecked == true, tools);
+        if (IsVisible) await openProject(selected, advanced.IsChecked == true, tools, created);
     }
 
     private async Task ChooseFolder()

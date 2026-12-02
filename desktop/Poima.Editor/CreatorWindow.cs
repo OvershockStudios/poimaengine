@@ -72,13 +72,15 @@ internal sealed class CreatorWindow : Window
         ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel { ItemSpacing = 4, LineSpacing = 2 })
     };
     private readonly Grid conversationArea = new() { RowDefinitions = new RowDefinitions("*,Auto") };
+    private readonly CreatorBriefStore brief;
+    private bool verifiedApprovedBrief;
     private readonly StackPanel conversationActions = new();
     private CreatorReviews? specialistReviews;
     private CreatorBuildTeam? buildTeam;
     private CancellationTokenSource? checking, checkingVerifiedPlay;
     private string? previewSession, error;
 
-    public CreatorWindow(ProjectLocation project, LaunchOptions options, AgentChat.Draft? draft = null)
+    public CreatorWindow(ProjectLocation project, LaunchOptions options, AgentChat.Draft? draft = null, bool beginInterview = false)
     {
         this.project = project;
         this.options = options;
@@ -98,10 +100,12 @@ internal sealed class CreatorWindow : Window
             model = new EditorModel(host);
             game = new GameInput(model);
             game.Error += message => { error = message; UpdateControls(); };
+            var conversations = new CreatorConversationStore(project.Manifest, project.ProjectId);
+            brief = new CreatorBriefStore(project.Root, conversations.FilePath, beginInterview);
             chat = new AgentChat(project.Root, host.Endpoint, creator: true,
                 gameplayToolStatus: options.GameplayToolStatus, gameplayToolContext: options.GameplayToolContext,
-                conversationStore: new CreatorConversationStore(project.Manifest, project.ProjectId),
-                coordinateWorkers: CoordinateWorkersAsync);
+                conversationStore: conversations, coordinateWorkers: CoordinateWorkersAsync,
+                brief: brief, readPlanningRevision: () => host.Call("world.inspect")["revision"]!.GetValue<long>());
             if (draft is not null) chat.RestoreDraft(draft);
             Content = BuildContent();
         }
@@ -574,6 +578,7 @@ internal sealed class CreatorWindow : Window
         if (attempt != latestAttempt)
             recoveryNotice = null;
         latestAttempt = attempt;
+        verifiedApprovedBrief = false;
         if (latest.ValueKind != JsonValueKind.Object)
         {
             if (verifiedCheckpoint is not null) exportedFolder = null;
@@ -585,6 +590,9 @@ internal sealed class CreatorWindow : Window
         verifiedBundleHash = latest.GetProperty("bundle_sha256").GetString();
         exportedFolder = Path.GetDirectoryName(latest.GetProperty("game_manifest").GetString());
         exportedRevision = latest.GetProperty("revision").GetInt64();
+        if (verifiedCheckpoint is not null && attempt is { Snapshot: { } snapshot } &&
+            attempt.Checkpoint == verifiedCheckpoint && attempt.Build == verifiedBundleHash)
+            verifiedApprovedBrief = brief.MatchesCheckpoint(verifiedCheckpoint, attempt.Report, snapshot);
     }
 
     private Task<JsonElement> ReadHistory(CancellationToken cancellation) =>
@@ -903,7 +911,8 @@ internal sealed class CreatorWindow : Window
         playVerified.IsEnabled = canPreview;
         verifiedPlayStatus.IsVisible = verifiedPlayActive || playVerified.IsVisible;
         if (!verifiedPlayActive && verifiedBundleHash is { } bundle)
-            verifiedPlayStatus.Text = $"Verified revision {exportedRevision} ({bundle[..12]})";
+            verifiedPlayStatus.Text = $"Verified revision {exportedRevision} ({bundle[..12]})" +
+                (verifiedApprovedBrief ? " · Approved brief included" : "");
         showExport.IsVisible = exportedFolder is not null;
         showExport.IsEnabled = !closing && !closeRequested && !exporting;
         shareExport.IsVisible = verifiedCheckpoint is not null;

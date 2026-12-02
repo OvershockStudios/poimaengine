@@ -8,7 +8,7 @@
 # -InstallAntigravity downloads the official CLI and checks the browser sign-in choices.
 # -AntigravitySignInPeer exercises a simulated browser authorization through the supplied ACP fixture.
 # -InstallClaude downloads the official adapter into an unused per-user install folder and uses an isolated signed-out profile.
-# -CodexBrief runs a two-turn interview on the unchanged starter project.
+# -CodexBrief interviews Codex on the unchanged starter project and approves the text to enter authoring.
 # -CodexQuestions uses the local AgentRpc contract executable as a scripted app-server.
 # -CodexReviews uses the AgentRpc contract executable to test two revision-pinned reviewers.
 # -WithBuildWorkers adds two editable drafts using the same peer and the native engine.
@@ -380,6 +380,7 @@ function Send-CodexPrompt($Prompt, [scriptblock]$AfterSubmit) {
 
 function Exercise-CodexBrief($Project) {
     Select-AgentProvider 'Codex'
+    if ($CodexExecutable) { Set-AgentExecutable 'Codex executable' $CodexExecutable }
     Invoke-Control 'Agent Connect'
     $null = Wait-For 'the connected Codex conversation' { Find-Control 'Agent Send' -Enabled } 65
     $idea = ('I want to make my first game. A quiet cave where I collect three glowing crystals and open an exit. ' +
@@ -396,9 +397,17 @@ function Exercise-CodexBrief($Project) {
     if ($current.world_sha256 -ne $Project.world_sha256 -or $current.manifest_sha256 -ne $Project.manifest_sha256) {
         throw 'The Codex interview changed the project before brief approval.'
     }
+    $approvedBrief = Join-Path (Split-Path -Parent $manifest) 'Game brief.md'
+    if (Test-Path -LiteralPath $approvedBrief) { throw 'The brief appeared before explicit approval.' }
+    Invoke-Control 'Use last reply'
+    Invoke-Control 'Approve brief'
+    $null = Wait-For 'the resumed Codex conversation after brief approval' {
+        (Test-Path -LiteralPath $approvedBrief) -and !(Find-Control 'Approve brief') -and (Find-Control 'Agent Send' -Enabled)
+    } 65
     $report.checks.codex_brief = [ordered]@{
         responded_to_both_prompts = $true
-        project_files_unchanged = $true
+        project_files_unchanged_before_approval = $true
+        approved_brief_sha256 = (Get-FileHash -LiteralPath $approvedBrief -Algorithm SHA256).Hash.ToLowerInvariant()
     }
     Invoke-Control 'Agent Disconnect'
     $null = Wait-For 'the retired Codex connection' { Find-Control 'Agent Connect' -Enabled }
@@ -2784,6 +2793,8 @@ try {
     $project = Inspect-Project
     $endpoint = 'poima-' + $project.project_id
     $report.checks.created = [ordered]@{ id = $project.project_id; revision = $project.revision }
+    if ($CodexBrief) { Exercise-CodexBrief $project }
+    elseif (Find-Control 'Build without interview' -Enabled) { Invoke-Control 'Build without interview' }
     if ($AssetFixtures) { $project = Exercise-CreatorAssets $project }
     if ($CodexAssetRead) { Exercise-CodexImportedAsset $project }
 
@@ -2839,7 +2850,6 @@ try {
     if ($AntigravitySignInPeer) { Exercise-AntigravitySignInFixture $AntigravitySignInPeer }
     if ($Claude) { Exercise-Acp $project 'Claude Code' 'Claude ACP executable' $Claude 'claude' }
     if ($InstallClaude) { Exercise-ClaudeInstall $project }
-    if ($CodexBrief) { Exercise-CodexBrief $project }
     if ($CodexToolApproval) { $project = Exercise-CodexToolApproval $project }
     if ($WithCodex) {
         Select-AgentProvider 'Codex'

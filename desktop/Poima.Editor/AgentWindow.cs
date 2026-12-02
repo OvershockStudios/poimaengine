@@ -17,11 +17,26 @@ namespace Poima.Editor;
 internal sealed class AgentChat : UserControl
 {
     internal sealed record Draft(string? Text, ReferenceImageAttachment[] Images,
-        int Provider, string? Codex, string? Antigravity, string? Claude, string? Model, string? Conversation);
+        int Provider, string? Codex, string? Antigravity, string? Claude, string? Model, string? Conversation,
+        string? Brief, string? LastInterviewReply);
 
     private readonly string projectRoot, endpoint;
     private readonly bool creator;
     private readonly string? gameplayToolContext;
+    private readonly CreatorBriefStore? brief;
+    private readonly Func<long>? readPlanningRevision;
+    private readonly StackPanel briefPanel = new() { Spacing = 4, IsVisible = false };
+    private readonly TextBox briefDraft = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap,
+        PlaceholderText = "Enter or edit the brief you want to build", MaxLength = 8000, MaxHeight = 100 };
+    private readonly Button useLastReply = new() { Content = "Use last reply" };
+    private readonly Button approveBrief = new() { Content = "Approve brief" };
+    private readonly Button buildDirect = new() { Content = "Build without interview" };
+    private readonly TextBlock briefMessage = new() { TextWrapping = TextWrapping.Wrap };
+    private string? completedBriefReply;
+    private (string Turn, string Text)? pendingBriefReply;
+    private const string InterviewContext = "Interview the creator about their first game. Ask one to three short questions at a time. " +
+        "Summarize the agreed player goal and an observable first-play success condition when they are ready. " +
+        "Tell them to select Use last reply, edit the brief if needed, then select Approve brief. This interview can only read Poima.";
     private readonly CreatorConversationStore? conversationStore;
     private readonly Func<CodexWorkerRequest, CancellationToken, Task<JsonObject>>? coordinateWorkers;
     private readonly CancellationTokenSource lifetime = new();
@@ -80,12 +95,15 @@ internal sealed class AgentChat : UserControl
         ? null : thread.Text.Trim();
     public AgentChat(string projectRoot, string endpoint, bool creator = false,
         string? gameplayToolStatus = null, string? gameplayToolContext = null, CreatorConversationStore? conversationStore = null,
-        Func<CodexWorkerRequest, CancellationToken, Task<JsonObject>>? coordinateWorkers = null)
+        Func<CodexWorkerRequest, CancellationToken, Task<JsonObject>>? coordinateWorkers = null,
+        CreatorBriefStore? brief = null, Func<long>? readPlanningRevision = null)
     {
         this.projectRoot = projectRoot; this.endpoint = endpoint; this.creator = creator;
         this.gameplayToolContext = gameplayToolContext;
         this.conversationStore = conversationStore;
         this.coordinateWorkers = coordinateWorkers;
+        this.brief = brief;
+        this.readPlanningRevision = readPlanningRevision;
         if (conversationStore is not null)
         {
             try { thread.Text = rememberedThread = conversationStore.Read(); }
@@ -159,7 +177,19 @@ internal sealed class AgentChat : UserControl
         Grid.SetRow(transcript, 2); root.Children.Add(transcript);
         approvalScroll = new ScrollViewer { Content = approvals, MaxHeight = 200 };
         Grid.SetRow(approvalScroll, 3); root.Children.Add(approvalScroll);
-        var composer = new StackPanel { Spacing = 6, Children = { imageChips, prompt } };
+        if (brief is not null)
+        {
+            var briefActions = new WrapPanel { ItemSpacing = 8, LineSpacing = 4 };
+            briefActions.Children.Add(useLastReply); briefActions.Children.Add(approveBrief);
+            briefActions.Children.Add(buildDirect);
+            briefPanel.Children.Add(briefMessage); briefPanel.Children.Add(briefDraft); briefPanel.Children.Add(briefActions);
+            AutomationProperties.SetName(briefDraft, "Game brief");
+            useLastReply.Click += (_, _) => { if (completedBriefReply is { } reply) briefDraft.Text = reply; };
+            briefDraft.TextChanged += (_, _) => UpdateBriefControls();
+            approveBrief.Click += async (_, _) => await (connectingTask = FinishInterview(useBrief: true));
+            buildDirect.Click += async (_, _) => await (connectingTask = FinishInterview(useBrief: false));
+        }
+        var composer = new StackPanel { Spacing = 6, Children = { briefPanel, imageChips, prompt } };
         Grid.SetRow(composer, 4); root.Children.Add(composer);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         actions.Children.Add(send); actions.Children.Add(stop); actions.Children.Add(addImages);
@@ -175,6 +205,7 @@ internal sealed class AgentChat : UserControl
         {
             if (!newChat.IsEnabled) return;
             thread.Text = "";
+            completedBriefReply = null;
             await (connectingTask = Connect());
         };
         disconnect.Click += async (_, _) =>
@@ -205,7 +236,7 @@ internal sealed class AgentChat : UserControl
         agyExecutable.IsVisible = ProviderName == "Antigravity";
         claudeExecutable.IsVisible = ProviderName == "Claude Code";
         UpdateSetupButtons();
-        UpdateConversationButtons();
+        Controls();
     }
 
     private void UpdateSetupButtons()
@@ -271,7 +302,8 @@ internal sealed class AgentChat : UserControl
     public Task CloseAsync() => closingTask ??= CloseCoreAsync();
 
     internal Draft CaptureDraft() => new(prompt.Text, images.Select(item => item.Attachment).ToArray(),
-        provider.SelectedIndex, executable.Text, agyExecutable.Text, claudeExecutable.Text, model.Text, ResumeThread);
+        provider.SelectedIndex, executable.Text, agyExecutable.Text, claudeExecutable.Text, model.Text, ResumeThread,
+        briefDraft.Text, completedBriefReply);
 
     internal void RestoreDraft(Draft draft)
     {
@@ -283,6 +315,8 @@ internal sealed class AgentChat : UserControl
         provider.SelectedIndex = draft.Provider;
         prompt.Text = draft.Text;
         prompt.CaretIndex = draft.Text?.Length ?? 0;
+        briefDraft.Text = draft.Brief;
+        completedBriefReply = draft.LastInterviewReply;
         foreach (var image in draft.Images) AddImage(image);
         status.Text = "Reconnect to your agent to continue.";
         Controls();
@@ -339,7 +373,8 @@ internal sealed class AgentChat : UserControl
         imageChips.IsEnabled = send.IsEnabled;
         prompt.IsReadOnly = submitting;
         stop.IsEnabled = live && !cancelRequested && (activeTurn is not null || session is AcpSession && submitting);
-        connect.IsEnabled = !Busy && session is null && !closing;
+        var interviewing = brief?.Planning == true;
+        connect.IsEnabled = !Busy && session is null && !closing && (!interviewing || ProviderName == "Codex");
         getAgent.IsEnabled = signIntoClaude.IsEnabled = connect.IsEnabled;
         signIntoAntigravity.IsEnabled = !Busy && !closing;
         disconnect.IsEnabled = live && !Busy;
@@ -349,16 +384,55 @@ internal sealed class AgentChat : UserControl
             disconnect.IsVisible = live;
             stop.IsVisible = activeTurn is not null || submitting;
         }
-        provider.IsEnabled = executable.IsEnabled = agyExecutable.IsEnabled = claudeExecutable.IsEnabled =
+        provider.IsEnabled = !Busy && session is null && !closing;
+        executable.IsEnabled = agyExecutable.IsEnabled = claudeExecutable.IsEnabled =
             engine.IsEnabled = model.IsEnabled = connect.IsEnabled;
         thread.IsReadOnly = !connect.IsEnabled; thread.IsEnabled = !closing;
         allowEdits.IsEnabled = allowSourceEdits.IsEnabled = allowBuilds.IsEnabled = allowChecks.IsEnabled =
-            allowWorkers.IsEnabled = connect.IsEnabled;
-        allowShell.IsEnabled = connect.IsEnabled && allowWorkers.IsChecked != true;
+            allowWorkers.IsEnabled = connect.IsEnabled && !interviewing;
+        allowShell.IsEnabled = connect.IsEnabled && !interviewing && allowWorkers.IsChecked != true;
         UpdateConversationButtons();
+        UpdateBriefControls();
     }
+    private void UpdateBriefControls()
+    {
+        briefPanel.IsVisible = brief?.Planning == true;
+        if (!briefPanel.IsVisible) return;
+        var canChoose = !closing && !Busy;
+        briefMessage.Text = brief?.InitializationError ?? (ProviderName == "Codex"
+            ? "Plan your game with Codex. Agent edits start after you approve a brief."
+            : "The guided interview uses Codex. Select Codex or build without an interview.");
+        useLastReply.IsEnabled = canChoose && completedBriefReply is not null;
+        briefDraft.IsReadOnly = !canChoose;
+        approveBrief.IsEnabled = canChoose && ProviderName == "Codex" && !string.IsNullOrWhiteSpace(briefDraft.Text);
+        buildDirect.IsEnabled = canChoose;
+    }
+
+    private async Task FinishInterview(bool useBrief)
+    {
+        if (brief is not { Planning: true } currentBrief || Busy || closing) return;
+        try
+        {
+            if (useBrief) currentBrief.Approve(briefDraft.Text ?? "");
+            else currentBrief.UseDirectBuild();
+            var continueChat = session is CodexSession;
+            if (session is { } current) await Retire(current, "Interview finished.", keepDraftImages: true);
+            if (closing) return;
+            if (useBrief && string.IsNullOrWhiteSpace(prompt.Text)) prompt.Text = "Build the approved game brief.";
+            Controls();
+            if (continueChat) await Connect();
+            if (!closing && useBrief && ready) status.Text = "Brief approved. Send the build request to begin.";
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            status.Text = error.Message;
+            Controls();
+        }
+    }
+
     private async Task Connect(bool authenticateAntigravity = false)
     {
+        if (brief?.Planning == true && ProviderName != "Codex") return;
         connecting = true; Controls();
         status.Text = "Connecting…";
         historyUnavailable = false;
@@ -389,6 +463,9 @@ internal sealed class AgentChat : UserControl
             }
             current = ProviderName switch
             {
+                "Codex" when brief?.Planning == true =>
+                    await CodexSession.ConnectInterviewAsync(executable.Text ?? "", engine.Text ?? "",
+                        endpoint, projectRoot, readPlanningRevision!(), startup.Token),
                 "Antigravity" => await AcpSession.ConnectAsync(agyExecutable.Text ?? "", engine.Text ?? "",
                     endpoint, projectRoot, startup.Token),
                 "Claude Code" => await AcpSession.ConnectAsync(claudeExecutable.Text ?? "", [], engine.Text ?? "",
@@ -593,7 +670,8 @@ internal sealed class AgentChat : UserControl
                 throw new InvalidOperationException("The saved Codex chat belongs to a different folder. Choose New chat to continue here.");
         }
         var id = await current.OpenAsync(resume, cancellation, chosen,
-            offerWorkers: resume is null && allowWorkers.IsChecked == true && coordinateWorkers is not null);
+            offerWorkers: brief?.Planning != true && resume is null && allowWorkers.IsChecked == true && coordinateWorkers is not null);
+        if (brief?.Planning == true) await current.ConfirmInterviewToolsAsync(cancellation);
         unusedConversation = resume is null ? id : null;
         thread.Text = id;
         if (conversationStore is not null && displayedThread != id)
@@ -630,6 +708,8 @@ internal sealed class AgentChat : UserControl
                     var kind = item["type"]?.GetValue<string>();
                     if (kind == "agentMessage" && item["text"]?.GetValue<string>() is { Length: > 0 } reply)
                     {
+                        if (brief?.Planning == true && recent[page]["status"]?.GetValue<string>() == "completed" &&
+                            reply.Length <= briefDraft.MaxLength) completedBriefReply = reply;
                         Append("\nCodex: ");
                         Append(reply, markdown: true);
                         Append("\n");
@@ -641,6 +721,8 @@ internal sealed class AgentChat : UserControl
                         "image" or "localImage" => "[Image reference]",
                         _ => null
                     }).OfType<string>());
+                    if (text.EndsWith("\n\n" + InterviewContext, StringComparison.Ordinal))
+                        text = text[..^(InterviewContext.Length + 2)];
                     if (gameplayToolContext is not null && text.EndsWith("\n\n" + gameplayToolContext, StringComparison.Ordinal))
                         text = text[..^(gameplayToolContext.Length + 2)];
                     if (text.Length > 0) Append("\nYou: " + text + "\n");
@@ -793,7 +875,21 @@ internal sealed class AgentChat : UserControl
         var text = prompt.Text; submitting = true; cancelRequested = false; Controls();
         var attachments = images.Select(entry => entry.Attachment.OutgoingImage).ToArray();
         var names = images.Count == 0 ? "" : "\nImages: " + string.Join(", ", images.Select(entry => entry.Attachment.Name));
-        var payload = !sentGameplayContext && gameplayToolContext is not null ? text + "\n\n" + gameplayToolContext : text;
+        string? context = null;
+        if (!sentGameplayContext)
+        {
+            if (brief?.Planning == true) context = InterviewContext;
+            else
+            {
+                try
+                {
+                    context = string.Join("\n\n", new[] { gameplayToolContext, brief?.AuthoringContext() }.OfType<string>());
+                }
+                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+                { status.Text = error.Message; submitting = false; Controls(); return; }
+            }
+        }
+        var payload = string.IsNullOrEmpty(context) ? text : text + "\n\n" + context;
         var regions = string.Join('\n', images.Select((entry, index) => entry.Attachment.RegionNote(index)).OfType<string>());
         if (regions.Length != 0) payload += "\n\n" + regions;
         Append("\nYou: " + text + names + "\n\n" + ProviderName + ": "); status.Text = "Working…";
@@ -948,7 +1044,7 @@ internal sealed class AgentChat : UserControl
             }
             else if (method == "mcpServer/elicitation/request")
             {
-                if (!cancelRequested && approvals.Children.Count < 16 &&
+                if (brief?.Planning != true && !cancelRequested && approvals.Children.Count < 16 &&
                     CodexPoimaApproval.Read(parameters, current.ConversationId, activeTurn) is { } approval)
                 {
                     ShowApproval(current, requestId, approval.Details,
@@ -959,7 +1055,7 @@ internal sealed class AgentChat : UserControl
             else if (method is "item/commandExecution/requestApproval" or "item/fileChange/requestApproval")
             {
                 var decline = new JsonObject { ["decision"] = "decline" };
-                if (current is CodexSession { ShellAccessEnabled: true } && approvals.Children.Count < 16)
+                if (brief?.Planning != true && current is CodexSession { ShellAccessEnabled: true } && approvals.Children.Count < 16)
                     ShowApproval(current, requestId, method + "\n" + parameters?.ToJsonString(),
                         new JsonObject { ["decision"] = "accept" }, decline);
                 else _ = Reply(current, requestId, decline);
@@ -980,6 +1076,11 @@ internal sealed class AgentChat : UserControl
             var approval = codexPoimaApprovals.FirstOrDefault(entry => JsonNode.DeepEquals(entry.Value, parameters?["requestId"])).Key;
             if (approval is not null) RemoveApproval(approval);
         }
+        else if (method == "item/completed" && brief?.Planning == true &&
+            parameters?["turnId"]?.GetValue<string>() is { } replyTurn &&
+            parameters["item"] is JsonObject item && item["type"]?.GetValue<string>() == "agentMessage" &&
+            item["text"]?.GetValue<string>() is { Length: > 0 } reply && reply.Length <= briefDraft.MaxLength)
+            pendingBriefReply = (replyTurn, reply);
         else if (method == "turn/started") { activeTurn = parameters?["turn"]?["id"]?.GetValue<string>(); Controls(); }
         else if (method == "turn/completed")
         {
@@ -990,8 +1091,11 @@ internal sealed class AgentChat : UserControl
             if (id is not null && parameters?["turn"]?["status"]?.GetValue<string>() == "completed")
             {
                 lastSuccessfulCodexTurn = id;
+                if (pendingBriefReply is { } candidate && candidate.Turn == id)
+                    completedBriefReply = candidate.Text;
                 if (id == submittedCodexTurn) RememberCompletedChat(current.ConversationId);
             }
+            pendingBriefReply = null;
             if (id == submittedCodexTurn) submittedCodexTurn = null;
             ClearApprovals(); Append("\n"); Controls();
         }
@@ -1005,7 +1109,7 @@ internal sealed class AgentChat : UserControl
         {
             if (parameters is null || CodexWorkerTool.Text(parameters["tool"]) != CodexWorkerTool.Name ||
                 parameters["namespace"] is not null || coordinateWorkers is null || allowWorkers.IsChecked != true ||
-                current is not CodexSession { ShellAccessEnabled: false })
+                brief?.Planning == true || current is not CodexSession { ShellAccessEnabled: false })
                 throw new InvalidOperationException("Enable scene workers in Connection settings and start a new Codex chat.");
             if (cancelRequested || activeTurn is null ||
                 CodexWorkerTool.Text(parameters["threadId"]) != current.ConversationId ||
@@ -1185,7 +1289,9 @@ internal sealed class AgentChat : UserControl
         ["stop_enabled"] = stop.IsEnabled, ["connect_enabled"] = connect.IsEnabled,
         ["thread_id"] = session?.ConversationId, ["turn_id"] = activeTurn,
         ["status"] = status.Text, ["transcript"] = transcript.Text,
-        ["approvals"] = approvals.Children.Count
+        ["approvals"] = approvals.Children.Count,
+        ["brief_planning"] = brief?.Planning == true,
+        ["approved_brief_sha256"] = brief?.ApprovedHash
     };
 }
 
