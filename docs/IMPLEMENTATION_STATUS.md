@@ -1,8 +1,16 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.495**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.496**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.496 adds [paged cooked animation channel metadata](ANIMATION_ASSETS.md#read-cooked-channel-membership).
+The source-free native contract passed on Ubuntu and Windows. The larger
+Ubuntu check matched all 246 channel rows from two resolved takes against
+the detailed API. On the same Ubuntu executable, the hand-grip
+recipe staged the same cooked output in 8 RPCs and 4.346 seconds, compared
+with 251 RPCs and 131.551 seconds using the previous recipe.
+[Cooked channel qualification](evidence/m2-cooked-animation-channels-496.md)
 
 Version 0.0.495 adds [clear-atmosphere water reflection](SHALLOW_WATER.md#reflect-the-changing-clear-sky)
 at above-water optical interfaces. Ubuntu headless verified strict opt-in
