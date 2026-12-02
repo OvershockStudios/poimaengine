@@ -71,12 +71,18 @@ class InheritanceContract(ParticleContract):
                   motions=[dict(entity=anchor, position=[x, 5, 0], rotation=[0, 0, 0, 1], duration_ticks=1)])
         return self.observed(client, session, tick+1)
 
+    @staticmethod
+    def particle_at_age(state, entity, age):
+        source, = [source for source in state['sources'] if source['entity'] == entity]
+        particle, = [row for row in state['particles']
+                     if row['emitter'] == source['id'] and row['age_ticks'] == age]
+        return particle
+
     def verify_birth(self, state, velocity_x):
         by_entity = {row['entity']: row for row in state['sources']}
         for entity, factor in zip(SOURCE, FACTORS, strict=True):
             source = by_entity[entity]
-            birth, = [row for row in state['particles']
-                      if row['emitter'] == source['id'] and row['age_ticks'] == 0]
+            birth = self.particle_at_age(state, entity, 0)
             speed = (factor or 0) * velocity_x
             near_vector(birth['position_m'], source['position_m'])
             near_vector(birth['velocity_m_s'], [speed, 2, 0])
@@ -95,7 +101,7 @@ class InheritanceContract(ParticleContract):
     def continue_motion(self, client, session):
         reversed_sample = self.motion(client, session, 1, 823, 0)
         self.verify_birth(reversed_sample, -6)
-        last = reversed_sample['particles'][3]
+        last = self.particle_at_age(reversed_sample, SOURCE[-1], 1)
         assert last['age_ticks'] == 1
         near_vector(last['velocity_m_s'], [6, 2, 0])
         near_vector(last['position_m'], [.2, 5+2/60, 0])
@@ -183,7 +189,7 @@ class InheritanceContract(ParticleContract):
             for source in snapped['sources']:
                 # The C# module snaps to the nearby anchor with a sub-metre offset.
                 near_vector(source['position_m'], [.65, 5.5, -.25])
-            near_vector(snapped['particles'][3]['velocity_m_s'], [6, 2, 0])
+            near_vector(self.particle_at_age(snapped, SOURCE[-1], 1)['velocity_m_s'], [6, 2, 0])
             binding, = client.call('runtime.attachment.inspect', dict(session_id=session,
                 tick=2, structure_revision=1))['bindings']
             assert binding['anchor'] == NEAR_ANCHOR, binding
@@ -262,8 +268,13 @@ class InheritanceContract(ParticleContract):
             assert file_hash(engine) == file_hash(self.args.binary)
             info = success(json.loads(self.cli('game', 'inspect', self.native(game), executable=engine)))
             assert info['revision'] == revision and info['needs_particle_velocity_inheritance'] is True
-            installed = json.loads((bundle/'runtime'/'runtime.json').read_bytes())
-            assert installed['engine_version'] == '0.0.502' and installed['features']['particle_velocity_inheritance']
+            runtime_descriptor = self.args.runtime_root/'runtime.json'
+            descriptor = (bundle/'runtime'/'runtime.json').read_bytes()
+            assert descriptor == runtime_descriptor.read_bytes()
+            installed = json.loads(descriptor)
+            reported = success(json.loads(self.cli('version', executable=engine)))
+            assert installed['engine_version'] == reported['version']
+            assert installed['features']['particle_velocity_inheritance'] is True
             saves = self.root/'standalone slots'
             saves.mkdir()
             with self.owner('standalone original', game=game, saves=saves) as (client, warm):
@@ -273,7 +284,7 @@ class InheritanceContract(ParticleContract):
                 self.save(client, saves, 'checkpoint', session, 1, 871)
                 reverse = self.motion(client, session, 1, 872, 0)
                 self.verify_birth(reverse, -6)
-                near_vector(reverse['particles'][3]['velocity_m_s'], [6, 2, 0])
+                near_vector(self.particle_at_age(reverse, SOURCE[-1], 1)['velocity_m_s'], [6, 2, 0])
                 final = self.save(client, saves, 'final', session, 2, 873)
             with self.owner('standalone restored', game=game, saves=saves) as (client, cold):
                 previous = self.initialize(client, revision, None, saves, game)
@@ -287,6 +298,7 @@ class InheritanceContract(ParticleContract):
             assert not self.project.exists()
             assert tree_hashes(hidden) == source_hashes and tree_hashes(bundle) == bundle_hashes
             self.measurements['standalone'] = dict(bundle_sha256=file_hash(game), executable_sha256=file_hash(engine),
+                                                   descriptor_sha256=file_hash(runtime_descriptor),
                                                    source_hidden=True, cold_exact=True)
         finally:
             hidden.rename(self.project)
