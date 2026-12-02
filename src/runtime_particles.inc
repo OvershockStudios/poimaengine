@@ -176,6 +176,20 @@
                 validate_ribbon_emitter(definition);
                 require(definition.burst_count<=particles::max_burst && (definition.burst_count ? valid_input_action_name(definition.burst_action) : definition.burst_action.empty()),
                     "Particle emitter requires a valid named action and positive bounded burst count together.");
+                if(const auto& profile=definition.impact_mark) {
+                    require(definition.config.expire_on_contact && (profile->fallback || !profile->by_surface.empty()) &&
+                        profile->by_surface.size()<=max_particle_impact_surfaces,"Invalid particle impact mark profile.");
+                    const auto validate=[&](const RuntimeParticleImpactMark& style) {
+                        require(surface_mark_validation::style_in_range(style.style) && style.lifetime_ticks>0 &&
+                            style.lifetime_ticks<=max_surface_mark_lifetime_ticks,"Invalid particle impact mark style.");
+                        if(!style.profile.empty())(void)surface_mark_profile(style.profile);
+                    };
+                    if(profile->fallback)validate(*profile->fallback);
+                    for(const auto& [surface,style]:profile->by_surface) {
+                        require(valid_collision_surface(surface),"Invalid particle impact mark surface.");
+                        if(style)validate(*style);
+                    }
+                }
                 if(const auto& profile=definition.impact_burst) {
                     require(definition.config.expire_on_contact && valid_particle_impact_profile(*profile),"Invalid particle impact profile.");
                     visit_impact_bursts(*profile,[&](const auto& burst) {
@@ -270,8 +284,44 @@
         else rotation={1,0,0,0};
         return {hit.position,rotation};
     }
+    struct ParticleMarkPlacement {
+        ParticleBinding* source=nullptr;
+        const RuntimeParticleImpactMark* style=nullptr;
+        RuntimeParticleContact contact;
+        particles::Vec3 direction;
+    };
+    using ParticleMarkPlacements=std::array<ParticleMarkPlacement,max_surface_mark_commands>;
+
+    static void finish_particle_mark(RuntimeParticleMarkSample& sample,const RuntimeParticleContact& contact,
+        RuntimeParticleMarkOutcome outcome,std::uint64_t mark_id=0) {
+        ++sample.counts[static_cast<std::size_t>(outcome)];
+        if(sample.first && sample.first->contact.particle==contact.particle) {
+            sample.first->outcome=outcome;
+            sample.first->mark_id=mark_id;
+        }
+    }
+
+    void offer_particle_mark(ParticleBinding& source, std::uint64_t particle,const RuntimeRayHit& hit,
+        const particles::Vec3& direction,ParticleMarkPlacements& placements,std::size_t& offered) const {
+        auto& sample=*source.contacts->marks;
+        const auto& profile=*source.definition.impact_mark;
+        RuntimeParticleContact contact{particle,hit.entity,hit.position,hit.normal,hit.triangle,hit.surface};
+        if(!sample.first)sample.first=RuntimeParticleMarkReceipt{contact,RuntimeParticleMarkOutcome::unmapped};
+        const auto route=profile.by_surface.find(hit.surface);
+        const auto& style=route==profile.by_surface.end() ? profile.fallback : route->second;
+        if(!style) {
+            finish_particle_mark(sample,contact,RuntimeParticleMarkOutcome::unmapped);
+        } else if(hit.entity.empty() || !hit.normal || surface_mark_receiver(hit.entity,false)==entt::null) {
+            finish_particle_mark(sample,contact,RuntimeParticleMarkOutcome::unsupported_receiver);
+        } else if(offered==placements.size()) {
+            finish_particle_mark(sample,contact,RuntimeParticleMarkOutcome::command_budget);
+        } else {
+            placements[offered++]={&source,&*style,std::move(contact),direction};
+        }
+    }
+
     bool particle_contact(ParticleBinding& source, std::uint64_t particle, const particles::Vec3& from,
-        const particles::Vec3& to,std::optional<particles::PlacedBurst>& spawn) const {
+        const particles::Vec3& to,std::optional<particles::PlacedBurst>& spawn,ParticleMarkPlacements& placements,std::size_t& offered) const {
         auto& sample=*source.contacts;
         const particles::Vec3 direction{to[0]-from[0],to[1]-from[1],to[2]-from[2]};
         const auto distance=std::hypot(direction[0],direction[1],direction[2]);
@@ -286,7 +336,9 @@
         RuntimeRay query{from,direction,distance,{}};
         if(!source.draining)query.ignore.push_back(source.entity);
         const auto& profile=source.definition.impact_burst;
-        auto hit=physics_raycast(query,{},true,!sample.first || (profile && !profile->by_surface.empty()));
+        const auto& marks=source.definition.impact_mark;
+        auto hit=physics_raycast(query,{},true,!sample.first || (profile && !profile->by_surface.empty()) ||
+            (!source.draining && marks && !marks->by_surface.empty()));
         if(source.definition.water_contact && water_region) {
             const auto liquid=water_region->surface_entry(from,to);
             if(liquid && (!hit || liquid->fraction*distance+1e-6<hit->distance))
@@ -297,6 +349,7 @@
         ++sample.hits;
         const bool first=!sample.first;
         if(first)sample.first=RuntimeParticleContact{particle,hit->entity,hit->position,hit->normal,hit->triangle,hit->surface};
+        if(sample.marks)offer_particle_mark(source,particle,*hit,direction,placements,offered);
         if(profile && !source.draining && hit->normal) {
             const auto route=profile->by_surface.find(hit->surface);
             const auto& selected=route==profile->by_surface.end() ? profile->fallback : route->second;
@@ -312,7 +365,8 @@
         }
         return true;
     }
-    void step_particles(std::span<const std::string_view> pressed,std::optional<std::uint32_t> rain_nm) {
+    void step_particles(std::span<const std::string_view> pressed,std::optional<std::uint32_t> rain_nm,
+        ParticleMarkPlacements& placements,std::size_t& offered) {
         if(!particle_runtime)return;
         profiling::Scope profile("runtime.particles",static_cast<std::int64_t>(tick));
         synchronize_particles(true);
@@ -336,17 +390,22 @@
         step_water_flow_particles();
         for(auto& [id,source]:state.sources) {
             (void)id;
-            if(source.definition.config.expire_on_contact)
+            if(source.definition.config.expire_on_contact) {
                 source.contacts=RuntimeParticleContactSample{.tick=tick,.first=std::nullopt};
+                if(source.definition.impact_mark && !source.draining)source.contacts->marks.emplace();
+            }
         }
         struct ContactBatch {
             Impl& owner;
             std::optional<particles::PlacedBurst> spawn;
-        } batch{*this,{}};
+            ParticleMarkPlacements& placements;
+            std::size_t& offered;
+        } batch{*this,{},placements,offered};
         state.system.step({&batch,[](void* context,particles::EmitterId emitter,std::uint64_t particle,
             const particles::Vec3& from,const particles::Vec3& to) {
             auto& pending=*static_cast<ContactBatch*>(context);
-            return pending.owner.particle_contact(pending.owner.particle_runtime->sources.at(emitter),particle,from,to,pending.spawn);
+            return pending.owner.particle_contact(pending.owner.particle_runtime->sources.at(emitter),particle,
+                from,to,pending.spawn,pending.placements,pending.offered);
         },[](void* context) {
             return std::exchange(static_cast<ContactBatch*>(context)->spawn,std::nullopt);
         }});
@@ -384,7 +443,8 @@
                 source.definition.water_flow ? std::optional(RuntimeParticleWaterFlowObservation{
                     *source.definition.water_flow,source.water_flow}) : std::nullopt,
                 source.definition.ribbon ? std::optional(source.ribbon) : std::nullopt,
-                source.definition.config.inherit_velocity,source.definition.config.velocity_m_s});
+                source.definition.config.inherit_velocity,source.definition.config.velocity_m_s,
+                !source.draining && source.definition.impact_mark.has_value()});
         }
         return result;
     }

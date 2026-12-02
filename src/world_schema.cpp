@@ -1188,6 +1188,10 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"max_live_per_source",particles::max_contact_particles_per_emitter},
         {"max_sweeps_per_tick",runtime_particle_limits.emitters*particles::max_contact_particles_per_emitter},
         {"runtime_feature","particle_collisions"},{"observation","runtime.particles.inspect"}};
+    result["particle_impact_marks"]={{"available",Runtime::available()},{"component","ParticleEmitter.impact_mark"},
+        {"max_per_contact",1},{"shared_commands_per_tick",max_surface_mark_commands},
+        {"max_per_receiver",max_surface_marks_per_receiver},{"max_per_scene",max_scene_surface_marks},
+        {"runtime_feature","particle_impact_marks"},{"observation","runtime.particles.inspect"}};
     result["particle_impact_bursts"]={{"available",Runtime::available()},{"component","ParticleEmitter.impact_burst"},
         {"max_per_contact",max_particle_impact_burst},{"runtime_feature","particle_impact_bursts"},
         {"observation","runtime.particles.inspect"}};

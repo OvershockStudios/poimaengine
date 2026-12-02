@@ -1204,6 +1204,20 @@ Json template_document(const Json& document,const Json& entities) {
     if(document.contains("physics_checkpoint"))result["physics_checkpoint"]=document.at("physics_checkpoint");
     return result;
 }
+static void validate_impact_mark_references(const Json& document,const Json& bag) {
+    if(!bag.contains("ParticleEmitter"))return;
+    const auto& emitter=bag.at("ParticleEmitter");
+    if(!emitter.contains("impact_mark"))return;
+    const auto& routes=emitter.at("impact_mark");
+    const auto check=[&](const Json& style) {
+        if(style.contains("profile"))require(document.contains("surface_mark_profiles") &&
+            document.at("surface_mark_profiles").contains(style.at("profile").get_ref<const std::string&>()),
+            "Particle impact mark refers to an absent surface mark profile.");
+    };
+    if(routes.contains("fallback"))check(routes.at("fallback"));
+    if(routes.contains("by_surface"))for(const auto& style:routes.at("by_surface"))check(style);
+}
+
 static void validate_template_graph(const Json& document,const Json& recipe,
     const std::vector<components::Schema>& schemas,std::size_t& payload_bytes) {
     fields(recipe,{"name","root","entities"},{"name","root","entities"});validate_name(recipe.at("name"));
@@ -1225,6 +1239,7 @@ static void validate_template_graph(const Json& document,const Json& recipe,
         require(!bag.contains("ParticleEmitter") || !bag.at("ParticleEmitter").contains("rain"),
             "Rain emitters require an authored world entity outside the spawn catalog.");
         for(const auto& [type,value]:bag.items())if(!custom_component(type))validate_component(type,value);
+        validate_impact_mark_references(document,bag);
         validate_template_foliage_motion(bag);
         if(bag.contains("BoxCollider"))require(!bag.at("BoxCollider").value("navigation_obstacle",false),"Navigation obstacles require authored world entities.");
         auto local_reference=[&](const Json& target,const char* expected) {
@@ -1341,6 +1356,7 @@ void validate(const Json& doc) {
                     require(payload.size()<=max_runtime_template_payload_bytes-bytes,"Template custom payload budget exceeded.");bytes+=payload.size();
                 }
             }
+            validate_impact_mark_references(doc,bag);
             validate_template_foliage_motion(bag);
             if(bag.contains("BoxCollider"))require(!bag.at("BoxCollider").value("navigation_obstacle",false),"Navigation obstacles require authored world entities.");
             if(bag.contains("ParticleEmitter")) {
@@ -1420,6 +1436,7 @@ void validate(const Json& doc) {
             require(particle_sources.size() < runtime_particle_limits.emitters, "Scene exceeds the particle emitter capacity.");
             particle_sources.push_back(id);
             const auto& emitter=audio_components.at("ParticleEmitter");
+            validate_impact_mark_references(doc,audio_components);
             if(emitter.contains("impact_burst")) {
                 const auto source=component_checked([&]{return parse_particle_emitter(emitter);});
                 visit_impact_bursts(*source.impact_burst,[&](const auto& burst) {

@@ -85,6 +85,29 @@
                         routes[surface]=burst ? Json{{"emitter",burst->emitter},{"count",burst->count}} : Json(nullptr);
                 }
             }
+            if(source.impact_mark) {
+                auto& value=sources.back()["impact_mark"];
+                value={{"last_step",nullptr}};
+                if(source.contacts && source.contacts->marks) {
+                    constexpr std::array names{"placed","unmapped","unsupported_receiver","command_budget","capacity"};
+                    const auto& step=*source.contacts->marks;
+                    Json outcomes=Json::object();
+                    for(std::size_t i=0;i<names.size();++i)outcomes[names[i]]=step.counts[i];
+                    Json first=nullptr;
+                    if(const auto& receipt=step.first) {
+                        const auto& contact=receipt->contact;
+                        first={{"particle",std::to_string(contact.particle)},
+                            {"receiver",contact.receiver.empty() ? Json(nullptr) : Json(contact.receiver)},
+                            {"position_m",contact.position_m},
+                            {"normal",contact.normal ? Json(*contact.normal) : Json(nullptr)},
+                            {"triangle",contact.triangle ? Json(*contact.triangle) : Json(nullptr)},
+                            {"surface",contact.surface.empty() ? Json(nullptr) : Json(contact.surface)},
+                            {"outcome",names[static_cast<std::size_t>(receipt->outcome)]},
+                            {"mark_id",receipt->mark_id ? Json(receipt->mark_id) : Json(nullptr)}};
+                    }
+                    value["last_step"]={{"tick",source.contacts->tick},{"counts",std::move(outcomes)},{"first",std::move(first)}};
+                }
+            }
             if (source.sprite) sprite_sources.emplace(source.id, &source);
         }
         auto instances = Json::array();

@@ -802,3 +802,58 @@ python3 tests/ribbon_trails_capture.py "$runtime/bin/poima.exe" build/beacon-vul
 Use fresh output directories and the corresponding 0.0.493 CLI for each
 compatibility check. The [qualification record](evidence/m2-particle-ribbons-494.json)
 includes both Windows Vulkan routes and the headless packaging scope.
+
+### Place a timed mark from the same impact
+
+Add `impact_mark` to a world-simulated emitter with
+`surface_collision: "expire"`. The original swept contact can place a mark
+and offer an independent `impact_burst` during the same committed tick.
+For example, add a scorch to embers from a moving lantern. An attached
+glow or ribbon can follow the lantern while detached embers remain in
+world space and the scorch follows its receiver.
+
+```json
+{
+  "impact_mark": {
+    "fallback": {
+      "half_extent_m": [0.18, 0.09],
+      "half_depth_m": 0.04,
+      "minimum_normal_dot": 0.85,
+      "edge_fraction": 0.35,
+      "linear_rgb": [0.14, 0.055, 0.02],
+      "opacity": 0.8,
+      "roughness": 0.9,
+      "lifetime_ticks": 180
+    },
+    "by_surface": { "water": null }
+  }
+}
+```
+
+Name up to eight surfaces using the same syntax as impact bursts. A named
+style overrides the fallback. A named `null` suppresses the mark. Each style
+accepts an optional cooked surface mark `profile` and `relief_depth_m`.
+The required lifetime is 1–216,000 ticks. The projection uses the original
+hit and projected direction of the sweep, with stable receiver-local axes
+for a normal-incidence hit. See the [receiver rules](SURFACE_MARKS.md).
+A liquid surface hit has no rigid receiver. Draining sources retain their
+collision behavior and stop offering new marks.
+
+Caller and gameplay commands and newly acquired footprints use the shared
+16-command tick budget first. Particle contacts use the remaining slots in
+incoming particle ID order. The world retains at most 256 marks and four
+per receiver. A particle mark can replace the oldest eligible timed mark
+from an earlier tick. If the receiver is full, replacement is limited to
+its own marks. When only the world is full, replacement can use an older
+timed mark elsewhere. Existing permanent marks and this tick's marks are
+protected. Particle retirement and burst selection continue when a mark
+cannot be placed.
+
+Inspect the opted-in source's `impact_mark.last_step` in
+`runtime.particles.inspect`. It reports counts for placed, unmapped,
+unsupported receiver, command budget, and capacity, and includes the first
+contact's mark ID when placement succeeds. Match the ID in
+`runtime.surface_marks.inspect` to see the receiver-local projection and
+expiry. A restored runtime keeps live marks and deadlines and clears the
+last-step contact diagnostics. Standalone exports require the
+`particle_impact_marks` runtime feature.

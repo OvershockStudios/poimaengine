@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "particle_emitter_json.hpp"
 #include "poima/input_action.hpp"
+#include "world_document.hpp"
+#include "surface_mark_validation.hpp"
 
 #include <algorithm>
 #include <charconv>
@@ -100,6 +102,14 @@ RuntimeParticleImpactBurst impact_burst_target(const Json& value) {
     return {std::move(target), integer(value.at("count"),1,max_particle_impact_burst)};
 }
 
+RuntimeParticleImpactMark impact_mark_style(const Json& value) {
+    fields(value, {"half_extent_m", "half_depth_m", "minimum_normal_dot", "edge_fraction",
+        "linear_rgb", "opacity", "roughness", "lifetime_ticks"}, {"profile", "relief_depth_m"});
+    return {world_detail::surface_mark_style(value),
+        value.contains("profile") ? world_detail::surface_mark_profile_id(value.at("profile")) : std::string{},
+        world_detail::surface_mark_lifetime(value.at("lifetime_ticks"))};
+}
+
 Json object(Json properties, Json required) {
     return {{"type", "object"}, {"properties", std::move(properties)}, {"required", std::move(required)}, {"additionalProperties", false}};
 }
@@ -120,7 +130,7 @@ Json curve_schema(double max_multiplier) {
 RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     fields(value, {"spawn_space", "simulation_space", "lifetime_ticks", "size_m", "linear_rgb"},
         {"seed", "particles_per_second", "live_limit", "emitting", "offset_m", "velocity_m_s", "acceleration_m_s2",
-            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow", "ribbon", "inherit_velocity"});
+            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow", "ribbon", "inherit_velocity"});
     RuntimeParticleEmitter result;
     auto& config = result.config;
     config.spawn_space = space(value.at("spawn_space"));
@@ -178,6 +188,24 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
                     target=impact_burst_target(route);
                 }
                 profile.by_surface.emplace(name,std::move(target));
+            }
+        }
+    }
+    if (value.contains("impact_mark")) {
+        const auto& value_mark=value.at("impact_mark");
+        fields(value_mark, {}, {"fallback", "by_surface"});
+        require(config.expire_on_contact && !value_mark.empty(),
+            "An impact mark needs surface collision and a fallback or named surface routes.");
+        auto& profile=result.impact_mark.emplace();
+        if(value_mark.contains("fallback"))profile.fallback=impact_mark_style(value_mark.at("fallback"));
+        if(value_mark.contains("by_surface")) {
+            const auto& routes=value_mark.at("by_surface");
+            require(routes.is_object() && !routes.empty() && routes.size()<=max_particle_impact_surfaces,
+                "Impact mark by_surface needs 1..8 named routes.");
+            for(const auto& [name,route]:routes.items()) {
+                require(valid_collision_surface(name),"Invalid impact mark surface name.");
+                profile.by_surface.emplace(name,route.is_null() ? std::nullopt :
+                    std::optional(impact_mark_style(route)));
             }
         }
     }
@@ -259,7 +287,7 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
             result.sprite && !result.sprite->flipbook && result.sprite->spotlight_entity.empty(),
             "A ribbon needs world spaces and a sprite without flipbook or spotlight.");
         for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
-            "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow"})
+            "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow"})
             require(!value.contains(field), "Ribbon sources cannot use billboard emission fields.");
         require(config.lifetime_ticks >= 2, "Ribbon lifetime must be at least two ticks.");
         result.ribbon = RuntimeParticleRibbon{
@@ -312,6 +340,23 @@ Json particle_emitter_schema() {
     impact_burst["dependentRequired"]={{"emitter",{"count"}},{"count",{"emitter"}}};
     impact_burst["anyOf"]={Json{{"required",{"emitter"}}},Json{{"required",{"by_surface"}}}};
     impact_burst["description"] = "Offer a same-tick burst at a surface contact. A named match replaces the fallback; null suppresses its burst.";
+    auto extent=vec_schema(.005,4);
+    extent["minItems"]=extent["maxItems"]=2;
+    const auto mark_style=object({{"half_extent_m",extent},{"half_depth_m",range("number",.001,.25)},
+        {"minimum_normal_dot",range("number",0,1)},{"edge_fraction",range("number",0,1)},
+        {"linear_rgb",vec_schema(0,1)},{"opacity",range("number",0,1)},{"roughness",range("number",.045,1)},
+        {"relief_depth_m",range("number",0,surface_mark_validation::max_authored_relief_depth_m)},
+        {"lifetime_ticks",range("integer",1,max_surface_mark_lifetime_ticks)},
+        {"profile",{{"type","string"},{"pattern","^[0-9a-f]{32}$"},
+            {"not",{{"const","00000000000000000000000000000000"}}}}}},
+        {"half_extent_m","half_depth_m","minimum_normal_dot","edge_fraction","linear_rgb","opacity","roughness","lifetime_ticks"});
+    auto impact_mark=object({{"fallback",mark_style},
+        {"by_surface",{{"type","object"},{"minProperties",1},{"maxProperties",max_particle_impact_surfaces},
+            {"propertyNames",{{"pattern","^[a-z][a-z0-9_.-]{0,31}$"}}},
+            {"additionalProperties",{{"anyOf",{mark_style,Json{{"type","null"}}}}}}}}},Json::array());
+    impact_mark.erase("required");
+    impact_mark["minProperties"]=1;
+    impact_mark["description"]="Place a timed mark on the rigid receiver of the original particle contact.";
     auto result = object({{"spawn_space", spaces}, {"simulation_space", spaces}, {"lifetime_ticks", range("integer", 1, particles::max_lifetime_ticks)},
         {"size_m", range("number", min_size, max_size)}, {"linear_rgb", vec_schema(0, 1)},
         {"seed", {{"type", "string"}, {"pattern", "^[0-9a-f]{16}$"}, {"default", "0000000000000000"}}},
@@ -321,7 +366,7 @@ Json particle_emitter_schema() {
         {"rain", std::move(rain)}, {"surface_collision", {{"const", "expire"},
             {"description", "Retire world particles on a swept centre contact with a static or kinematic collider."}}},
         {"water_contact", {{"const", true}, {"description", "Include the committed water surface in swept contacts."}}},
-        {"impact_burst", std::move(impact_burst)},{"water_flow",std::move(water_flow)},
+        {"impact_burst", std::move(impact_burst)},{"impact_mark",std::move(impact_mark)},{"water_flow",std::move(water_flow)},
         {"ribbon", object({{"sample_limit", range("integer", 2, max_ribbon_samples)},
             {"min_spacing_m", range("number", min_ribbon_spacing_m, max_ribbon_break_distance_m)},
             {"break_distance_m", range("number", min_ribbon_spacing_m, max_ribbon_break_distance_m)}},
@@ -331,7 +376,7 @@ Json particle_emitter_schema() {
     result["if"] = {{"required", {"surface_collision"}}};
     result["then"] = {{"required", {"live_limit"}}, {"properties", {{"simulation_space", {{"const", "world"}}},
         {"live_limit", range("integer", 1, particles::max_contact_particles_per_emitter)}}}};
-    result["dependentRequired"] = {{"impact_burst", {"surface_collision"}}, {"water_contact", {"surface_collision"}}};
+    result["dependentRequired"] = {{"impact_burst", {"surface_collision"}}, {"impact_mark", {"surface_collision"}}, {"water_contact", {"surface_collision"}}};
     result["allOf"]=Json::array({Json{{"if",{{"required",{"water_flow"}}}},
         {"then",{{"not",{{"required",{"rain"}}}},{"properties",{{"particles_per_second",{{"const",0}}}}}}}}});
     result["properties"]["inherit_velocity"]["default"] = 0;
@@ -345,7 +390,7 @@ Json particle_emitter_schema() {
     result["allOf"].push_back({{"if", inheritance_enabled}, {"then", inheritance_constraints}});
     auto ribbon_exclusions = Json::array();
     for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
-        "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow"})
+        "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow"})
         ribbon_exclusions.push_back({{"required", {field}}});
     Json ribbon_sprite;
     ribbon_sprite["not"]["anyOf"] = {Json{{"required", {"flipbook"}}}, Json{{"required", {"spotlight"}}}};

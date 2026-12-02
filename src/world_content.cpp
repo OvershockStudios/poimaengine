@@ -269,6 +269,10 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
             result.needs_particle_impact_bursts=true;
             if(emitter.at("impact_burst").contains("by_surface"))result.needs_collision_surfaces=true;
         }
+        if(emitter.contains("impact_mark")) {
+            result.needs_particle_impact_marks=true;
+            if(emitter.at("impact_mark").contains("by_surface"))result.needs_collision_surfaces=true;
+        }
         const auto sprite=emitter.find("sprite");
         if(sprite==emitter.end())return;
         result.needs_sprite_particles=true;

@@ -2234,9 +2234,12 @@ struct Runtime::Impl {
                 step_footsteps();
                 for(const auto e:topology->characters)registry.get<Controller>(e).character->EndTick();
                 const auto rain_nm=advance_wetness(weather);
-                step_particles(pressed_actions,rain_nm);
+                ParticleMarkPlacements particle_marks;
+                std::size_t offered_marks=0;
+                step_particles(pressed_actions,rain_nm,particle_marks,offered_marks);
                 record_snow_foot_decisions();
-                advance_surface_marks(frame==0 ? mark_commands : std::span<const RuntimeSurfaceMarkCommand>{});
+                advance_surface_marks(frame==0 ? mark_commands : std::span<const RuntimeSurfaceMarkCommand>{},
+                    std::span(particle_marks).first(offered_marks));
                 if(staged_solar_lighting)solar_lighting_live=std::exchange(staged_solar_lighting,std::nullopt);
                 pressed_actions.clear();
             }

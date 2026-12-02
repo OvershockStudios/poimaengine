@@ -531,6 +531,18 @@ struct RuntimeParticleRibbonSample {
     particles::Vec3 position_m;
     bool starts_strip;
 };
+struct RuntimeParticleImpactMark {
+    SceneSurfaceMark style;
+    std::string profile;
+    std::uint32_t lifetime_ticks;
+};
+struct RuntimeParticleImpactMarkProfile {
+    std::optional<RuntimeParticleImpactMark> fallback;
+    std::map<std::string,std::optional<RuntimeParticleImpactMark>,std::less<>> by_surface;
+};
+enum class RuntimeParticleMarkOutcome : std::size_t {
+    placed, unmapped, unsupported_receiver, command_budget, capacity, count
+};
 struct RuntimeParticleEmitter {
     particles::EmitterConfig config;
     std::string burst_action;
@@ -541,6 +553,7 @@ struct RuntimeParticleEmitter {
     bool water_contact=false;
     std::optional<RuntimeParticleWaterFlowProfile> water_flow{};
     std::optional<RuntimeParticleRibbon> ribbon{};
+    std::optional<RuntimeParticleImpactMarkProfile> impact_mark{};
 };
 struct RuntimeParticleContact {
     std::uint64_t particle;
@@ -550,11 +563,21 @@ struct RuntimeParticleContact {
     std::optional<std::uint32_t> triangle;
     std::string surface{},impact_emitter{};
 };
+struct RuntimeParticleMarkReceipt {
+    RuntimeParticleContact contact;
+    RuntimeParticleMarkOutcome outcome;
+    std::uint64_t mark_id=0;
+};
+struct RuntimeParticleMarkSample {
+    std::array<std::uint32_t,static_cast<std::size_t>(RuntimeParticleMarkOutcome::count)> counts{};
+    std::optional<RuntimeParticleMarkReceipt> first;
+};
 struct RuntimeParticleContactSample {
     std::uint64_t tick;
     std::uint32_t tested=0, skipped=0, hits=0;
     std::optional<RuntimeParticleContact> first;
     std::uint32_t impact_requested=0;
+    std::optional<RuntimeParticleMarkSample> marks{};
 };
 struct RuntimeParticleSource {
     particles::EmitterId id=0;
@@ -572,6 +595,7 @@ struct RuntimeParticleSource {
     std::optional<std::vector<RuntimeParticleRibbonSample>> ribbon{};
     double inherit_velocity=0.0;
     particles::VectorRange authored_velocity_m_s{};
+    bool impact_mark=false;
 };
 struct RuntimeParticleObservation {
     bool active=false;

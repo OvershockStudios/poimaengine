@@ -366,6 +366,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
     if(p.content.needs_particle_collisions)result["needs_particle_collisions"]=true;
     if(p.content.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
+    if(p.content.needs_particle_impact_marks)result["needs_particle_impact_marks"]=true;
     if(p.content.needs_particle_water_contact)result["needs_particle_water_contact"]=true;
     if(p.content.needs_particle_water_flow)result["needs_particle_water_flow"]=true;
     if(p.content.needs_audio_portals)result["needs_audio_portals"]=true;
@@ -602,6 +603,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Project particle spotlights require a compatible Vulkan runtime.");
     require(!content.needs_particle_collisions || runtime.at("features").value("particle_collisions", false),
         "Project particle collisions require a compatible simulation runtime.");
+    require(!content.needs_particle_impact_marks || runtime.at("features").value("particle_impact_marks",false),
+        "Project particle impact marks require a compatible simulation runtime.");
     require(!content.needs_particle_impact_bursts || runtime.at("features").value("particle_impact_bursts", false),
         "Project particle impact bursts require a compatible simulation runtime.");
     require(!content.needs_particle_water_contact || runtime.at("features").value("particle_water_contact", false),
@@ -678,7 +681,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_portals","player_early_reflections","planted_footsteps","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
         "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
-        "particle_velocity_inheritance","particle_collisions","particle_impact_bursts","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
+        "particle_velocity_inheritance","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
         "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images","model_vertex_colors"},
@@ -726,6 +729,9 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         (features.value("scene_particle_sprites",false) && features.value("scene_particles",false) &&
          features.at("simulation")==true && features.at("renderer")==true),
         "Particle ribbon runtime feature requires scene particle sprites, simulation and Vulkan rendering.");
+    require(!features.value("particle_impact_marks",false) ||
+        (features.value("particle_collisions",false) && features.value("surface_marks",false)),
+        "Runtime particle impact marks require particle collisions and surface marks.");
     require(!features.value("particle_impact_bursts",false) || features.value("particle_collisions",false),
         "Runtime particle impact bursts require particle collisions.");
     require(!features.value("particle_water_contact",false) ||
@@ -916,6 +922,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.definition.needs_particle_spotlights=content.needs_particle_spotlights;
     result.definition.needs_particle_collisions=content.needs_particle_collisions;
     result.definition.needs_particle_impact_bursts=content.needs_particle_impact_bursts;
+    result.definition.needs_particle_impact_marks=content.needs_particle_impact_marks;
     result.definition.needs_particle_water_contact=content.needs_particle_water_contact;
     result.definition.needs_particle_water_flow=content.needs_particle_water_flow;
     result.needs_audio_room_reverb=content.needs_audio_room_reverb;
@@ -1532,6 +1539,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.definition.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
         if(game.definition.needs_particle_collisions)result["needs_particle_collisions"]=true;
         if(game.definition.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
+        if(game.definition.needs_particle_impact_marks)result["needs_particle_impact_marks"]=true;
         if(game.definition.needs_particle_water_contact)result["needs_particle_water_contact"]=true;
         if(game.definition.needs_particle_water_flow)result["needs_particle_water_flow"]=true;
         if(game.needs_audio_portals)result["needs_audio_portals"]=true;

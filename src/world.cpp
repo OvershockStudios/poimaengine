@@ -621,6 +621,7 @@ public:
             if(content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
             if(content.needs_particle_collisions)result["needs_particle_collisions"]=true;
             if(content.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
+            if(content.needs_particle_impact_marks)result["needs_particle_impact_marks"]=true;
             if(content.needs_particle_water_contact)result["needs_particle_water_contact"]=true;
             if(content.needs_particle_water_flow)result["needs_particle_water_flow"]=true;
             if(content.needs_audio_water_flow)result["needs_audio_water_flow"]=true;

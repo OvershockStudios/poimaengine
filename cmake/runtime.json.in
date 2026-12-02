@@ -51,6 +51,7 @@
     "scene_particle_ribbons": @POIMA_RUNTIME_SCENE_PARTICLE_SPRITES@,
     "particle_collisions": @POIMA_RUNTIME_SIMULATION@,
     "particle_impact_bursts": @POIMA_RUNTIME_SIMULATION@,
+    "particle_impact_marks": @POIMA_RUNTIME_SIMULATION@,
     "particle_water_contact": @POIMA_RUNTIME_SIMULATION@,
     "particle_water_flow": @POIMA_RUNTIME_SIMULATION@,
     "water_buoyancy": @POIMA_RUNTIME_SIMULATION@,

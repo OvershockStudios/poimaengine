@@ -134,31 +134,36 @@
         });
     }
 
-    entt::entity surface_mark_receiver(const std::string& id) const {
-        require(!snow_binding || !snow_binding->contains(id),"Surface marks require a rigid receiver outside mutable snow.");
+    entt::entity surface_mark_receiver(const std::string& id,bool strict=true) const {
+        const auto admissible=[strict](bool condition,const char* reason) {
+            if(strict)require(condition,reason);
+            return condition;
+        };
+        if(!admissible(!snow_binding || !snow_binding->contains(id),"Surface marks require a rigid receiver outside mutable snow."))return entt::null;
+        if(!strict && !topology->identities.contains(id))return entt::null;
         const auto entity=find(id);
         const auto& definition=topology->definitions.at(id);
         const auto* mesh=registry.try_get<RuntimeMesh>(entity);
-        require(mesh && mesh->visible && mesh->material && mesh->material->alpha_mode==MaterialAlphaMode::opaque &&
+        if(!admissible(mesh && mesh->visible && mesh->material && mesh->material->alpha_mode==MaterialAlphaMode::opaque &&
             !definition.skinned_mesh && !definition.camera_draw && registry.all_of<Body>(entity),
-            "Surface mark receiver needs a visible rigid opaque PBR world drawable with collision.");
+            "Surface mark receiver needs a visible rigid opaque PBR world drawable with collision."))return entt::null;
 
         if(mesh->mesh) {
-            require(definition.mesh_collider && definition.mesh_collider->mesh==mesh->mesh,
-                "Surface mark receiver needs the same cooked primitive for rendering and triangle collision.");
+            if(!admissible(definition.mesh_collider && definition.mesh_collider->mesh==mesh->mesh,
+                "Surface mark receiver needs the same cooked primitive for rendering and triangle collision."))return entt::null;
         } else {
-            require(definition.collider && definition.collider->half_extents==std::array<float,3>{.5f,.5f,.5f},
-                "A built-in surface mark box needs matching 0.5 m collider half-extents.");
+            if(!admissible(definition.collider && definition.collider->half_extents==std::array<float,3>{.5f,.5f,.5f},
+                "A built-in surface mark box needs matching 0.5 m collider half-extents."))return entt::null;
         }
 
         const auto& world=registry.get<Node>(entity).world;
-        require(rigid_transform(world) && pose_frames::axes(world).basis==pose_frames::Basis::regular,
-            "Surface mark receiver needs an unscaled right-handed world transform.");
+        if(!admissible(rigid_transform(world) && pose_frames::axes(world).basis==pose_frames::Basis::regular,
+            "Surface mark receiver needs an unscaled right-handed world transform."))return entt::null;
         // Camera and animation effects can move render geometry independently
         // of a static collider, including through the receiver's ancestors.
         for(auto current=&definition;;current=&topology->definitions.at(current->parent)) {
-            require(!current->camera && !current->rig_node && !current->physical_rig,
-                "Surface mark receiver cannot inherit camera or animation pose effects.");
+            if(!admissible(!current->camera && !current->rig_node && !current->physical_rig,
+                "Surface mark receiver cannot inherit camera or animation pose effects."))return entt::null;
             if(current->parent.empty())break;
         }
         return entity;
@@ -253,7 +258,7 @@
     }
 
     std::optional<SceneSurfaceMark> resolve_surface_mark(const RuntimeSurfaceMarkCommand& command,
-        const RuntimeFootPlantAnchor* plant) const {
+        const RuntimeFootPlantAnchor* plant,const ParticleMarkPlacement* particle) const {
         const auto receiver=surface_mark_receiver(command.receiver);
         const auto& mesh=registry.get<RuntimeMesh>(receiver);
         const auto& world=registry.get<Node>(receiver).world;
@@ -267,6 +272,12 @@
             normal=plant->local_normal;
             toward={-normal[0],-normal[1],-normal[2]};
             triangle_index=plant->triangle;
+        } else if(particle) {
+            const pose_frames::Vector origin{world[12],world[13],world[14]};
+            center=pose_frames::project(basis,surface_measure::subtract(particle->contact.position_m,origin));
+            normal=pose_frames::project(basis,*particle->contact.normal);
+            toward=pose_frames::project(basis,particle->direction);
+            triangle_index=particle->contact.triangle;
         } else {
             const auto ray=surface_mark_ray(command);
             const auto hit=physics_raycast(ray);
@@ -279,6 +290,7 @@
             triangle_index=hit->triangle;
         }
         if(mesh.mesh) {
+            if(particle && (!triangle_index || *triangle_index>=mesh.mesh->indices.size()/3))return std::nullopt;
             require(triangle_index && *triangle_index<mesh.mesh->indices.size()/3,
                 "Surface mark ray must identify the matching cooked triangle.");
             // Use the frozen render triangle for the anchor. Physics uses
@@ -287,13 +299,14 @@
             geometry.world=identity_matrix();
             geometry.mesh=mesh.mesh;
             const auto triangle=surface_measure::triangle(geometry,*triangle_index);
+            if(particle && !triangle.normal)return std::nullopt;
             require(triangle.normal.has_value(),"Surface mark triangle has no stable normal.");
             center=surface_measure::nearest(triangle,center).position;
             normal=*triangle.normal;
         }
 
         const auto facing=pose_frames::dot(normal,toward);
-        if(plant && !(facing<0 || (facing>0 && mesh.material->double_sided)))return std::nullopt;
+        if((plant || particle) && !(facing<0 || (facing>0 && mesh.material->double_sided)))return std::nullopt;
         require(facing<0 || (facing>0 && mesh.material->double_sided),
             "Surface mark ray requires a visible facing surface.");
         const auto normal_length=std::hypot(normal[0],normal[1],normal[2]);
@@ -307,6 +320,11 @@
             mark.center_m[k]=static_cast<float>(center[k]);
             mark.normal[k]=static_cast<float>(normal[k]);
             mark.tangent[k]=static_cast<float>(tangent[k]);
+        }
+        if(particle) {
+            const auto limit=mesh.mesh ? 10000.f : .501f;
+            if(std::ranges::any_of(mark.center_m,[limit](float axis){return !std::isfinite(axis) || std::abs(axis)>limit;}))
+                return std::nullopt;
         }
         validate_surface_mark_fields(mark,bool(mesh.mesh));
         return mark;
@@ -326,8 +344,8 @@
         });
     }
 
-    void place_surface_mark(SurfaceMarksState& state,const RuntimeSurfaceMarkCommand& command,
-        const RuntimeFootPlantAnchor* plant=nullptr) {
+    RuntimeParticleMarkOutcome place_surface_mark(SurfaceMarksState& state,const RuntimeSurfaceMarkCommand& command,
+        const RuntimeFootPlantAnchor* plant=nullptr,const ParticleMarkPlacement* particle=nullptr) {
         const bool recycle=command.overflow==SurfaceMarkOverflowPolicy::recycle_oldest_timed;
         require((command.overflow==SurfaceMarkOverflowPolicy::reject || (recycle && command.lifetime_ticks)) &&
             command.lifetime_ticks<=max_surface_mark_lifetime_ticks && tick<=max_surface_mark_id-command.lifetime_ticks,
@@ -343,16 +361,16 @@
             require(recycle || !receiver_full,"Surface mark receiver capacity exceeded.");
             require(recycle || !scene_full,"Scene surface mark capacity exceeded.");
             replaced=std::find_if(state.rows.begin(),state.rows.end(),[&](const auto& row) {
-                return row.expires_tick && (!receiver_full || row.receiver==command.receiver);
+                return row.expires_tick && (!particle || row.tick<tick) && (!receiver_full || row.receiver==command.receiver);
             });
             dropped=replaced==state.rows.end();
         }
         require(dropped || state.next_id<max_surface_mark_id,"Surface mark identity space exhausted.");
-        auto mark=resolve_surface_mark(command,plant);
-        if(!mark)return;
+        auto mark=resolve_surface_mark(command,plant,particle);
+        if(!mark)return RuntimeParticleMarkOutcome::unsupported_receiver;
         if(dropped) {
             if(state.lifecycle.dropped<max_surface_mark_id)++state.lifecycle.dropped;
-            return;
+            return RuntimeParticleMarkOutcome::capacity;
         }
         if(replaced!=state.rows.end()) {
             state.rows.erase(replaced);
@@ -360,6 +378,7 @@
         }
         const auto expiry=command.lifetime_ticks ? tick+command.lifetime_ticks : 0;
         state.rows.push_back({state.next_id++,tick,command.receiver,std::move(*mark),command.profile,expiry});
+        return RuntimeParticleMarkOutcome::placed;
     }
 
     struct FootprintPlacement {
@@ -384,14 +403,15 @@
         return written;
     }
 
-    void advance_surface_marks(std::span<const RuntimeSurfaceMarkCommand> caller) {
+    void advance_surface_marks(std::span<const RuntimeSurfaceMarkCommand> caller,
+        std::span<const ParticleMarkPlacement> particle_marks) {
         const std::span<const RuntimeSurfaceMarkCommand> gameplay=gameplay_surface_marks;
         require(caller.size()<=max_surface_mark_commands && gameplay.size()<=max_surface_mark_commands-caller.size(),
             "Surface mark command budget exceeded.");
         const auto requested=caller.size()+gameplay.size();
         std::array<FootprintPlacement,max_surface_mark_commands> automatic;
         const auto footprints=collect_footprints(std::span(automatic).first(automatic.size()-requested));
-        if(requested==0 && footprints==0) {
+        if(requested==0 && footprints==0 && particle_marks.empty()) {
             retire_surface_marks();
             return;
         }
@@ -401,7 +421,7 @@
         const auto recycles=[](const auto& command){return command.overflow==SurfaceMarkOverflowPolicy::recycle_oldest_timed;};
         if(requested>max_scene_surface_marks-next->rows.size())
             require(std::ranges::any_of(caller,recycles) || std::ranges::any_of(gameplay,recycles),"Scene surface mark capacity exceeded.");
-        next->rows.reserve(std::min(max_scene_surface_marks,next->rows.size()+requested+footprints));
+        next->rows.reserve(std::min(max_scene_surface_marks,next->rows.size()+requested+footprints+particle_marks.size()));
         // Keep caller and gameplay priority, then visit acquired contacts in rig/slot order.
         for(const auto commands:{caller,gameplay})
             for(const auto& command:commands)place_surface_mark(*next,command);
@@ -413,6 +433,29 @@
             command.lifetime_ticks=placement.surface->lifetime_ticks;
             command.overflow=SurfaceMarkOverflowPolicy::recycle_oldest_timed;
             place_surface_mark(*next,command,placement.anchor);
+        }
+        auto remaining=max_surface_mark_commands-requested-footprints;
+        for(const auto& particle:particle_marks) {
+            auto& sample=*particle.source->contacts->marks;
+            auto outcome=RuntimeParticleMarkOutcome::command_budget;
+            std::uint64_t mark_id=0;
+            if(remaining) {
+                --remaining;
+                RuntimeSurfaceMarkCommand command;
+                command.receiver=particle.contact.receiver;
+                command.style=particle.style->style;
+                command.profile=particle.style->profile;
+                command.travel_direction=particle.direction;
+                command.lifetime_ticks=particle.style->lifetime_ticks;
+                command.overflow=SurfaceMarkOverflowPolicy::recycle_oldest_timed;
+                if(tick>max_surface_mark_id-command.lifetime_ticks || next->next_id>=max_surface_mark_id)
+                    outcome=RuntimeParticleMarkOutcome::capacity;
+                else {
+                    outcome=place_surface_mark(*next,command,nullptr,&particle);
+                    if(outcome==RuntimeParticleMarkOutcome::placed)mark_id=next->next_id-1;
+                }
+            }
+            finish_particle_mark(sample,particle.contact,outcome,mark_id);
         }
         if(next->next_id!=1 || next->lifecycle.has_events())surface_marks=std::move(next);
         gameplay_surface_marks.clear();
