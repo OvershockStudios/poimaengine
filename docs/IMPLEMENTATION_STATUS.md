@@ -1,8 +1,15 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.499**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.500**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.500 lets a character’s planted foot trigger one sound from the
+surface it touches. Agents can inspect the acquisition tick, support,
+surface, selected take and voice. On Windows, holding the foot on a moving
+platform produced no additional step. A fresh process reproduced the same
+recorded stereo after loading the save. These checks used the offline mixer.
+[Author and inspect planted footsteps](FOOT_PLANTING.md#play-audio-from-a-plant-acquisition)
 
 Version 0.0.499 fits opt-in rock, log and other broad scatter variants to
 triangulated terrain using authored contact points. The world planner
