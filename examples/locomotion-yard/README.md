@@ -466,3 +466,13 @@ CLI logs, unchanged input inventories and full saves are independently reviewed.
 These are public workflow checks, separate from the earlier source-pose oracle,
 rendering, physical input and performance qualification.
 [Results, failures and scope](../../docs/evidence/m2-headless-character-workflow.json).
+
+### Audition the Knight's planted footsteps
+
+Add `--knight-footsteps` to a launch that selects
+`--source-profile kaykit-knight-original-glb-v1`. The prototype uses the
+original Knight and two CC0 concrete takes already packaged with Relay Yard.
+The yard floor has a concrete collision surface, and each calibrated sole
+plays one take on a fresh native plant. Route gain follows effective
+grounding weight. The switch enables player audio output and requires an
+audio-enabled build. [Planted-foot authoring and offline verification](../../docs/FOOT_PLANTING.md#play-audio-from-a-plant-acquisition)

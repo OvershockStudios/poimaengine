@@ -223,3 +223,67 @@ Design references include Daniel Holden's July 2026
 and Epic's [moving-platform motion reconstruction issue](https://issues.unrealengine.com/issue/UE-305539).
 These inform design choices; they do not qualify Poima's implementation or
 supply its code or assets.
+
+## Play audio from a plant acquisition
+
+Add `footsteps` beside `grounding` on an authored `AnimationRig.ik` slot
+with `grounding.plant_lock: true`. Use the focused discovery section
+`planted_footsteps` for installed simulation and offline PCM support.
+
+```json
+{
+  "by_surface": {
+    "concrete": {
+      "emitters": [
+        "00000000000000000000000000001b58",
+        "00000000000000000000000000001b59"
+      ],
+      "gain": 0.8
+    }
+  },
+  "seed": 497,
+  "min_weight": 0.2
+}
+```
+
+Replace the two IDs with enabled, nonlooping authored `AudioEmitter` entities
+that have different licensed takes. Use the support's `BoxCollider.surface`
+or `MeshCollider.surface` as the route name. An optional `fallback` has the
+same `emitters` and `gain` fields and plays on other or unlabelled supports.
+With no matching route or fallback, the acquisition is recorded silently.
+A slot allows up to eight named routes with up to eight takes per route.
+Bind emitters to the appropriate sole node to follow the foot's pose. The
+sound receipt reports the committed hit position separately from the emitter's
+live spatial position.
+
+Each newly locked plant can start one logical voice at the completed tick
+boundary. Two feet acquiring on the same tick are evaluated in rig ID and
+slot order. Holds, support motion and reads create no new onset. The first
+valid low-foot lock during startup can produce audio. The route gain is
+multiplied by the effective grounding weight. Use `min_weight` to suppress
+very low-weight acquisitions. The weight is the blend used by the grounding
+solver. Physical load and sole impact force are separate measurements.
+
+Variation is deterministic per rig, slot and route. A route with two or
+more takes excludes its previous selection. The selection history and most
+recent acquisition survive a cold save. A failed step rolls them back with
+the logical voices. If the voice pool is full, the acquisition reports
+`voice_budget` and does not queue work for a later tick. The gameplay service
+ABI stays the same. Opted-in export requires an audio-enabled runtime whose
+`features.planted_footsteps` is true.
+
+Request `runtime.ik` with `include_footsteps: true` to see whether the foot
+acquired on the queried tick, the most recent support and surface, selected
+emitter and voice, gain, and per-route take history. Also request
+`include_planting` or `include_grounding` to inspect held contacts and misses.
+Use `runtime.audio.voices` to reconcile selected clips and
+`runtime.audio.replay` to record 48 kHz offline PCM.
+
+The Locomotion Yard's original Knight route accepts `--knight-footsteps` and
+uses the existing licensed Kenney concrete takes. The input and game code are
+the same as its ordinary Knight route.
+
+```sh
+python3 tests/planted_footsteps_audio.py build/linux-game/poima \
+  /path/to/original/Knight.glb /tmp/planted-footstep-observation
+```
