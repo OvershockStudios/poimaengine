@@ -119,3 +119,51 @@ through a start, turn, stop or action. For a gait change, use [phase matching](.
 and check the supporting foot, body travel and follow-through across the whole
 blend. Use [grounding observations](../FOOT_PLANTING.md) for planted contacts and
 [physical pose diagnostics](../PHYSICAL_POSE_DIAGNOSTICS.md) for joint-angle limits.
+
+
+### Compare walking contacts through a stop
+
+Use a calibrated rig with `plant_lock` enabled on the foot slots. Keep the
+authored terrain, rig and control inputs fixed. Change only the stop blend
+duration when testing that adjustment. Start the recording before the
+transition and end after both takes settle. Use the same tick window.
+
+For every committed tick, record these native calls in this order on one
+session. Retain the paired request and reply JSONL from the same stream.
+
+1. Read `runtime.entity` for the actor driving body travel. Include
+   `session_id`, `tick` and `structure_revision`.
+2. Read `runtime.observe` for all candidate support entities with the same
+   guards, explicit `ids` and `entity_fields: ["world_matrix"]`. Track both
+   supports through a transfer so the previous sole can be expressed in the
+   new support's frame. Other entity reads can precede this support read.
+3. Read `runtime.ik` once for each foot with `session_id`, `tick`,
+   `entity`, `slot`, `include_grounding: true` and
+   `include_planting: true`. This method has no structure revision argument.
+   Finish these reads before changing runtime state.
+4. Advance with one guarded `runtime.step` before sampling the next tick.
+   Keep the selected window at one authored and structure revision.
+
+```sh
+python3 scripts/review_foot_motion.py take-a.stdin.ndjson take-a.stdout.ndjson \
+  --session "$SESSION" --actor "$ACTOR" --rig "$RIG" --slots 1 2 \
+  --support "$FLOOR" --first 100 --last 140 > take-a.json
+```
+
+Repeat for the adjusted take. Pass `--support` once per candidate support.
+Compare `steps_sha256_excluding_base_blend_duration`, the reported
+`base_blends` and per-tick actor positions, alongside your original authored
+inputs. The digest compares the recorded step parameters and discounts only the
+session and request identifiers and the selected rig's base blend duration.
+
+Use `--csv` to chart both feet by tick. Plot `sole_step_tangent_mm` and
+`sole_step_normal_mm` separately around each plant or release. Use
+`anchor_error_tangent_mm` and `weight` to distinguish full-weight stance
+drift from a departure during the fade. The signed normal axis follows
+the contact surface. `support_up_mm` is the rigid support's local vertical
+axis. A blank value indicates that neither tick supplied an anchor.
+Review body travel alongside the foot curves. At normal speed, compare
+the same path and control input in matched side and three-quarter views
+with one captured frame per fixed tick. Keep the headless measurements
+as the contact record for those timings.
+[Measured Knight stop example](../evidence/m2-knight-stop-contact.json)

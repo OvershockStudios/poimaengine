@@ -1,0 +1,79 @@
+{
+  "scope": "Native headless calibrated support contact on the CC0 KayKit Knight with a prescribed kinematic path. The results are game-specific calibration observations.",
+  "native_version": "0.0.496",
+  "binary_sha256": "66e01753586c96aee61cfec507ca80dbd5b37b117edfd3a5eac065fc6a2d83b9",
+  "source_sha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+  "setup": "Unmodified Walking_B and Idle, 60 Hz, 1.045 m body travel through a 90 degree turn, an authored heightfield with 21 mm and 12 mm rolling components over wavelengths 0.65 m and 0.70 m, and a fixed rig mount.",
+  "audit_total_natural_owners": 14,
+  "audit_total_runtime_request_reply_pairs": 11598,
+  "matched_comparisons": [
+    {
+      "pace": "1\u00d7",
+      "review_ticks": [
+        104,
+        128
+      ],
+      "parameters_guard_sha256": "42b9a34ae0673a621f2ff437ebf9da49df83c09867fb5deecdd24108a014fac4",
+      "same_body_positions": true,
+      "observations": [
+        {
+          "blend_ticks": 16,
+          "plant_tick": 113,
+          "slot": 1,
+          "actor_step_mm": 0.0,
+          "support_tangent_step_mm": 23.26137170977848,
+          "support_normal_step_mm": 1.242085915571934,
+          "support_up_step_mm": 0.7930064257422043,
+          "peak_any_post_stop_3d_step_mm": 52.45083662730817,
+          "report_sha256": "4a9242e87591ee308b7f300c44e707e6b6ba57e6c21774464ee435c710b5e069"
+        },
+        {
+          "blend_ticks": 24,
+          "plant_tick": 117,
+          "slot": 1,
+          "actor_step_mm": 0.0,
+          "support_tangent_step_mm": 6.887977617857249,
+          "support_normal_step_mm": 0.4562709367413898,
+          "support_up_step_mm": 1.1359792583873207,
+          "peak_any_post_stop_3d_step_mm": 45.81329039354789,
+          "report_sha256": "a4f359af413ec459dc9f305c658538dadccb232f18a4371e436daeceb49b6357"
+        }
+      ]
+    },
+    {
+      "pace": "0.75\u00d7",
+      "review_ticks": [
+        138,
+        162
+      ],
+      "parameters_guard_sha256": "aa8ad05169c814ebe0f721e17b96eaf9a35e71b2ee53e49043de8a0228c75c70",
+      "same_body_positions": true,
+      "observations": [
+        {
+          "blend_ticks": 16,
+          "plant_tick": 147,
+          "slot": 1,
+          "actor_step_mm": 0.0,
+          "support_tangent_step_mm": 32.11203351888717,
+          "support_normal_step_mm": 3.4262189013493742,
+          "support_up_step_mm": -0.48953203627119524,
+          "peak_any_post_stop_3d_step_mm": 37.151846393305384,
+          "report_sha256": "0cb7669ce170156d25a47f55b2c5df63733d3f2b50416447db5221626a2e2a81"
+        },
+        {
+          "blend_ticks": 24,
+          "plant_tick": 151,
+          "slot": 1,
+          "actor_step_mm": 0.0,
+          "support_tangent_step_mm": 17.229334949900046,
+          "support_normal_step_mm": 1.0647452503332508,
+          "support_up_step_mm": 1.7364681046445063,
+          "peak_any_post_stop_3d_step_mm": 38.605952671266245,
+          "report_sha256": "ef41767d2c06d0b1515ee4ec3e9e26e0f656f91b073d98b39df5b2c935ed3110"
+        }
+      ]
+    }
+  ],
+  "tradeoff": "A 24-tick blend reduced the new anchor step in both selected cases. The slower take had a 1.45 mm larger three-dimensional step elsewhere after stopping. The capture requires a separate normal-speed review.",
+  "source_wire_subset_sha256": "0be7ca149eeb96a6abccc5aa4a04d3e0ff29ed1dde6c39d397babb3908c8342f"
+}

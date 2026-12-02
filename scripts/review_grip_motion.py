@@ -68,7 +68,7 @@ def selected_samples(request, result, args):
     return None
 
 
-def guarded_results(args, methods):
+def paired_messages(args):
     with args.requests.open(encoding="utf-8") as requests, args.responses.open(encoding="utf-8") as responses:
         for line, (sent, received) in enumerate(zip_longest(requests, responses), 1):
             if sent is None or received is None:
@@ -78,17 +78,22 @@ def guarded_results(args, methods):
                     "id" not in request or request["id"] != response.get("id")
                     or request.get("jsonrpc") != "2.0" or response.get("jsonrpc") != "2.0"):
                 raise ValueError(f"Unpaired JSON-RPC message on line {line}.")
-            method = request.get("method")
-            if method not in methods or "result" not in response:
-                continue
-            params, result = request["params"], response["result"]
-            tick = params.get("tick")
-            if params.get("session_id") != args.session or type(tick) is not int or not args.first <= tick <= args.last:
-                continue
-            keys = ("session_id", "tick", "structure_revision")
-            if type(params.get("structure_revision")) is not int or any(params[k] != result.get(k) for k in keys):
-                raise ValueError(f"Missing or mismatched observation guard on line {line}.")
-            yield line, request, result
+            yield line, request, response
+
+
+def guarded_results(args, methods):
+    for line, request, response in paired_messages(args):
+        method = request.get("method")
+        if method not in methods or "result" not in response:
+            continue
+        params, result = request["params"], response["result"]
+        tick = params.get("tick")
+        if params.get("session_id") != args.session or type(tick) is not int or not args.first <= tick <= args.last:
+            continue
+        keys = ("session_id", "tick", "structure_revision")
+        if type(params.get("structure_revision")) is not int or any(params[k] != result.get(k) for k in keys):
+            raise ValueError(f"Missing or mismatched observation guard on line {line}.")
+        yield line, request, result
 
 
 def read_take(args):
