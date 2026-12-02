@@ -123,7 +123,16 @@ void add_asset_method_schemas(Json& result, const Json& id, const Json& rev,
         {"type","version","policy","comparison","donor_index","required_base_nodes","checked_source_nodes","matched_nodes",
          "issue_count","limit","truncated","thresholds","issues"});
     result["invariants"].push_back("An exact-skeleton composition failure returns asset.import error -32050 with versioned animation_composition data: first incompatible donor, complete issue counts and at most 64 node records. It compares normalized local rest transforms, not recovered bind poses. No partial model is published. Other import failures may have no data.");
-    methods["asset.inspect"]=object_schema({{"asset",asset_id},{"section",{{"enum",{"summary","nodes","primitives","images","skins","animations"}}}},{"offset",rev},{"limit",{{"type","integer"},{"minimum",1},{"maximum",64}}}}, {"asset"});
+    auto cooked_inspect=object_schema({{"asset",asset_id},
+        {"section",{{"enum",{"summary","nodes","primitives","images","skins","animations","animation_channels"}}}},
+        {"clip",rev},{"offset",rev},{"limit",{{"type","integer"},{"minimum",1},{"maximum",64}}}},{"asset"});
+    cooked_inspect["allOf"]=Json::array({
+        Json{{"if",{{"required",Json::array({"clip"})}}},
+            {"then",{{"required",Json::array({"section"})},{"properties",{{"section",{{"const","animation_channels"}}}}}}}},
+        Json{{"if",{{"required",Json::array({"section"})},{"properties",{{"section",{{"const","animation_channels"}}}}}}},
+            {"then",{{"required",Json::array({"clip"})}}}}});
+    cooked_inspect["description"]="Inspect a cooked model by its exact asset hash. animation_channels requires a cooked clip index and returns only that clip's ordered channel metadata: index, target node, path, interpolation and key count, at most 64 rows. The result includes asset, clip, total and next_offset. Use asset.animation.channel for detailed key data.";
+    methods["asset.inspect"]=std::move(cooked_inspect);
     auto source_inspect=object_schema({{"source",{{"type","string"},{"minLength",1},{"maxLength",4096}}},
         {"fbx_normal_map",{{"enum",{"opengl","directx"}}}},
         {"fbx_geometry_only",{{"type","boolean"},{"default",false},{"description","Inspect the FBX with neutral materials. Use the same setting when guarding import with the returned fingerprint."}}},

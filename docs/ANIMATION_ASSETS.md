@@ -45,6 +45,47 @@ Node sampling is the default: each item supplies local position/rotation/scale, 
 
 Invalid selectors/parameters return `-32602`; invalid packages or unevaluable poses return `-32050`. The sampler rejects a cubic quaternion that evaluates to zero, nonpositive evaluated scale, singular blended skin transforms or out-of-range coordinates. These are reported failures, not silently substituted poses.
 
+### Read cooked channel membership
+
+Use the exact cooked `asset` ID from import or clip authoring. Resolve the
+actual clip index from an `animations` page on that same asset or from
+the producing operation's verified clip result. A source-take index and its
+normalized-source fingerprint may differ from the cooked clip index and hash.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"asset.inspect","params":{"asset":"<cooked asset hash>","section":"animation_channels","clip":3,"offset":0,"limit":64}}
+```
+
+Each page echoes the cooked `asset` hash and `clip` index and supplies
+`total`, `next_offset`, and at most 64 `items`. Items hold the zero-based
+channel `index` in cooked order, target `node`, `path` (`translation`,
+`rotation`, or `scale`), `interpolation`, and the number of `keys`.
+Continue at `next_offset` with the same hash and clip until it is null.
+Check that the collected indices cover `0..total-1` before concluding
+that a node lacks a channel. An offset at or beyond the count returns an
+empty page and null continuation.
+
+The page omits key values, times, tangents, model diagnostics and other
+sections. Response construction is bounded by the page size, independent of
+the number of animation keys. Each request still validates and decodes the
+existing bounded cooked package. This operation neither samples a pose nor
+modifies the world or the package.
+
+Discover `asset.inspect` with `world.describe`, using `view: "method"`
+and `name: "asset.inspect"`. If the section is absent from the returned
+enumeration, use the count from the cooked `animations` page and
+`asset.animation.channel` with `limit: 1` for each channel in that same
+take. Use the detailed method when you need key data. A missing clip selector,
+an out-of-range clip, or a limit outside 1–64 is invalid. Supplying `clip`
+on another inspection section also rejects.
+
+Run the focused native comparison with:
+
+```sh
+python3 tests/asset_animation_channel_metadata.py /path/to/poima \
+  --output /path/to/new-evidence
+```
+
 ## Extract a rigid item from a skin
 
 Some imported characters include a rigid prop inside the skin. Extract that

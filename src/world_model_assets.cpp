@@ -15,6 +15,13 @@
 
 namespace poima::world_detail {
 
+static Json animation_channel_metadata(std::uint64_t index,const AnimationChannel& channel) {
+    const char* paths[]={"translation","rotation","scale"};
+    const char* modes[]={"STEP","LINEAR","CUBICSPLINE"};
+    return {{"index",index},{"node",channel.node},{"path",paths[std::size_t(channel.path)]},
+        {"interpolation",modes[std::size_t(channel.interpolation)]},{"keys",channel.times.size()}};
+}
+
 static AnimationReferencePose animation_reference_pose(const Json& value) {
     fields(value,{"kind","clip","time"},{"kind"});
     require(value.at("kind").is_string(),"Reference pose kind must be rest or sample.");
@@ -395,10 +402,7 @@ Json source_model_inspection(const Json& params,const fs::path& world_path) {
                 }else if(selected_skin) {
                     const auto& skin=model.skins[*selected_skin];out["items"].push_back({{"index",i},{"node",skin.joints[i]},{"inverse_bind",skin.inverse_bind[i]}});
                 }else if(selected_clip) {
-                    const auto& channel=model.animations[*selected_clip].channels[i];
-                    const char* paths[]={"translation","rotation","scale"};const char* modes[]={"STEP","LINEAR","CUBICSPLINE"};
-                    out["items"].push_back({{"index",i},{"node",channel.node},{"path",paths[std::size_t(channel.path)]},
-                        {"interpolation",modes[std::size_t(channel.interpolation)]},{"keys",channel.times.size()}});
+                    out["items"].push_back(animation_channel_metadata(i,model.animations[*selected_clip].channels[i]));
                 }else {
                     const auto& clip=model.animations[i];out["items"].push_back({{"index",i},{"name",clip.name},{"duration",clip.duration},{"channels",clip.channels.size()}});
                 }
@@ -484,6 +488,23 @@ Json model_asset_dispatch(const std::string& method,const Json& params,const fs:
             }
             loaded=store_model_asset(assets,source,animations,normal_map,expected_model,params.value("fbx_geometry_only",false),params.contains("vertex_colors"));
         } else if(method=="asset.inspect") {
+            if(params.contains("section") && params.at("section")=="animation_channels") {
+                fields(params,{"asset","section","clip","offset","limit"},{"asset","clip"});
+                require(params.at("asset").is_string() && valid_asset_id(params.at("asset").get<std::string>()),"Invalid asset ID.");
+                const auto clip=revision(params.at("clip"));
+                const auto offset=params.contains("offset") ? revision(params.at("offset")) : 0;
+                const auto limit=params.contains("limit") ? revision(params.at("limit")) : 64;
+                require(limit>=1 && limit<=64,"Animation channel metadata limit must be 1..64.");
+                loaded=read_model_asset(assets,params.at("asset"));
+                require(clip<loaded.model->animations.size(),"Clip index is out of range.");
+                const auto& channels=loaded.model->animations[clip].channels;
+                const auto total=channels.size();
+                const auto end=offset>=total ? total : offset+std::min<std::uint64_t>(limit,total-offset);
+                auto items=Json::array();
+                for(auto i=offset;i<end;++i)items.push_back(animation_channel_metadata(i,channels[i]));
+                return {{"asset",loaded.id},{"section","animation_channels"},{"clip",clip},{"total",total},
+                    {"items",std::move(items)},{"next_offset",end<total ? Json(end) : Json(nullptr)}};
+            }
             fields(params,{"asset","section","offset","limit"},{"asset"});
             require(params.at("asset").is_string() && valid_asset_id(params.at("asset").get<std::string>()),"Invalid asset ID.");
             loaded=read_model_asset(assets,params.at("asset"));
