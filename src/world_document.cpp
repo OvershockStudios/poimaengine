@@ -417,7 +417,7 @@ AudioPortal audio_portal_value(const Json& value) {
     return portal;
 }
 AudioEmitter emitter_value(const Json& v) {
-    fields(v,{"asset","gain","loop","enabled","bus","water_flow"},{"asset","gain","loop","enabled"});
+    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking"},{"asset","gain","loop","enabled"});
     require(v.at("asset").is_string() && valid_asset_id(v.at("asset").get<std::string>()),"AudioEmitter needs a clip content hash.");
     require(v.at("gain").is_number() && std::isfinite(v.at("gain").get<double>()) && v.at("gain")>=0 && v.at("gain")<=4,"Audio gain must be in [0,4].");
     require(v.at("loop").is_boolean() && v.at("enabled").is_boolean(),"Audio loop/enabled must be Boolean.");
@@ -428,6 +428,21 @@ AudioEmitter emitter_value(const Json& v) {
         require(bus.is_string() && audio_buses::valid_name(bus.get_ref<const std::string&>()),
             "AudioEmitter bus must be a valid named route.");
         emitter.bus=AudioBusRoute{bus.get<std::string>()};
+    }
+    if (v.contains("ducking")) {
+        const auto& duck=v.at("ducking");
+        fields(duck,{"target_bus","gain"},{"target_bus","gain"});
+        const auto& bus=duck.at("target_bus");
+        const auto& gain=duck.at("gain");
+        require(bus.is_string() && audio_buses::valid_name(bus.get_ref<const std::string&>()),
+            "Audio ducking needs a valid target bus name.");
+        require(!emitter.bus || emitter.bus->name!=bus.get_ref<const std::string&>(),
+            "An AudioEmitter cannot duck its own bus.");
+        require(gain.is_number() && std::isfinite(gain.get<double>()) && gain>=0 && gain<1,
+            "Audio ducking gain must be in [0,1).");
+        const auto multiplier=gain.get<float>();
+        require(multiplier<1,"Audio ducking gain rounds to unity.");
+        emitter.ducking=AudioBusDucking{bus.get<std::string>(),multiplier};
     }
     if (v.contains("water_flow")) {
         const auto& flow=v.at("water_flow");
@@ -1477,6 +1492,9 @@ void validate(const Json& doc) {
             if(emitter.at("enabled")==true)require(++audio_sources<=max_audio_sources,"At most 64 enabled audio emitters.");
             if(emitter.contains("bus"))require(buses.contains(emitter.at("bus").get_ref<const std::string&>()),
                 "AudioEmitter on "+id+" refers to an absent audio bus.");
+            if(emitter.contains("ducking"))
+                require(buses.contains(emitter.at("ducking").at("target_bus").get_ref<const std::string&>()),
+                    "AudioEmitter on "+id+" ducks an absent audio bus.");
         }
         if(audio_components.contains("BoxCollider") && audio_components.at("BoxCollider").value("navigation_obstacle",false))
             require(++navigation_obstacles<=navigation::max_obstacles,"At most 64 navigation obstacles are supported.");

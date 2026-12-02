@@ -21,6 +21,8 @@ struct AcousticMaterial {
 };
 void validate_acoustic_material(const AcousticMaterial& material);
 struct AudioBusRoute { std::string name;float gain=1; };
+inline constexpr std::uint32_t audio_duck_attack_samples=audio_rate/50, audio_duck_release_samples=audio_rate*16/100;
+struct AudioBusDucking { std::string target_bus;float gain=1; };
 struct AudioWaterFlowProfile {
     std::string port;
     double full_discharge_m3_s;
@@ -36,6 +38,7 @@ struct AudioEmitter {
     std::optional<AudioBusRoute> bus{};
     float bus_gain() const { return bus ? bus->gain : 1.0f; }
     std::optional<AudioWaterFlowProfile> water_flow{};
+    std::optional<AudioBusDucking> ducking{};
 };
 struct AcousticGeometry {
     std::string entity;
@@ -186,6 +189,10 @@ public:
     std::string save_state(std::uint64_t tick) const;
     void load_state(const std::string& state,std::uint64_t tick,const std::map<std::string,AudioEmitter>& emitters);
 };
+struct AudioDuckObservation {
+    float applied_multiplier=1, target_multiplier=1;
+    std::vector<std::uint64_t> active_triggers;
+};
 struct AudioStreamStats {
     std::uint64_t frames=0,blocks=0,voices_started=0,path_updates=0;
     double peak=0,dsp_ms=0;
@@ -197,6 +204,7 @@ struct AudioStreamStats {
     bool room_returns_observed=false;
     std::uint64_t portal_handoffs=0;
     bool portals_observed=false, portal_budget_exceeded=false;
+    std::map<std::string,AudioDuckObservation,std::less<>> ducking;
 };
 struct AudioLevelMeter {
     double peak=0,rms=0;

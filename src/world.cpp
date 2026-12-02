@@ -91,6 +91,8 @@ namespace {
 using namespace world_detail;
 
 void describe_audio_routing(Json& observation, const AudioEmitter& emitter, float event_gain = 1) {
+    if (emitter.ducking)
+        observation["ducking"]={{"target_bus",emitter.ducking->target_bus},{"gain",emitter.ducking->gain}};
     if (!emitter.bus) return;
     observation["bus"] = emitter.bus->name;
     observation["bus_gain"] = emitter.bus->gain;
@@ -625,6 +627,7 @@ public:
             if(content.needs_particle_water_contact)result["needs_particle_water_contact"]=true;
             if(content.needs_particle_water_flow)result["needs_particle_water_flow"]=true;
             if(content.needs_audio_water_flow)result["needs_audio_water_flow"]=true;
+            if(content.needs_audio_bus_ducking)result["needs_audio_bus_ducking"]=true;
             if(content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
             if(content.needs_water_currents)result["needs_water_currents"]=true;
             if(content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -1318,6 +1321,13 @@ public:
             result["capture"]={{"path",output},{"sha256",content_hash(bytes)},{"frames",pcm.size()/2},{"channels",2},{"sample_rate",audio_rate},{"format","WAV IEEE float32"}};result["success"]=true;result["detail"]="Committed simulation recorded with persistent direct/HRTF voices; no audio device.";
         }catch(const std::exception& e) { result["detail"]=e.what(); }
         result["current_session_id"]=runtime_id_;const auto stats=stream->stats();result["tick"]=runtime_->inspect().tick;result["stream"]={{"frames",stats.frames},{"blocks",stats.blocks},{"voices_started",stats.voices_started},{"path_updates",stats.path_updates},{"peak",stats.peak},{"over_range_samples",stats.over_range_samples},{"dsp_ms",stats.dsp_ms}};
+        if(!stats.ducking.empty()) {
+            auto ducking=Json::object();
+            for(const auto& [name,row]:stats.ducking)
+                ducking[name]={{"applied_multiplier",row.applied_multiplier},{"target_multiplier",row.target_multiplier},
+                               {"active_trigger_voice_ids",row.active_triggers}};
+            result["stream"]["ducking"]=std::move(ducking);
+        }
         if(const auto meters=stream->meters()) {
             const auto level=[](const AudioLevelMeter& row) -> Json {
                 return {{"peak",row.peak},{"rms",row.rms},{"over_range_samples",row.over_range_samples}};

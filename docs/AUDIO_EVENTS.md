@@ -247,3 +247,41 @@ It creates a looping diagnostic source, opens the acoustic door, stops the voice
 [Checkpoint evidence](evidence/m2-audio-events.json) records 17 passing audio cases on Linux and 17 on native Windows, 13 headless/16 runtime CTest checks, and the actual Windows WASAPI run. That device run submitted 96,000 frames, peaked at 5,824 queued input frames, and observed no empty input queue at submission checks. These observations do not prove zero hardware underruns. The deliberately unavailable device case preserves tick zero and a retry receipt, then records headless audio successfully.
 
 Listen to the [recorded diagnostic timeline](evidence/m2-audio-events.wav): the tone becomes less muffled as the door opens, then stops. No subjective realism rating is inferred from its automated checks.
+
+## Dialogue ducking
+
+An authored `AudioEmitter` can lower one named audio bus while a voice from
+that emitter is playing. For example, route a spoken clip to `dialogue` and
+give its emitter this optional member:
+
+```json
+"ducking": {"target_bus": "ambience", "gain": 0.35}
+```
+
+Declare both named buses using `audio.buses.set`. The target must exist and
+differ from the emitter's own route. Gain is a linear multiplier from zero
+up to, but excluding, one. Leave the member off for ordinary routing.
+Check `audio_bus_ducking` in capability discovery and the target runtime
+descriptor before exporting an authored rule.
+
+A trigger starts at the committed logical voice start and lasts until the
+clip or playback command ends it. A looping trigger stays active until
+stopped. A muted, occluded, inaudible or zero-event-gain voice still
+triggers. Overlapping rules use the lowest target gain. Gain slews by one
+full-scale unit per 20 ms when falling and per 160 ms when rising, so a
+partial change takes proportionally less time. Trigger decisions use
+logical voices and do not depend on the gain on their buses.
+
+Offline replay and streamed playback share the envelope. Per-bus meters
+include the multiplier on the routed signal. Existing room reverberation
+decays from its earlier inputs. `runtime.audio.voices` describes the
+authored rule for each trigger. `runtime.audio.replay` reports the latest
+committed output sample's applied multiplier, target multiplier, and
+active trigger voice IDs under `stream.ducking`, keyed by target bus.
+A fresh stream, including one after loading a save, starts at unity and
+recomputes the envelope from restored logical voices. Frozen source
+captures do not run a playback envelope.
+
+Run `ctest --test-dir BUILD -R '^audio_bus_ducking_contract$' --output-on-failure`
+on a simulation- and audio-enabled build. The fixture compares native
+replay against independently recorded ambience, dialogue, and UI stems.

@@ -370,6 +370,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
         if(components.contains("AudioEmitter")) {
             result.needs_audio=true;
             const auto& emitter=components.at("AudioEmitter");
+            result.needs_audio_bus_ducking|=emitter.contains("ducking");
             if (emitter.contains("water_flow"))
                 audio_water_ports.insert(emitter.at("water_flow").at("port").get<std::string>());
             const auto id=emitter.at("asset").get<std::string>();

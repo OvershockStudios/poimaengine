@@ -390,7 +390,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"full_discharge_m3_s",bounded_number(min_audio_full_discharge_m3_s,max_audio_full_discharge_m3_s)},
         {"direction",{{"enum",{"forward","reverse","both"}},{"default","forward"}}}},{"port","full_discharge_m3_s"});
     water_flow["description"]="Optional gain multiplier driven by the committed signed storage-port discharge. Selected positive discharge divided by the full-gain rate, clamped to one.";
-    const Json emitter=object_schema({{"asset",asset_id},{"gain",{{"type","number"},{"minimum",0},{"maximum",4}}},{"loop",{{"type","boolean"}}},{"enabled",{{"type","boolean"}}},{"bus",audio_bus_name},{"water_flow",std::move(water_flow)}}, {"asset","gain","loop","enabled"});
+    const Json emitter=object_schema({{"asset",asset_id},{"gain",{{"type","number"},{"minimum",0},{"maximum",4}}},{"loop",{{"type","boolean"}}},{"enabled",{{"type","boolean"}}},{"bus",audio_bus_name},{"water_flow",std::move(water_flow)},
+        {"ducking",object_schema({{"target_bus",audio_bus_name},
+            {"gain",{{"type","number"},{"minimum",0},{"exclusiveMaximum",1}}}},{"target_bus","gain"})}}, {"asset","gain","loop","enabled"});
     Json hit_variants=Json::array();
     for(const auto* shape:{"sphere","box","capsule"}) {
         Json props={{"owner",id},{"name",{{"type","string"},{"pattern","^[a-z][a-z0-9_.-]{0,63}$"}}},
@@ -1153,6 +1155,10 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"runtime","The mix and routes freeze at session start and persist in the saved authored definition."},
         {"observation","Routed sources and voices report bus, bus_gain and effective_gain before acoustic path attenuation and output-sink gain."},
         {"metering","Opt in with runtime.audio.replay meter_buses. Bus and unassigned rows tap the routed stereo sums before shared listener effects. Master measures emitted stereo float PCM before device gain."}};
+    result["audio_bus_ducking"]={{"available",Runtime::available() && audio_available()},
+        {"component","AudioEmitter.ducking"},{"runtime_feature","audio_bus_ducking"},
+        {"attack_samples",audio_duck_attack_samples},{"release_samples",audio_duck_release_samples},
+        {"observation","runtime.audio.voices reports logical targets; runtime.audio.replay reports applied multipliers."}};
     const auto audio_segment=object_schema({{"ticks",{{"type","integer"},{"minimum",1},{"maximum",600}}},
         {"inputs",{{"type","array"},{"maxItems",32},{"items",input}}},{"motions",motions},{"sounds",sounds}}, {"ticks"});
     methods["runtime.audio.replay"]=object_schema({{"session_id",id},{"request_id",id},{"expected_tick",rev},{"listener",id},

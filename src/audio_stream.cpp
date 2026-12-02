@@ -165,6 +165,49 @@ struct AudioStream::Impl {
         }
     };
     std::map<std::string,FlowEnvelope> flow_envelopes;
+    struct DuckEnvelope {
+        std::array<float,audio_block> targets, gains;
+    };
+    std::map<std::string,DuckEnvelope> duck_envelopes;
+    const std::array<float,audio_block>* duck_gain(const AudioEmitter& sound) const {
+        if(!sound.bus || duck_envelopes.empty())return nullptr;
+        const auto found=duck_envelopes.find(sound.bus->name);
+        return found==duck_envelopes.end() ? nullptr : &found->second.gains;
+    }
+    void sample_ducking(const std::vector<SoundVoice>& states,std::size_t frames) {
+        for(auto& [name,envelope]:duck_envelopes) {
+            envelope.targets.fill(1);
+            stats.ducking.at(name).active_triggers.clear();
+        }
+        for(const auto& voice:states) {
+            if(!voice.sound.ducking)continue;
+            const auto begin=std::max(cursor,voice.start_tick*audio_tick_frames);
+            const auto end=std::min(cursor+frames,voice.end_sample());
+            if(begin>=end)continue;
+            const auto& rule=*voice.sound.ducking;
+            auto [entry,added]=duck_envelopes.try_emplace(rule.target_bus);
+            auto& envelope=entry->second;
+            auto& observation=stats.ducking[rule.target_bus];
+            if(added)envelope.targets.fill(1);
+            for(auto sample=begin;sample<end;++sample)
+                envelope.targets[sample-cursor]=std::min(envelope.targets[sample-cursor],rule.gain);
+            if(end==cursor+frames)observation.active_triggers.push_back(voice.id);
+        }
+        for(auto& [name,envelope]:duck_envelopes) {
+            auto& observation=stats.ducking.at(name);
+            float gain=observation.applied_multiplier;
+            for(std::size_t i=0;i<frames;++i) {
+                const auto target=envelope.targets[i];
+                if(gain>target)gain=std::max(target,gain-1.f/audio_duck_attack_samples);
+                else if(gain<target)gain=std::min(target,gain+1.f/audio_duck_release_samples);
+                envelope.gains[i]=gain;
+            }
+            std::fill(envelope.gains.begin()+frames,envelope.gains.end(),gain);
+            observation.applied_multiplier=gain;
+            observation.target_multiplier=envelope.targets[frames-1];
+        }
+    }
+
     std::map<std::string,audio_detail::RoomReturnMixer> room_returns;
     std::optional<AudioReport> previous_room_return_paths;
     std::uint64_t room_return_boundary=0;
@@ -195,8 +238,12 @@ struct AudioStream::Impl {
             const auto& clip=voice.sound.clip->samples;
             const float gain=voice.sound.bus_gain()*voice.sound.gain*voice.gain;
             const auto* flow=voice.sound.water_flow ? &flow_envelopes.at(voice.emitter) : nullptr;
-            for(auto sample=std::max(first_sample,begin);sample<std::min(first_sample+frames,end);++sample)
-                signal[sample-first_sample]+=clip[(sample-begin)%clip.size()]*gain*(flow ? flow->gain(sample) : 1.f);
+            const auto* duck=duck_gain(voice.sound);
+            for(auto sample=std::max(first_sample,begin);sample<std::min(first_sample+frames,end);++sample) {
+                float input=clip[(sample-begin)%clip.size()]*gain*(flow ? flow->gain(sample) : 1.f);
+                if(duck)input*=(*duck)[sample-cursor];
+                signal[sample-first_sample]+=input;
+            }
         }
         for(std::size_t i=0;i<observation.room_returns.size();++i)
             room_returns.at(observation.room_returns[i].entity).mix(std::span(excitation[i]).first(frames),samples);
@@ -374,6 +421,7 @@ struct AudioStream::Impl {
         // Keep filter/tail advancement and retirement identical for muted
         // voices, without touching the output assigned to other sources.
         if(bus_gain==0)return;
+        const auto* duck=duck_gain(state.sound);
         const auto contribute=[&]<bool metered>() {
             for(std::size_t k=0;k<audio_block;++k)if(cursor+k>=begin) {
                 float audibility=std::lerp(start_audibility,end_audibility,float(k+1)/audio_block);
@@ -382,6 +430,7 @@ struct AudioStream::Impl {
                     if(gain==0)continue;
                     audibility*=gain;
                 }
+                if(duck)audibility*=(*duck)[k];
                 const auto add=[&](std::size_t index,float sample) {
                     mix[index]+=sample;
                     if constexpr (metered) meter_mix[index]+=sample;
@@ -493,8 +542,9 @@ std::vector<float> AudioStream::advance(std::uint64_t tick,const AudioSnapshot& 
     if (s.meter) s.meter->reset_pending();
     std::vector<float> result;result.reserve(4*audio_block);std::array<float,2*audio_block> block{};
     while(s.cursor+audio_block<=s.committed || (finish && s.cursor<s.committed)) {
-        s.block(block);
         const auto count=static_cast<std::size_t>(std::min<std::uint64_t>(audio_block,s.committed-s.cursor));
+        s.sample_ducking(voices,count);
+        s.block(block);
         const auto committed_samples = std::span(block).first(count * 2);
         if (s.meter) s.meter->finish_block(committed_samples.size());
         s.filter_room(committed_samples);

@@ -50,6 +50,7 @@ struct GameDefinition {
     bool audio=false, startup_splash=true;
     bool early_reflections=false;
     bool needs_audio_water_flow=false;
+    bool needs_audio_bus_ducking=false;
     StartupRenderOptions startup_render;
     bool needs_sprite_particles=false;
     bool needs_particle_ribbons=false;
