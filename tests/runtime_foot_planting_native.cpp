@@ -11,7 +11,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
-#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <span>
@@ -296,13 +295,16 @@ void native_moving_support_and_complete_cold(){
     warm.step(1,{}, {}, {}, {}, {}, {}, {}, {}, {},{{id(1),1,true,1}});faded_cold->step(1,{}, {}, {}, {}, {}, {}, {}, {}, {},{{id(1),1,true,1}});check(retain("support-partial-warm-future",warm.save_snapshot(content_hash))==retain("support-partial-cold-future",faded_cold->save_snapshot(content_hash)),"Partial-to-full plant continuation changed complete cold state.");
 }
 void add_footstep_audio(RuntimeDefinition& d) {
-    const auto clips=std::filesystem::path(__FILE__).parent_path().parent_path()/"examples/relay-yard/audio";
     RuntimeFootstepRoute route;
     route.gain=.1f;
-    for(const auto* name:{"step-a.wav","step-b.wav"}) {
-        std::ifstream input(clips/name,std::ios::binary);
-        check(bool(input),"Checked-in CC0 concrete take missing.");
-        const std::string wave{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>()};
+    for(const unsigned period:{96u,160u}) {
+        // Short distinct tones keep this fixture independent of runtime paths.
+        std::array<float,1600> samples{};
+        for (unsigned i=0;i<samples.size();++i) {
+            const float decay=1.f-static_cast<float>(i)/samples.size();
+            samples[i]=(i%period<period/2 ? .5f : -.5f)*decay;
+        }
+        const auto wave=audio_wave(samples,1);
         const auto bytes=std::as_bytes(std::span(wave.data(),wave.size()));
         RuntimeEntityDefinition node;node.id=id(301+static_cast<unsigned>(route.emitters.size()));
         node.emitter=AudioEmitter{sha256(bytes),decode_wave(bytes)};
@@ -346,6 +348,47 @@ void native_footstep_budget_and_restore() {
     check(warm.save_snapshot(content_hash)==saved,"Footstep save refusal changed the warm owner.");
 }
 
+void native_footstep_pcm() {
+    if (!audio_available()) return;
+    auto enabled=definition();
+    add_footstep_audio(enabled);
+    RuntimeEntityDefinition listener;
+    listener.id=id(400);
+    listener.transform.position={0,1.2,2};
+    enabled.entities.push_back(listener);
+
+    auto omitted=enabled;
+    for (auto& foot:entity(omitted,1).animation_rig->ik) foot.footsteps.reset();
+    Runtime audible(enabled),silent(omitted);
+    AudioStream playback(0,audible.audio_snapshot(listener.id));
+    AudioStream control(0,silent.audio_snapshot(listener.id));
+    constexpr std::uint64_t final_tick=24;
+    bool underfoot_signal=false;
+    for (std::uint64_t tick=1;tick<=final_tick;++tick) {
+        audible.step(1,{});
+        silent.step(1,{});
+        const auto pcm=playback.advance(tick,audible.audio_snapshot(listener.id),
+                                        audible.sound_state().voices(),tick==final_tick);
+        const auto unconfigured=control.advance(tick,silent.audio_snapshot(listener.id),
+                                                silent.sound_state().voices(),tick==final_tick);
+        check(pcm.size()==unconfigured.size(),"Footstep changed the duration of continuous PCM.");
+        check(std::ranges::all_of(unconfigured,[](float value){return value==0;}),
+              "Unconfigured plants produced PCM.");
+        for (float value:pcm) {
+            check(std::isfinite(value),"Footstep produced nonfinite PCM.");
+            underfoot_signal|=std::abs(value)>1e-4f;
+        }
+    }
+    locked(state(audible,1));
+    locked(state(audible,2));
+    locked(state(silent,1));
+    locked(state(silent,2));
+    check(underfoot_signal,"Committed plants did not reach the continuous PCM mixer.");
+    check(playback.stats().voices_started==2 && audible.sound_state().next_id()==3,
+          "A held plant retriggered audio.");
+    check(control.stats().voices_started==0,"Unconfigured plants started a voice.");
+}
+
 void native_second_tick_whole_rollback(){
     auto d=definition();add_footstep_audio(d);RuntimeEntityDefinition body;body.id=id(200);body.transform.position={3,5,0};body.collider=BoxCollider{};body.collider->motion=BodyMotion::Dynamic;d.entities.push_back(body);
     Runtime value(d),witness(d);const auto original=retain("before-late-native-failure",value.save_snapshot(content_hash));const auto initial_body=value.entity(id(200)).world;AnimationCommand late{id(1),1,0,1,false,true};
@@ -364,5 +407,6 @@ int main(int argc,char** argv){try{
     if(!Runtime::available()){std::cout<<"3 portable foot-planting groups passed; native physics unavailable\n";return 0;}
     native_wrapper_drift_positive_control();native_moving_support_and_complete_cold();native_second_tick_whole_rollback();native_footstep_budget_and_restore();
     native_delayed_release_and_restore();
-    std::cout<<"7 foot-planting groups passed (3 portable, 4 actual native physics)\n";return 0;
+    native_footstep_pcm();
+    std::cout<<"9 foot-planting groups passed (3 portable, 6 native physics; PCM when audio is built)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
