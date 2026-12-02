@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
+#include <random>
 
 namespace poima::render_vulkan {
 namespace {
@@ -81,11 +82,8 @@ void PipelineCache::save(vk::Device device,const vk::detail::DispatchLoaderDynam
         // The read/merge/write lock is held only at close. A simultaneous writer
         // keeps its intact result. A later writer merges compatible prior data.
         const world_detail::WriterLock lock(fs::path(path_).concat(".lock"));
-        const auto staging=fs::path(path_).concat(".pending");
         const auto target_status=fs::symlink_status(path_);
-        const auto staging_status=fs::symlink_status(staging);
-        if ((fs::exists(target_status) && !fs::is_regular_file(target_status)) ||
-            (fs::exists(staging_status) && !fs::is_regular_file(staging_status))) return;
+        if (fs::exists(target_status) && !fs::is_regular_file(target_status)) return;
         const auto prior=vulkan_cache_file::read(path_);
         if (const auto data=vulkan_cache_file::unpack(prior,key_,adapter_)) (void)merge(device,cache_,*data,dispatch);
         std::size_t size=0;
@@ -95,15 +93,20 @@ void PipelineCache::save(vk::Device device,const vk::detail::DispatchLoaderDynam
         if (dispatch.vkGetPipelineCacheData(device,cache_,&size,data.data())!=VK_SUCCESS || size>data.size()) return;
         data.resize(size);
         if (!vulkan_cache_file::compatible(data,adapter_)) return;
+        const auto envelope=vulkan_cache_file::pack(data,key_);
+        if (envelope==prior) return;
+        std::random_device random;
+        const auto staging=path_.parent_path()/(".poima-pipeline-cache-stage-"+
+            std::to_string(random())+"-"+std::to_string(random()));
+        const auto pending=staging/"cache.bin";
+        if (!fs::create_directory(staging)) return;
         try {
-            const auto envelope=vulkan_cache_file::pack(data,key_);
-            if (envelope==prior) return;
-            world_detail::write_flushed(staging,envelope);
-            world_detail::replace_file(staging,path_);
-        } catch (...) {
-            std::error_code ignored;
-            fs::remove(staging,ignored);
-        }
+            world_detail::write_flushed(pending,envelope);
+            world_detail::replace_file(pending,path_);
+        } catch (...) { /* Preserve the current cache on failed publication. */ }
+        std::error_code ignored;
+        fs::remove(pending,ignored);
+        fs::remove(staging,ignored);
     } catch (...) { /* Optional cache storage must not change the render outcome. */ }
 }
 }

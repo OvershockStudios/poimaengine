@@ -88,7 +88,17 @@ int main(int argc,char** argv) {
     poima::render_vulkan::PipelineCache corrupt;
     corrupt.prepare({},borrowed,properties,dispatch,report);
     expect(report.vulkan_pipeline_cache->seed_status=="invalid" && seed_calls==prior_calls);
+    const auto unrelated=directory/"unrelated.txt";
+    const auto stale=fs::path(file).concat(".pending");
+    const std::string sentinel="Unrelated file shared by the stale cache staging link.";
+    poima::world_detail::write_flushed(unrelated,sentinel);
+    fs::create_hard_link(unrelated,stale);
     corrupt.save({},dispatch);
     expect(cache::read(file)==bytes);
+    std::ifstream preserved(unrelated,std::ios::binary);
+    std::string actual(sentinel.size(),'\0');
+    expect(bool(preserved.read(actual.data(),static_cast<std::streamsize>(actual.size()))) && actual==sentinel);
+    preserved.close();
+    expect(fs::equivalent(unrelated,stale));
     fs::remove_all(directory);
 }

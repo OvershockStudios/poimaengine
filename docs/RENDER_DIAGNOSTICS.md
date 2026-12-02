@@ -375,8 +375,8 @@ unavailable directory leaves caching in memory.
 
 On healthy shutdown after a completed render submission, a nonblocking lock
 serializes writers sharing one key. A writer merges compatible data already
-published by another owner. It flushes and atomically replaces the cache via a
-sibling staging file, with the latest valid file retained on write failure.
+published by another owner. It flushes and atomically replaces the cache from a
+fresh staging directory beside it, with the latest valid file retained on write failure.
 An unchanged file is left alone. Close may read another file and write a
 replacement, with the same payload bound. The empty lock file can remain
 between sessions. Clear cache files while renderers using the directory are
