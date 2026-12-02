@@ -712,7 +712,8 @@ out. The threshold measures distance from the last recorded sample. The
 oldest point is discarded at the sample limit. Tick zero and same-tick
 attachment edits take no samples. Despawned template sources drain in world
 space, holding one of the 16 scene emitter slots until their histories expire.
-Use `emitting: false` for an authored dormant source.
+Reset a live attachment before despawning its item. Use `emitting: false`
+for an authored dormant source.
 
 Set the limit from 2 to 64 points and the lifetime from 2 to 36,000 ticks.
 Spacing starts at 0.001 m. Break distance must exceed spacing and is capped at
@@ -721,6 +722,16 @@ Spacing starts at 0.001 m. Break distance must exceed spacing and is capped at
 full texture. Continuous and burst emission, randomized offsets, acceleration,
 collision, rain, water flow, spotlight and flipbook options belong to
 billboard emitters.
+
+At a steady positive speed `v` in metres per second, accepted points are
+roughly `k = max(1, ceil(60 * min_spacing_m / v))` ticks apart. Allow
+`ceil(lifetime_ticks / k)` samples so age drives the tail. If the point cap
+evicts a point while its width and opacity are positive, the strip ends
+abruptly. To fade the tail before it drops out, bring the width or opacity
+curve to zero by age `lifetime_ticks - k` when `k < lifetime_ticks`. Use
+smaller spacing for tighter turns because the strip draws straight segments
+between samples. Shorten the lifetime if the resulting history needs more
+than 64 points.
 
 `size_m` controls the strip's full width. The sprite curves sample each
 endpoint at its own age. The texture's horizontal coordinate runs across the
@@ -743,7 +754,13 @@ including draining sources. Export requires an installed runtime whose
 `features.scene_particle_ribbons` is true.
 
 ```sh
-python3 tests/ribbon_trails_capture.py build/linux-game/poima /tmp/beacon-headless
+python3 tests/ribbon_trails_capture.py build/linux-game/poima /tmp/beacon-headless \
+  --mixed --legacy-binary "$previous_linux_cli"
 python3 tests/ribbon_trails_capture.py "$runtime/bin/poima.exe" build/beacon-vulkan \
-  --windows-interop --runtime-root "$runtime" --capture --gpu 0
+  --windows-interop --runtime-root "$runtime" --legacy-binary "$previous_windows_cli" \
+  --mixed --capture --gpu 0 --lighting-path forward
 ```
+
+Use fresh output directories and the corresponding 0.0.493 CLI for each
+compatibility check. The [qualification record](evidence/m2-particle-ribbons-494.json)
+includes both Windows Vulkan routes and the headless packaging scope.

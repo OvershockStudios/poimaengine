@@ -1,0 +1,508 @@
+{
+  "scope": "One original synthetic beacon scene. Ubuntu headless verifies authoring and CPU playback. Windows Vulkan verifies forward playback on AMD and deferred playback on NVIDIA on one laptop.",
+  "version": "0.0.494",
+  "compiled_source": {
+    "commit": "2d7e1d1502ddcd5051adb29e2e5f404655c27c4d",
+    "tree": "2d56748e904c8c357c8ef3d0e9ace662ed4d4795",
+    "git_archive_sha256": "8485cb6f6361739adbb32f02f5226ec0a15e1fbc5f8001d56b203f25bc541946"
+  },
+  "ubuntu_headless": {
+    "build": {
+      "compiler": "Clang 21.1.8",
+      "verified_source_files": 2988,
+      "native_build_seconds": 10.1,
+      "test_cases": [
+        "particle_scene_native",
+        "world_particles_contract",
+        "render_schedule_native",
+        "world_schema_native",
+        "contact_shadow_contract",
+        "asset_references_contract"
+      ],
+      "ctest_junit_sha256": "8d1968ef12e6276b150952bb3bd77bff64a4c82386f2199dc2089059aef3bb2a",
+      "executables_sha256": {
+        "poima": "f54a0bfa065703f60aed2e3448f0d6c2450832afb5caa9cb954ce6bb6e65119c",
+        "poima-particle-scene-test": "01d8bc81339e71b2fc42fe4b1b6e777696757ca8ccd07abd93d176ce3ad940ab",
+        "poima-world-schema-test": "4e3dc9a89a2e8b48ae7f35bfd8965a56697dba942f044bdd9e1f5aa2a50bc09b",
+        "poima-render-schedule-test": "11f523c8e22f200d64541e3ab766116f98127f951808ec35881bf72359ba9cac"
+      },
+      "installed_cli_sha256": "08df3ec6ad4aa9d3c6079829ff902a8cb6cfe7cb55744c8cd82caf87cc95e39b",
+      "installed_descriptor_sha256": "595b1b0e71967f702c6e1fecad474df8cf36a518d6119d3a22cf3597b3513f1e",
+      "packaging_descriptor_sha256": "1d83cc215a17c8b6cf7a56697187dac11356dcf8fb25e88aba449175068f1263"
+    },
+    "legacy_omission_control": {
+      "source_commit": "24bb1b8f027d3b6698ca2d8d22813fc773d8905b",
+      "native_build_seconds": 6.73,
+      "native_cli_sha256": "69d46635bb022efa4c17a2f45d24aaba813b98628c02f31965cbde1273711aeb",
+      "qualified_suites": [
+        "world_particles_contract",
+        "project_contract",
+        "asset_contract"
+      ],
+      "ctest_junit_sha256": "2a268afbd14e1a81f5990a9172e1526c108edbfead5788419975b1fe7db68e3e"
+    },
+    "mixed_beacon_cpu": {
+      "fixture_sha256": "1084b822d448a956a63f8e326424ae963bd3691e41780747f9150f873698b434",
+      "fixture_exit": 0,
+      "headless_graphical_export_refusal_exit": 4,
+      "packaging_scope": "A separate descriptor enabled renderer, scene_particle_sprites and scene_particle_ribbons for structural export and CPU game stdio. The installed headless descriptor refused graphical export. The original project was moved away and the cooked image was carried into the bundle.",
+      "game_manifest_sha256": "fce92df7ad6eba61c2e2ffd4f46f2d5592f49e752d94ff674cb5f56fcf41ec1c",
+      "authored_exported_samples_equal": 12,
+      "samples_per_tick": {
+        "1": 1,
+        "2": 2,
+        "3": 3,
+        "4": 4,
+        "5": 5,
+        "6": 6,
+        "7": 7,
+        "8": 7,
+        "9": 8,
+        "10": 8,
+        "11": 8,
+        "12": 8
+      },
+      "detached_ribbon_saved_sample_ticks": [
+        13,
+        14
+      ],
+      "drained_cold_at_tick": 26,
+      "selected_omitted_observation_equal_except_session_identity": true,
+      "omitted_v1_archive_bytes": 19087,
+      "omitted_v1_archive_sha256": "4ae8b6df3968f9f06775939a50c6a7ac25223444bf17e38c36535e667580f659",
+      "naturally_closed_owners": 7,
+      "ribbon_v3_archives": {
+        "authored saves/checkpoint": {
+          "size_bytes": 21074,
+          "sha256": "c9dbe3a60c468b11a0a744272578a365d486a2d9c8ec6bf5c6094df92e2681ae"
+        },
+        "authored saves/draining": {
+          "size_bytes": 22216,
+          "sha256": "d213bc427838b70c40096fcd755d966e6a633a4552a6d492cfd124596b738fd3"
+        },
+        "authored saves/end": {
+          "size_bytes": 21813,
+          "sha256": "7485bfc8eeeb7ae45a68a81a3fb23eec487b4c8601c4609cd3be64181086be43"
+        },
+        "authored saves/replayed": {
+          "size_bytes": 21813,
+          "sha256": "7485bfc8eeeb7ae45a68a81a3fb23eec487b4c8601c4609cd3be64181086be43"
+        },
+        "exported saves/checkpoint": {
+          "size_bytes": 21074,
+          "sha256": "c9dbe3a60c468b11a0a744272578a365d486a2d9c8ec6bf5c6094df92e2681ae"
+        },
+        "exported saves/end": {
+          "size_bytes": 21813,
+          "sha256": "7485bfc8eeeb7ae45a68a81a3fb23eec487b4c8601c4609cd3be64181086be43"
+        },
+        "exported saves/replayed": {
+          "size_bytes": 21813,
+          "sha256": "7485bfc8eeeb7ae45a68a81a3fb23eec487b4c8601c4609cd3be64181086be43"
+        }
+      },
+      "initialized_natural_wire_pairs": 139,
+      "content_and_descriptor_refusals": [
+        "Particle emitter fields require objects.",
+        "A ribbon needs world spaces and a sprite without flipbook or spotlight.",
+        "Ribbon sources cannot use billboard emission fields.",
+        "Ribbon lifetime must be at least two ticks.",
+        "Particle emitter numeric value is out of bounds.",
+        "Ribbon break distance must exceed minimum spacing.",
+        "Particle ribbon runtime feature requires scene particle sprites, simulation and Vulkan rendering.",
+        "Project particle ribbons require a compatible Vulkan runtime."
+      ],
+      "raw_report_sha256": "7de95527d014d1696606e51f14d9027fd3e14b19a50f799bb688567d32b29ad5"
+    },
+    "prebaseline_6d784c43": {
+      "commit": "6d784c43a412135946066f71c79c0ccd304b2ac2",
+      "build_seconds": 52.08,
+      "ctest_exit": 8,
+      "ctest_passed": 5,
+      "ctest_total": 6,
+      "ctest_junit_sha256": "a94877a17d7f25a73ad297b2aced49473db6060df52a39d548df5ae30ff0ac23",
+      "failure": "world_schema_native required a seven-field live-material list. The same selected native schema payload on 0.0.493 and the prebaseline includes diffuse_transmission as the eighth field. The final test retained exact field coverage and added a constrained transmission property check.",
+      "fixture_attempts": [
+        {
+          "failure": "The authored PBR material was missing the required double_sided field.",
+          "raw_report_sha256": "f1f599c22ab083e271545b7185f393bffaddd7d3b9dd46370b14ccb27e40da21"
+        },
+        {
+          "failure": "The repaired fixture reached the first strip break, where a requested one-tick move exceeded 100 m/s.",
+          "raw_report_sha256": "7003fd603096351f87f62986112feb0afa7b4f7f6ade40efad1aad398d5db660"
+        },
+        {
+          "failure": "After bounding the first strip break, the one-tick return move in the attachment fixture exceeded 100 m/s.",
+          "raw_report_sha256": "0f13f636f85b1e92556b000eebbfb7d06d3afe24f7829b6e93c460896304908a"
+        },
+        {
+          "failure": "After bounding both movements, despawn correctly refused to remove a live attachment before reset.",
+          "raw_report_sha256": "33af353b6a284fab77e2bbf4474bdc6113f76b307b354843ea0533d8e1ac887f"
+        }
+      ],
+      "corrected_private_fixture_report_sha256": "383f3fe541b07282ee7b647e0354ce1495df42614b075ac8e0e0fee4baa7bd31"
+    }
+  },
+  "windows_vulkan": {
+    "compile_and_stage_exit": 0,
+    "compiler": "Clang 23.1.2",
+    "executables_and_manifest_sha256": {
+      "poima.exe": "485c602c157a3c5d26559f515b44799c1daf7fc3c3789a7d12d8be32159ed6eb",
+      "runtime.json": "074fa1aa422cd96b7dccdd64bf93a7afee9e1027670f4676af123a83a7ae458e",
+      "shaders.sha256": "94d56f60b03778fa8f981c27182fcf6683dc4dca001d071c82e418732ae1229e",
+      "poima-particle-scene-test.exe": "952e6f59c87e789c0c96135501490858905f2ab398681acf73b4d2b37fdf33c0"
+    },
+    "native_particle_scene_log_sha256": "149fb47cf936f7566926bc0261aa678f31510a2be14630bd22a7f6fbf57d518c",
+    "active_shader_inventory": {
+      "referenced": 127,
+      "changed_sprite_modules": 8,
+      "identical_to_prior": 119,
+      "unreferenced_existing_modules": 2
+    },
+    "original_gpu_fixture": {
+      "sha256": "1084b822d448a956a63f8e326424ae963bd3691e41780747f9150f873698b434",
+      "failure": "The HDR oracle divided by the locally interpolated width instead of calculating UV inside the actual triangle of a tapered quad. Both devices stopped at the same early HDR check on the same binaries.",
+      "failed_reports": [
+        {
+          "gpu_index": 0,
+          "raw_report_sha256": "662073a98b206c45d79ad2b04353e847baf2663fa1aeafc2b347c9763716d557"
+        },
+        {
+          "gpu_index": 1,
+          "raw_report_sha256": "f4cfb4fedb84da082767fb2af691d1bc48cb6dc4e699b5f2d1257c75415ae303"
+        }
+      ]
+    },
+    "corrected_gpu_fixture": {
+      "source_commit": "f102e0d1a0c5e97d6371ccccf27dfe11743875ab",
+      "sha256": "b29c3d03a05d88653895e5f7d983465c9ed223d43b6951ff7dd6f292b6f32258",
+      "scope": "The corrected test traces screen-space triangle membership, perspective-correct interpolation, texture filtering and packed endpoint opacity. The near-plane probe independently tests a segment spanning different depths. Only the test fixture changed after the production compile.",
+      "routes": [
+        {
+          "gpu_index": 0,
+          "adapter": "AMD Radeon(TM) Graphics",
+          "lighting": "forward",
+          "natural_exit": 0,
+          "natural_owner_closures": 7,
+          "submitted_capture_count": 10,
+          "presented_frames": 20,
+          "nvrhi_errors": 0,
+          "validation_warnings_or_errors": 0,
+          "mixed_draw_counts": {
+            "sweep": {
+              "billboards": 7,
+              "ribbon_segments": 6
+            },
+            "clipped": {
+              "billboards": 12,
+              "ribbon_segments": 5
+            }
+          },
+          "omitted_save_byte_equal": true,
+          "matching_capture_pairs": [
+            [
+              "omitted-current",
+              "omitted-legacy"
+            ],
+            [
+              "authored-closed",
+              "exported-closed"
+            ],
+            [
+              "authored-sweep",
+              "exported-sweep"
+            ],
+            [
+              "authored-clipped",
+              "exported-clipped"
+            ],
+            [
+              "authored-clipped",
+              "authored-clipped-restored"
+            ],
+            [
+              "exported-clipped",
+              "exported-clipped-restored"
+            ]
+          ],
+          "original_and_cold_v3_terminal_archive_byte_equal": true,
+          "ribbon_v3_archives": 7,
+          "bitmap_sha256": {
+            "omitted-current": "2fe87763d8d6e8dc2bc9c6d7b27ba032fd7c709b2ebb3c2e8f3e94df05d6bf60",
+            "omitted-legacy": "2fe87763d8d6e8dc2bc9c6d7b27ba032fd7c709b2ebb3c2e8f3e94df05d6bf60",
+            "authored-closed": "d95da6dac30970712eb637180dfd98ddd37154b2f6a11722840fdc0f65ade6dc",
+            "authored-clipped": "b1ab88da8ebfd2c25ab63683a25b81679fabbd67207a9f10044cc0ec31e39795",
+            "authored-sweep": "8906c7e1ad6046a03de54330bfedd534af1fe6cb432d191fb92623f0d771a015",
+            "authored-clipped-restored": "b1ab88da8ebfd2c25ab63683a25b81679fabbd67207a9f10044cc0ec31e39795",
+            "exported-closed": "d95da6dac30970712eb637180dfd98ddd37154b2f6a11722840fdc0f65ade6dc",
+            "exported-clipped": "b1ab88da8ebfd2c25ab63683a25b81679fabbd67207a9f10044cc0ec31e39795",
+            "exported-sweep": "8906c7e1ad6046a03de54330bfedd534af1fe6cb432d191fb92623f0d771a015",
+            "exported-clipped-restored": "b1ab88da8ebfd2c25ab63683a25b81679fabbd67207a9f10044cc0ec31e39795"
+          },
+          "game_manifest_sha256": "2b28f6e4af5b638f405397726f4c7203b25c61a1064f6d20a2ee33ca8ac59b09",
+          "raw_report_sha256": "2ba0ec233b5186cc91db5d0b97cb278fd907a8bc048d497011b0785e68a47a2e",
+          "hdr_probes": [
+            {
+              "capture": "authored-clipped",
+              "pixel": [
+                158.5,
+                139.5
+              ],
+              "observed_hdr": [
+                0.0631103515625,
+                0.66015625,
+                0.73291015625
+              ],
+              "expected_packed_hdr": [
+                0.06315805275757166,
+                0.6604097182609387,
+                0.733245287224764
+              ],
+              "expected_unquantized_hdr": [
+                0.06315780730620368,
+                0.6604062265172846,
+                0.7332413995918067
+              ],
+              "max_absolute_component_error": 0.00033513097476400855,
+              "max_predicted_component_change_from_packing": 3.887632957333409e-06
+            },
+            {
+              "capture": "authored-sweep",
+              "pixel": [
+                38.5,
+                128.5
+              ],
+              "observed_hdr": [
+                0.041534423828125,
+                0.352783203125,
+                0.390625
+              ],
+              "expected_packed_hdr": [
+                0.041550927409626584,
+                0.353030935085333,
+                0.3910163018750533
+              ],
+              "expected_unquantized_hdr": [
+                0.04155124408371772,
+                0.3530354400296618,
+                0.39102131758404524
+              ],
+              "max_absolute_component_error": 0.00039130187505331815,
+              "max_predicted_component_change_from_packing": 5.015708991917833e-06
+            },
+            {
+              "capture": "exported-clipped",
+              "pixel": [
+                158.5,
+                139.5
+              ],
+              "observed_hdr": [
+                0.0631103515625,
+                0.66015625,
+                0.73291015625
+              ],
+              "expected_packed_hdr": [
+                0.06315805275757166,
+                0.6604097182609387,
+                0.733245287224764
+              ],
+              "expected_unquantized_hdr": [
+                0.06315780730620368,
+                0.6604062265172846,
+                0.7332413995918067
+              ],
+              "max_absolute_component_error": 0.00033513097476400855,
+              "max_predicted_component_change_from_packing": 3.887632957333409e-06
+            },
+            {
+              "capture": "exported-sweep",
+              "pixel": [
+                38.5,
+                128.5
+              ],
+              "observed_hdr": [
+                0.041534423828125,
+                0.352783203125,
+                0.390625
+              ],
+              "expected_packed_hdr": [
+                0.041550927409626584,
+                0.353030935085333,
+                0.3910163018750533
+              ],
+              "expected_unquantized_hdr": [
+                0.04155124408371772,
+                0.3530354400296618,
+                0.39102131758404524
+              ],
+              "max_absolute_component_error": 0.00039130187505331815,
+              "max_predicted_component_change_from_packing": 5.015708991917833e-06
+            }
+          ]
+        },
+        {
+          "gpu_index": 1,
+          "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "lighting": "deferred",
+          "natural_exit": 0,
+          "natural_owner_closures": 7,
+          "submitted_capture_count": 10,
+          "presented_frames": 20,
+          "nvrhi_errors": 0,
+          "validation_warnings_or_errors": 0,
+          "mixed_draw_counts": {
+            "sweep": {
+              "billboards": 7,
+              "ribbon_segments": 6
+            },
+            "clipped": {
+              "billboards": 12,
+              "ribbon_segments": 5
+            }
+          },
+          "omitted_save_byte_equal": true,
+          "matching_capture_pairs": [
+            [
+              "omitted-current",
+              "omitted-legacy"
+            ],
+            [
+              "authored-closed",
+              "exported-closed"
+            ],
+            [
+              "authored-sweep",
+              "exported-sweep"
+            ],
+            [
+              "authored-clipped",
+              "exported-clipped"
+            ],
+            [
+              "authored-clipped",
+              "authored-clipped-restored"
+            ],
+            [
+              "exported-clipped",
+              "exported-clipped-restored"
+            ]
+          ],
+          "original_and_cold_v3_terminal_archive_byte_equal": true,
+          "ribbon_v3_archives": 7,
+          "bitmap_sha256": {
+            "omitted-current": "454fcf226c6d85f5df49c16572f334682dc3c809f7810518dead720105bf9acd",
+            "omitted-legacy": "454fcf226c6d85f5df49c16572f334682dc3c809f7810518dead720105bf9acd",
+            "authored-closed": "d95da6dac30970712eb637180dfd98ddd37154b2f6a11722840fdc0f65ade6dc",
+            "authored-clipped": "bd34f7efc170f2ad84cec6fa5345e0e1fd819922a0edfc2961cffa6e0925c2fc",
+            "authored-sweep": "733ed51b74b1f82aaa3c83166c76e38f916422a64e405d75cbc484a04ebb9eb2",
+            "authored-clipped-restored": "bd34f7efc170f2ad84cec6fa5345e0e1fd819922a0edfc2961cffa6e0925c2fc",
+            "exported-closed": "d95da6dac30970712eb637180dfd98ddd37154b2f6a11722840fdc0f65ade6dc",
+            "exported-clipped": "bd34f7efc170f2ad84cec6fa5345e0e1fd819922a0edfc2961cffa6e0925c2fc",
+            "exported-sweep": "733ed51b74b1f82aaa3c83166c76e38f916422a64e405d75cbc484a04ebb9eb2",
+            "exported-clipped-restored": "bd34f7efc170f2ad84cec6fa5345e0e1fd819922a0edfc2961cffa6e0925c2fc"
+          },
+          "game_manifest_sha256": "5dabe39906f37c457de71b4251846f636ecc27478a90c2a6336d9d7afc2b13fb",
+          "raw_report_sha256": "aea9f21afbe078ace40880a59dcccba7418db2d111679cc83b5e5438d2ea6a83",
+          "hdr_probes": [
+            {
+              "capture": "authored-clipped",
+              "pixel": [
+                158.5,
+                139.5
+              ],
+              "observed_hdr": [
+                0.06317138671875,
+                0.66015625,
+                0.73291015625
+              ],
+              "expected_packed_hdr": [
+                0.06315805275757166,
+                0.6604097182609387,
+                0.733245287224764
+              ],
+              "expected_unquantized_hdr": [
+                0.06315780730620368,
+                0.6604062265172846,
+                0.7332413995918067
+              ],
+              "max_absolute_component_error": 0.00033513097476400855,
+              "max_predicted_component_change_from_packing": 3.887632957333409e-06
+            },
+            {
+              "capture": "authored-sweep",
+              "pixel": [
+                38.5,
+                128.5
+              ],
+              "observed_hdr": [
+                0.041534423828125,
+                0.35302734375,
+                0.390869140625
+              ],
+              "expected_packed_hdr": [
+                0.041550927409626584,
+                0.353030935085333,
+                0.3910163018750533
+              ],
+              "expected_unquantized_hdr": [
+                0.04155124408371772,
+                0.3530354400296618,
+                0.39102131758404524
+              ],
+              "max_absolute_component_error": 0.00014716125005331815,
+              "max_predicted_component_change_from_packing": 5.015708991917833e-06
+            },
+            {
+              "capture": "exported-clipped",
+              "pixel": [
+                158.5,
+                139.5
+              ],
+              "observed_hdr": [
+                0.06317138671875,
+                0.66015625,
+                0.73291015625
+              ],
+              "expected_packed_hdr": [
+                0.06315805275757166,
+                0.6604097182609387,
+                0.733245287224764
+              ],
+              "expected_unquantized_hdr": [
+                0.06315780730620368,
+                0.6604062265172846,
+                0.7332413995918067
+              ],
+              "max_absolute_component_error": 0.00033513097476400855,
+              "max_predicted_component_change_from_packing": 3.887632957333409e-06
+            },
+            {
+              "capture": "exported-sweep",
+              "pixel": [
+                38.5,
+                128.5
+              ],
+              "observed_hdr": [
+                0.041534423828125,
+                0.35302734375,
+                0.390869140625
+              ],
+              "expected_packed_hdr": [
+                0.041550927409626584,
+                0.353030935085333,
+                0.3910163018750533
+              ],
+              "expected_unquantized_hdr": [
+                0.04155124408371772,
+                0.3530354400296618,
+                0.39102131758404524
+              ],
+              "max_absolute_component_error": 0.00014716125005331815,
+              "max_predicted_component_change_from_packing": 5.015708991917833e-06
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -8,9 +8,13 @@ Version 0.0.494 adds [world-space ribbon trails](PARTICLES.md#draw-a-moving-beac
 to scene particle emitters. Ribbons sample the entity's committed pose,
 preserve world points across attachment changes, and drain after despawn.
 The native contract exposes bounded history and allows textured width and
-opacity curves through the single-sample Vulkan sprite pass. A moving-beacon
-fixture covers authored motion, strip breaks, recovery and standalone
-playback. Platform qualification is tracked separately from the source checkpoint.
+opacity curves through the single-sample Vulkan sprite pass. Ubuntu headless
+verified strip breaks, attachment reset and drain, byte-exact cold saves, and
+billboard-only compatibility with 0.0.493. On Windows, AMD forward and NVIDIA
+deferred reproduced the authored and cold-restored beacon captures after
+relocating the exported game. Both paths verified simultaneous billboards
+and ribbons, opaque occlusion and near-plane clipping.
+[Ribbon qualification](evidence/m2-particle-ribbons-494.json)
 
 Version 0.0.493 adds `needs_bc7_material_images` to exported-game inspection
 when the verified cooked content requires BC7. The prior vertex-color field
