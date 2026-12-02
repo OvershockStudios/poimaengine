@@ -8,7 +8,7 @@ from pathlib import Path
 import tempfile
 
 from world_particles_contract import ParticleContract, RpcError, component, fixed, near_vector, transform
-from world_terrain_contract import error, rpc, success, uid
+from world_terrain_contract import error, file_hash, rpc, success, tree_hashes, uid
 
 
 SOURCE = tuple(uid(index) for index in range(60, 64))
@@ -247,6 +247,50 @@ class InheritanceContract(ParticleContract):
         needs(False)  # The remaining omitted-value emitter uses the old descriptor.
         refuses(flags, missing)
 
+    def standalone(self, revision):
+        output, bundle = self.root/'initial export', self.root/'relocated spray game'
+        hidden = self.root/'unavailable authoring project'
+        success(json.loads(self.cli('project', 'build', self.native(self.manifest), '--output',
+                                   self.native(output), '--runtime', self.native(self.args.runtime_root))))
+        output.rename(bundle)
+        self.project.rename(hidden)
+        assert not self.project.exists() and not output.exists()
+        try:
+            source_hashes, bundle_hashes = tree_hashes(hidden), tree_hashes(bundle)
+            game = bundle/'game.json'
+            engine = bundle/json.loads(game.read_bytes())['engine']['executable']
+            assert file_hash(engine) == file_hash(self.args.binary)
+            info = success(json.loads(self.cli('game', 'inspect', self.native(game), executable=engine)))
+            assert info['revision'] == revision and info['needs_particle_velocity_inheritance'] is True
+            installed = json.loads((bundle/'runtime'/'runtime.json').read_bytes())
+            assert installed['engine_version'] == '0.0.502' and installed['features']['particle_velocity_inheritance']
+            saves = self.root/'standalone slots'
+            saves.mkdir()
+            with self.owner('standalone original', game=game, saves=saves) as (client, warm):
+                session = self.initialize(client, revision, None, saves, game)
+                first = self.motion(client, session, 0, 870, .1)
+                self.verify_birth(first, 6)
+                self.save(client, saves, 'checkpoint', session, 1, 871)
+                reverse = self.motion(client, session, 1, 872, 0)
+                self.verify_birth(reverse, -6)
+                near_vector(reverse['particles'][3]['velocity_m_s'], [6, 2, 0])
+                final = self.save(client, saves, 'final', session, 2, 873)
+            with self.owner('standalone restored', game=game, saves=saves) as (client, cold):
+                previous = self.initialize(client, revision, None, saves, game)
+                restored = uid(874)
+                assert self.load(client, revision, previous, restored, 'checkpoint', 1, 875) == 0
+                assert self.observed(client, restored, 1) == dict(first, session_id=restored)
+                replay = self.motion(client, restored, 1, 876, 0)
+                assert replay == dict(reverse, session_id=restored)
+                assert self.save(client, saves, 'replayed', restored, 2, 877) == final
+            assert warm['pid'] != cold['pid']
+            assert not self.project.exists()
+            assert tree_hashes(hidden) == source_hashes and tree_hashes(bundle) == bundle_hashes
+            self.measurements['standalone'] = dict(bundle_sha256=file_hash(game), executable_sha256=file_hash(engine),
+                                                   source_hidden=True, cold_exact=True)
+        finally:
+            hidden.rename(self.project)
+
     def run_fixture(self):
         revision = self.author()
         saves = self.root/'slots'
@@ -269,6 +313,8 @@ class InheritanceContract(ParticleContract):
         self.detached_drain(revision)
         if self.args.assembly:
             self.gameplay_transfer(revision)
+        if self.args.runtime_root:
+            self.standalone(revision)
         self.export_checks(revision)
         (self.root/'result.json').write_text(json.dumps(dict(passed=True, calls=self.calls,
             measurements=self.measurements), indent=2)+'\n', encoding='utf-8')
@@ -278,6 +324,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--runtime-root', type=Path, help='Matching installed runtime for a standalone check.')
+    parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--hostfxr', type=Path)
     parser.add_argument('--bridge', type=Path)
     parser.add_argument('--assembly', type=Path)
@@ -285,7 +333,6 @@ def main():
     managed = [args.hostfxr, args.bridge, args.assembly]
     if any(managed) and not all(managed):
         parser.error('Supply all three managed fixture paths together.')
-    args.windows_interop = False
     if args.output:
         args.output.mkdir()
         InheritanceContract(args, args.output.resolve()).run_fixture()

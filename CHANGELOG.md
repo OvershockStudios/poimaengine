@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.502
+
+- Let newly detached spray and other world-space particles inherit a fraction
+  of their emitter's motion. Inspect the launch velocity and its inherited
+  contribution. [Author moving spray](docs/PARTICLES.md#carry-motion-into-detached-spray)
+
 ## 0.0.501
 
 - Install the optional cinematic camera package into a creator project. Author
