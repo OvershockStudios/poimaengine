@@ -1,8 +1,18 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.503**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.504**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The optional cinematic [fly-through mode](../packages/camera/README.md)
+carries motion through intermediate poses. The fixed-tick Windows check
+covered uneven waypoint spacing, held poses, reversals and seeks.
+[Camera motion measurements](evidence/m2-cinematic-camera-fly-through.md)
+
+The engine selects an accelerated SHA-256 implementation on supported x86-64
+CPUs. A controlled Ubuntu export of a Windows game produced 57 byte-identical
+payloads and the same manifest with both implementations.
+[Export measurements and test configuration](evidence/m2-sha256-export.md)
 
 Version 0.0.503 adds [baked directional room irradiance](DIFFUSE_BOUNCE.md#bake-a-room-for-off-camera-diffuse-illumination).
 AMD forward and NVIDIA deferred reproduced the old output when the profile

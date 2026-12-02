@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.504
+
+- Keep a cinematic camera moving through intermediate poses with the optional
+  fly-through mode. [Camera paths](packages/camera/README.md)
+- Speed up asset and export hashing with CPU-selected SHA-256 acceleration and
+  a portable fallback. [Export measurements](docs/evidence/m2-sha256-export.md)
+
 ## 0.0.503
 
 - Bake one-bounce diffuse irradiance from opaque boxes and point lights.

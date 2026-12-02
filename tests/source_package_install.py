@@ -21,13 +21,13 @@ def require(condition, message):
         raise AssertionError(message)
 
 
-def main(binary, output):
+def main(binary, output, previous_binary=None):
     output.mkdir(exist_ok=True)
     require(not any(output.iterdir()), "Use an empty evidence directory.")
     evidence = []
 
-    def run(label, *args):
-        completed = subprocess.run([binary, *args], cwd=output, capture_output=True,
+    def run(label, *args, executable=None):
+        completed = subprocess.run([executable or binary, *args], cwd=output, capture_output=True,
                                    text=True, encoding="utf-8", timeout=30)
         reply = json.loads(completed.stdout)
         return (label, tuple(map(str, args)), completed.returncode, reply, completed.stderr)
@@ -190,6 +190,50 @@ def main(binary, output):
     require(cli("inspect-shared-after", "project", "inspect", shared_manifest) == shared_before,
             "Concurrent package installations must preserve the entry world and manifest")
     require(not list(shared.rglob(".poima-source-*")), "Concurrent installs left project staging directories")
+    if previous_binary:
+        old_catalog = keep(run("previous-catalog", "project", "package", "list",
+                               executable=previous_binary))["packages"]
+        previous, = [entry for entry in old_catalog if entry["id"] == cinema["id"]]
+        require(previous["path"] == cinema["path"] and previous["sha256"] != cinema["sha256"],
+                "Select an earlier cinematic package with the same destination and different bytes")
+        legacy = output / "Previous camera package"
+        legacy_manifest = Path(keep(run("previous-create", "project", "create", legacy,
+            "--name", "Explicit camera source upgrade", "--gameplay",
+            executable=previous_binary))["manifest"])
+        legacy_before = cli("inspect-previous", "project", "inspect", legacy_manifest)
+        upgrade_request = output / "camera-upgrade.json"
+        base = dict(package=previous["id"], expected_project_sha256=legacy_before["manifest_sha256"],
+                    expected_revision=legacy_before["revision"])
+
+        def select_digest(package):
+            upgrade_request.write_text(json.dumps(dict(base,expected_package_sha256=package["sha256"])),
+                                       encoding="utf-8")
+
+        select_digest(previous)
+        installed = keep(run("previous-install", "project", "package", "install", legacy_manifest,
+                             "--request", upgrade_request, executable=previous_binary))
+        require(installed["changed"] and installed["package"] == previous,
+                "The earlier executable did not install its own embedded source")
+        old_path = legacy / previous["path"]
+        old_source = old_path.read_bytes()
+        require(sha256(old_source).hexdigest() == previous["sha256"], "Earlier installed source digest")
+        conflict = cli("previous-digest-refused", "project", "package", "install", legacy_manifest,
+                       "--request", upgrade_request, error=-32009)
+        require("Read the package catalog again" in conflict and old_path.read_bytes() == old_source,
+                "The previous catalog digest must not select the current source")
+        select_digest(cinema)
+        conflict = cli("previous-source-preserved", "project", "package", "install", legacy_manifest,
+                       "--request", upgrade_request, error=-32009)
+        require("Keep your edits" in conflict and old_path.read_bytes() == old_source,
+                "Installing current source must preserve the earlier version")
+        local_source = old_source + b"\n// Creator's camera timing note.\n"
+        old_path.write_bytes(local_source)
+        conflict = cli("edited-previous-source-preserved", "project", "package", "install", legacy_manifest,
+                       "--request", upgrade_request, error=-32009)
+        require("Keep your edits" in conflict and old_path.read_bytes() == local_source,
+                "Installing current source must preserve hand edits to the previous version")
+        require(cli("inspect-previous-after", "project", "inspect", legacy_manifest) == legacy_before,
+                "An upgrade conflict changed the authored world or project")
     (output / "cli.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(dict(passed=True, packages={entry["id"]: entry["sha256"] for entry in catalog},
                           scenarios=len(evidence))))
@@ -199,9 +243,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--previous-binary", type=Path,
+        help="Optional earlier Windows or Linux executable with the prior cinematic package")
     args = parser.parse_args()
+    previous = args.previous_binary.resolve() if args.previous_binary else None
     if args.output:
-        main(args.binary.resolve(), args.output.resolve())
+        main(args.binary.resolve(), args.output.resolve(), previous)
     else:
         with tempfile.TemporaryDirectory(prefix="poima-source-package-") as scratch:
-            main(args.binary.resolve(), Path(scratch))
+            main(args.binary.resolve(), Path(scratch), previous)
