@@ -7,6 +7,9 @@ Updated 2026-12-02 for **0.0.502**. Capability discovery reports what is availab
 Version 0.0.502 adds a [birth velocity contribution for moving emitters](PARTICLES.md#carry-motion-into-detached-spray).
 The native Ubuntu candidate checked analytic speeds, attachment transfer,
 detached draining, cold continuation and the export capability gate.
+The installed Windows 0.0.502 build repeated native checks and matched the
+motion and cold archives in its relocated standalone bundle with the
+authoring project hidden.
 [Moving spray qualification](evidence/m2-particle-velocity-502.md)
 
 Version 0.0.501 adds an optional C# camera path package. Gameplay can move

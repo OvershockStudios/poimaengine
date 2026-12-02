@@ -27,6 +27,30 @@ particle velocity inheritance, including when the only opted-in emitter
 was in a template. A world that omitted the field reached ordinary runtime
 payload validation with an older descriptor.
 
+## Exact Windows 0.0.502
+
+The installed Windows x64 candidate from `aa0224ef` passed native
+authoring, export refusal, and a CoreCLR gameplay attachment transfer.
+The same installed executable exported a 58-file bundle. After relocation
+and hiding the authoring project, its bundled game service matched the
+analytic forward and reverse velocities. It preserved the first cohort's
+velocity when the emitter reversed. A fresh game process reproduced the
+checkpoint observation and terminal archive bytes. The installed and
+bundled runtime descriptors matched exactly, and both source and bundle
+inventories stayed byte-identical across verification.
+
+All six native hosts exited normally after 90 direct RPCs. The check ran
+headlessly and includes no rendered or presented-frame observations.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Windows CLI | `124163f0198707e9320b15f5736a24249442ac1d4bb6bbb89749e9eae25cbcaa` |
+| Installed and bundled runtime descriptor | `2dc2cede7f8a73b0e86062a22634324987115731401e87b56f3b3c1f08369243` |
+| Relocated game manifest | `1ef449fbaaee6ddf610db283918eb582568d20c01a8e13d913aec2694ecba857` |
+| Standalone checkpoint archive | `709f60d25c1fd38be00a193e8c1c8f89c2864e71ec7aa709f553f07096da01c7` |
+| Standalone final and cold-replayed archives | `facb089185421cf1cb9fa41dc0b57b9c50e5635faebc8069b4164233d2d717ef` |
+| Qualification report | `c8a790dde260444deb7ce340dbe25662b74bdfcf966ce4fc46d663d69743bfc1` |
+
 ## Installed runtime reproduction
 
 Run the authoring and standalone checks with the same installed 0.0.502
