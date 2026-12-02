@@ -46,6 +46,7 @@ struct Resources {
     nvrhi::BindingLayoutHandle compose_layout, resolve_layout;
     nvrhi::BindingSetHandle cluster_bindings, compose_bindings, resolve_bindings;
     nvrhi::GraphicsPipelineHandle pipeline, culled_pipeline, compose_pipeline, resolve_pipeline;
+    std::array<nvrhi::GraphicsPipelineHandle, 2> color_pipelines;
     nvrhi::FramebufferHandle framebuffer, compose_framebuffer, resolve_framebuffer;
     render_scene_assets::MaterialBindings materials;
 };
@@ -55,6 +56,7 @@ std::shared_ptr<Resources> stage(nvrhi::IDevice& device, const vk::PhysicalDevic
                                  const vk::detail::DispatchLoaderDynamic& dispatch,
                                  const Configuration& config, const Inputs& inputs);
 void bind_composition(nvrhi::IDevice& device, Resources& bundle, nvrhi::ITexture* source);
+nvrhi::IGraphicsPipeline* color_pipeline(nvrhi::IDevice& device, Resources& bundle, bool culled);
 void record_composition(nvrhi::ICommandList& commands, const Resources& bundle,
                         const std::array<float, 4>& world_viewport);
 void record_resolve(nvrhi::ICommandList& commands, const Resources& bundle);

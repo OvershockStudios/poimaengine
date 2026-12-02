@@ -63,7 +63,7 @@ public:
 
 private:
     struct Caster {
-        nvrhi::BufferHandle vertices, indices;
+        nvrhi::BufferHandle vertices, indices, colors;
         nvrhi::BindingSetHandle mask, height;
         std::shared_ptr<const MeshAsset> streamed_mesh;
         std::array<std::uint32_t,18> pose{};
@@ -104,17 +104,19 @@ public:
                                             TextureBindingKey key, const nvrhi::IBindingSet& material);
     void reset() noexcept;
 
-    void record(nvrhi::ICommandList& commands, const std::vector<render_draw::DrawItem>& draws,
+    void record(nvrhi::IDevice& device, nvrhi::ICommandList& commands, const std::vector<render_draw::DrawItem>& draws,
                 const std::vector<std::vector<render_batches::Batch>>& batch_plans,
                 bool scene_products_enabled, std::uint32_t reused_layers,
                 std::uint64_t& recorded_batches, std::span<ViewWork> work,
-                const std::function<void(std::uint32_t)>& timestamp_boundary) const;
+                const std::function<void(std::uint32_t)>& timestamp_boundary);
 
     nvrhi::ITexture* texture() const noexcept { return texture_.Get(); }
     const std::vector<nvrhi::FramebufferHandle>& framebuffers() const noexcept { return framebuffers_; }
     nvrhi::IBindingSet* opaque_bindings() const noexcept { return bindings_.Get(); }
 
 private:
+    nvrhi::IGraphicsPipeline* color_pipeline(nvrhi::IDevice& device, bool displaced);
+    std::array<nvrhi::GraphicsPipelineHandle, 2> color_pipelines_;
     nvrhi::TextureHandle texture_;
     std::vector<nvrhi::FramebufferHandle> framebuffers_;
     nvrhi::ShaderHandle shader_;

@@ -117,6 +117,29 @@ void immutable_geometry_contracts() {
     bad("immutable previous vertices differ",[](auto& draw,auto&){draw.previous_vertices=draw.indices;});
     bad("immutable geometry uses incomplete page",[](auto& draw,auto& resources){resources[draw.indices].initialized=false;});
 }
+void vertex_color_contracts() {
+    auto settings=rich();
+    settings.products=true;
+    Fixture fixture(settings);
+    auto& frame=fixture.f;
+    const auto colors=fixture.add(Kind::buffer,Lifetime::imported,true);
+    frame.camera_draws.front().vertex_colors=colors;
+    frame.shadow_draws.front().vertex_colors=colors;
+    auto plan=fixture.plan();
+    plan.validate();
+    ++accepted;
+    for (auto id : {PassId::opaque,PassId::shadows}) {
+        auto missing=plan;
+        erase_access(missing,id,colors,Use::vertex);
+        rejects("missing vertex color input",[&]{missing.validate();});
+    }
+    auto incomplete=plan;
+    incomplete.frame.resources[colors].initialized=false;
+    rejects("uninitialized vertex color input",[&]{incomplete.validate();});
+    auto alias=plan;
+    alias.frame.camera_draws.front().vertex_colors=alias.frame.camera_draws.front().vertices;
+    rejects("vertex color aliases position history",[&]{alias.validate();});
+}
 void streamed_geometry_contracts() {
     for(bool products:{false,true}) {
         auto settings=rich();settings.products=products;
@@ -2548,4 +2571,4 @@ void media_timestamp_contracts() {
 }
 }
 
-int main(){try{media_timestamp_contracts();matrix();faults();products();motion_contracts();reconstruction_contracts();deferred_contracts();deferred_color_contracts();viewmodel_contracts();ambient_occlusion_contracts();masked_shadow_contracts();environment_contracts();bloom_contracts();post_effect_contracts();output_grade_contracts();aces2_table_contracts();shadow_reuse_contracts();displacement_contracts();immutable_geometry_contracts();streamed_geometry_contracts();mutable_geometry_contracts();particle_sprite_contracts();spotlit_sprite_contracts();surface_mark_contracts();screen_reflection_contracts();screen_diffuse_bounce_contracts();half_resolution_diffuse_contracts();height_fog_contracts();depth_of_field_contracts();composed_reconstruction_contracts();reconstructed_sprite_contracts();spatial_aa_contracts();auto_exposure_contracts();atmosphere_contracts();visibility_contracts();std::cout<<"Production render schedule: "<<accepted<<" valid variants, "<<rejected<<" rejected contract mutations.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(){try{media_timestamp_contracts();matrix();faults();products();motion_contracts();reconstruction_contracts();deferred_contracts();deferred_color_contracts();viewmodel_contracts();ambient_occlusion_contracts();masked_shadow_contracts();environment_contracts();bloom_contracts();post_effect_contracts();output_grade_contracts();aces2_table_contracts();shadow_reuse_contracts();displacement_contracts();immutable_geometry_contracts();vertex_color_contracts();streamed_geometry_contracts();mutable_geometry_contracts();particle_sprite_contracts();spotlit_sprite_contracts();surface_mark_contracts();screen_reflection_contracts();screen_diffuse_bounce_contracts();half_resolution_diffuse_contracts();height_fog_contracts();depth_of_field_contracts();composed_reconstruction_contracts();reconstructed_sprite_contracts();spatial_aa_contracts();auto_exposure_contracts();atmosphere_contracts();visibility_contracts();std::cout<<"Production render schedule: "<<accepted<<" valid variants, "<<rejected<<" rejected contract mutations.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

@@ -8,6 +8,9 @@ struct DisplacementVertex {
     float2 uv : TEXCOORD0;
     float4 tangent : TANGENT;
     nointerpolation uint object_index : TEXCOORD7;
+#if POIMA_VERTEX_COLOR
+    float4 color : COLOR;
+#endif
 #if POIMA_SCENE_PRODUCTS
     float3 previous_position : PREVIOUS_POSITION;
 #endif
@@ -23,6 +26,9 @@ DisplacementVertex displacement_vertex_main(VertexInput input, uint instance : S
     vertex.normal=input.normal;
     vertex.uv=input.uv;
     vertex.tangent=input.tangent;
+#if POIMA_VERTEX_COLOR
+    vertex.color=input.color;
+#endif
     vertex.object_index=draw_indices.object_index+instance;
 #if POIMA_SCENE_PRODUCTS
     vertex.previous_position=input.previous_position;
@@ -116,6 +122,9 @@ VertexInput displacement_surface(OutputPatch<DisplacementVertex,3> patch, float3
     result.uv=patch[0].uv*bary.x+patch[1].uv*bary.y+patch[2].uv*bary.z;
     result.normal=patch[0].normal*bary.x+patch[1].normal*bary.y+patch[2].normal*bary.z;
     result.tangent=patch[0].tangent*bary.x+patch[1].tangent*bary.y+patch[2].tangent*bary.z;
+#if POIMA_VERTEX_COLOR
+    result.color=patch[0].color*bary.x+patch[1].color*bary.y+patch[2].color*bary.z;
+#endif
     if(surface_frame) {
         uint w,h;
         height_image.GetDimensions(w,h);

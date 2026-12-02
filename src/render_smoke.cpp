@@ -27,11 +27,17 @@
 #include <set>
 #include <map>
 #include "poima/scene_vs.hpp"
+#include "poima/scene_colors_vs.hpp"
 #include "poima/scene_ps.hpp"
+#include "poima/scene_colors_ps.hpp"
 #include "poima/scene_deferred_vs.hpp"
+#include "poima/scene_deferred_colors_vs.hpp"
 #include "poima/scene_deferred_ps.hpp"
+#include "poima/scene_deferred_colors_ps.hpp"
 #include "poima/scene_deferred_color_vs.hpp"
+#include "poima/scene_deferred_color_colors_vs.hpp"
 #include "poima/scene_deferred_color_ps.hpp"
+#include "poima/scene_deferred_color_colors_ps.hpp"
 #include "render_deferred_lighting.hpp"
 #include "render_ambient_occlusion.hpp"
 #include "render_embedded_shader.hpp"
@@ -45,7 +51,9 @@
 #include "render_scene_output.hpp"
 #include "render_auto_exposure.hpp"
 #include "poima/scene_products_ps.hpp"
+#include "poima/scene_products_colors_ps.hpp"
 #include "poima/scene_products_vs.hpp"
+#include "poima/scene_products_colors_vs.hpp"
 #include "poima/particle_sprite_vs.hpp"
 #include "poima/particle_sprite_ps.hpp"
 #include "poima/particle_sprite_spot_vs.hpp"
@@ -61,6 +69,7 @@
 #include "render_sky.hpp"
 #include "render_scene_draw.hpp"
 #include "render_displacement.hpp"
+#include "render_vertex_color.hpp"
 #include "render_shadow_batches.hpp"
 #include "render_shadows.hpp"
 #include "render_skinning.hpp"
@@ -332,6 +341,7 @@ struct Context {
     nvrhi::ShaderHandle vertex_shader;
     nvrhi::ShaderHandle pixel_shader;
     nvrhi::GraphicsPipelineHandle pipeline,culled_pipeline,displaced_pipeline,displaced_culled_pipeline;
+    std::array<nvrhi::GraphicsPipelineHandle,4> vertex_color_pipelines;
     nvrhi::CommandListHandle commands;
     nvrhi::StagingTextureHandle staging;
     const SceneSnapshot* scene = nullptr;
@@ -502,6 +512,7 @@ struct Context {
         deferred_lighting.release_gpu();material_base=nullptr;material_surface=nullptr;material_correspondence=nullptr;
         temporal_inputs.release_gpu();
         depth_of_field={};fog={};reflections={};diffuse_bounce={};water_columns=nullptr;water_reservoirs=nullptr;water_sheets=nullptr;
+        vertex_color_pipelines={};
         pipeline = nullptr; culled_pipeline=nullptr;
         displaced_pipeline=nullptr;displaced_culled_pipeline=nullptr;displacement_layout=nullptr;
         sky_pass.reset();
@@ -1060,7 +1071,7 @@ struct Context {
                 reinterpret_cast<std::uintptr_t>(bindings),draw.geometry.count,pipeline,
                 draw.geometry.vertex_offset(),draw.geometry.index_offset(),
                 reinterpret_cast<std::uintptr_t>(draw.displacement_bindings.Get()),
-                indices.reserved[0],indices.reserved[1]};
+                indices.reserved[0],indices.reserved[1],reinterpret_cast<std::uintptr_t>(draw.geometry.colors.Get())};
         };
         // Pipeline values are exact local selectors of the two immutable pipeline
         // handles in each pass, never truncated pointers or hashed identities.
@@ -2015,9 +2026,12 @@ struct Context {
         for(const auto& batch:viewmodel_batch_plan) {
             const auto& draw=viewmodel_draws.at(batch.first);
             state.pipeline=draw.cull ? viewmodel->culled_pipeline : viewmodel->pipeline;
+            if (draw.geometry.colors) state.pipeline=render_viewmodel::color_pipeline(*checked.Get(), *viewmodel, draw.cull);
             state.bindings={};state.bindings.push_back(draw.bindings);state.bindings.push_back(empty_surface_mark_binding);
             state.vertexBuffers={};state.vertexBuffers.push_back(nvrhi::VertexBufferBinding()
                 .setBuffer(draw.geometry.vertices).setSlot(0).setOffset(draw.geometry.vertex_offset()));
+            if (draw.geometry.colors) state.vertexBuffers.push_back(nvrhi::VertexBufferBinding()
+                .setBuffer(draw.geometry.colors).setSlot(render_vertex_color::vertex_slot(false)));
             state.indexBuffer=draw.geometry.indices ? nvrhi::IndexBufferBinding(draw.geometry.indices,nvrhi::Format::R32_UINT,
                 draw.geometry.index_offset()) : nvrhi::IndexBufferBinding();
             commands->setGraphicsState(state);const DrawIndices indices{draw.object_index};commands->setPushConstants(&indices,sizeof(indices));
@@ -2408,7 +2422,8 @@ struct Context {
             if(item.stream_geometry) {
                 namespace rs=render_schedule;
                 require(list==0 && object.mesh && !object.skin && !object.camera_draw && object.surface_marks.empty() &&
-                    draw.alpha[2]==0 && !object.mesh->vertices.empty() && !object.mesh->indices.empty() &&
+                    draw.alpha[2]==0 && object.mesh->vertex_color_role!=VertexColorRole::base_color &&
+                    !object.mesh->vertices.empty() && !object.mesh->indices.empty() &&
                     object.mesh->indices.size()%3==0 && object.mesh->vertices.size()<=rs::stream_vertex_budget/sizeof(Vertex) &&
                     object.mesh->indices.size()<=rs::stream_index_budget/sizeof(std::uint32_t),
                     "Streamed geometry requires a bounded, indexed, opaque world mesh.");
@@ -3131,6 +3146,7 @@ struct Context {
                 if(!camera && !shadow)continue;
                 rs::DrawInputs input;
                 input.immutable=draw.geometry.immutable;
+                if(draw.geometry.colors)input.vertex_colors=buffer(draw.geometry.colors,rs::Lifetime::imported,true);
                 if(draw.displacement)input.height_texture=texture(scene_assets.texture_for(draw.displacement->texture.get()),
                     rs::Lifetime::imported,true);
                 if(draw.stream_geometry) {
@@ -3146,7 +3162,8 @@ struct Context {
                 }
                 if(shadow) {
                     auto shadow_input=input;
-                    if(draw.stream_geometry)shadow_input.previous_vertices=rs::none;
+                    if (!draw.masked_shadow_bindings) shadow_input.vertex_colors=rs::none;
+                    if(draw.stream_geometry || shadow_input.vertex_colors!=rs::none)shadow_input.previous_vertices=rs::none;
                     if(draw.masked_shadow_bindings)for(const auto& binding:draw.masked_shadow_bindings->getDesc()->bindings)
                         if(binding.type==nvrhi::ResourceType::Texture_SRV)shadow_input.textures.push_back(texture(static_cast<nvrhi::ITexture*>(binding.resourceHandle),rs::Lifetime::imported,true));
                     f.shadow_draws.push_back(std::move(shadow_input));
@@ -3166,6 +3183,7 @@ struct Context {
             for(const auto& draw:viewmodel_draws)if(draw.camera_visible) {
                 rs::DrawInputs input;input.vertices=buffer(draw.geometry.vertices,draw.skin ? rs::Lifetime::shared : rs::Lifetime::imported,!draw.skin);
                 input.immutable=draw.geometry.immutable;
+                if(draw.geometry.colors)input.vertex_colors=buffer(draw.geometry.colors,rs::Lifetime::imported,true);
                 if(draw.geometry.indices)input.indices=buffer(draw.geometry.indices,rs::Lifetime::imported,true);
                 for(const auto& binding:draw.bindings->getDesc()->bindings)
                     if(binding.type==nvrhi::ResourceType::Texture_SRV && render_scene_assets::material_texture_slot(binding.slot))
@@ -3344,7 +3362,10 @@ struct Context {
                         if(binding.type==nvrhi::ResourceType::StructuredBuffer_UAV)identity(s.output,binding.resourceHandle);
                     }
                 }
-                auto geometry=[&](const rs::DrawInputs& input) {
+                auto geometry=[&](const rs::DrawInputs& input, bool colors) {
+                    require((input.vertex_colors!=rs::none)==(colors && bool(draw.geometry.colors)),
+                        "Vertex color input differs from its draw pipeline.");
+                    if(input.vertex_colors!=rs::none)identity(input.vertex_colors,draw.geometry.colors.Get());
                     identity(input.vertices,draw.geometry.vertices.Get());if(input.indices!=rs::none)identity(input.indices,draw.geometry.indices.Get());if(input.previous_vertices!=rs::none)identity(input.previous_vertices,draw.previous_vertices.Get());
                     require(input.stream==draw.geometry.stream && input.immutable==draw.geometry.immutable,
                         "Geometry slice differs from its draw binding.");
@@ -3358,7 +3379,7 @@ struct Context {
                     }
                 };
                 if(draw.shadow_mask&~f.reused_shadow_layers) {
-                    const auto& input=f.shadow_draws.at(shadow_index++);geometry(input);
+                    const auto& input=f.shadow_draws.at(shadow_index++);geometry(input, bool(draw.masked_shadow_bindings));
                     require(input.textures.size()==(draw.masked_shadow_bindings ? 1u : 0u),"Shadow material schedule differs from the actual alpha pipeline.");
                     if(draw.masked_shadow_bindings)for(const auto& binding:draw.masked_shadow_bindings->getDesc()->bindings) {
                         if(binding.type==nvrhi::ResourceType::Texture_SRV)identity(input.textures.front(),binding.resourceHandle);
@@ -3367,7 +3388,7 @@ struct Context {
                     }
                 }
                 if(scene_visible && draw.camera_visible) {
-                    const auto& input=f.camera_draws.at(camera_index++);geometry(input);std::size_t material_index=0;
+                    const auto& input=f.camera_draws.at(camera_index++);geometry(input, true);std::size_t material_index=0;
                     for(const auto& binding:draw.bindings->getDesc()->bindings) {
                         if(binding.type==nvrhi::ResourceType::Texture_SRV) {
                             if(render_scene_assets::material_texture_slot(binding.slot))
@@ -3407,7 +3428,10 @@ struct Context {
                         }
                     }
                     if(!draw.camera_visible)continue;
-                    const auto& input=f.viewmodel_draws.at(foreground_index++);identity(input.vertices,draw.geometry.vertices.Get());if(input.indices!=rs::none)identity(input.indices,draw.geometry.indices.Get());std::size_t texture_index=0;
+                    const auto& input=f.viewmodel_draws.at(foreground_index++);
+                    require((input.vertex_colors!=rs::none)==bool(draw.geometry.colors), "Foreground vertex color input differs from its pipeline.");
+                    if(input.vertex_colors!=rs::none)identity(input.vertex_colors,draw.geometry.colors.Get());
+                    identity(input.vertices,draw.geometry.vertices.Get());if(input.indices!=rs::none)identity(input.indices,draw.geometry.indices.Get());std::size_t texture_index=0;
                     require(input.immutable==draw.geometry.immutable,"Foreground geometry slice differs from its draw binding.");
                     for(const auto& binding:draw.bindings->getDesc()->bindings) {
                         if(binding.type==nvrhi::ResourceType::Texture_SRV) {
@@ -3496,6 +3520,35 @@ struct Context {
         if(plan.settings.capture)identity(f.capture,staging.Get());
         for(std::size_t i=0;i<f.probe_copies.size();++i)identity(f.probe_copies[i].destination,probe_staging.at(i).Get());
     }
+    nvrhi::IGraphicsPipeline* world_color_pipeline(bool cull, bool displaced) {
+        auto& target = vertex_color_pipelines[unsigned(cull) + 2 * unsigned(displaced)];
+        if (target) return target.Get();
+        const auto vertex = nvrhi::ShaderDesc(nvrhi::ShaderType::Vertex).setEntryName("vertex_main");
+        const auto pixel = nvrhi::ShaderDesc(nvrhi::ShaderType::Pixel).setEntryName("pixel_main");
+        auto desc = (cull ? culled_pipeline : pipeline)->getDesc();
+        if (deferred && !scene_products_enabled) {
+            desc.VS = create_embedded_shader(checked, vertex, poima_scene_deferred_color_colors_vs);
+            desc.PS = create_embedded_shader(checked, pixel, poima_scene_deferred_color_colors_ps);
+        } else if (deferred) {
+            desc.VS = create_embedded_shader(checked, vertex, poima_scene_deferred_colors_vs);
+            desc.PS = create_embedded_shader(checked, pixel, poima_scene_deferred_colors_ps);
+        } else if (scene_products_enabled) {
+            desc.VS = create_embedded_shader(checked, vertex, poima_scene_products_colors_vs);
+            desc.PS = create_embedded_shader(checked, pixel, poima_scene_products_colors_ps);
+        } else {
+            desc.VS = create_embedded_shader(checked, vertex, poima_scene_colors_vs);
+            desc.PS = create_embedded_shader(checked, pixel, poima_scene_colors_ps);
+        }
+        require(desc.VS && desc.PS, "Vertex color scene shaders are unavailable.");
+        desc.inputLayout = render_vertex_color::make_input_layout(*checked.Get(), *input_layout.Get(),
+            *desc.VS.Get(), scene_products_enabled);
+        const auto& framebuffer = framebuffers.front()->getFramebufferInfo();
+        target = displaced ? render_displacement::make_pipeline(*checked.Get(), desc, framebuffer,
+            *displacement_layout.Get(), false, scene_products_enabled, true) : checked->createGraphicsPipeline(desc, framebuffer);
+        require(bool(target), "Vertex color scene pipeline creation failed.");
+        return target.Get();
+    }
+
     void render_opaque(std::uint32_t index,const FrameSlot& slot) {
         nvrhi::GraphicsState state;state.pipeline=pipeline;state.framebuffer=framebuffers[index];
         state.viewport.addViewportAndScissorRect(raster_viewport());
@@ -3513,7 +3566,11 @@ struct Context {
                     state.pipeline=draw.cull ? displaced_culled_pipeline : displaced_pipeline;
                     state.bindings.push_back(draw.displacement_bindings);
                 } else state.pipeline=draw.cull ? culled_pipeline : pipeline;
+                if (draw.geometry.colors) state.pipeline = world_color_pipeline(draw.cull, bool(draw.displacement));
                 state.bindings[0]=draw.bindings;
+                if (state.vertexBuffers.size() > (scene_products_enabled ? 2u : 1u)) state.vertexBuffers.pop_back();
+                if (draw.geometry.colors) state.vertexBuffers.push_back(nvrhi::VertexBufferBinding()
+                    .setBuffer(draw.geometry.colors).setSlot(render_vertex_color::vertex_slot(scene_products_enabled)));
                 state.vertexBuffers[0].setBuffer(draw.geometry.vertices).setOffset(draw.geometry.vertex_offset());
                 if(scene_products_enabled)state.vertexBuffers[1].setBuffer(draw.previous_vertices).setOffset(draw.geometry.previous_vertex_offset());
                 state.indexBuffer=draw.geometry.indices ? nvrhi::IndexBufferBinding(draw.geometry.indices,nvrhi::Format::R32_UINT,
@@ -3711,7 +3768,7 @@ struct Context {
                             timestamps.write_shadow_boundary(buffer, dispatch, mark);
                         };
                     }
-                    shadows.record(*commands.Get(), draws, shadow_batch_plans, scene_products_enabled,
+                    shadows.record(*checked.Get(), *commands.Get(), draws, shadow_batch_plans, scene_products_enabled,
                         resources.reused_shadow_layers,pending_draws.shadow_batches,work,boundary);
                     for (std::size_t layer = 0; layer < work.size(); ++layer)
                         work[layer].light_index = shadow_plan[layer].light_index;

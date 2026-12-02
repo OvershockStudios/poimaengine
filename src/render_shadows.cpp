@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "render_vertex_color.hpp"
+#include "poima/shadow_colors_vs.hpp"
+#include "poima/shadow_colors_ps.hpp"
 #include "render_shadows.hpp"
 
 #include "poima/profiler.hpp"
@@ -31,7 +34,7 @@ nvrhi::BindingSetDesc base_bindings(Buffers buffers) {
 
 bool Cache::Caster::operator==(const Caster& other) const {
     return vertices.Get()==other.vertices.Get() && indices.Get()==other.indices.Get() &&
-        mask.Get()==other.mask.Get() && height.Get()==other.height.Get() && streamed_mesh==other.streamed_mesh &&
+        colors.Get()==other.colors.Get() && mask.Get()==other.mask.Get() && height.Get()==other.height.Get() && streamed_mesh==other.streamed_mesh &&
         pose==other.pose && displacement==other.displacement && first==other.first && count==other.count &&
         vertex_offset==other.vertex_offset && index_offset==other.index_offset;
 }
@@ -72,6 +75,7 @@ std::uint32_t Cache::prepare(std::string_view source,
                 caster.first=range.first;
                 caster.count=range.count;
                 caster.mask=draw.masked_shadow_bindings;
+                if (caster.mask) caster.colors=draw.geometry.colors;
                 if(draw.stream_geometry) {
                     // Mutable tiles replace their immutable mesh snapshot when
                     // they change. Their frame-local upload handles are reused.
@@ -137,6 +141,7 @@ void Pass::prepare(nvrhi::IDevice& checked, const vk::PhysicalDevice& physical,
     ready_=false;
     const auto [resolution,layers]=target;
     masked_pipeline_=nullptr;masked_layout_=nullptr;masked_shader_=nullptr;
+    color_pipelines_={};
     displaced_pipeline_=nullptr;displaced_masked_pipeline_=nullptr;
     framebuffers_.clear();pipeline_=nullptr;bindings_=nullptr;texture_=nullptr;
     const auto limits=physical.getProperties(dispatch).limits;
@@ -207,15 +212,33 @@ void Pass::reset() noexcept {
     ready_=false;
     clear_masked_materials();
     masked_pipeline_=nullptr;masked_layout_=nullptr;masked_shader_=nullptr;
+    color_pipelines_={};
     displaced_pipeline_=nullptr;displaced_masked_pipeline_=nullptr;
     pipeline_=nullptr;bindings_=nullptr;layout_=nullptr;shader_=nullptr;framebuffers_.clear();texture_=nullptr;
 }
 
-void Pass::record(nvrhi::ICommandList& commands, const std::vector<render_draw::DrawItem>& draws,
+nvrhi::IGraphicsPipeline* Pass::color_pipeline(nvrhi::IDevice& device, bool displaced) {
+    auto& result = color_pipelines_[unsigned(displaced)];
+    if (!result) {
+        auto desc = masked_pipeline_->getDesc();
+        desc.VS = create_embedded_shader(&device, desc.VS->getDesc(), poima_shadow_colors_vs);
+        desc.PS = create_embedded_shader(&device, desc.PS->getDesc(), poima_shadow_colors_ps);
+        require(desc.VS && desc.PS, "Vertex color masked shadow shaders are unavailable.");
+        desc.inputLayout = render_vertex_color::make_input_layout(device, *desc.inputLayout.Get(), *desc.VS.Get(), false);
+        const auto& framebuffer = framebuffers_.front()->getFramebufferInfo();
+        result = displaced ? render_displacement::make_pipeline(device, desc, framebuffer,
+            *displaced_masked_pipeline_->getDesc().bindingLayouts.back().Get(), true, false, true)
+            : device.createGraphicsPipeline(desc, framebuffer);
+        require(bool(result), "Vertex color masked shadow pipeline creation failed.");
+    }
+    return result.Get();
+}
+
+void Pass::record(nvrhi::IDevice& device, nvrhi::ICommandList& commands, const std::vector<render_draw::DrawItem>& draws,
                   const std::vector<std::vector<render_batches::Batch>>& batch_plans,
                   bool scene_products_enabled, std::uint32_t reused_layers,
                   std::uint64_t& recorded_batches, std::span<ViewWork> work,
-                  const std::function<void(std::uint32_t)>& timestamp_boundary) const {
+                  const std::function<void(std::uint32_t)>& timestamp_boundary) {
     require(work.empty() || work.size() == batch_plans.size(), "Shadow profile does not cover the active views.");
     const auto layers=texture_->getDesc().arraySize;
     const auto layer_mask=(1u<<layers)-1;
@@ -234,7 +257,6 @@ void Pass::record(nvrhi::ICommandList& commands, const std::vector<render_draw::
         nvrhi::GraphicsState state;state.pipeline=pipeline_;state.framebuffer=framebuffers_.at(layer);state.bindings.push_back(bindings_);
         const auto size=static_cast<float>(texture_->getDesc().width);state.viewport.addViewportAndScissorRect(nvrhi::Viewport(size,size));
         state.vertexBuffers.push_back(nvrhi::VertexBufferBinding().setSlot(0));
-        if(scene_products_enabled)state.vertexBuffers.push_back(nvrhi::VertexBufferBinding().setSlot(1));
         for(const auto& batch:batch_plans.at(layer)) {
             const auto& draw=draws.at(batch.first);
             const auto range = draw.shadow_range(layer);
@@ -242,12 +264,17 @@ void Pass::record(nvrhi::ICommandList& commands, const std::vector<render_draw::
             if(draw.displacement)
                 state.pipeline=draw.masked_shadow_bindings ? displaced_masked_pipeline_ : displaced_pipeline_;
             else state.pipeline=draw.masked_shadow_bindings ? masked_pipeline_ : pipeline_;
+            const bool colored_mask=draw.masked_shadow_bindings && draw.geometry.colors;
+            if (colored_mask) state.pipeline=color_pipeline(device, bool(draw.displacement));
+            if (state.vertexBuffers.size() > 1) state.vertexBuffers.pop_back();
+            if (colored_mask) state.vertexBuffers.push_back(nvrhi::VertexBufferBinding()
+                .setBuffer(draw.geometry.colors).setSlot(render_vertex_color::vertex_slot(false)));
+            else if(scene_products_enabled)state.vertexBuffers.push_back(nvrhi::VertexBufferBinding().setSlot(1)
+                .setBuffer(draw.stream_geometry ? draw.geometry.vertices : draw.previous_vertices)
+                .setOffset(draw.geometry.vertex_offset()));
             state.bindings[0]=draw.masked_shadow_bindings ? draw.masked_shadow_bindings : bindings_;
             if(draw.displacement)state.bindings.push_back(draw.displacement_bindings);
             state.vertexBuffers[0].setBuffer(draw.geometry.vertices).setOffset(draw.geometry.vertex_offset());
-            if(scene_products_enabled)state.vertexBuffers[1]
-                .setBuffer(draw.stream_geometry ? draw.geometry.vertices : draw.previous_vertices)
-                .setOffset(draw.geometry.vertex_offset());
             state.indexBuffer=draw.geometry.indices ? nvrhi::IndexBufferBinding(draw.geometry.indices,nvrhi::Format::R32_UINT,
                 draw.geometry.index_offset()) : nvrhi::IndexBufferBinding();
             commands.setGraphicsState(state);const DrawIndices indices=draw.indices(static_cast<std::uint32_t>(layer));

@@ -231,7 +231,7 @@ void Schedule::validate(bool before_acquire) const {
             frame.streamed_vertices,frame.streamed_indices,frame.sprite_instances,frame.surface_marks,frame.surface_mark_masks})disjoint(id);
         for(const auto& skin:frame.skins)for(auto id:{skin.source,skin.influences,skin.palette,skin.output})disjoint(id);
         for(const auto* list:{&frame.camera_draws,&frame.shadow_draws,&frame.viewmodel_draws})for(const auto& draw:*list) {
-            for(auto id:{draw.vertices,draw.indices,draw.previous_vertices})disjoint(id);
+            for(auto id:{draw.vertices,draw.indices,draw.previous_vertices,draw.vertex_colors})disjoint(id);
             for(auto id:draw.textures)disjoint(id);
         }
         for(const auto* textures:{&frame.game_textures,&frame.editor_textures,&frame.sprite_textures})for(auto id:*textures)disjoint(id);
@@ -625,7 +625,7 @@ void Schedule::validate(bool before_acquire) const {
         std::unordered_set<ResourceId> distinct={frame.hdr,frame.depth,frame.normal,frame.motion,frame.motion_valid,frame.output,frame.shadow,frame.swapchain,frame.material_base,frame.material_surface,frame.material_correspondence,
             frame.reconstructed,frame.dense_motion,frame.reactive,frame.dilated_depth,frame.dilated_motion,frame.reconstructed_depth,frame.frame,frame.objects,frame.lights,frame.counts,frame.indices,frame.cluster_readback,frame.skin_errors,frame.skin_readback,frame.capture,frame.game_vertices,frame.game_indices,frame.overlay_vertices,frame.editor_vertices,frame.editor_indices};
         for(const auto& skin:frame.skins)for(auto id:{skin.source,skin.influences,skin.palette,skin.output})distinct.insert(id);
-        for(const auto* draws:{&frame.camera_draws,&frame.shadow_draws,&frame.viewmodel_draws})for(const auto& draw:*draws) {distinct.insert(draw.vertices);distinct.insert(draw.indices);distinct.insert(draw.previous_vertices);for(auto id:draw.textures)distinct.insert(id);}
+        for(const auto* draws:{&frame.camera_draws,&frame.shadow_draws,&frame.viewmodel_draws})for(const auto& draw:*draws) {distinct.insert(draw.vertices);distinct.insert(draw.indices);distinct.insert(draw.previous_vertices);distinct.insert(draw.vertex_colors);for(auto id:draw.textures)distinct.insert(id);}
         const auto& hdr=resource(frame.hdr);
         for(auto id:{frame.ao_raw,frame.ao_filtered}) {
             const auto& r=resource(id);
@@ -655,7 +655,7 @@ void Schedule::validate(bool before_acquire) const {
         for(auto id:{frame.viewmodel_frame,frame.viewmodel_objects,frame.viewmodel_color,frame.viewmodel_depth,frame.viewmodel_resolved,frame.composite})required(id);
         std::unordered_set<ResourceId> distinct={frame.hdr,frame.color,frame.depth,frame.normal,frame.motion,frame.motion_valid,frame.output,frame.reconstructed,frame.material_base,frame.material_surface,frame.material_correspondence,frame.ao_raw,frame.ao_filtered,frame.shadow,frame.swapchain,frame.frame,frame.objects,frame.counts,frame.indices,frame.cluster_readback,frame.lights,frame.ao_constants,frame.skin_errors,frame.skin_readback,frame.dense_motion,frame.reactive,frame.dilated_depth,frame.dilated_motion,frame.reconstructed_depth,frame.capture,frame.game_vertices,frame.game_indices,frame.overlay_vertices,frame.editor_vertices,frame.editor_indices};
         for(const auto& skin:frame.skins)for(auto id:{skin.source,skin.influences,skin.palette,skin.output})distinct.insert(id);
-        for(const auto* list:{&frame.camera_draws,&frame.shadow_draws,&frame.viewmodel_draws})for(const auto& draw:*list) {distinct.insert(draw.vertices);distinct.insert(draw.indices);distinct.insert(draw.previous_vertices);for(auto id:draw.textures)distinct.insert(id);}
+        for(const auto* list:{&frame.camera_draws,&frame.shadow_draws,&frame.viewmodel_draws})for(const auto& draw:*list) {distinct.insert(draw.vertices);distinct.insert(draw.indices);distinct.insert(draw.previous_vertices);distinct.insert(draw.vertex_colors);for(auto id:draw.textures)distinct.insert(id);}
         const auto& color=resource(frame.viewmodel_color);
         for(auto id:{frame.viewmodel_color,frame.viewmodel_depth,frame.composite}) {
             const auto& r=resource(id);
@@ -722,7 +722,15 @@ void Schedule::validate(bool before_acquire) const {
     if(settings.capture)required(frame.capture);
     if(!frame.skins.empty()) {required(frame.skin_errors);required(frame.skin_readback);}
     for(const auto& s:frame.skins) {required(s.source);required(s.influences);required(s.palette);required(s.output);}
-    for(const auto* list:{&frame.camera_draws,&frame.shadow_draws,&frame.viewmodel_draws})for(const auto& d:*list)required(d.vertices);
+    for(const auto* list:{&frame.camera_draws,&frame.shadow_draws,&frame.viewmodel_draws})for(const auto& d:*list) {
+        required(d.vertices);
+        if(d.vertex_colors==none)continue;
+        required(d.vertex_colors);
+        const auto& colors=resource(d.vertex_colors);
+        if(d.vertex_colors==d.vertices || d.vertex_colors==d.indices || d.vertex_colors==d.previous_vertices ||
+            colors.kind!=Kind::buffer || colors.lifetime!=Lifetime::imported || !colors.initialized ||
+            !colors.bytes || colors.bytes%16!=0)fail("invalid immutable vertex color buffer");
+    }
     if(settings.products)for(const auto& d:frame.camera_draws)required(d.previous_vertices);
     if(!frame.probe_points.empty()) {
         if(!settings.capture || !settings.products || frame.probe_points.size()>64 || (frame.probe_copies.size()!=4 && frame.probe_copies.size()!=6 && !(settings.ambient_occlusion && frame.probe_copies.size()==8)))fail("product probes require a bounded single-sample capture");
@@ -831,8 +839,12 @@ void Schedule::validate(bool before_acquire) const {
         const bool stream_draw=(pass.id==PassId::opaque && streamed_camera) || (pass.id==PassId::shadows && streamed_shadow);
         if(pass.id==PassId::opaque || pass.id==PassId::shadows) {
             const auto& draws=pass.id==PassId::opaque ? frame.camera_draws : frame.shadow_draws;
-            for(const auto& draw:draws)if(draw.height_texture!=none && !has(draw.height_texture,Use::sampled))
-                fail("displaced draw lacks its height input");
+            for(const auto& draw:draws) {
+                if(draw.height_texture!=none && !has(draw.height_texture,Use::sampled))
+                    fail("displaced draw lacks its height input");
+                if(draw.vertex_colors!=none && !has(draw.vertex_colors,Use::vertex))
+                    fail("draw lacks its vertex color input");
+            }
         }
         if(stream_draw && (!stream_uploaded || !has(frame.streamed_vertices,Use::vertex) ||
             !has(frame.streamed_indices,Use::index)))fail("streamed draw requires uploaded geometry");
@@ -1074,7 +1086,7 @@ void Schedule::validate(bool before_acquire) const {
             if(frame.lights!=none && !has(frame.lights,Use::storage_read))fail("missing foreground lights");
             if(settings.viewmodel_clustered && (!foreground_lights || !has(frame.viewmodel_counts,Use::storage_read) || !has(frame.viewmodel_indices,Use::storage_read)))fail("missing foreground clusters");
             for(const auto& a:pass.accesses)if(a.resource==frame.hdr || a.resource==frame.depth || a.resource==frame.normal || a.resource==frame.motion || a.resource==frame.motion_valid)fail("foreground writes or samples world products");
-            for(const auto& draw:frame.viewmodel_draws) {if(!has(draw.vertices,Use::vertex) || (draw.indices!=none && !has(draw.indices,Use::index)))fail("missing foreground geometry");for(auto texture:draw.textures)if(!has(texture,Use::sampled))fail("missing foreground material input");}
+            for(const auto& draw:frame.viewmodel_draws) {if(!has(draw.vertices,Use::vertex) || (draw.vertex_colors!=none && !has(draw.vertex_colors,Use::vertex)) || (draw.indices!=none && !has(draw.indices,Use::index)))fail("missing foreground geometry");for(auto texture:draw.textures)if(!has(texture,Use::sampled))fail("missing foreground material input");}
             foreground_drawn=true;
         }
         if(pass.id==PassId::viewmodel_resolve) {
@@ -1422,7 +1434,7 @@ Schedule build(FrameResources frame,Settings settings) {
     auto pass=[&](PassId id)->Pass& {result.passes.push_back({id,{}});return result.passes.back();};
     auto add=[](Pass& p,ResourceId id,Use use,bool initialize=false) {if(id!=none)p.accesses.push_back({id,use,initialize});};
     auto geometry=[&](Pass& p,const std::vector<DrawInputs>& draws,bool materials) {
-        for(const auto& d:draws) {add(p,d.vertices,Use::vertex);add(p,d.indices,Use::index);add(p,d.height_texture,Use::sampled);if(materials) {for(auto t:d.textures)add(p,t,Use::sampled);if(settings.products)add(p,d.previous_vertices,Use::vertex);}}
+        for(const auto& d:draws) {add(p,d.vertices,Use::vertex);add(p,d.vertex_colors,Use::vertex);add(p,d.indices,Use::index);add(p,d.height_texture,Use::sampled);if(materials) {for(auto t:d.textures)add(p,t,Use::sampled);if(settings.products)add(p,d.previous_vertices,Use::vertex);}}
     };
     if(f.streamed_vertices!=none || f.streamed_indices!=none) {
         auto& upload=pass(PassId::stream_geometry);
@@ -1632,7 +1644,7 @@ Schedule build(FrameResources frame,Settings settings) {
         for(auto id:{f.ibl_diffuse,f.ibl_specular,f.ibl_brdf})add(draw,id,Use::sampled);
         if(settings.cloud_shadows)add(draw,f.cloud_shadow,Use::sampled);
         if(settings.viewmodel_clustered) {add(draw,f.viewmodel_counts,Use::storage_read);add(draw,f.viewmodel_indices,Use::storage_read);}
-        for(const auto& d:f.viewmodel_draws) {add(draw,d.vertices,Use::vertex);add(draw,d.indices,Use::index);for(auto t:d.textures)add(draw,t,Use::sampled);}
+        for(const auto& d:f.viewmodel_draws) {add(draw,d.vertices,Use::vertex);add(draw,d.vertex_colors,Use::vertex);add(draw,d.indices,Use::index);for(auto t:d.textures)add(draw,t,Use::sampled);}
         if(settings.viewmodel_samples!=1) {auto& resolve=pass(PassId::viewmodel_resolve);add(resolve,f.viewmodel_color,Use::sampled);add(resolve,f.viewmodel_resolved,Use::color_overwrite,true);}
         auto& compose=pass(PassId::viewmodel_composite);add(compose,settings.reconstruction ? f.reconstructed : world_radiance(f,settings),Use::sampled);add(compose,f.viewmodel_resolved,Use::sampled);add(compose,f.composite,Use::color_overwrite,true);
     }

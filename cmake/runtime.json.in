@@ -60,6 +60,7 @@
     "renderer": @POIMA_RUNTIME_RENDER_SMOKE@,
     "fsr3_upscaler": @POIMA_RUNTIME_FSR3_UPSCALER@,
     "mesh_lod": @POIMA_RUNTIME_RENDER_SMOKE@,
+    "model_vertex_colors": true,
     "mesh_lod_anchor": @POIMA_RUNTIME_RENDER_SMOKE@,
     "surface_layer": @POIMA_RUNTIME_RENDER_SMOKE@,
     "surface_layer_triplanar": @POIMA_RUNTIME_RENDER_SMOKE@,

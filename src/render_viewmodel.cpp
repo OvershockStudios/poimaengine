@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
+#include "render_vertex_color.hpp"
+#include "poima/scene_colors_vs.hpp"
+#include "poima/scene_colors_ps.hpp"
 #include "render_viewmodel.hpp"
 
 #include "poima/assets.hpp"
@@ -212,6 +215,20 @@ void bind_composition(nvrhi::IDevice& device, Resources& bundle, nvrhi::ITexture
     auto bindings = composition_bindings(device, bundle, source);
     require(bool(bindings), "Foreground composition bindings unavailable.");
     bundle.compose_bindings = std::move(bindings);
+}
+
+nvrhi::IGraphicsPipeline* color_pipeline(nvrhi::IDevice& device, Resources& bundle, bool culled) {
+    auto& result = bundle.color_pipelines[unsigned(culled)];
+    if (!result) {
+        auto desc = (culled ? bundle.culled_pipeline : bundle.pipeline)->getDesc();
+        desc.VS = create_embedded_shader(&device, desc.VS->getDesc(), poima_scene_colors_vs);
+        desc.PS = create_embedded_shader(&device, desc.PS->getDesc(), poima_scene_colors_ps);
+        require(desc.VS && desc.PS, "Vertex color foreground shaders are unavailable.");
+        desc.inputLayout = render_vertex_color::make_input_layout(device, *bundle.input.Get(), *desc.VS.Get(), false);
+        result = device.createGraphicsPipeline(desc, bundle.framebuffer->getFramebufferInfo());
+        require(bool(result), "Vertex color foreground pipeline creation failed.");
+    }
+    return result.Get();
 }
 
 void record_composition(nvrhi::ICommandList& commands, const Resources& bundle,

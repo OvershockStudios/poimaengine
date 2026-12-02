@@ -419,15 +419,18 @@ for an FBX base source and applies to FBX donors in the same import; glTF keeps
 its own convention. The chosen profile is part of cooked identity.
 
 Transparent/advanced materials, layered/procedural textures, texture transforms,
-multiple UV sets outside the static profile above, nonwhite or multiple vertex-color layers, morph/cache
+multiple UV sets outside the static profile above, multiple vertex-color layers, morph/cache
 deformation, subdivision, NURBS and constraints are outside this profile. Cameras and lights retain hierarchy
 nodes with a diagnostic but do not become engine camera/light components.
 Absolute or escaping texture references reject; automatic basename search or
 external path remapping is not provided.
 
-A single vertex-color layer with finite, exactly white RGBA values is an
-appearance identity and can be omitted with a diagnostic. Other colors and
-alpha changes reject. Invalid attribute indices abort loading; selected parser
+The default import accepts an exactly white RGBA layer as an appearance
+identity and omits it with a diagnostic. For rigid primitives, pass
+`"vertex_colors": "preserve"` to retain one layer of finite [0, 1] RGBA
+values as authored data. The cooked stream preserves per-corner assignments
+and is visible in primitive inspection. It does not supply material tint,
+alpha masking, or a wind weight. Invalid attribute indices abort loading; selected parser
 warnings for repaired/truncated arrays and duplicate object IDs also reject.
 
 Selected top-level inputs total at most 128 MiB. Each parser separately bounds

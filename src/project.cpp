@@ -380,6 +380,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_water_impact_foam)result["needs_water_impact_foam"]=true;
     if(p.content.needs_collision_surfaces)result["needs_collision_surfaces"]=true;
     if(p.content.needs_surface_mark_masks)result["needs_surface_mark_masks"]=true;
+    if(p.content.needs_model_vertex_colors)result["needs_model_vertex_colors"]=true;
     if(p.content.needs_mesh_lod)result["needs_mesh_lod"]=true;
     if(p.content.needs_mesh_lod_anchor)result["needs_mesh_lod_anchor"]=true;
     if(p.content.needs_surface_layer)result["needs_surface_layer"]=true;
@@ -622,6 +623,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Project collision surfaces require a compatible simulation runtime.");
     require(!content.needs_surface_mark_masks || runtime.at("features").value("surface_mark_masks", false),
         "Project surface mark masks require a compatible Vulkan runtime.");
+    require(!content.needs_model_vertex_colors || runtime.at("features").value("model_vertex_colors", false),
+        "Vertex-colored models require a compatible runtime model decoder.");
     require(!content.needs_mesh_lod || runtime.at("features").value("mesh_lod", false),
         "Project mesh LOD requires a compatible Vulkan runtime.");
     require(!content.needs_mesh_lod_anchor || runtime.at("features").value("mesh_lod_anchor", false),
@@ -663,7 +666,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "particle_collisions","particle_impact_bursts","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
-        "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images"},
+        "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images","model_vertex_colors"},
         {"simulation","renderer","audio","managed","editor"});
     for(const auto& feature:features)require(feature.is_boolean(),"Runtime feature flags must be Boolean.");
     require(!features.value("surface_layer",false) || features.at("renderer")==true,
@@ -821,6 +824,7 @@ struct VerifiedGame {
     bool needs_screen_diffuse_bounce_half_resolution=false;
     bool needs_depth_of_field=false;
     bool needs_foliage_motion=false;
+    bool needs_model_vertex_colors=false;
     bool needs_height_fog=false;
     bool needs_snow_water=false;
     bool needs_snow_material_displacement=false;
@@ -926,6 +930,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.needs_screen_diffuse_bounce_half_resolution=content.needs_screen_diffuse_bounce_half_resolution;
     result.needs_depth_of_field=content.needs_depth_of_field;
     result.needs_foliage_motion=content.needs_foliage_motion;
+    result.needs_model_vertex_colors=content.needs_model_vertex_colors;
     result.needs_height_fog=content.needs_height_fog;
     result.needs_snow_water=content.needs_snow_water;
     result.needs_snow_material_displacement=content.needs_snow_material_displacement;
@@ -1424,6 +1429,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.needs_geometric_specular_aa)result["needs_geometric_specular_aa"]=true;
         if(game.needs_screen_diffuse_bounce_half_resolution)result["needs_screen_diffuse_bounce_half_resolution"]=true;
         if(game.needs_depth_of_field)result["needs_depth_of_field"]=true;
+        if(game.needs_model_vertex_colors)result["needs_model_vertex_colors"]=true;
         if(game.needs_foliage_motion)result["needs_foliage_motion"]=true;
         if(game.needs_height_fog)result["needs_height_fog"]=true;
         if(game.needs_snow_water)result["needs_snow_water"]=true;

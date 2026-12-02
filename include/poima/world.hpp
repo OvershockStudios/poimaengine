@@ -43,6 +43,7 @@ struct WorldPackageContent {
     bool needs_water_impact_foam=false;
     bool needs_collision_surfaces=false;
     bool needs_surface_mark_masks=false;
+    bool needs_model_vertex_colors=false;
     bool needs_mesh_lod=false;
     bool needs_mesh_lod_anchor=false;
     bool needs_surface_layer=false;

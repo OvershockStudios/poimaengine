@@ -239,6 +239,9 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
         try {
             const auto value=assets.get(directory,id);
             add(id,".pmodel",assets.models.at(id).bytes);
+            result.needs_model_vertex_colors |= std::ranges::any_of(value->primitives, [](const auto& primitive) {
+                return primitive->vertex_color_role != VertexColorRole::none;
+            });
             return value;
         } catch(const Error&) { throw; }
         catch(const std::exception& error) { throw Error(-32050,error.what()); }
