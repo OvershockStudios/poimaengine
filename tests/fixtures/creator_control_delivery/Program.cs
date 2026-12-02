@@ -60,6 +60,21 @@ public sealed class ProbeApp : Application
     private static string Text(Control chat,string name) => Field<TextBlock>(chat,name).Text??"";
     private static string DraftText(Control chat,string name) => Field<TextBox>(chat,name).Text??"";
     private static void Set(Control chat,string name,string text) => Field<TextBox>(chat,name).Text=text;
+    private async Task CaptureLocalReview(string name)
+    {
+        if (Environment.GetEnvironmentVariable("POIMA_CREATOR_REVIEW_SCREENSHOTS") != "1") return;
+        // Let the software-rendered virtual window present the current controls.
+        await Task.Delay(180);
+        var capture = new System.Diagnostics.ProcessStartInfo("import") { UseShellExecute = false };
+        foreach (var argument in new[] { "-window", "root", Path.Combine(root, name + ".png") })
+            capture.ArgumentList.Add(argument);
+        using var process = System.Diagnostics.Process.Start(capture) ??
+            throw new InvalidOperationException("Could not capture the isolated review window.");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await process.WaitForExitAsync(timeout.Token);
+        Need(process.ExitCode == 0, "Isolated screenshot capture failed.");
+    }
+
     private int Sends() => File.Exists(Path.Combine(root,"provider.jsonl"))
         ? File.ReadLines(Path.Combine(root,"provider.jsonl")).Count(line=>JsonDocument.Parse(line).RootElement.GetProperty("method").GetString()=="turn/start") : 0;
     private void Record(string stage,Control chat) => observations.Add(new {stage,
@@ -103,6 +118,7 @@ public sealed class ProbeApp : Application
             await Until(()=>DraftText(chat,"briefDraft")==Reply && Enabled(chat,"approveBrief"), "Last reply did not populate the actual brief editor: "+DraftText(chat,"briefDraft"));
             Need(!File.Exists(Path.Combine(root,"guided","Game brief.md")), "The interview wrote an unapproved brief.");
             Record("reply copied",chat);
+            await CaptureLocalReview("guided-brief");
             var imagePath=Path.Combine(root,"reference.png");
             File.WriteAllBytes(imagePath,Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4r+AARAwQCgApbgV9qgZvUAAAAABJRU5ErkJggg=="));
             var storageField=typeof(TopLevel).GetFields(Fields).SingleOrDefault(field=>field.FieldType==typeof(IStorageProvider));
@@ -152,6 +168,7 @@ public sealed class ProbeApp : Application
                 DraftText(chat,"prompt")=="Build the approved game brief.","Approval did not open the authoring connection.");
             Need(Sends()==3 && File.ReadAllText(Path.Combine(root,"guided","Game brief.md"))==Reply+"\n","Approval should persist the brief without automatically sending a build.");
             Record("approved authoring ready",chat);
+            await CaptureLocalReview("approved-handoff");
             Click(chat,"send");
             await Until(()=>Sends()==4 && Enabled(chat,"send") && DraftText(chat,"prompt")=="","Explicit approved build prompt did not complete.");
             var afterApproval=File.ReadLines(Path.Combine(root,"provider.jsonl")).Select(line=>JsonDocument.Parse(line).RootElement)
