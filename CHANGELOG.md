@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.496
+
+- Inspect up to 64 cooked animation channels per request. The hand-grip
+  recipe uses these pages to identify finger tracks before authoring a pose.
+  [Read cooked channel membership](docs/ANIMATION_ASSETS.md#read-cooked-channel-membership)
+
 ## 0.0.495
 
 - Add opt-in clear-atmosphere reflections on optical water. Use the current
