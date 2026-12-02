@@ -61,6 +61,31 @@ save matched as well.
 | Raw fixture evidence | `37f0165072b57d005801fbcad8126d081cd839d7f53970686f112b2aa2bfb777` |
 | Companion owner-exit evidence | `4a1d943221fe00e4e883f622385497fc9ee74e3cfeaa605652b5d7c987934576` |
 
+### Relocated Windows export
+
+A fresh creator project used the same original Knight and licensed takes.
+The standard `project build --runtime` command produced a 65-file bundle
+using the unmodified Windows runtime descriptor. The fixture moved the
+bundle, hid the original project and verified the bundled executable's
+identity. The bundle contained no original Knight GLB, and the bundled
+`game inspect` reported `needs_planted_footsteps: true`.
+
+The authoring owner and the two bundled `game stdio` owners closed with
+exit code zero after 190 request/reply pairs and 20 offline captures. The
+authored and bundled initial acquisition records, first WAV and contact
+checkpoint matched exactly. The authored, bundled warm and bundled cold
+continuations matched both the recontact and pavers WAVs listed above,
+the acquisition records and the complete terminal save. The cold owner
+loaded the contact checkpoint through the bundle's external save root.
+
+| Relocated export evidence | SHA-256 |
+|---|---|
+| Installed Windows runtime descriptor | `b5e6db270cd0a12189a8e85e63564b1f085efd3150d3211fcf1705867a839fa5` |
+| First WAV | `ec2393b56faad9b7d8e3905b58e700cb469856445d0490837032deb80ee67479` |
+| Contact checkpoint | `ce70e3b20489ff25f22c1e6d08c71e7b68e9b6e28da8b0dd03bd209e34e111fa` |
+| Terminal save | `caf7f24c8f29b56ea377f2efca9c0cfa5fd5ffca1c2495a35d3a5f40d558a321` |
+| Raw report with bundle inventory | `bc414eab424aee7d9ad7fbea54c5a59dffa9d1326317dd4d212e3c81ca327fde` |
+
 ## Ubuntu native and offline PCM
 
 The headless audio-enabled Linux executable used Clang 21.1.8 and had
