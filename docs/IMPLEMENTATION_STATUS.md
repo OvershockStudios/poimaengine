@@ -4,10 +4,14 @@ Updated 2026-12-02 for **0.0.506**. Capability discovery reports what is availab
 
 ## Current limits
 
-A fresh Windows Creator project can start with a read-only Codex interview.
-The creator can approve a brief, revise it, or choose direct authoring.
-Build history identifies the brief included in a verified snapshot. The
-[interview guide](GAME_BRIEF.md) covers those choices and reference images.
+A fresh Windows Creator project can start with a read-only Codex or Claude
+Code interview. Approval opens a new Claude Code authoring chat and waits
+for the creator to send the build request. Antigravity uses direct
+authoring. Build history can open verified combined games from earlier
+worker rounds. Historical playback qualification remains pending. Scripted
+virtual-window checks exercised the provider handoffs, and pinned Windows
+adapters opened sessions without a model turn.
+[Interview guide](GAME_BRIEF.md) · [Qualification](evidence/m2-creator-provider-parity-506.json)
 
 The [grip review tool](SURFACE_MEASUREMENTS.md) can track individual authored
 finger and palm samples. Its gap and sliding measurements cover the selected
