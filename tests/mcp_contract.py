@@ -816,6 +816,77 @@ class McpContract(unittest.TestCase):
         self.assertEqual((client.world('world.inspect'), client.world('world.history')), before)
         self.assertFalse(self.path.exists())
 
+    def test_creator_selects_and_places_a_cooked_asset_after_hiding_sources(self):
+        manifest, world = self.create_project()
+        source = world.parent / 'Creator supplied models'
+        source.mkdir()
+        examples = Path(__file__).resolve().parents[1] / 'examples/assets'
+        models = [examples / 'material-sphere.glb', examples / 'normal-sphere.glb']
+        client = Client(project=manifest)
+        self.clients.append(client)
+        client.initialize()
+        guides = client.tool('poima_reference', {'guide': 'creator-gameplay'})
+        if any(heading['title'] == 'Choose and place an asset' for heading in guides['headings']):
+            page = client.tool('poima_reference',
+                               {'guide': 'creator-gameplay', 'section': 'Choose and place an asset'})
+            self.assertIn('next_after', page['text'])
+            self.assertIn('asset.instantiate', page['text'])
+            self.assertIn('expected_model_sha256', page['text'])
+        revision = client.world('world.inspect')['revision']
+        catalog = client.tool('poima_discover', {'view': 'method', 'name': 'asset.catalog'})
+        properties = catalog['methods']['asset.catalog']['properties']
+        self.assertTrue({'kind', 'limit', 'after'} <= properties.keys())
+        self.assertEqual(client.world('asset.catalog', {'kind': 'model', 'limit': 1}),
+                         {'entries': [], 'next_after': None})
+        self.assertEqual(client.world('world.inspect')['revision'], revision)
+        import_schema = client.tool('poima_discover', {'view': 'method', 'name': 'asset.import'})
+        guarded = 'expected_model_sha256' in import_schema['methods']['asset.import']['properties']
+        assets = []
+        for index, fixture in enumerate(models):
+            imported = source / fixture.name
+            imported.write_bytes(fixture.read_bytes())
+            params = {'source': native(imported)}
+            if guarded:
+                params['expected_model_sha256'] = client.world('asset.source.inspect', params)['model_sha256']
+            asset = client.world('asset.import', params)['asset']
+            client.world('asset.label', {'asset': asset, 'kind': 'model', 'label': f'Workshop valve {index}'})
+            assets.append(asset)
+        self.assertEqual(len(set(assets)), 2)
+        self.assertEqual(client.world('world.inspect')['revision'], revision)
+        client.close()
+        original = manifest.parent
+        source.rename(original.parent / 'Hidden original import files')
+        self.assertFalse(source.exists())
+        relative_world = world.relative_to(original)
+        relocated = original.rename(original.with_name('Relocated cooked project'))
+        self.assertFalse(original.exists())
+
+        reopened = Client(project=relocated / manifest.name)
+        self.clients.append(reopened)
+        reopened.initialize()
+        filters = {'kind': 'model', 'limit': 1}
+        if 'name' in properties:
+            filters['name'] = 'VALVE'
+            self.assertEqual(reopened.world('asset.catalog', filters | {'name': 'unrelated-name'}),
+                             {'entries': [], 'next_after': None})
+        first = reopened.world('asset.catalog', filters)
+        self.assertIsNotNone(first['next_after'])
+        second = reopened.world('asset.catalog', filters | {'after': first['next_after']})
+        self.assertIsNone(second['next_after'])
+        rows = first['entries'] + second['entries']
+        self.assertEqual([row['asset'] for row in rows], sorted(assets))
+        chosen, = (row['asset'] for row in rows if row['label'] == 'Workshop valve 0')
+        inspected = reopened.world('asset.inspect', {'asset': chosen, 'section': 'primitives', 'limit': 1})
+        self.assertEqual(inspected['asset'], assets[0])
+        cooked = Path(str(relocated / relative_world) + '.assets') / (chosen + '.pmodel')
+        self.assertEqual(hashlib.sha256(cooked.read_bytes()).hexdigest(), chosen)
+        self.assertEqual(reopened.world('world.inspect')['revision'], revision)
+        committed = reopened.world('world.transact', {'request_id': uuid.uuid4().hex, 'base_revision': revision,
+            'ops': [{'op': 'asset.instantiate', 'id': uuid.uuid4().hex, 'asset': chosen, 'name': 'Workshop valve'}]})
+        self.assertEqual(committed['revision'], revision + 1)
+        observed = reopened.world('world.asset.references', {'revision': revision + 1})
+        self.assertEqual({row['asset'] for row in observed['edges'] if row['kind'] == 'model'}, {chosen})
+
     def test_asset_reference_discovery_reads_and_stale_error_translation(self):
         client = self.client()
         method = 'world.asset.references'

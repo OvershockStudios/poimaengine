@@ -26,6 +26,46 @@ The text and SHA-256 come from the running engine build.
 Clients on earlier builds can send the same arguments as `params` in a
 `poima_call` for `world.reference`.
 
+
+## Choose and place an asset
+
+List the project's cooked assets before importing another copy. Discover
+`asset.catalog` with `poima_discover`, for example
+`{"view":"method","name":"asset.catalog"}`. Call the native method through
+`poima_call` with `{"method":"asset.catalog","params":{"kind":"model","limit":16}}`.
+Use `model`, `image`, or `audio` to narrow the list. When discovery advertises
+`name`, pass a literal part of the saved display label. Matching ignores ASCII
+case and compares non-ASCII bytes exactly. Entries with no label remain
+available through an unfiltered list. On earlier owners, leave out `name` and
+compare the returned labels yourself.
+
+Pass `next_after` back as `after` with the same filters until it is null.
+A label can identify several choices. Use the full cooked `asset` ID for
+selection, and ask the creator which one when the options are ambiguous.
+Catalog rows list candidates. Before placement, run `asset.inspect` for a
+model, `asset.image.inspect` for an image, or `asset.audio.inspect` for audio.
+These calls verify the cooked asset and expose its usable details.
+
+If the project has no suitable asset, ask the creator to stop Play, choose
+**Import assets…** in the workspace, and select a local file they want to use. Then refresh the
+catalog from its first page. With an explicitly supplied source, the agent
+can also use `asset.import` for GLB, glTF or supported FBX, `asset.image.import`
+for PNG or JPEG with a declared `color_space`, or `asset.audio.import` for a
+supported WAV. Discover each exact schema first. Relative source paths resolve
+from the world file's folder. For a model, when the schema offers
+`expected_model_sha256`, get the source hash from `asset.source.inspect`
+and pass it to the import. The source hash guards the import. The returned
+cooked `asset` ID is the identity to inspect and place.
+
+For a model, discover the `asset.instantiate` mutation and include it in
+`world.transact` with a new entity ID, a stable request ID and the current
+authored revision. Use the exact cooked ID you inspected as `asset`. Inspect
+the result and use `world.asset.references` when available to confirm the
+authored references resolve to that ID. For an image or audio clip, discover
+the target material slot or audio emitter component before assigning the
+cooked ID. A cooked model can reopen after its original import file is moved
+if the editable project retains its cooked asset store.
+
 ## Write compiled C# gameplay
 
 In a new packaged creator project, start by editing `gameplay-src/Game.cs`.
