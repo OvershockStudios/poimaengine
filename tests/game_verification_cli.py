@@ -20,6 +20,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--installed-preview', type=Path, help='Use the installed Windows reducer and embedded Python.')
     args = parser.parse_args()
     root, out = args.runtime.resolve(strict=True), args.output.resolve()
     out.mkdir()
@@ -193,10 +194,25 @@ def main():
     # Removing the walk also fails the intentionally wrong expectation but
     # changes the observation, which the reducer must refuse.
     reducer = Path(__file__).resolve().parents[1] / 'scripts/reduce_game_check.py'
+    python = Path(sys.executable)
+    if args.installed_preview:
+        installed = args.installed_preview.resolve(strict=True)
+        definition = json.loads((installed / 'diagnostics/replay-diagnostics.json').read_bytes())
+        require((definition['format'], definition['version'], definition['python'], definition['script']) ==
+                ('poima.replay-diagnostics', 1, 'publisher-python/python.exe', 'diagnostics/reduce_game_check.py'),
+                'Unexpected install command descriptor')
+        python, reducer = (installed / definition[key] for key in ('python', 'script'))
+        require(sha(python) == definition['python_sha256'] and sha(reducer) == definition['sha256'] and
+                reducer.stat().st_size == definition['size'], 'An installed replay tool changed')
+        guide = (installed / 'reference/GAME_VERIFICATION.md').read_text(encoding='utf-8')
+        require('Reduce a failed check for replay' in guide and 'diagnostics\\reduce_game_check.py' in guide,
+                'The installed guide does not identify the runnable command')
+        require(not project.exists(), 'The old source project is still at its original path')
+
     def reduce(name, suite_path, original, group, *, expected_exit):
         evidence = out / name
-        command = subprocess.run([sys.executable, reducer, game, '--suite', suite_path, '--report', original,
-            '--group', group, '--check', '0', '--output', evidence], capture_output=True, text=True, timeout=90)
+        command = subprocess.run([python, '-B', reducer, game, '--suite', suite_path, '--report', original,
+            '--group', group, '--check', '0', '--output', evidence], capture_output=True, text=True, timeout=90, cwd=out)
         require(command.returncode == expected_exit, (command.stdout, command.stderr))
         return evidence, json.loads((evidence / 'reduction.json').read_bytes())
 
@@ -213,6 +229,7 @@ def main():
     evidence, reduction = reduce('walk-reduction', walk_failure, walk_report, 'Observe failed walk', expected_exit=0)
     require(reduction['status'] == 'reproduced' and reduction['simulated_ticks'] == 16 and
             reduction['expectation']['params']['id'] == controller and
+            reduction['tool_sha256'] == sha(reducer) and reduction['runtime_sha256'] == sha(packaged) and
             reduction['original_observation'] == walk['groups'][0]['checks'][0],
             'The reduced replay lost the failed tick, entity or observation')
     require((evidence/'original-report.json').read_bytes() == walk_report.read_bytes() and

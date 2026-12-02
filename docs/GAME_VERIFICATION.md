@@ -109,9 +109,25 @@ exported game, its original suite, and the completed report from that
 suite. Choose the group by name and the expectation by its zero-based
 position in that group's checks.
 
-```text
-python scripts/reduce_game_check.py Export/game.json --suite game.verify.json --report checks.json --group Approach --check 0 --output reduction
+In an installed Windows Creator preview, run from the installation folder
+using the included Python and diagnostic tool. Use absolute paths for the
+candidate files and a new evidence directory.
+
+For a candidate, use the report and checkpoint paths from the completed
+job's `development.inspect` result. Beside the checkpoint, use
+`game/game.json` and `source/game.verify.json`. The live project's suite
+may have changed after that candidate ran.
+
+```powershell
+.\publisher-python\python.exe .\diagnostics\reduce_game_check.py $gameManifest --suite $suite --report $report --group Approach --check 0 --output $evidence
 ```
+
+The installed `diagnostics/replay-diagnostics.json` identifies the tool and
+interpreter. The reducer also records the exact tool and bundled runtime
+hashes. Creator chat supplies the installed paths and agents can discover
+this section with `poima_reference` using guide `game-verification`.
+An authorized shell can run the command, and the creator can run it
+directly. From a source checkout the same script is in `scripts/`.
 
 The reducer confirms the original report in fresh native runs. It then
 isolates the steps leading to the failure and tries removing whole semantic

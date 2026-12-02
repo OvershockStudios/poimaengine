@@ -23,7 +23,7 @@ internal sealed class AgentChat : UserControl
 
     private readonly string projectRoot, endpoint;
     private readonly bool creator;
-    private readonly string? gameplayToolContext;
+    private readonly string? gameplayToolContext, replayToolContext;
     private readonly CreatorBriefStore? brief;
     private readonly Func<long>? readPlanningRevision;
     private readonly StackPanel briefPanel = new() { Spacing = 4, IsVisible = false };
@@ -110,6 +110,7 @@ internal sealed class AgentChat : UserControl
     {
         this.projectRoot = projectRoot; this.endpoint = endpoint; this.creator = creator;
         this.gameplayToolContext = gameplayToolContext;
+        replayToolContext = creator ? WindowsGameplayTools.ReplayDiagnosticContext() : null;
         this.conversationStore = conversationStore;
         this.coordinateWorkers = coordinateWorkers;
         this.brief = brief;
@@ -832,6 +833,8 @@ internal sealed class AgentChat : UserControl
                         text = text[..^(InterviewContext.Length + 2)];
                     if (text.EndsWith("\n\n" + RevisionContext, StringComparison.Ordinal))
                         text = text[..^(RevisionContext.Length + 2)];
+                    if (replayToolContext is not null && text.EndsWith("\n\n" + replayToolContext, StringComparison.Ordinal))
+                        text = text[..^(replayToolContext.Length + 2)];
                     if (gameplayToolContext is not null && text.EndsWith("\n\n" + gameplayToolContext, StringComparison.Ordinal))
                         text = text[..^(gameplayToolContext.Length + 2)];
                     if (text.Length > 0) Append("\nYou: " + text + "\n");
@@ -993,7 +996,7 @@ internal sealed class AgentChat : UserControl
         var names = images.Count == 0 ? "" : "\nImages: " + string.Join(", ", images.Select(entry => entry.Attachment.Name));
         var context = sentGameplayContext ? null : brief?.Planning == true
             ? brief.Revising ? RevisionContext : InterviewContext :
-            string.Join("\n\n", new[] { gameplayToolContext, acceptedBrief }.OfType<string>());
+            string.Join("\n\n", new[] { gameplayToolContext, replayToolContext, acceptedBrief }.OfType<string>());
         var payload = string.IsNullOrEmpty(context) ? text : text + "\n\n" + context;
         var regions = string.Join('\n', images.Select((entry, index) => entry.Attachment.RegionNote(index)).OfType<string>());
         if (regions.Length != 0) payload += "\n\n" + regions;

@@ -48,6 +48,12 @@ def reduce_check(args, summary):
     executable = (bundle / definition['engine']['executable']).resolve(strict=True)
     if not executable.is_relative_to(bundle) or not executable.is_file():
         raise ValueError('The bundle must identify its own packaged executable.')
+    entry, = (entry for entry in definition['files'] if entry['path'] == definition['engine']['executable'])
+    with executable.open('rb') as stream:
+        runtime_hash = hashlib.file_digest(stream, 'sha256').hexdigest()
+    if (entry['role'], entry['size'], entry['sha256']) != ('runtime', executable.stat().st_size, runtime_hash):
+        raise ValueError('The packaged runtime differs from the bundle inventory.')
+    tool_hash = digest(Path(__file__).read_bytes())
     bundle_hash, suite_hash = digest(manifest_bytes), digest(suite_bytes)
     if (report['format'], report['version'], report['bundle_sha256'], report['suite_sha256']) != (
             'poima.game-verification-result', 1, bundle_hash, suite_hash):
@@ -63,7 +69,8 @@ def reduce_check(args, summary):
     (output / 'original-suite.json').write_bytes(suite_bytes)
     (output / 'original-report.json').write_bytes(report_bytes)
     (output / 'bundle-manifest.json').write_bytes(manifest_bytes)
-    summary.update(bundle_sha256=bundle_hash, suite_sha256=suite_hash, original_report_sha256=digest(report_bytes),
+    summary.update(bundle_sha256=bundle_hash, runtime_sha256=runtime_hash, tool_sha256=tool_hash,
+                   suite_sha256=suite_hash, original_report_sha256=digest(report_bytes),
                    group=args.group, check=args.check, expectation=expectation, original_observation=target)
     deadline = time.monotonic() + 180
 

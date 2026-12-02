@@ -19,6 +19,16 @@ CREATOR_REFERENCE = (
 )
 
 
+def replay_diagnostic_files(python_files):
+    script = Path(__file__).with_name('reduce_game_check.py').read_bytes()
+    name = 'diagnostics/reduce_game_check.py'
+    descriptor = dict(format='poima.replay-diagnostics', version=1, python='publisher-python/python.exe',
+                      script=name, sha256=sha256(script).hexdigest(), size=len(script),
+                      python_sha256=sha256(python_files['python.exe']).hexdigest())
+    return {name: script, 'diagnostics/replay-diagnostics.json':
+            (json.dumps(descriptor, indent=2) + '\n').encode('utf-8')}
+
+
 def embedded_python_files(path):
     if digest(path) != PYTHON_EMBED_SHA256:
         raise ValueError('Embedded Python differs from the pinned official x64 archive.')
@@ -72,7 +82,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
     desktop_manifest = json.loads((desktop/MANIFEST).read_text(encoding='utf-8'))
     if desktop_manifest.get('native_version') != version:
         raise ValueError('The desktop build must match the selected engine version.')
-    if any(name.split('/')[0] in ('samples', 'START.md', 'authoring', 'publisher-python', 'reference') for name in files):
+    if any(name.split('/')[0] in ('samples', 'START.md', 'authoring', 'publisher-python', 'reference', 'diagnostics') for name in files):
         raise ValueError('The desktop input already includes preview content.')
     manifest = json.loads((sample/'game.json').read_text(encoding='utf-8'))
     if (manifest.get('format') != 'poima.game' or manifest.get('name') != 'Collection Room' or
@@ -115,6 +125,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
         payload.update({f'{prefix}/authoring/{name}': (authoring/name, checksum)
                         for name, checksum in auth_files.items()})
         readme_files.update({f'{prefix}/reference/{name}': (docs/name).read_bytes() for name in CREATOR_REFERENCE})
+        readme_files.update({f'{prefix}/{name}': data for name, data in replay_diagnostic_files(python_files).items()})
     with tempfile.TemporaryDirectory(prefix='.poima-preview-', dir=output.parent) as directory:
         staged = Path(directory)/'preview.zip'
         with ZipFile(staged, 'x', compression=ZIP_DEFLATED, compresslevel=6) as archive:
@@ -135,7 +146,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
                     raise RuntimeError('Package input changed during assembly: '+name)
             for name, contents in readme_files.items():
                 if archive.read(name) != contents:
-                    raise RuntimeError('Archive guide integrity check failed: '+name)
+                    raise RuntimeError('Archive reference or diagnostic integrity check failed: '+name)
             if archive.read(f'{prefix}/{MANIFEST}') != receipt:
                 raise RuntimeError('Archive desktop receipt integrity check failed.')
             for name, contents in python_files.items():

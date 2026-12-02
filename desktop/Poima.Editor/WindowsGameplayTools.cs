@@ -11,6 +11,19 @@ internal static class WindowsGameplayTools
     private static string Authoring => Path.Combine(PackageDirectory, "authoring");
     public static bool HasAuthoringPack => File.Exists(Path.Combine(Authoring, "authoring.json"));
 
+    public static string? ReplayDiagnosticContext()
+    {
+        var python = Path.Combine(PackageDirectory, "publisher-python", "python.exe");
+        var script = Path.Combine(PackageDirectory, "diagnostics", "reduce_game_check.py");
+        var descriptor = Path.Combine(PackageDirectory, "diagnostics", "replay-diagnostics.json");
+        if (!OperatingSystem.IsWindows() || !File.Exists(python) || !File.Exists(script) || !File.Exists(descriptor))
+            return null;
+        return $"To isolate a failed check, see the Poima game-verification guide, section Reduce a failed check for replay. " +
+            $"The installed interpreter is `{python}`, the reducer is `{script}`, and its inventory is `{descriptor}`. " +
+            "Use the original candidate's bundle, suite and report, and choose a new output directory. " +
+            "Run this local command only with an authorized shell, or give the command to the creator.";
+    }
+
     public static async Task<LaunchOptions> ConfigureAsync(LaunchOptions options, ProjectLocation project,
         WindowsBuildToolchain? detected = null)
     {
