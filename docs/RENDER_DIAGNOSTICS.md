@@ -188,3 +188,56 @@ The correctness fixture has 245 renderables, including 240 distant boxes, an off
 See [recorded evidence](evidence/m2-render-diagnostics.json). Draw reductions in this constructed offscreen fixture are not a representative shipped-game speedup. Representative game workloads and broader hardware tiers remain unqualified.
 
 The [typed pass schedule](RENDER_SCHEDULE.md) validates the resources used by these operations before recording and exposes per-pass CPU scopes through the profiler. Its [qualification evidence](evidence/m2-render-schedule.json) compares the executable schedule against the preceding renderer on both laptop GPUs.
+
+### Terrain and foliage traversal benchmark
+
+The [traversal script](../tests/terrain_foliage_traversal.py) authors a
+640 × 384 m heightfield with 60 tiles and three detail tiers, scatters
+1,057 rigid plants, and checks terrain collision and camera poses through
+the world service. Capture mode runs the same route from a fresh session
+and retains the Vulkan renderer across all 17 samples. The camera moves
+64 m in 48 fixed ticks between distinct positions over an 896 m round
+trip. Each stop requests one 960 × 540 capture, including a warm repeat
+at each end and a return to the starting position.
+
+The 0.0.476 benchmark uses the archived 0.0.474 and 0.0.475 Windows
+executables, with SHA-256 prefixes `ad95e7540fc7` and `60809533804f`.
+Use the same authored output for all four captures below. Set `BASELINE`
+and `CANDIDATE` to the matching Windows executables with their runtime
+files, and `OUTPUT` to a new directory on a Windows drive. These commands
+are for WSL. When running Python on Windows, omit `--windows-interop`.
+
+```sh
+python3 tests/terrain_foliage_traversal.py author "$CANDIDATE" "$OUTPUT" --windows-interop
+for binary in "$BASELINE" "$CANDIDATE"; do
+  python3 tests/terrain_foliage_traversal.py capture "$binary" "$OUTPUT" --windows-interop --gpu 0 --lighting-path forward
+  python3 tests/terrain_foliage_traversal.py capture "$binary" "$OUTPUT" --windows-interop --gpu 1 --lighting-path deferred
+done
+```
+
+For the validated comparison, enable `VK_LAYER_KHRONOS_validation` and
+`VK_LOADER_DEBUG=layer` in the Windows process environment before capture.
+Each capture prints its output directory. Pass the baseline and candidate
+directories for each adapter to the [comparison script](../tests/terrain_foliage_traversal_compare.py).
+
+```sh
+python3 tests/terrain_foliage_traversal_compare.py "$OUTPUT/workload.json" \
+  --pair "$AMD_BASELINE_RUN" "$AMD_CANDIDATE_RUN" \
+  --pair "$NVIDIA_BASELINE_RUN" "$NVIDIA_CANDIDATE_RUN"
+```
+
+The script retains per-sample capture reports, wire traffic, and upload
+counters. Compare images, camera poses, and draw counters for each sampled
+position before interpreting timing. On this route, 0.0.475 shifts work
+from the first view to later reveals. On each adapter, cold upload payload
+drops from 1,311,556 to 379,780 bytes, and the seven subsequent outbound
+samples upload 53,904–193,920 bytes each. In those seven samples, CPU
+preparation takes 7.9–19.8 ms on AMD forward and 2.4–5.1 ms on NVIDIA
+deferred. Baseline ranges are 4.4–10.5 ms and 2.5–4.3 ms. The 0.0.475 upload
+scope itself takes 0.42–1.49 ms across those samples. Both versions report
+zero imported uploads across the warm repeats and the return. The whole
+route uploads 1,496,356 bytes in 0.0.475 and 1,514,692 bytes in 0.0.474.
+The capture call also includes readback and image output. These samples
+leave continuous frame pacing, memory residency, and shipped-game
+performance unqualified.
+[Measured results and executable identities](evidence/m2-terrain-foliage-traversal-476.json)

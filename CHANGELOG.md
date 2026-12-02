@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.476
+
+- Add a reproducible terrain and foliage traversal benchmark. Paired Windows
+  Vulkan captures measure how 0.0.475 shifts initial rigid asset uploads to
+  the first views that need them.
+  [Traversal benchmark](docs/RENDER_DIAGNOSTICS.md#terrain-and-foliage-traversal-benchmark)
+
 ## 0.0.475
 
 - Defer Vulkan uploads of eligible rigid world meshes until camera or shadow

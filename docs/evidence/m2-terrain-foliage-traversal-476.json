@@ -1,0 +1,1848 @@
+{
+  "format": "poima.terrain-foliage-traversal-evidence.v1",
+  "checked": "2026-12-02",
+  "scope": "Native Windows Vulkan renderer. One paired retained single-frame capture take per adapter and lighting path.",
+  "compared_sources": {
+    "0.0.474": "62a77bdb6a464f545a72b667bc85b75b142e2fd4",
+    "0.0.475": "ccc0317670a0d8dc3d732c0c65a187ea67c30c43"
+  },
+  "reproduction": {
+    "harness": "tests/terrain_foliage_traversal.py",
+    "harness_sha256": "abb1ce08fd5707f8ae372a059e47a693175f912074400d3aae342ab82d5eb937",
+    "author": "python3 tests/terrain_foliage_traversal.py author \"$CANDIDATE\" \"$OUTPUT\" --windows-interop",
+    "captures": [
+      "python3 tests/terrain_foliage_traversal.py capture \"$BINARY\" \"$OUTPUT\" --windows-interop --gpu 0 --lighting-path forward",
+      "python3 tests/terrain_foliage_traversal.py capture \"$BINARY\" \"$OUTPUT\" --windows-interop --gpu 1 --lighting-path deferred"
+    ],
+    "context": "Run author once with 0.0.475, then run each capture command with both binaries against that project. The observed runs serialized the four takes, used one sample per pixel at 960 \u00d7 540, enabled culling and profiling, and loaded VK_LAYER_KHRONOS_validation. The capture phase needs hardware Vulkan and an available native desktop.",
+    "validation": {
+      "layer": "VK_LAYER_KHRONOS_validation",
+      "manifest_api_version": "1.4.369",
+      "reported_validation_errors": 0
+    },
+    "comparator": "tests/terrain_foliage_traversal_compare.py",
+    "comparator_sha256": "fa389640d06b52421dfb5c492577d03f39e27163d023eb9dbe6afe8779e5dc06",
+    "compare": "python3 tests/terrain_foliage_traversal_compare.py \"$OUTPUT/workload.json\" --pair \"$AMD_BASELINE_RUN\" \"$AMD_CANDIDATE_RUN\" --pair \"$NVIDIA_BASELINE_RUN\" \"$NVIDIA_CANDIDATE_RUN\"",
+    "completed_capture_process_exit_codes": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "workload": {
+    "manifest_sha256": "44b965f06aa136da8f29a609571ed6ca18dffdae7b91bed4a4629bfdc2214bd0",
+    "world_sha256": "d0521bd6336db9dd0d530e4fb4a8d730df8cbcbdeda119d463152f77dc7c14fd",
+    "authored_revision": 15,
+    "width_m": 640,
+    "depth_m": 384,
+    "tile_cells": 32,
+    "sample_spacing_m": 2,
+    "terrain_recipe_sha256": "67ba8f6a3a6432bdac10c304bf2b7a7f95f1cd6983a8d8cbad1d4395bfb6c96f",
+    "terrain_tiles": 60,
+    "terrain_triangles_by_tier": [
+      122880,
+      16800,
+      10080
+    ],
+    "terrain_lod_min_distance_m": [
+      36,
+      68
+    ],
+    "foliage_instances": 1057,
+    "foliage_stands": 8,
+    "plants_per_stand": [
+      137,
+      128,
+      128,
+      134,
+      129,
+      137,
+      129,
+      135
+    ],
+    "foliage_triangle_instances": 767512,
+    "unique_foliage_meshes": 24,
+    "total_cooked_model_bytes": 6784395,
+    "cooked_model_packages": 84,
+    "lens": {
+      "vertical_fov": 58,
+      "near": 0.1,
+      "far": 112
+    },
+    "headless_guarded_transactions_completed": true,
+    "headless_terrain_contact_rays": 8,
+    "fixed_ticks": 672,
+    "sampled_positions": [
+      {
+        "label": "a-cold",
+        "tick": 0,
+        "xyz_m": [
+          96.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "a-warm",
+        "tick": 0,
+        "xyz_m": [
+          96.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "outbound-160",
+        "tick": 48,
+        "xyz_m": [
+          160.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "outbound-224",
+        "tick": 96,
+        "xyz_m": [
+          224.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "outbound-288",
+        "tick": 144,
+        "xyz_m": [
+          288.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "outbound-352",
+        "tick": 192,
+        "xyz_m": [
+          352.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "outbound-416",
+        "tick": 240,
+        "xyz_m": [
+          416.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "outbound-480",
+        "tick": 288,
+        "xyz_m": [
+          480.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "b-first",
+        "tick": 336,
+        "xyz_m": [
+          544.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "b-warm",
+        "tick": 336,
+        "xyz_m": [
+          544.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "return-480",
+        "tick": 384,
+        "xyz_m": [
+          480.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "return-416",
+        "tick": 432,
+        "xyz_m": [
+          416.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "return-352",
+        "tick": 480,
+        "xyz_m": [
+          352.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "return-288",
+        "tick": 528,
+        "xyz_m": [
+          288.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "return-224",
+        "tick": 576,
+        "xyz_m": [
+          224.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "return-160",
+        "tick": 624,
+        "xyz_m": [
+          160.0,
+          34.0,
+          198.0
+        ]
+      },
+      {
+        "label": "a-revisit",
+        "tick": 672,
+        "xyz_m": [
+          96.0,
+          34.0,
+          198.0
+        ]
+      }
+    ]
+  },
+  "findings": [
+    "Both pairs matched every observed image, camera, tick, resolved lighting and full draw report exactly within the same adapter and lighting path.",
+    "First-view imported payload fell from 1,311,556 to 379,780 bytes (71.0%). The first seven moved views uploaded 1,116,576 bytes combined, up from 203,136 bytes. Across the whole route, the candidate uploaded 18,336 fewer bytes (-1.2%).",
+    "Both builds emitted zero imports on the stationary repeat at either endpoint and on the seven sampled returns. Uploaded resources persist for this retained route.",
+    "CPU preparation times are single observations at each pose, include more than upload recording and waiting, and depend on system state. Readback, capture and profiler instrumentation are active. The results do not establish gameplay cadence, residency reclamation, a memory-budget improvement, or a general speedup."
+  ],
+  "runs": [
+    {
+      "adapter": "AMD Radeon(TM) Graphics",
+      "device": {
+        "api_version": 4206872,
+        "device_id": 6400,
+        "device_type": 1,
+        "uuid": "00000000050000000000000000000000",
+        "vendor_id": 4098
+      },
+      "adapter_index": 0,
+      "lighting_path": "forward",
+      "exact_image_camera_lighting_and_draw_matches": 17,
+      "builds": {
+        "0.0.474": {
+          "binary_sha256": "ad95e7540fc77620e82d78ca513b6074b65172429936940460ea303bcc031ce8",
+          "raw_capture_manifest_sha256": "908dde1c1acab5cfecd49243526c12e21c39e8b12ae273bef7c661f78e3f64f7",
+          "raw_wire_sha256": {
+            "stderr.log": "d3a924d51d31803aa251262576d839cfa0b4c8edbff3098bae701fa2be0de6f1",
+            "stdin.ndjson": "5ebc63c1f11fa73c71209b25773de696c0afbdb53a434059c12c8b334d332130",
+            "stdout.ndjson": "cc9d7cf6efe6f90558574430d6b72849d4bbbd0ed16be1e74f6bb7ed6c5adf53"
+          },
+          "session_closed": true,
+          "renderer_completed_submissions": 17,
+          "first_view_upload": {
+            "batches": 1,
+            "meshes": 84,
+            "textures": 1,
+            "payload_bytes": 1311556
+          },
+          "outbound_reveal_upload": {
+            "batches": 7,
+            "meshes": 16,
+            "textures": 0,
+            "payload_bytes": 203136
+          },
+          "warm_and_return_upload": {
+            "batches": 0,
+            "meshes": 0,
+            "textures": 0,
+            "payload_bytes": 0
+          },
+          "route_upload": {
+            "batches": 8,
+            "meshes": 100,
+            "textures": 1,
+            "payload_bytes": 1514692
+          },
+          "first_view_prepare_ms": 207.8034,
+          "outbound_reveal_prepare_range_ms": [
+            4.3834,
+            10.4988
+          ],
+          "outbound_reveal_prepare_median_ms": 5.9813,
+          "outbound_reveal_upload_scope_range_ms": [
+            0.3657,
+            0.5614
+          ]
+        },
+        "0.0.475": {
+          "binary_sha256": "60809533804f2c09c7a5a5878d34561d707bbb4268cd5de8456dfd718a70dacb",
+          "raw_capture_manifest_sha256": "f945aeb945ce573607f7cdc77814e613f1c543cfcf407557cf62ff407a0b0c5b",
+          "raw_wire_sha256": {
+            "stderr.log": "d3a924d51d31803aa251262576d839cfa0b4c8edbff3098bae701fa2be0de6f1",
+            "stdin.ndjson": "d2949808fc2631f007c149b1262ce5aa50655d29079624c79a90fad18df3cc33",
+            "stdout.ndjson": "94263e3401f83d23b088e3db7db72004c1f0dec54c66fdbf1ba4dd4a39663747"
+          },
+          "session_closed": true,
+          "renderer_completed_submissions": 17,
+          "first_view_upload": {
+            "batches": 1,
+            "meshes": 26,
+            "textures": 1,
+            "payload_bytes": 379780
+          },
+          "outbound_reveal_upload": {
+            "batches": 7,
+            "meshes": 72,
+            "textures": 0,
+            "payload_bytes": 1116576
+          },
+          "warm_and_return_upload": {
+            "batches": 0,
+            "meshes": 0,
+            "textures": 0,
+            "payload_bytes": 0
+          },
+          "route_upload": {
+            "batches": 8,
+            "meshes": 98,
+            "textures": 1,
+            "payload_bytes": 1496356
+          },
+          "first_view_prepare_ms": 35.045,
+          "outbound_reveal_prepare_range_ms": [
+            7.8866,
+            19.8318
+          ],
+          "outbound_reveal_prepare_median_ms": 17.5968,
+          "outbound_reveal_upload_scope_range_ms": [
+            0.442,
+            1.4692
+          ]
+        }
+      },
+      "samples": [
+        {
+          "label": "a-cold",
+          "paired": {
+            "sha256": "f8f1f63ae34640ec2357090a2ec1d201e76c643e113cfff8b88499fb7badf2b9",
+            "camera_draws": 144,
+            "camera_triangles": 102960,
+            "shadow_draws": 537,
+            "shadow_triangles": 373240,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 84,
+                "textures": 1,
+                "payload_bytes": 1311556
+              },
+              "upload_scope_ns": 5653600,
+              "prepare_ms": 207.8034,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 26,
+                "textures": 1,
+                "payload_bytes": 379780
+              },
+              "upload_scope_ns": 2882100,
+              "prepare_ms": 35.045,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "a-warm",
+          "paired": {
+            "sha256": "f8f1f63ae34640ec2357090a2ec1d201e76c643e113cfff8b88499fb7badf2b9",
+            "camera_draws": 144,
+            "camera_triangles": 102960,
+            "shadow_draws": 537,
+            "shadow_triangles": 373240,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 2.6318,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.3106,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-160",
+          "paired": {
+            "sha256": "f7710dc6f89894c0eefbea0f801463d60b3d169882923dfec22a87fa1dc5ade3",
+            "camera_draws": 135,
+            "camera_triangles": 96896,
+            "shadow_draws": 656,
+            "shadow_triangles": 455464,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 4,
+                "textures": 0,
+                "payload_bytes": 44736
+              },
+              "upload_scope_ns": 476000,
+              "prepare_ms": 10.4988,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 13,
+                "textures": 0,
+                "payload_bytes": 193920
+              },
+              "upload_scope_ns": 523700,
+              "prepare_ms": 19.8318,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-224",
+          "paired": {
+            "sha256": "bf478714bf7b5097edc5ef26f7082ecbaddd6c38d6f9710c50cbb8950e103c6b",
+            "camera_draws": 132,
+            "camera_triangles": 90680,
+            "shadow_draws": 701,
+            "shadow_triangles": 478064,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 561400,
+              "prepare_ms": 6.0388,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 11,
+                "textures": 0,
+                "payload_bytes": 175584
+              },
+              "upload_scope_ns": 870100,
+              "prepare_ms": 16.3409,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-288",
+          "paired": {
+            "sha256": "faa1d81d83553d898e41daef111d23dbcba0008f8c53e382987c01821a8a912d",
+            "camera_draws": 138,
+            "camera_triangles": 96176,
+            "shadow_draws": 695,
+            "shadow_triangles": 482312,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 436100,
+              "prepare_ms": 5.1255,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 11,
+                "textures": 0,
+                "payload_bytes": 175584
+              },
+              "upload_scope_ns": 1469200,
+              "prepare_ms": 18.6473,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-352",
+          "paired": {
+            "sha256": "f5843d5ee6d762a90d49e1e739f1bba026b86583c83466cf31599136623a5b8f",
+            "camera_draws": 133,
+            "camera_triangles": 96992,
+            "shadow_draws": 700,
+            "shadow_triangles": 497488,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 450800,
+              "prepare_ms": 5.9813,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 11,
+                "textures": 0,
+                "payload_bytes": 175584
+              },
+              "upload_scope_ns": 567600,
+              "prepare_ms": 17.5968,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-416",
+          "paired": {
+            "sha256": "be1b27371ff0087c5b0ef3bb43f7acb3cd06bcdb2bcb81de957f1519c190f990",
+            "camera_draws": 141,
+            "camera_triangles": 102440,
+            "shadow_draws": 726,
+            "shadow_triangles": 514624,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 439900,
+              "prepare_ms": 4.3834,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 11,
+                "textures": 0,
+                "payload_bytes": 175584
+              },
+              "upload_scope_ns": 510300,
+              "prepare_ms": 18.5595,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-480",
+          "paired": {
+            "sha256": "8be829f1e3c00c06367a9a05d969c84f2c6f204261e496a4d9628a2904eb566a",
+            "camera_draws": 136,
+            "camera_triangles": 94592,
+            "shadow_draws": 681,
+            "shadow_triangles": 474936,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 365700,
+              "prepare_ms": 5.7713,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 10,
+                "textures": 0,
+                "payload_bytes": 166416
+              },
+              "upload_scope_ns": 476500,
+              "prepare_ms": 14.1639,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "b-first",
+          "paired": {
+            "sha256": "0a10e1911bf149dd9764d9b532b9991431ebdd5e005e5aa8ce99fad49582003c",
+            "camera_draws": 141,
+            "camera_triangles": 102880,
+            "shadow_draws": 534,
+            "shadow_triangles": 379784,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 485700,
+              "prepare_ms": 6.2928,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 5,
+                "textures": 0,
+                "payload_bytes": 53904
+              },
+              "upload_scope_ns": 442000,
+              "prepare_ms": 7.8866,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "b-warm",
+          "paired": {
+            "sha256": "0a10e1911bf149dd9764d9b532b9991431ebdd5e005e5aa8ce99fad49582003c",
+            "camera_draws": 141,
+            "camera_triangles": 102880,
+            "shadow_draws": 534,
+            "shadow_triangles": 379784,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.2461,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 2.8029,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-480",
+          "paired": {
+            "sha256": "8be829f1e3c00c06367a9a05d969c84f2c6f204261e496a4d9628a2904eb566a",
+            "camera_draws": 136,
+            "camera_triangles": 94592,
+            "shadow_draws": 681,
+            "shadow_triangles": 474936,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.4362,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.8604,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-416",
+          "paired": {
+            "sha256": "be1b27371ff0087c5b0ef3bb43f7acb3cd06bcdb2bcb81de957f1519c190f990",
+            "camera_draws": 141,
+            "camera_triangles": 102440,
+            "shadow_draws": 726,
+            "shadow_triangles": 514624,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.549,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.0609,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-352",
+          "paired": {
+            "sha256": "f5843d5ee6d762a90d49e1e739f1bba026b86583c83466cf31599136623a5b8f",
+            "camera_draws": 133,
+            "camera_triangles": 96992,
+            "shadow_draws": 700,
+            "shadow_triangles": 497488,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.9196,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.1727,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-288",
+          "paired": {
+            "sha256": "faa1d81d83553d898e41daef111d23dbcba0008f8c53e382987c01821a8a912d",
+            "camera_draws": 138,
+            "camera_triangles": 96176,
+            "shadow_draws": 695,
+            "shadow_triangles": 482312,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.5451,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.0588,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-224",
+          "paired": {
+            "sha256": "bf478714bf7b5097edc5ef26f7082ecbaddd6c38d6f9710c50cbb8950e103c6b",
+            "camera_draws": 132,
+            "camera_triangles": 90680,
+            "shadow_draws": 701,
+            "shadow_triangles": 478064,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.5767,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.3609,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-160",
+          "paired": {
+            "sha256": "f7710dc6f89894c0eefbea0f801463d60b3d169882923dfec22a87fa1dc5ade3",
+            "camera_draws": 135,
+            "camera_triangles": 96896,
+            "shadow_draws": 656,
+            "shadow_triangles": 455464,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.6311,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.5118,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "a-revisit",
+          "paired": {
+            "sha256": "f8f1f63ae34640ec2357090a2ec1d201e76c643e113cfff8b88499fb7badf2b9",
+            "camera_draws": 144,
+            "camera_triangles": 102960,
+            "shadow_draws": 537,
+            "shadow_triangles": 373240,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.5588,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.428,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "device": {
+        "api_version": 4211045,
+        "device_id": 10272,
+        "device_type": 2,
+        "uuid": "13c839c131587a718221b7e32e0e4f88",
+        "vendor_id": 4318
+      },
+      "adapter_index": 1,
+      "lighting_path": "deferred",
+      "exact_image_camera_lighting_and_draw_matches": 17,
+      "builds": {
+        "0.0.474": {
+          "binary_sha256": "ad95e7540fc77620e82d78ca513b6074b65172429936940460ea303bcc031ce8",
+          "raw_capture_manifest_sha256": "ed936e4d8ba0c84354155ecbcb6133a495c6f1792b8e176ef8043288fb0572c2",
+          "raw_wire_sha256": {
+            "stderr.log": "cc57d751504912209eda5e916c4c34364d710276b6ecb4d3c67d475c5a8755a4",
+            "stdin.ndjson": "8186276a6f20de704e49b56462af07650389f7b5ea863ab034d576d83afd2070",
+            "stdout.ndjson": "ba2321018cf22a41ad6c0e420b8115c77b28ea71d4dfb1bcb538a1a92eecaef3"
+          },
+          "session_closed": true,
+          "renderer_completed_submissions": 17,
+          "first_view_upload": {
+            "batches": 1,
+            "meshes": 84,
+            "textures": 1,
+            "payload_bytes": 1311556
+          },
+          "outbound_reveal_upload": {
+            "batches": 7,
+            "meshes": 16,
+            "textures": 0,
+            "payload_bytes": 203136
+          },
+          "warm_and_return_upload": {
+            "batches": 0,
+            "meshes": 0,
+            "textures": 0,
+            "payload_bytes": 0
+          },
+          "route_upload": {
+            "batches": 8,
+            "meshes": 100,
+            "textures": 1,
+            "payload_bytes": 1514692
+          },
+          "first_view_prepare_ms": 26.2742,
+          "outbound_reveal_prepare_range_ms": [
+            2.5321,
+            4.3022
+          ],
+          "outbound_reveal_prepare_median_ms": 2.8027,
+          "outbound_reveal_upload_scope_range_ms": [
+            0.52,
+            0.57
+          ]
+        },
+        "0.0.475": {
+          "binary_sha256": "60809533804f2c09c7a5a5878d34561d707bbb4268cd5de8456dfd718a70dacb",
+          "raw_capture_manifest_sha256": "479908c979637b6ce258d9047ede628e37a6e9acfdeaf181067981b47f43caf2",
+          "raw_wire_sha256": {
+            "stderr.log": "cc57d751504912209eda5e916c4c34364d710276b6ecb4d3c67d475c5a8755a4",
+            "stdin.ndjson": "a37521b4907ec4eed854a4d93a53ba9fbd83da2551148042681d0bd2ecac7935",
+            "stdout.ndjson": "48eab502df77987cd516e696b50671766cbed9db2ba38fff1bd620a6d6ac491a"
+          },
+          "session_closed": true,
+          "renderer_completed_submissions": 17,
+          "first_view_upload": {
+            "batches": 1,
+            "meshes": 26,
+            "textures": 1,
+            "payload_bytes": 379780
+          },
+          "outbound_reveal_upload": {
+            "batches": 7,
+            "meshes": 72,
+            "textures": 0,
+            "payload_bytes": 1116576
+          },
+          "warm_and_return_upload": {
+            "batches": 0,
+            "meshes": 0,
+            "textures": 0,
+            "payload_bytes": 0
+          },
+          "route_upload": {
+            "batches": 8,
+            "meshes": 98,
+            "textures": 1,
+            "payload_bytes": 1496356
+          },
+          "first_view_prepare_ms": 13.4678,
+          "outbound_reveal_prepare_range_ms": [
+            2.366,
+            5.0881
+          ],
+          "outbound_reveal_prepare_median_ms": 3.8341,
+          "outbound_reveal_upload_scope_range_ms": [
+            0.4173,
+            1.4934
+          ]
+        }
+      },
+      "samples": [
+        {
+          "label": "a-cold",
+          "paired": {
+            "sha256": "98d03ce09e7c2987c414d4f22b2ea494b8c0a0ceea09f97ea9f042f619856b15",
+            "camera_draws": 144,
+            "camera_triangles": 102960,
+            "shadow_draws": 537,
+            "shadow_triangles": 373240,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 84,
+                "textures": 1,
+                "payload_bytes": 1311556
+              },
+              "upload_scope_ns": 4359900,
+              "prepare_ms": 26.2742,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 26,
+                "textures": 1,
+                "payload_bytes": 379780
+              },
+              "upload_scope_ns": 1495000,
+              "prepare_ms": 13.4678,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "a-warm",
+          "paired": {
+            "sha256": "98d03ce09e7c2987c414d4f22b2ea494b8c0a0ceea09f97ea9f042f619856b15",
+            "camera_draws": 144,
+            "camera_triangles": 102960,
+            "shadow_draws": 537,
+            "shadow_triangles": 373240,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.3012,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.4656,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-160",
+          "paired": {
+            "sha256": "ff9654389677dc7556ab6ed54f80e010203705813dd1a565371d16d534bed400",
+            "camera_draws": 135,
+            "camera_triangles": 96896,
+            "shadow_draws": 656,
+            "shadow_triangles": 455464,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 4,
+                "textures": 0,
+                "payload_bytes": 44736
+              },
+              "upload_scope_ns": 570000,
+              "prepare_ms": 2.8027,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 13,
+                "textures": 0,
+                "payload_bytes": 193920
+              },
+              "upload_scope_ns": 559000,
+              "prepare_ms": 3.172,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-224",
+          "paired": {
+            "sha256": "a8abb5b3323cddd3025cdaa87a2178284f6a5c791cb0ae3a5b97dff7b3e4ce20",
+            "camera_draws": 132,
+            "camera_triangles": 90680,
+            "shadow_draws": 701,
+            "shadow_triangles": 478064,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 564600,
+              "prepare_ms": 3.0054,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 11,
+                "textures": 0,
+                "payload_bytes": 175584
+              },
+              "upload_scope_ns": 520500,
+              "prepare_ms": 4.4,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-288",
+          "paired": {
+            "sha256": "23d08e2e87078c880715edb8e4766afc19a5030505c6b6e1fa29b008efc4413b",
+            "camera_draws": 138,
+            "camera_triangles": 96176,
+            "shadow_draws": 695,
+            "shadow_triangles": 482312,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 520000,
+              "prepare_ms": 3.0253,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 11,
+                "textures": 0,
+                "payload_bytes": 175584
+              },
+              "upload_scope_ns": 541800,
+              "prepare_ms": 4.6796,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-352",
+          "paired": {
+            "sha256": "f290a25e22eedada1cea90f51ddf479d031b88d48c6b5b160391db059040d0d3",
+            "camera_draws": 133,
+            "camera_triangles": 96992,
+            "shadow_draws": 700,
+            "shadow_triangles": 497488,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 525200,
+              "prepare_ms": 2.5321,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 11,
+                "textures": 0,
+                "payload_bytes": 175584
+              },
+              "upload_scope_ns": 1493400,
+              "prepare_ms": 5.0881,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-416",
+          "paired": {
+            "sha256": "e141bbc569e8f66b34d8471aff5deb4cc8b7ce3112b757dee94c17193231ccd2",
+            "camera_draws": 141,
+            "camera_triangles": 102440,
+            "shadow_draws": 726,
+            "shadow_triangles": 514624,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 565100,
+              "prepare_ms": 4.3022,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 11,
+                "textures": 0,
+                "payload_bytes": 175584
+              },
+              "upload_scope_ns": 728500,
+              "prepare_ms": 3.8341,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "outbound-480",
+          "paired": {
+            "sha256": "c53fd7947f8d8e0d8ac6b1f4ee7c405ab5946402aa7dfe9e87ba7f533eceecf8",
+            "camera_draws": 136,
+            "camera_triangles": 94592,
+            "shadow_draws": 681,
+            "shadow_triangles": 474936,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 524100,
+              "prepare_ms": 2.6932,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 10,
+                "textures": 0,
+                "payload_bytes": 166416
+              },
+              "upload_scope_ns": 686500,
+              "prepare_ms": 3.7345,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "b-first",
+          "paired": {
+            "sha256": "582d48613b299e1926904f3a9c475b578a6aa0a796ab24134badd350fd25e4b0",
+            "camera_draws": 141,
+            "camera_triangles": 102880,
+            "shadow_draws": 534,
+            "shadow_triangles": 379784,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 1,
+                "meshes": 2,
+                "textures": 0,
+                "payload_bytes": 26400
+              },
+              "upload_scope_ns": 552700,
+              "prepare_ms": 2.7681,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 1,
+                "meshes": 5,
+                "textures": 0,
+                "payload_bytes": 53904
+              },
+              "upload_scope_ns": 417300,
+              "prepare_ms": 2.366,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "b-warm",
+          "paired": {
+            "sha256": "582d48613b299e1926904f3a9c475b578a6aa0a796ab24134badd350fd25e4b0",
+            "camera_draws": 141,
+            "camera_triangles": 102880,
+            "shadow_draws": 534,
+            "shadow_triangles": 379784,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.5581,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.1875,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-480",
+          "paired": {
+            "sha256": "c53fd7947f8d8e0d8ac6b1f4ee7c405ab5946402aa7dfe9e87ba7f533eceecf8",
+            "camera_draws": 136,
+            "camera_triangles": 94592,
+            "shadow_draws": 681,
+            "shadow_triangles": 474936,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.0593,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.2639,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-416",
+          "paired": {
+            "sha256": "e141bbc569e8f66b34d8471aff5deb4cc8b7ce3112b757dee94c17193231ccd2",
+            "camera_draws": 141,
+            "camera_triangles": 102440,
+            "shadow_draws": 726,
+            "shadow_triangles": 514624,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.5343,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.0248,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-352",
+          "paired": {
+            "sha256": "f290a25e22eedada1cea90f51ddf479d031b88d48c6b5b160391db059040d0d3",
+            "camera_draws": 133,
+            "camera_triangles": 96992,
+            "shadow_draws": 700,
+            "shadow_triangles": 497488,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.553,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.459,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-288",
+          "paired": {
+            "sha256": "23d08e2e87078c880715edb8e4766afc19a5030505c6b6e1fa29b008efc4413b",
+            "camera_draws": 138,
+            "camera_triangles": 96176,
+            "shadow_draws": 695,
+            "shadow_triangles": 482312,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.5909,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.7392,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-224",
+          "paired": {
+            "sha256": "a8abb5b3323cddd3025cdaa87a2178284f6a5c791cb0ae3a5b97dff7b3e4ce20",
+            "camera_draws": 132,
+            "camera_triangles": 90680,
+            "shadow_draws": 701,
+            "shadow_triangles": 478064,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.6234,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.3236,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "return-160",
+          "paired": {
+            "sha256": "ff9654389677dc7556ab6ed54f80e010203705813dd1a565371d16d534bed400",
+            "camera_draws": 135,
+            "camera_triangles": 96896,
+            "shadow_draws": 656,
+            "shadow_triangles": 455464,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.9079,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.5955,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        },
+        {
+          "label": "a-revisit",
+          "paired": {
+            "sha256": "98d03ce09e7c2987c414d4f22b2ea494b8c0a0ceea09f97ea9f042f619856b15",
+            "camera_draws": 144,
+            "camera_triangles": 102960,
+            "shadow_draws": 537,
+            "shadow_triangles": 373240,
+            "mesh_lod_tier_counts": [
+              0,
+              2,
+              58,
+              0,
+              0
+            ]
+          },
+          "samples": {
+            "0.0.474": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.7273,
+              "cumulative_device_idle_waits": 2
+            },
+            "0.0.475": {
+              "upload": {
+                "batches": 0,
+                "meshes": 0,
+                "textures": 0,
+                "payload_bytes": 0
+              },
+              "upload_scope_ns": 0,
+              "prepare_ms": 1.6591,
+              "cumulative_device_idle_waits": 2
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

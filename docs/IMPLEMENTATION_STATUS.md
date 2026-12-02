@@ -1,8 +1,18 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.475**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.476**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.476 adds a [terrain and foliage traversal benchmark](RENDER_DIAGNOSTICS.md#terrain-and-foliage-traversal-benchmark)
+that compares the retained 0.0.474 and 0.0.475 Windows Vulkan executables.
+Each adapter matches 17 paired images, camera observations, and draw counts.
+On both adapters, 0.0.475 uploads 379,780 bytes at the first view versus
+1,311,556 bytes in 0.0.474. The seven outbound samples after that view upload
+1,116,576 bytes versus 203,136 bytes. Warm and return samples record zero
+asset upload bytes in both versions. The benchmark samples selected views
+and leaves continuous gameplay performance open.
+[Measured results](evidence/m2-terrain-foliage-traversal-476.json)
 
 Version 0.0.475 defers [rigid world asset uploads](RENDER_DIAGNOSTICS.md#rigid-world-asset-uploads)
 until camera or shadow selection needs them. AMD forward and NVIDIA deferred
