@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.493
+
+- Report when a verified exported game requires BC7 material images. The
+  optional field matches the cooked-content requirement reported by project
+  inspection. [Inspect an exported game](docs/PROJECTS.md#publication-and-immutability)
+
 ## 0.0.492
 
 - Preserve opt-in rigid glTF and FBX vertex colors through cooking and

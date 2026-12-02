@@ -1,8 +1,13 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.492**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.493**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.493 adds `needs_bc7_material_images` to exported-game inspection
+when the verified cooked content requires BC7. The prior vertex-color field
+is independent, and legacy RGBA-only content omits the BC7 field.
+[Project and game inspection](PROJECTS.md#publication-and-immutability)
 
 Version 0.0.492 adds [rigid vertex colors](ASSETS.md#preserve-rigid-vertex-colors)
 to the opt-in import and cooked model workflow. glTF colors multiply linear
