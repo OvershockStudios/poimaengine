@@ -27,6 +27,7 @@ ANGLES = [-24, -41, -48, -33, -58, -49, -36, -60, -54, -32, -55, -46, -34, -47, 
 X_AXIS = [1, 0, 0]
 RIG, CONTROL, ITEM = uid(101), uid(102), uid(103)
 CAMERAS = {name: uid(200 + i) for i, name in enumerate(('player', 'front', 'side', 'top'))}
+OBLIQUE = uid(204)
 ITEM_OFFSET = [0, .128, -.055]
 
 
@@ -50,7 +51,7 @@ def rig_source(path):
     path.write_bytes(glb(doc, blob))
 
 
-def configure(session):
+def configure(session, motion=False):
     source = session.directory / 'segmented-ribbon.glb'
     rig_source(source)
     imported = session.rpc('asset.import', dict(source=native.native(source)))['asset']
@@ -127,6 +128,9 @@ def configure(session):
     ):
         entity(CAMERAS[name], f'{name} camera', pose_camera(eye, (0, .01, -.67)),
                Camera=dict(vertical_fov=38, near=.01, far=10))
+    if motion:
+        entity(OBLIQUE, 'Oblique motion camera', pose_camera((.62, .23, -.14), (0, .01, -.67)),
+               Camera=dict(vertical_fov=38, near=.01, far=10))
     revision = native.transact(session, ops, 0)['revision']
     return revision, grip
 
@@ -149,10 +153,20 @@ class GripRun:
         self.tick += count
         assert result['tick'] == self.tick
 
-    def observe(self, weight):
+    def finger_pose(self):
         limits = dict(kind='hinge', minimum=-1.2, maximum=.3)
-        measured = self.read('runtime.pose.joints', rig=RIG,
+        return self.read('runtime.pose.joints', rig=RIG,
             joints=[dict(node=index, limits=limits) for index in FINGERS])
+
+    def anchor_alignment(self):
+        aligned = self.read('runtime.pose.compare', pairs=[dict(source=frame(ITEM),
+            target=frame(node(RIG, WRIST), ITEM_OFFSET), position_limit_m=1e-8,
+            rotation_limit_deg=1e-5)])['pairs'][0]
+        assert aligned['within_position_limit'] and aligned['within_rotation_limit']
+        return dict(position_error_m=aligned['position_error_m'], rotation_error_deg=aligned['rotation_error_deg'])
+
+    def observe(self, weight):
+        measured = self.finger_pose()
         assert measured['status'] == 'within_limits'
         for row, angle, index in zip(measured['joints'], ANGLES, FINGERS, strict=True):
             assert row['node'] == index
@@ -171,17 +185,14 @@ class GripRun:
             if index not in FINGERS or weight == 0:
                 assert posed['rotation'] == base['rotation']
         assert states[RIG]['animation']['layers'][0]['weight'] == weight
-        aligned = self.read('runtime.pose.compare', pairs=[dict(source=frame(ITEM),
-            target=frame(node(RIG, WRIST), ITEM_OFFSET), position_limit_m=1e-8,
-            rotation_limit_deg=1e-5)])['pairs'][0]
-        assert aligned['within_position_limit'] and aligned['within_rotation_limit']
         return dict(tick=self.tick, weight=weight, wrist=states[node(RIG, WRIST)]['world_matrix'],
-                    position_error_m=aligned['position_error_m'], rotation_error_deg=aligned['rotation_error_deg'])
+                    **self.anchor_alignment())
 
-    def capture(self, output, gpu, name, camera):
+    def capture(self, output, gpu, name, camera, *, width=640, height=360):
         path = output / f'{name}-{camera}.bmp'
-        result = self.read('runtime.capture', camera=CAMERAS[camera], path=native.native(path),
-                           width=640, height=360, samples=1, gpu=gpu)
+        camera_id = OBLIQUE if camera == 'oblique' else CAMERAS[camera]
+        result = self.read('runtime.capture', camera=camera_id, path=native.native(path),
+                           width=width, height=height, samples=1, gpu=gpu)
         assert result['capture_written'] and result['hardware'] and result['nvrhi_errors'] == 0
         return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -191,15 +202,18 @@ def main():
     parser.add_argument('--binary', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--gpu', type=int, help='Windows Vulkan adapter index')
+    parser.add_argument('--motion', action='store_true', help='capture player and oblique views at every action tick')
     parser.add_argument('--windows-interop', action='store_true')
     args = parser.parse_args()
+    if args.motion and args.gpu is None:
+        parser.error('--motion requires --gpu')
     args.output = args.output.resolve()
     args.output.mkdir()
     native.ARGS, native.DEADLINE = args, time.monotonic() + 180
     report = dict(passed=False, executable_sha256=hashlib.sha256(args.binary.read_bytes()).hexdigest())
     session = native.Session(args.output / 'source')
     try:
-        revision, report['staged_grip'] = configure(session)
+        revision, report['staged_grip'] = configure(session, motion=args.motion)
         authored = session.world.read_bytes()
         saves = native.save_root(session)
         owner = id_request()
@@ -208,28 +222,50 @@ def main():
             expected_tick=0, expected_structure_revision=0, commands=[dict(entity=ITEM, mode='snap',
                 anchor=node(RIG, WRIST), offset=transform(ITEM_OFFSET))]))
         run = GripRun(session, owner)
-        observations, captures = [], {}
+        observations, captures, motion = [], {}, []
 
         def observe(name, weight, cameras=()):
             observations.append(run.observe(weight))
-            if args.gpu:
+            if args.gpu is not None and not args.motion:
                 for camera in cameras:
                     captures[f'{name}-{camera}'] = run.capture(args.output, args.gpu, name, camera)
 
+        def motion_frame():
+            name = f'tick-{run.tick:03d}'
+            measured = run.finger_pose()
+            assert measured['status'] == 'within_limits'
+            motion.append(dict(tick=run.tick, **run.anchor_alignment(),
+                local_hinge_radians=[joint['twist_radians'] for joint in measured['joints']]))
+            for camera in ('player', 'oblique'):
+                captures[f'{name}-{camera}'] = run.capture(args.output, args.gpu, name, camera,
+                                                           width=480, height=270)
+
+        def advance(count, weight=None, duration=None):
+            if not args.motion:
+                run.step(count, weight, duration)
+                return
+            run.step(1, weight, duration)
+            motion_frame()
+            for _ in range(count - 1):
+                run.step(1)
+                motion_frame()
+
+        if args.motion:
+            motion_frame()
         observe('neutral', 0, CAMERAS)
-        run.step(6, 1, 12)
+        advance(6, 1, 12)
         observe('closing', .5, ['player'])
-        run.step(6)
+        advance(6)
         observe('equipped', 1, CAMERAS)
-        run.step(4, 0, 16)
+        advance(4, 0, 16)
         observe('releasing', .75, ['player'])
-        run.step(3, 1, 6)
+        advance(3, 1, 6)
         observe('interrupted', .875, ['player'])
         checkpoint = save(session, saves, 'checkpoint', owner, run.tick, 1)
         checkpoint_tick = run.tick
-        run.step(3)
+        advance(3)
         observe('regripped', 1, ['player'])
-        run.step(8, 0, 8)
+        advance(8, 0, 8)
         observe('released', 0, ['player'])
         assert observations[0]['wrist'] != observations[-1]['wrist']
         final = save(session, saves, 'expected', owner, run.tick, 1)
@@ -252,6 +288,9 @@ def main():
         assert save(session, saves, 'continued', owner, run.tick, 1) == final
         assert session.world.read_bytes() == authored
         session.rpc('runtime.stop', dict(session_id=owner))
+        if args.motion:
+            assert [row['tick'] for row in motion] == list(range(31))
+            report['motion'] = motion
         report.update(passed=True, observations=observations, gpu_captures=captures,
                       rejected_authoring_cases=3, exact_archive_pairs=2)
     except BaseException as error:

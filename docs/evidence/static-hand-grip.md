@@ -75,6 +75,25 @@ to see from the side and top, and the neutral side frame crops part of the
 fingertips. These snapshots sample seven committed ticks of a single action.
 The box markers visualize articulation and do not establish surface contact.
 
+## Fixed-rate motion replay
+
+A second Windows Vulkan run captured both the player and oblique cameras at
+each committed tick from 0 through 30 on the same NVIDIA adapter. It passed
+277 native requests and both exact archive comparisons. All 62 source
+captures are 480×270. The paired 960×270 encode uses one image per tick at 60
+fps, and all 31 frames decode. This establishes the action's fixed-time
+sequence from the two cameras. Live present intervals were not measured.
+
+At all 31 ticks the attachment frame still had 0 m and 0° error. Every finger
+changed angle in the expected direction during each phase, including the
+interruption. The largest local rotation step was 7.0° in one tick during
+the final opening. When the regrip stopped and opening began, the maximum
+change between consecutive rotation steps was 9.33° per tick. The authored
+linear weight ramps reverse without a pose discontinuity, with an abrupt
+angular speed change. The oblique frames expose finger curling more clearly
+than the player view. Natural hand performance would require a
+representative skinned rig and separately calibrated contacts.
+
 | Input or executable | SHA-256 |
 |---|---|
 | Segmented input GLB | `0f3cfe07753f287c6711ba89ab5a0bcc3c60d0c2f593217aaef4f46ff5ef3cd7` |

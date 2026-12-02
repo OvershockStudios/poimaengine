@@ -105,4 +105,7 @@ and motion review on the intended rig. See the
 
 Add `--gpu` with the adapter index on a Windows Vulkan build to capture both
 static poses in all four cameras and the selected action phases in the player
-camera. Add `--windows-interop` when invoking the Windows executable from WSL.
+camera. Pass `--motion` with `--gpu` to capture the player and oblique views at every
+committed action tick. The filenames carry the tick number so a fixed-rate
+editor can play them in order at 60 fps. Add `--windows-interop` when invoking
+the Windows executable from WSL.
