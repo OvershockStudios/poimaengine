@@ -15,13 +15,31 @@ from water_optics_capture import (
 )
 from world_terrain_contract import CAPTURE_SIZE, file_hash
 from world_water_contract import near, success, uid
+from poima_client import RpcError
+
+
+def enable_probe(windows_interop):
+    os.environ['POIMA_WATER_RAY_PROBES'] = '1'
+    if windows_interop:
+        os.environ['WSLENV'] = ':'.join(filter(None, (os.environ.get('WSLENV'), 'POIMA_WATER_RAY_PROBES')))
+
+
+def unavailable(fixture):
+    enable_probe(fixture.args.windows_interop)
+    with fixture.owner('unavailable') as (client, _):
+        catalog = client.call('world.describe', {'view': 'catalog'})
+        assert 'capture_diagnostics' not in catalog['sections'], catalog
+        try:
+            client.call('world.describe', {'view': 'section', 'name': 'capture_diagnostics'})
+        except RpcError as error:
+            assert error.code == -32602 and 'capture_diagnostics' in error.message, error
+        else:
+            raise AssertionError('Default build exposed the developer diagnostic')
 
 
 def capture(fixture, revision, enabled):
     if enabled:
-        os.environ['POIMA_WATER_RAY_PROBES'] = '1'
-        if fixture.args.windows_interop:
-            os.environ['WSLENV'] = ':'.join(filter(None, (os.environ.get('WSLENV'), 'POIMA_WATER_RAY_PROBES')))
+        enable_probe(fixture.args.windows_interop)
     label = 'probe-on' if enabled else 'probe-off'
     result = []
     with fixture.owner(label) as (client, _):
@@ -36,14 +54,30 @@ def capture(fixture, revision, enabled):
             if tick:
                 fixture.advance(client, session, tick, 6525)
             path = fixture.root / f'{label}-{tick}.bmp'
-            row = client.call('runtime.capture', dict(session_id=session, tick=tick, camera=CAMERA,
-                path=fixture.native(path), width=CAPTURE_SIZE[0], height=CAPTURE_SIZE[1],
-                gpu=fixture.args.gpu, lighting_path=fixture.args.lighting_path, samples=1,
-                capture_frames=2, scene_product_probes=[dict(x=x, y=y) for x, y in SITES]))
+            params = dict(session_id=session, tick=tick, camera=CAMERA, path=fixture.native(path),
+                width=CAPTURE_SIZE[0], height=CAPTURE_SIZE[1], gpu=fixture.args.gpu,
+                lighting_path=fixture.args.lighting_path, samples=1, capture_frames=2,
+                scene_product_probes=[dict(x=x, y=y) for x, y in SITES])
+            if enabled and tick == 2:
+                bad_path = fixture.root / 'rejected-profile.bmp'
+                try:
+                    client.call('runtime.capture', params | dict(path=fixture.native(bad_path), profile=True))
+                except RpcError as error:
+                    assert error.code == -32020 and 'require unreconstructed, untimed capture' in error.message, error
+                else:
+                    raise AssertionError('Profiled water ray capture unexpectedly succeeded')
+                assert not bad_path.exists()
+            row = client.call('runtime.capture', params)
             fixture.measurements[f'{label}-{tick}'] = dict(report=row, sha256=file_hash(path))
             assert row['hardware'] and row['capture_written'] and row['nvrhi_errors'] == 0, row
             assert row['frames_presented'] == 2 and row['tick'] == tick, row
             result.append(fixture.measurements[f'{label}-{tick}'])
+        if enabled:
+            no_probes = fixture.root / 'after-probed-capture.bmp'
+            row = client.call('runtime.capture',
+                              params | dict(path=fixture.native(no_probes), scene_product_probes=[]))
+            fixture.measurements['no-probes-after-opt-in'] = dict(report=row, sha256=file_hash(no_probes))
+            assert 'water_rays' not in row['render_diagnostics']['scene_products']
     return result
 
 
@@ -99,6 +133,7 @@ def main():
     parser.add_argument('--gpu', type=int, default=0)
     parser.add_argument('--lighting-path', choices=('forward', 'deferred'), default='forward')
     parser.add_argument('--windows-interop', action='store_true')
+    parser.add_argument('--expect-unavailable', action='store_true', help='Check discovery in a build with the option off.')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     assert 'POIMA_WATER_RAY_PROBES' not in os.environ
@@ -110,8 +145,11 @@ def main():
         pin, revision = fixture.author()
         revision = success(fixture.world_calls(fixture.transaction(revision, 6522,
             dict(op='water.set', asset=pin)))[0])['revision']
-        evidence['classification_counts'] = checks(capture(fixture, revision, False),
-                                                   capture(fixture, revision, True))
+        if args.expect_unavailable:
+            unavailable(fixture)
+        else:
+            evidence['classification_counts'] = checks(capture(fixture, revision, False),
+                                                       capture(fixture, revision, True))
         errors = ('VUID-', 'Validation Error', 'Validation Warning', 'SYNC-HAZARD')
         for call in fixture.calls:
             if 'wire' in call:

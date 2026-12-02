@@ -315,6 +315,9 @@ struct Context {
         profiling::DeferredContext profile;
         fp::Recorder* performance=nullptr;fp::GpuTicket performance_ticket;
         bool history_valid=false,capture_probes=false;
+#ifdef POIMA_WATER_RAY_PROBE
+        bool capture_water_rays=false;
+#endif
         std::uint64_t history_sequence=0;
         std::string history_reset;
         ReconstructionDiagnostics reconstruction;
@@ -2901,7 +2904,7 @@ struct Context {
         command.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,vk::PipelineStageFlagBits::eHost,{},0,nullptr,1,&host,0,nullptr,dispatch);
         commands->clearState();
     }
-    void collect_product_probes() {
+    void collect_product_probes([[maybe_unused]] const FrameSlot& slot) {
         std::vector<SceneProductSample> readback_samples(product_probes.size());
         for(std::size_t i=0;i<readback_samples.size();++i) {
             const auto point=product_probes[i];
@@ -2913,7 +2916,7 @@ struct Context {
             std::span(probe_staging).first(ao_enabled ? 8u : 6u),
             fsr3_history_probes ? fsr3_history_readback.Get() : nullptr,fsr3_probe_resources);
 #ifdef POIMA_WATER_RAY_PROBE
-        diagnostics.scene_products.water_rays=water_ray.read(*checked.Get(),readback_samples);
+        if(slot.capture_water_rays)diagnostics.scene_products.water_rays=water_ray.read(*checked.Get(),readback_samples);
 #endif
         diagnostics.scene_products.probes=std::move(readback_samples);
     }
@@ -3017,7 +3020,10 @@ struct Context {
                 diagnostics.cloud_shadows=slot.cloud_shadows;
                 diagnostics.scene_products.history_valid=slot.history_valid;diagnostics.scene_products.history_sequence=slot.history_sequence;
                 diagnostics.scene_products.history_reset_reason=slot.history_reset;diagnostics.scene_products.probes.clear();
-                if(slot.capture_probes)collect_product_probes();
+#ifdef POIMA_WATER_RAY_PROBE
+                diagnostics.scene_products.water_rays.clear();
+#endif
+                if(slot.capture_probes)collect_product_probes(slot);
                 collect_exposure(slot);
                 ++diagnostics.completed_submissions;--diagnostics.frame_execution.outstanding;
                 diagnostics.frame_execution.last_completed_submission_id=slot.submission;
@@ -4055,6 +4061,9 @@ struct Context {
         slot.timing=timestamps.recording();
         slot.history_valid=pending_history_valid;slot.history_sequence=scene ? history_sequence+1 : 0;slot.history_reset=pending_history_reset;
         slot.capture_probes=capture_frame && !product_probes.empty();slot.reconstruction=pending_reconstruction;
+#ifdef POIMA_WATER_RAY_PROBE
+        slot.capture_water_rays=record_water_ray;
+#endif
         slot.exposure=pending_exposure;slot.capture_exposure=plan.frame.exposure_readback!=render_schedule::none;
         slot.aerial_perspective=scene ? pending_aerial_perspective : std::nullopt;
         slot.water_optics=scene ? pending_water_optics : std::nullopt;
