@@ -89,7 +89,8 @@ the existing masked-layer service. It controls one dedicated override slot
 with a paused, zero-duration clip at time zero. Keep native weight and clip
 transitions off that slot. Other slots and the moving base clip keep their
 own playback. The standalone module is a sample for a test world. In an
-existing game, use `GripWeightMotion` in the game's own callback.
+existing game, use the [animation source package](../../packages/animation/README.md)
+in the game's own callback.
 
 Build the module with the same .NET SDK and matching Poima gameplay assembly
 as your [CoreCLR host](../../docs/MANAGED_GAMEPLAY.md#build).

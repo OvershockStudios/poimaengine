@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-namespace Poima.HandGrip;
+namespace Poima.Animation;
 
 /// <summary>A normalized layer weight and its velocity per fixed tick.</summary>
 public readonly record struct GripWeightSample(double Weight, double Velocity);

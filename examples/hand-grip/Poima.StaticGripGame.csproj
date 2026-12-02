@@ -3,6 +3,9 @@
     <PoimaSourceRoot Condition="'$(PoimaSourceRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../..'))</PoimaSourceRoot>
   </PropertyGroup>
   <Import Project="$(PoimaSourceRoot)/managed/Directory.Build.props" />
+  <ItemGroup>
+    <ProjectReference Include="$(PoimaSourceRoot)/packages/animation/Poima.Animation.csproj" />
+  </ItemGroup>
   <ItemGroup Condition="'$(PoimaGameplayAssembly)' == ''">
     <ProjectReference Include="$(PoimaSourceRoot)/managed/Poima.Gameplay/Poima.Gameplay.csproj" />
   </ItemGroup>

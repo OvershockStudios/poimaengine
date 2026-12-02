@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 using Poima;
+using Poima.Animation;
 
 namespace Poima.HandGrip;
 
