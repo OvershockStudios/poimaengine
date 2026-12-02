@@ -157,6 +157,11 @@ using render_light_clusters::GpuLight;
 using render_light_clusters::cluster_capacity;
 using render_light_clusters::cluster_cells;
 struct GpuShadow { float view_projection[16],splits[4]; };
+struct GpuIrradianceVolume {
+    std::array<float,4> minimum_strength{},maximum_fade{};
+    std::array<std::array<float,4>,6> irradiance{};
+};
+static_assert(sizeof(GpuIrradianceVolume)==128 && max_irradiance_volumes==4);
 struct FrameConstants {
     float view_projection[16];float camera[4];float ambient_exposure[4];std::uint32_t light_count[4];float camera_forward[4];
     GpuShadow shadows[max_shadow_views];float cluster_viewport[4],cluster_depth[4];std::uint32_t cluster_grid[4];float previous_view_projection[16];float temporal_jitter[4]{},temporal_right[4]{},temporal_up[4]{},temporal_forward[4]{},ibl_parameters[4]{};
@@ -176,8 +181,11 @@ struct FrameConstants {
     std::array<float,4> material_filtering{};
     std::array<float,4> water_sky_direction{},water_sky_scattering{};
     std::array<float,4> water_sky_zenith{},water_sky_horizon{},water_sky_ground{};
+    std::array<std::uint32_t,4> irradiance_volume_count{};
+    std::array<GpuIrradianceVolume,max_irradiance_volumes> irradiance_volumes{};
 };
-static_assert(sizeof(GpuShadow)==80 && sizeof(FrameConstants)==2064);
+static_assert(sizeof(GpuShadow)==80 && sizeof(FrameConstants)==2592);
+static_assert(sizeof(FrameConstants)<=16384,"Scene uniforms must fit the Vulkan minimum uniform-buffer range.");
 static_assert(offsetof(FrameConstants,water_ripple_shape)==1600 && offsetof(FrameConstants,water_ripple_motion)==1616 &&
     offsetof(FrameConstants,water_wave_shapes)==1632 && offsetof(FrameConstants,cloud_shadow_geometry)==1680 &&
     offsetof(FrameConstants,cloud_shadow_controls)==1696 && offsetof(FrameConstants,water_caustic_origin_size)==1712 &&
@@ -187,7 +195,8 @@ static_assert(offsetof(FrameConstants,water_ripple_shape)==1600 && offsetof(Fram
     offsetof(FrameConstants,water_swell_variation)==1904 && offsetof(FrameConstants,water_reflection)==1920 &&
     offsetof(FrameConstants,water_sun_shafts)==1936 && offsetof(FrameConstants,screen_contact_shadows)==1952 &&
     offsetof(FrameConstants,material_filtering)==1968 &&
-    offsetof(FrameConstants,water_sky_direction)==1984 && offsetof(FrameConstants,water_sky_ground)==2048);
+    offsetof(FrameConstants,water_sky_direction)==1984 && offsetof(FrameConstants,water_sky_ground)==2048 &&
+    offsetof(FrameConstants,irradiance_volume_count)==2064 && offsetof(FrameConstants,irradiance_volumes)==2080);
 struct SpriteInstance {
     // Both variants occupy the original four 16-byte lanes. Bit 31 of size_or_phase
     // distinguishes ribbons from positive billboard widths.
@@ -872,6 +881,7 @@ struct Context {
                 .addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
                 .addItem(nvrhi::BindingLayoutItem::Sampler(0)));
             require(bool(surface_mark_layout),"Surface mark layout creation failed.");
+            require(limits.maxUniformBufferRange>=sizeof(FrameConstants),"The selected GPU cannot bind the scene uniform buffer.");
             nvrhi::BufferDesc frame_desc;frame_desc.byteSize=sizeof(FrameConstants);frame_desc.isConstantBuffer=true;
             frame_desc.initialState=nvrhi::ResourceStates::ConstantBuffer;frame_desc.keepInitialState=true;frame_desc.debugName="Scene frame uniforms";
             frame_buffer=checked->createBuffer(frame_desc);require(static_cast<bool>(frame_buffer),"Frame uniform buffer creation failed.");
@@ -2011,6 +2021,7 @@ struct Context {
             validate_viewmodel_budget(viewmodel_resident_bytes());
             viewmodel->materials.clear();viewmodel_frame=frame_constants;
             viewmodel_frame.water_caustic_grid_light={};
+            viewmodel_frame.irradiance_volume_count={};
             const auto lens=foreground.effective_lens(scene->world_lens());
             require(std::isfinite(lens.vertical_fov) && lens.vertical_fov>=5 && lens.vertical_fov<=150 && std::isfinite(lens.near_plane) && std::isfinite(lens.far_plane) && lens.near_plane>=.001 && lens.near_plane<lens.far_plane && lens.far_plane<=1e7,"Invalid foreground lens.");
             const auto projection=multiply(perspective(lens.vertical_fov,double(width)/height,lens.near_plane,lens.far_plane),inverse_affine(scene->camera_world));
@@ -2278,6 +2289,17 @@ struct Context {
         retain_scene_resources();warm_particle_sprites();prepare_shadows();
         auto lighting=scene->lighting;finalize_lighting(lighting);
         prepare_environment(lighting);
+        frame_constants.irradiance_volume_count={};
+        for(const auto& room:lighting.environment.irradiance_volumes) {
+            if(room.strength==0)continue;
+            auto& gpu=frame_constants.irradiance_volumes[frame_constants.irradiance_volume_count[0]++];
+            std::copy(room.minimum_m.begin(),room.minimum_m.end(),gpu.minimum_strength.begin());
+            std::copy(room.maximum_m.begin(),room.maximum_m.end(),gpu.maximum_fade.begin());
+            gpu.minimum_strength[3]=room.strength;
+            gpu.maximum_fade[3]=room.fade_m;
+            for(std::size_t face=0;face<room.irradiance.size();++face)
+                std::copy(room.irradiance[face].begin(),room.irradiance[face].end(),gpu.irradiance[face].begin());
+        }
         prepare_screen_diffuse_bounce(lighting.environment.screen_diffuse_bounce);
         prepare_screen_reflections(lighting.environment.screen_reflections);
         prepare_screen_contact_shadows(lighting);

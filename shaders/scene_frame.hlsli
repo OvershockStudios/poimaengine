@@ -9,6 +9,11 @@ struct SceneLight { float4 position_kind;float4 direction_range;float4 color_int
 // splits.xy: camera cascade depths; zw: actual orthographic light-depth span
 // and world metres per shadow texel (zero for local-light views).
 struct ShadowView { column_major float4x4 view_projection;float4 splits; };
+struct RoomIrradianceVolume {
+    float4 minimum_strength;
+    float4 maximum_fade;
+    float4 irradiance[6];
+};
 cbuffer Frame : register(b1) {
     column_major float4x4 view_projection;
     float4 camera;
@@ -48,6 +53,8 @@ cbuffer Frame : register(b1) {
     float4 water_sky_zenith;
     float4 water_sky_horizon; // Gradient falloff in W.
     float4 water_sky_ground;
+    uint4 irradiance_volume_count;
+    RoomIrradianceVolume irradiance_volumes[4];
 };
 static const uint deferred_no_shadow_cast = 64u;
 StructuredBuffer<SceneLight> lights : register(t6);

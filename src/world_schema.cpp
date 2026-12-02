@@ -277,6 +277,18 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"darken_stops_per_second",exposure_number(.125f,32,exposure_defaults.darken_stops_per_second)}});
     auto_exposure["description"]="Optional GPU auto exposure in stops. An empty object enables the defaults. min_stops must not exceed max_stops. The exposure field remains a separate manual multiplier.";
     lighting_environment["properties"]["auto_exposure"]=std::move(auto_exposure);
+    const auto room_vector=[](float low,float high,int count) {
+        return Json{{"type","array"},{"minItems",count},{"maxItems",count},
+            {"items",{{"type","number"},{"minimum",low},{"maximum",high}}}};
+    };
+    lighting_environment["properties"]["irradiance_volumes"]={{"type","array"},{"minItems",1},{"maxItems",4},
+        {"items",object_schema({
+            {"minimum_m",room_vector(-1e5f,1e5f,3)},{"maximum_m",room_vector(-1e5f,1e5f,3)},
+            {"irradiance",{{"type","array"},{"minItems",6},{"maxItems",6},{"items",room_vector(0,64,3)}}},
+            {"strength",{{"type","number"},{"minimum",0},{"maximum",1}}},
+            {"fade_m",{{"type","number"},{"minimum",0},{"maximum",32}}},
+        },{"minimum_m","maximum_m","irradiance","strength","fade_m"})},
+        {"description","Static scene-linear diffuse irradiance over disjoint room bounds in world metres. RGB directions are +X, -X, +Y, -Y, +Z, -Z."}};
     lighting_environment["properties"]["geometric_specular_aa"]={{"type","number"},{"minimum",0},{"maximum",1},{"default",0},
         {"description","Reduce very small PBR highlights by widening the specular lobe where mesh normals vary within a pixel footprint."}};
     lighting_environment["properties"]["tone_mapper"]={{"enum",{"reinhard","agx","pbr_neutral","aces2_sdr"}},
@@ -512,7 +524,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"then",Json{{"required",Json::array({"revision"})}}}
     });
     references_schema["description"]="Read current authored typed asset references without package I/O. Asset and owner filters are exclusive; continuation requires the returned revision. This evolving API is outside authoring-core v1.";
-    Json result = {{"protocol_version", 1}, {"schema_revision", 268}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
+    Json result = {{"protocol_version", 1}, {"schema_revision", 269}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
         {"methods", {
             {"world.describe", {{"type","object"},{"description","Full discovery by default; catalog lists names, while method/component/section retrieves one entry and mutation selects transaction operation schemas. Read the invariants section before mutations."},{"oneOf",Json::array({
                 object_schema({{"view",{{"enum",{"full","catalog"}},{"default","full"}}}}),

@@ -98,3 +98,52 @@ to exercise a directly lit donor, `--reflections` for matte composition,
 `--fsr` for Native AA and `--runtime` for relocated standalone playback.
 Use `--half` on a build with half-resolution support to test the
 reconstruction, including adjacent foreground and sky edges.
+
+## Bake a room for off-camera diffuse illumination
+
+Opt in with `LightingEnvironment.irradiance_volumes`. Each entry assigns one
+baked directional sample to a room, in world-space metres. The six
+`irradiance` RGB triples use the order +X, −X, +Y, −Y, +Z, −Z. A surface
+evaluates the three face colors selected by its world-space shading normal,
+weighted by the squared normal components. The contribution uses its
+diffuse reflectance and ambient occlusion. It adds no specular light and
+does not join the screen-space donor image. [Directional irradiance reference](https://advances.realtimerendering.com/s2006/Chapter7-Shading_in_Valve%27s_Source_Engine.pdf)
+
+Set `minimum_m` and `maximum_m` around each room. The lower edges are
+inclusive and the upper edges are exclusive. Use at most four rooms with
+disjoint interiors. Each axis needs at least 0.01 m of extent, within
+±100,000 m. RGB values are finite and within [0, 64]. Set `strength` in
+[0, 1]. A zero strength leaves the rendered result unchanged. Set
+`fade_m` to zero for a hard room boundary or to an inward fade bounded by
+32 m and half the shortest extent. No coefficient from a room is sampled
+outside its bounds.
+
+The [headless box-room baker](../examples/room-irradiance/bake.py) reads one
+committed world revision. Choose the IDs of the static root boxes and
+point lights that participate, and specify a free-space probe inside the
+room. It accepts up to 128 static root boxes and 16 static root point lights.
+Each axis traces 96 cosine-distributed rays up to 100 m and uses
+one-bounce outgoing diffuse radiance and emission from the nearest hit.
+It also tests donor-to-light visibility against the selected boxes.
+It returns a guarded world transaction and replaces an existing room with
+identical bounds. Re-bake after changing the light,
+material, doorway or geometry. This baker supports opaque, untextured
+box geometry and point lights. It does not solve dynamic propagation,
+general mesh bakes or portal connectivity.
+
+Forward and deferred Vulkan color share the lookup in the existing surface
+shader. The design adds 528 bytes to scene frame uniforms and no per-pixel
+textures, ray queries or dispatches. Use room bounds to keep each sealed
+area separate and bake each side of a doorway in its intended state. A
+single sample covers its entire room, so place separate disjoint volumes
+where the authored indirect level must vary significantly.
+
+Use `world.lighting` and `runtime.lighting` to inspect the coefficients.
+Export requires `features.irradiance_volumes` when the profile is present,
+including zero strength. Run [the room witness](../tests/room_irradiance_capture.py)
+against a renderer build with `--gpu` and `--lighting-path forward` or
+`deferred`. It authors the room, rebakes red, blue, and dark donors and
+compares the sealed wall against its open doorway. Without `--gpu` it
+checks native authoring and the deterministic bakes. With `--runtime`, the
+witness also opens the relocated game with its source path hidden and compares
+the frame to the authored capture.

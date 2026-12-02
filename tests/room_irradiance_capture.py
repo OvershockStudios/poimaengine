@@ -1,0 +1,317 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Author a real static room, bake its donor, and compare native captures."""
+import argparse
+import json
+import math
+from pathlib import Path
+import sys
+import traceback
+import uuid
+
+from project_post_effect_capture import Qualification, WIDTH, HEIGHT, sha256
+from screen_contact_shadow_capture import transform, uid
+from world_particles_contract import WorldClient, component
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'examples/room-irradiance'))
+from bake import bake
+
+CAMERA, AWAY, ENV, POINT, DONOR, SEALED, A, ROTATED, B, FLOOR, FRONT, BACK, CONTROLLER = map(uid, range(9800,9813))
+LENS = dict(vertical_fov=60, near=.1, far=50)
+ROOMS = (((-4.,.01,-7.),(-.1,3.,-.7),(-1.8,1.4,-3.3)),
+         ((.1,.01,-7.),(4.,3.,-.7),(1.8,1.4,-3.3)))
+EYE = (0, 1.35, .5)
+AWAY_EYE = (-2.35, 1.35, -1.5)
+BASE = [.6,.6,.6]
+RED = [.8,.025,.015]
+BLUE = [.015,.035,.85]
+BLACK = [0.,0.,0.]
+GEO = (DONOR, SEALED, FLOOR, FRONT, BACK)
+ROOM_IDS = (A, ROTATED, B)
+PROBE_POINTS = ((-2.35,1.65,-5.035),(-1.15,.63,-5.1),(2.25,1.65,-5.035))
+NORMALS = ((0,0,1), (math.sin(math.radians(55)),0,math.cos(math.radians(55))), (0,0,1))
+SCALAR = .96 / math.pi
+
+
+def material(color):
+    return dict(base_color=color, emissive=BLACK, metallic=0, roughness=.8, double_sided=False)
+
+
+def box(identifier, center, size, color, angle=0):
+    rotation=(0, math.sin(math.radians(angle)/2), 0, math.cos(math.radians(angle)/2))
+    return [component(identifier,'Transform',transform(center,rotation,size)),
+        component(identifier,'MeshRenderer',dict(primitive='box',visible=True,albedo=color)),
+        component(identifier,'PbrMaterial',material(color))]
+
+
+def pixel(point, eye):
+    x,y,z=(p-e for p,e in zip(point,eye,strict=True))
+    focal=HEIGHT/(2*math.tan(math.radians(LENS['vertical_fov'])/2))
+    return dict(x=round(WIDTH/2+focal*x/(-z)-.5),y=round(HEIGHT/2-focal*y/(-z)-.5))
+
+
+def uniform_radiance_control():
+    # Every cosine ray hits the same radiance in this closed box. The
+    # analytic cosine integral over a hemisphere is exactly pi.
+    emission=(.2,.4,.8)
+    geometry={}
+    for axis in range(3):
+        for direction in (-1,1):
+            center=[0.,0.,0.]
+            size=[8.,8.,8.]
+            center[axis]=3.*direction
+            size[axis]=.2
+            name=f'{axis}/{direction}'
+            operations=box(name,center,size,BLACK)
+            components={op['type']:op['value'] for op in operations}
+            components['PbrMaterial']['emissive']=emission
+            geometry[name]=dict(parent=None,components=components)
+    max_error=0.
+    for probe in ((0,0,0),(1.5,-.7,.3)):
+        room=bake(dict(entities=geometry),list(geometry),[],probe,(-2,-2,-2),(2,2,2))
+        max_error=max(max_error,max(abs(observed-math.pi*reference)
+            for row in room['irradiance'] for observed,reference in zip(row,emission,strict=True)))
+    assert max_error<=1e-12,max_error
+    return dict(coefficients=36,max_absolute_error=max_error)
+
+
+def axis_irradiance(room, normal):
+    rows=room['irradiance']
+    return [sum(n*n*rows[2*axis+(n<0)][channel] for axis,n in enumerate(normal)) for channel in range(3)]
+
+
+class Room(Qualification):
+    def environment(self, rooms=None):
+        env=dict(ambient=[.015,.015,.015],exposure=1,shadow_resolution=256)
+        if rooms is not None:
+            env['irradiance_volumes']=rooms
+        return component(ENV,'LightingEnvironment',env)
+
+    def author(self):
+        names={CAMERA:'View both receivers',AWAY:'Look away from donor',ENV:'Interior lighting',
+            POINT:'Donor point light',DONOR:'Off-camera colored panel',SEALED:'Closed doorway',
+            A:'Flat left receiver',ROTATED:'Rotated left receiver',B:'Sealed neighbor receiver',
+            FLOOR:'Floor',FRONT:'Front partition',BACK:'Back partition',CONTROLLER:'Preview player'}
+        operations=[dict(op='entity.create',id=identifier,name=name) for identifier,name in names.items()]
+        for camera,eye in ((CAMERA,EYE),(AWAY,AWAY_EYE)):
+            operations += [component(camera,'Transform',transform(eye)), component(camera,'Camera',LENS)]
+        operations += [component(CONTROLLER,'Transform',transform((0.,0.,0.))),
+            component(CONTROLLER,'CharacterController',dict(radius=.25,height=1.6,speed=3.,jump_speed=0.,camera=CAMERA)),
+            dict(op='entity.reparent',id=CAMERA,parent=CONTROLLER,mode='keep_local')]
+        operations += [self.environment(),component(POINT,'Transform',transform((-3.,1.45,-1.9))),
+            component(POINT,'Light',dict(kind='point',color=[1,1,1],intensity=12.,enabled=True,range=3.))]
+        operations += box(DONOR,(-3.,1.45,-.97),(1.65,2.2,.12),RED)
+        operations += box(SEALED,(0.,1.5,-3.),(.2,3.,2.),BLACK)
+        operations += box(FRONT,(0.,1.5,-1.),(.2,3.,2.),BLACK)
+        operations += box(BACK,(0.,1.5,-6.),(.2,3.,4.),BLACK)
+        operations += box(FLOOR,(0.,-.1,-3.5),(8.,.2,7.),BLACK)
+        operations += box(A,(-2.35,1.65,-5.1),(1.45,.85,.13),BASE)
+        operations += box(B,(2.25,1.65,-5.1),(1.45,.85,.13),BASE)
+        operations += box(ROTATED,(-1.15,.63,-5.1),(1.15,.6,.13),BASE,angle=55)
+        self.edit(operations)
+
+    def rooms(self, geometry=GEO):
+        world=json.loads(self.world.read_text())
+        return [bake(world,geometry,[POINT],probe,low,high) for low,high,probe in ROOMS]
+
+    def frame(self,label, camera=CAMERA, probes=None, binary=None):
+        if self.options.gpu is None:
+            return None
+        if probes is None:
+            probes=[pixel(p,EYE) for p in PROBE_POINTS]
+        output=self.run/f'{label}.bmp'
+        params=dict(revision=self.revision,camera=camera,path=self.native(output),
+            width=WIDTH,height=HEIGHT,samples=1,gpu=self.options.gpu,lighting_path=self.options.lighting_path,
+            reconstruction='none',capture_frames=2,profile=True,scene_product_probes=probes)
+        if binary is None:
+            answer,=self.rpc(('world.capture',params))
+        else:
+            request=dict(jsonrpc='2.0',id=1,method='world.capture',params=params)
+            result=self.invoke([binary,'world',self.native(self.world)],stdin=json.dumps(request)+'\n')
+            answer=json.loads(result)['result']
+        assert answer['hardware'] and answer['capture_written'] and answer['frames_presented']==2 and not answer['nvrhi_errors']
+        product=answer['render_diagnostics']['scene_products']['probes']
+        assert len(product)==len(probes) and all(row['surface_valid'] for row in product),product
+        witness=dict(bmp=sha256(output.read_bytes()), probes=product)
+        self.report['images'][label]=dict(witness=witness, report=answer)
+        return witness
+
+    def check_effect(self, clean, active, rooms):
+        if clean is None:
+            return
+        for i,(before,after,normal) in enumerate(zip(clean['probes'],active['probes'],NORMALS,strict=True)):
+            for field in ('depth','shading_normal','surface_valid'):
+                assert before[field]==after[field], (i,field)
+            actual=[x-y for x,y in zip(after['raw_hdr'],before['raw_hdr'],strict=True)]
+            row=rooms[0 if i<2 else 1]
+            target=[a*BASE[c]*SCALAR*row['strength'] for c,a in enumerate(axis_irradiance(row,normal))]
+            assert all(abs(a-b)<=.0015 for a,b in zip(actual,target,strict=True)),(i,actual,target)
+            if i==2 and not any(target):
+                assert before==after, (before,after)
+
+    def rejects_overlap(self, rooms):
+        before=self.world.read_bytes()
+        request=dict(jsonrpc='2.0',id=1,method='world.transact',params=dict(request_id=uuid.uuid4().hex,
+            base_revision=self.revision,ops=[self.environment([rooms[0],rooms[0]])]))
+        answer=self.invoke([self.binary,'world',self.native(self.world)],stdin=json.dumps(request)+'\n')
+        error=json.loads(answer)['error']
+        assert error['code']==-32602 and 'disjoint' in error['message'],error
+        assert self.world.read_bytes()==before
+
+    def rejects_moving_entities(self):
+        for entity,motion in ((DONOR,'dynamic'),(POINT,'kinematic')):
+            body=dict(half_extents=[.1,.1,.1], motion=motion, mass=1, friction=.5, restitution=0)
+            self.edit([component(entity,'BoxCollider',body)])
+            try:
+                self.rooms()
+            except ValueError as error:
+                assert str(error)==f'{entity} must be an unparented static entity'
+            else:
+                raise AssertionError(f'Moving {entity} entered the static bake')
+            self.edit([dict(op='component.remove',id=entity,type='BoxCollider')])
+
+    def export_hidden(self, reference):
+        manifest=self.source/'project.poimaproject'
+        project=dict(format='poima.project',version=1,project_id=uuid.uuid4().hex,
+            name='Static room irradiance',audio=False,startup_splash=False,
+            startup_render=dict(lighting_path=self.options.lighting_path),
+            entry=dict(world=self.world.name,camera=CAMERA,controller=CONTROLLER))
+        manifest.write_text(json.dumps(project)+'\n')
+        authored=self.cli(self.binary,'project','inspect',self.native(manifest))
+        assert authored['needs_irradiance_volumes']
+        runtime=self.options.runtime.resolve(strict=True)
+        old=self.run/'Missing feature descriptor'
+        old.mkdir()
+        descriptor=json.loads((runtime/'runtime.json').read_text())
+        assert descriptor['features'].pop('irradiance_volumes') is True
+        (old/'runtime.json').write_text(json.dumps(descriptor))
+        denied=self.run/'Unsupported export'
+        build=[self.binary,'project','build',self.native(manifest),'--output']
+        try:
+            self.invoke([*build,self.native(denied),'--runtime',self.native(old)])
+        except RuntimeError:
+            failure=self.report['calls'][-1]
+            assert failure['exit_code']==4 and 'Irradiance volumes require a compatible Vulkan runtime.' in failure['stdout'],failure
+        else:
+            raise AssertionError('Missing irradiance capability accepted')
+        assert not denied.exists()
+        initial=self.run/'Initial export'
+        self.cli(self.binary,'project','build',self.native(manifest),'--output',self.native(initial),
+            '--runtime',self.native(runtime))
+        bundle=self.run/'Relocated game'
+        initial.rename(bundle)
+        hidden=self.run/'Hidden source'
+        self.source.rename(hidden)
+        inventory=lambda folder:{p.relative_to(folder).as_posix():sha256(p.read_bytes())
+            for p in folder.rglob('*') if p.is_file()}
+        before=inventory(bundle)
+        try:
+            assert not self.source.exists()
+            game=bundle/'game.json'
+            engine=bundle/json.loads(game.read_text())['engine']['executable']
+            external=self.run/'External working directory'
+            external.mkdir()
+            saves=self.run/'External saves'
+            saves.mkdir()
+            inspected=self.cli(engine,'game','inspect',self.native(game),cwd=external)
+            assert inspected['needs_irradiance_volumes'] and inspected['revision']==self.revision
+            trace=self.run/'relocated-wire'
+            output=self.run/'relocated.bmp'
+            with WorldClient.open_game(engine,self.native(game),save_root=self.native(saves),cwd=external,
+                                       trace_directory=trace,trace_limit_bytes=1024*1024) as client:
+                state=client.call('runtime.status')
+                params=dict(session_id=state['session_id'],tick=0,camera=CAMERA,path=self.native(output),
+                    width=WIDTH,height=HEIGHT,samples=1,gpu=self.options.gpu,lighting_path=self.options.lighting_path,
+                    reconstruction='none',capture_frames=2,profile=True,
+                    scene_product_probes=[pixel(point,EYE) for point in PROBE_POINTS])
+                actual=client.call('runtime.capture',params)
+                assert client.call('session.close')['closed']
+            assert client.transport.returncode==0 and client.cleanup_error is None
+            assert actual['hardware'] and actual['capture_written'] and actual['frames_presented']==2 and not actual['nvrhi_errors']
+            measured=dict(bmp=sha256(output.read_bytes()),probes=actual['render_diagnostics']['scene_products']['probes'])
+            assert measured==reference,(measured,reference)
+            assert inventory(bundle)==before
+            self.report['checks']['relocated_game']=dict(inspect=inspected,inventory=before,
+                capture=actual,witness=measured, source_unavailable=True, natural_exit=client.transport.returncode)
+        finally:
+            hidden.rename(self.source)
+
+    def qualify(self):
+        self.report['checks']['uniform_radiance']=uniform_radiance_control()
+        self.author()
+        self.rejects_moving_entities()
+        red=self.rooms()
+        self.edit([dict(op='component.remove',id=DONOR,type='PbrMaterial')])
+        assert self.rooms()==red, 'Mesh-only donor did not use the authored dielectric default'
+        self.edit([component(DONOR,'PbrMaterial',material(RED))])
+        assert sum(red[0]['irradiance'][4])>.03
+        assert sum(map(sum,red[1]['irradiance']))==0,red
+        self.rejects_overlap(red)
+        clean=self.frame('omitted')
+        if self.options.retained:
+            assert self.frame('retained',binary=self.options.retained)==clean
+        away_probe=[pixel(PROBE_POINTS[0],AWAY_EYE)]
+        away_clean=self.frame('away-omitted',AWAY,away_probe)
+        self.edit([self.environment([room | dict(strength=0) for room in red])])
+        assert self.frame('zero-strength')==clean
+        dependencies,=self.rpc(('world.dependencies',{}))
+        assert dependencies['needs_irradiance_volumes']
+        self.edit([self.environment(red)])
+        (self.run/'sealed-room.json').write_bytes(self.world.read_bytes())
+        active=self.frame('sealed-red')
+        self.check_effect(clean,active,red)
+        dimmed=[room | dict(strength=.5) for room in red]
+        self.edit([self.environment(dimmed)])
+        self.check_effect(clean,self.frame('sealed-half-strength'),dimmed)
+        self.edit([self.environment(red)])
+        away=self.frame('away-red',AWAY,away_probe)
+        if away:
+            away_delta=[x-y for x,y in zip(away['probes'][0]['raw_hdr'],away_clean['probes'][0]['raw_hdr'],strict=True)]
+            expected=[x*BASE[i]*SCALAR for i,x in enumerate(red[0]['irradiance'][4])]
+            assert all(abs(a-b)<.0015 for a,b in zip(away_delta,expected,strict=True)),(away_delta,expected)
+        self.edit([component(DONOR,'PbrMaterial',material(BLUE))])
+        blue=self.rooms()
+        assert blue[0]['irradiance'][4][2]>blue[0]['irradiance'][4][0]*10
+        self.edit([self.environment(blue)])
+        self.check_effect(clean,self.frame('sealed-blue'),blue)
+        self.edit([component(DONOR,'PbrMaterial',material(BLACK))])
+        dark=self.rooms()
+        assert all(sum(map(sum,item['irradiance']))==0 for item in dark)
+        self.edit([self.environment(dark)])
+        assert self.frame('dark-donor')==clean
+        self.edit([component(DONOR,'PbrMaterial',material(RED)),dict(op='component.remove',id=SEALED,type='MeshRenderer'),
+            dict(op='component.remove',id=SEALED,type='PbrMaterial'),self.environment()])
+        opened=self.rooms(tuple(identifier for identifier in GEO if identifier!=SEALED))
+        assert sum(map(sum,opened[1]['irradiance']))>.001,opened
+        opened_clean=self.frame('doorway-omitted')
+        self.edit([self.environment(opened)])
+        doorway=self.frame('doorway-red')
+        self.check_effect(opened_clean,doorway,opened)
+        if self.options.runtime is not None:
+            assert self.options.gpu is not None
+            self.export_hidden(doorway)
+        self.report['checks']['bakes']=dict(red=red,blue=blue,dark=dark,doorway=opened)
+
+    def run_checks(self):
+        try:
+            self.qualify()
+            self.report['passed']=True
+        except BaseException:
+            self.report['failure']=traceback.format_exc()
+            raise
+        finally:
+            output=self.run/'evidence.json'
+            output.write_text(json.dumps(self.report,indent=2,allow_nan=False)+'\n')
+            print(output)
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('binary',type=Path)
+    p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--gpu',type=int)
+    p.add_argument('--retained',type=Path)
+    p.add_argument('--runtime',type=Path)
+    p.add_argument('--windows-interop',action='store_true')
+    p.add_argument('--lighting-path',choices=('forward','deferred'),default='forward')
+    Room(p.parse_args()).run_checks()

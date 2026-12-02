@@ -1,8 +1,11 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.502**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.503**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The 0.0.503 candidate adds [baked directional room irradiance](DIFFUSE_BOUNCE.md#bake-a-room-for-off-camera-diffuse-illumination).
+Windows and relocated export qualification are pending.
 
 Version 0.0.502 adds a [birth velocity contribution for moving emitters](PARTICLES.md#carry-motion-into-detached-spray).
 The native Ubuntu candidate checked analytic speeds, attachment transfer,

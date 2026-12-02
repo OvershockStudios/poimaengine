@@ -155,6 +155,12 @@ struct AtmosphereSettings {
     std::optional<std::array<double,3>> planet_center_m{};
     bool water_reflection=false;
 };
+inline constexpr std::size_t max_irradiance_volumes=4;
+struct IrradianceVolume {
+    std::array<float,3> minimum_m{},maximum_m{};
+    std::array<std::array<float,3>,6> irradiance{};
+    float strength=1,fade_m=0;
+};
 struct LightingEnvironment {
     std::array<float,3> ambient{};
     float exposure=1;
@@ -176,6 +182,7 @@ struct LightingEnvironment {
     std::optional<AutoExposureSettings> auto_exposure;
     std::optional<AtmosphereSettings> atmosphere;
     float geometric_specular_aa=0;
+    std::vector<IrradianceVolume> irradiance_volumes;
 };
 struct SceneLight { std::string entity_id;Light light;std::array<double,3> position{},direction{0,0,-1}; };
 inline constexpr std::uint64_t max_solar_world_milliseconds = 315359999999999ULL;
