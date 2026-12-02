@@ -117,6 +117,9 @@ struct WaterPath {
     float bubble_before_interface;
     float bubble_distance_weighted;
     float2 sun_span;
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+    float2 wet_span;
+#endif
 };
 
 void include_water_sun_span(inout WaterPath path,float entry,float exit) {
@@ -124,10 +127,23 @@ void include_water_sun_span(inout WaterPath path,float entry,float exit) {
         path.sun_span=float2(min(path.sun_span.x,entry),max(path.sun_span.y,exit));
 }
 
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+void include_water_span(inout WaterPath path,float entry,float exit) {
+    include_water_sun_span(path,entry,exit);
+    if (exit>entry) path.wet_span=float2(min(path.wet_span.x,entry),max(path.wet_span.y,exit));
+}
+#else
+#define include_water_span include_water_sun_span
+#endif
+
 #include "water_shore_trace.hlsli"
 
 WaterPath trace_water_grid(WaterConstants water,float3 eye,float3 ray,float max_distance,bool find_interface) {
-    WaterPath path={0,-1,0,float2(0,0),false,false,false,0,float2(0,0),0,0,0,float2(max_distance,0)};
+    WaterPath path={0,-1,0,float2(0,0),false,false,false,0,float2(0,0),0,0,0,float2(max_distance,0)
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+        ,float2(max_distance,0)
+#endif
+    };
     const float size = water.camera_cell_size.w;
     const int2 dimensions = water_grid_dimensions(water);
     float entry = 0, exit = max_distance;
@@ -181,7 +197,7 @@ WaterPath trace_water_grid(WaterConstants water,float3 eye,float3 ray,float max_
             float first_water = entry, last_water = next;
             if (clip_water_span(eye.y, ray.y, column.x, column.y, first_water, last_water)) {
                 path.length_m += last_water - first_water;
-                include_water_sun_span(path,first_water,last_water);
+                include_water_span(path,first_water,last_water);
             }
             if (find_interface && path.interface_m < 0.0 && abs(ray.y) >= 1e-8) {
                 const float top = (column.y - eye.y) / ray.y;
@@ -232,7 +248,7 @@ WaterPath trace_terrain_water(WaterConstants water,float3 eye,float3 ray,float m
     const bool wet=clip_water_span(eye.y,ray.y,water_offshore.z,water_offshore.y,
         underwater_entry,underwater_exit);
     const float sea_length=wet ? underwater_exit-underwater_entry : 0.0;
-    if (wet) include_water_sun_span(local,underwater_entry,underwater_exit);
+    if (wet) include_water_span(local,underwater_entry,underwater_exit);
     if (find_interface && abs(ray.y)>=1e-8) {
         const float surface=(water_offshore.y-eye.y)/ray.y;
         if (surface>=entry && surface<=exit && surface<max_distance &&
@@ -274,12 +290,43 @@ float3 sheet_bubble_radiance(WaterPath path,float3 origin,float3 ray,float3 fall
     return fallback;
 }
 
-float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,WaterPath path,uint2 extent) {
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+struct WaterAirTransport {
+    bool enabled;
+    bool opaque_endpoint;
+    float2 uv;
+    float distance_m;
+};
+
+bool connected_water_span(WaterPath path) {
+    if (path.length_m <= 0.0) return true;
+    // Roundoff accumulates as a shallow ray clips many independently owned
+    // wedges. Do not collapse an appreciable dry gap into the wet span.
+    const float error=abs((path.wet_span.y-path.wet_span.x)-path.length_m);
+    return error<=max(0.00002, 0.000004*path.wet_span.y);
+}
+
+float3 transport_dry_leg(float3 input_radiance, float3 origin, float3 ray, float2 active_span,
+    float distance_before_ray, float2 uv, float2 lookup_span, bool opaque_endpoint);
+#endif
+
+float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,WaterPath path,uint2 extent
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+    , WaterAirTransport air
+#endif
+) {
     const float3 eye = water.camera_cell_size.xyz;
     const float interface_at = path.interface_m;
     if (path.length_m == 0.0 && interface_at < 0.0) return input_radiance;
     const float3 scattering = water.radiance_wave_mode.xyz;
     const float3 bubbles=sheet_bubble_radiance(path,camera.xyz,ray,scattering);
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+    if (air.enabled) {
+        const float suffix_start=path.length_m>0.0 ? path.wet_span.y : max(0.0,interface_at);
+        const float2 suffix=float2(suffix_start,air.distance_m);
+        input_radiance=transport_dry_leg(input_radiance,camera.xyz,ray,suffix,0.0,air.uv,suffix,air.opaque_endpoint);
+    }
+#endif
     float3 color=water_medium(input_radiance,scattering,water.extinction_per_m*path.length_m,bubbles,path.bubble_depth);
     float3 shafts_before=0;
     [branch] if (water_sun_shafts.y>0 && path.sun_span.y>path.sun_span.x) {
@@ -327,7 +374,20 @@ float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,
                     const float tolerance = clamp(water.camera_cell_size.w * .03, .015, .06);
                     const float wrong_medium_m = from_air ? hit.distance_m - bent.length_m : bent.length_m;
                     if (wrong_medium_m <= tolerance) {
-                        const float3 bent_radiance = surface_radiance.Load(int3(hit.pixel, 0)).rgb;
+                        float3 bent_radiance = surface_radiance.Load(int3(hit.pixel, 0)).rgb;
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+                        if (air.enabled && !from_air && connected_water_span(bent)) {
+                            const float2 hit_uv=(float2(hit.pixel)+0.5-cluster_viewport.xy-temporal_jitter.xy)/cluster_viewport.zw;
+                            const float3 hit_offset=offset+transmitted*hit.distance_m;
+                            // Sample the cumulative atmosphere at the selected
+                            // endpoint's view direction. Integrate height fog
+                            // on the actual outgoing ray in world coordinates.
+                            const float2 from_to=float2(bent.length_m>0.0 ? bent.wet_span.y : 0.0, hit.distance_m);
+                            const float2 lookup=length(hit_offset)-hit.distance_m+from_to;
+                            bent_radiance=transport_dry_leg(bent_radiance,camera.xyz+offset,transmitted,
+                                from_to,interface_at,hit_uv,max(lookup,0.0),true);
+                        }
+#endif
                         const float3 bent_bubbles=sheet_bubble_radiance(bent,camera.xyz+offset,transmitted,scattering);
                         const float bubble_depth=path.bubble_before_interface+bent.bubble_depth;
                         const float3 mixed_bubbles=bubble_depth>0 ?
@@ -393,5 +453,14 @@ float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,
                     before,bubbles,path.bubble_before_interface),coverage);
         }
     }
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+    if (air.enabled) {
+        // All reflection, foam and transmission branches share this near
+        // air segment. The far air segment belongs only to transmission.
+        const float prefix_end=path.length_m>0.0 ? path.wet_span.x : max(0.0,interface_at);
+        const float2 prefix=float2(0.0,min(prefix_end,interface_at>=0.0 ? interface_at : prefix_end));
+        color=transport_dry_leg(color,camera.xyz,ray,prefix,0.0,air.uv,prefix,true);
+    }
+#endif
     return clamp(color, -65504.0, 65504.0);
 }

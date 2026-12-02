@@ -151,6 +151,9 @@ WaterPath trace_water_columns(WaterConstants water,float3 eye,float3 ray,float d
             if (next.x<=merged.y) { merged.y=max(merged.y,next.y); continue; }
         }
         path.length_m+=added_sheet_length(water,eye,ray,merged,storage);
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+        path.wet_span=float2(min(path.wet_span.x,merged.x),max(path.wet_span.y,merged.y));
+#endif
         if (path.interface_m>merged.x)
             path.water_before_interface_m+=added_sheet_length(water,eye,ray,float2(merged.x,min(merged.y,path.interface_m)),storage);
         if (i<span_count) merged=spans[i];

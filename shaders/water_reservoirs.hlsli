@@ -49,7 +49,14 @@ WaterPath trace_storage_water(WaterConstants water,float3 eye,float3 ray,float m
                 path.reservoir_interface=true;
             }
         }
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+        if (clip_water_span(origin.y,ray.y,box.low_m.y,box.high_m.y,entry,exit)) {
+            path.length_m+=exit-entry;
+            path.wet_span=float2(min(path.wet_span.x,entry),max(path.wet_span.y,exit));
+        }
+#else
         if (clip_water_span(origin.y,ray.y,box.low_m.y,box.high_m.y,entry,exit)) path.length_m+=exit-entry;
+#endif
     }
     if (path.interface_m>=0) {
         float terrain_before=path.water_before_interface_m;

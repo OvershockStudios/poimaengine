@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.512
+
+- Water views with one continuous wet span apply air fog only to dry segments. Underwater surfaces retain their authored extinction and scattering. [Water optics](docs/SHALLOW_WATER.md#separate-air-and-water-along-the-view-ray)
+
 ## 0.0.511
 
 - Opening a doorway now changes the audible room reverberation at the committed simulation tick, even when an audio block spans the transition. [Audio timing](docs/evidence/m2-audio-room-committed-boundary.md)

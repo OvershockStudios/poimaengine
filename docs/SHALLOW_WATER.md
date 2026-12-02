@@ -822,9 +822,21 @@ water index of refraction of 1.333. Above water it reflects the
 environment IBL cube, or ambient radiance when IBL is disabled. Existing
 ripples and wave layers affect the reflected angle. From below, the
 reflection uses the water scattering radiance and the Fresnel term permits
-total internal reflection. Air-media effects apply after water in the
-shared compositor. By default, transmission follows the original
+total internal reflection. By default, transmission follows the original
 sightline. Water-aware transparent particle ordering remains open.
+
+### Separate air and water along the view ray
+
+For one continuous wet span, the shared compositor applies height fog and
+aerial perspective along the dry portions of the sightline. The part beyond
+the water applies to transmitted radiance. The dry part closest to the eye
+applies after transmission, reflection and foam are combined. A fully
+submerged sightline retains water extinction and in-scattering without
+integrating air fog through the same span. For an accepted exiting refraction,
+height fog follows its bent outgoing ray. Aerial perspective estimates that
+dry leg from the cumulative lookup at the selected depth pixel. Disconnected
+wet spans still use the earlier compositor. This change adds no project or
+water profile fields. [Windows acceptance checks](evidence/m2-connected-water-air-transport.md)
 [Grid traversal](https://par.cse.nsysu.edu.tw/resource/paper/2024/241022/A%20Fast%20Voxel%20Traversal%20Algorithm.pdf)
 [Water optics reference](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-2-rendering-water-caustics)
 
