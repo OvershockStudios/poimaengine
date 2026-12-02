@@ -96,6 +96,16 @@ cold branches produced identical observed foot histories, PCM and complete
 | Terminal save | `a42679d471313d9c4cc1370014ada2127c65224e42ff3d235efb55e9f5a8cead` |
 | Raw licensed fixture evidence | `0aae9a7472df5763f0558a02be9b41c35d7059b4f4ff006217e1d071c3936230` |
 
+### Cross-platform sample comparison
+
+Decoding the Windows and Ubuntu float32 WAVs yielded 9,600 stereo frames per
+window. At an absolute sample threshold of 0.000001, both platforms had their
+first audible contact sample at frame 1,177 for concrete and frame 1,174 for
+pavers (zero-based). The maximum absolute sample difference was 2.24e−8 for
+both concrete windows and 1.05e−7 for pavers. Held, airborne, and unmapped
+windows were exactly silent on both platforms. These comparisons measure
+offline mixer output before device playback.
+
 ### Existing Locomotion Yard game
 
 The opt-in yard used the retained 0.0.202 NativeAOT gameplay module
