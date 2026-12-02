@@ -61,9 +61,11 @@ void add_asset_method_schemas(Json& result, const Json& id, const Json& rev,
     animation_source["allOf"]=Json::array({Json{{"not",{{"required",Json::array({"frame_transfer","retarget"})}}}}});
     const Json catalog_kind={{"enum",{"model","image","audio"}}};
     methods["asset.catalog"]=object_schema({{"kind",catalog_kind},
+        {"name",{{"type","string"},{"minLength",1},{"maxLength",128},
+            {"description","Substring of the recorded label, 1..128 UTF-8 bytes. ASCII letters match case-insensitively; other characters match exactly. Unlabelled assets are excluded."}}},
         {"after",{{"type","string"},{"pattern","^[0-9a-f]{64}\\.(pmodel|pimage|paudio)$"}}},
         {"limit",{{"type","integer"},{"minimum",1},{"maximum",64},{"default",64}}}});
-    methods["asset.catalog"]["description"]="List candidate cooked models, images and audio from the current world's asset store, including unused assets. Pages are sorted by store filename. Pass next_after to continue. Package bytes are not read: use the type's inspect method before use. Labels are optional.";
+    methods["asset.catalog"]["description"]="List candidate cooked models, images and audio from the current world's asset store, including unused assets. Pages are sorted by store filename. Pass next_after with the same kind and name to continue. Package bytes are not read: use the type's inspect method before use. Labels are optional.";
     methods["asset.label"]=object_schema({{"asset",asset_id},{"kind",catalog_kind},
         {"label",{{"type","string"},{"minLength",1},{"maxLength",1024}}}},{"asset","kind","label"});
     methods["asset.label"]["description"]="Remember the first display label for an existing cooked asset. Returns the existing label on repeat. Labels accept 1..1024 UTF-8 bytes without paths or control characters. Does not change the scene, dependency set, or cooked identity.";

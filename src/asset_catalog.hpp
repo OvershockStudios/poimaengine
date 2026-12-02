@@ -10,7 +10,7 @@ using Json=nlohmann::json;
 struct Kind { const char* name; const char* package; const char* label; };
 inline constexpr Kind kinds[]={{"model",".pmodel",".pmodel.label"},{"image",".pimage",".pimage.label"},
     {"audio",".paudio",".paudio.label"}};
-inline constexpr std::size_t label_limit=1024;
+inline constexpr std::size_t label_limit=1024, name_limit=128;
 inline constexpr std::size_t label_file_limit=2*label_limit+2;
 
 inline const Kind* kind_named(std::string_view name) {
@@ -58,22 +58,38 @@ inline std::string read_label(const fs::path& directory,const std::string& id,co
     return parsed.get<std::string>();
 }
 
-inline Json list(const fs::path& directory,const Kind* filter,const std::string& after,std::size_t limit) {
+inline std::string fold_name(std::string value) {
+    for(auto& c:value)if(c>='A' && c<='Z')c=static_cast<char>(c+('a'-'A'));
+    return value;
+}
+
+inline Json list(const fs::path& directory,const Kind* filter,const std::string& after,std::size_t limit,
+    const std::string& name_filter={}) {
     Json entries=Json::array();
     Json next=nullptr;
-    // Keep only the next page and a lookahead, regardless of directory order.
-    std::map<std::string,const Kind*> page;
+    struct Entry { const Kind* kind; Json label; };
+    const auto query=fold_name(name_filter);
+    const auto label_for=[&](const std::string& file,const Kind& kind) -> Json {
+        try { return read_label(directory,file.substr(0,64),kind); }
+        catch(const std::exception&) { return nullptr; }
+    };
+    // Keep only the next matching page and a lookahead, regardless of directory order.
+    std::map<std::string,Entry> page;
     if(plain_directory(directory)) {
         for(const auto& item:fs::directory_iterator(project_detail::project_io_path(directory))) {
             const auto encoded=item.path().filename().u8string();
             const std::string name(encoded.begin(),encoded.end());
             const auto* kind=package_kind(name);
-            if(!kind || (filter && kind!=filter) || name<=after || !fs::is_regular_file(item.symlink_status()))continue;
+            if(!kind || (filter && kind!=filter) || name<=after ||
+                (page.size()>limit && name>=page.rbegin()->first) || !fs::is_regular_file(item.symlink_status()))continue;
 #ifdef _WIN32
             const auto attributes=GetFileAttributesW(item.path().c_str());
             if(attributes==INVALID_FILE_ATTRIBUTES || (attributes&FILE_ATTRIBUTE_REPARSE_POINT))continue;
 #endif
-            page.emplace(name,kind);
+            auto label=query.empty() ? Json(nullptr) : label_for(name,*kind);
+            if(!query.empty() && (label.is_null() ||
+                fold_name(label.get<std::string>()).find(query)==std::string::npos))continue;
+            page.emplace(name,Entry{kind,std::move(label)});
             if(page.size()>limit+1)page.erase(std::prev(page.end()));
         }
     }
@@ -81,12 +97,9 @@ inline Json list(const fs::path& directory,const Kind* filter,const std::string&
         page.erase(std::prev(page.end()));
         next=page.rbegin()->first;
     }
-    for(const auto& [file,kind]:page) {
-        const auto id=file.substr(0,64);
-        Json label=nullptr;
-        try { label=read_label(directory,id,*kind); }
-        catch(const std::exception&) { /* Unnamed or unusable labels do not hide cooked assets. */ }
-        entries.push_back({{"asset",id},{"kind",kind->name},{"label",std::move(label)}});
+    for(auto& [file,entry]:page) {
+        if(query.empty())entry.label=label_for(file,*entry.kind);
+        entries.push_back({{"asset",file.substr(0,64)},{"kind",entry.kind->name},{"label",std::move(entry.label)}});
     }
     return {{"entries",std::move(entries)},{"next_after",std::move(next)}};
 }

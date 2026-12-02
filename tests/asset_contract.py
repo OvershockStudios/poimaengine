@@ -79,6 +79,52 @@ class Assets(unittest.TestCase):
         page,inspect=self.run_requests([rpc('asset.catalog',{'kind':'model'}),rpc('asset.inspect',{'asset':model})])
         self.assertEqual(self.result(page)['entries'],[{**expected[model],'label':None}])
         self.assertEqual(self.result(inspect)['asset'],model)
+    def test_catalog_name_filter(self):
+        model = self.imported()['asset']
+        names = ['Valve 泉', 'Valve 泉', 'valve 泉 Cap', 'Valve Café', None, None]
+        imports = []
+        for index in range(len(names)):
+            texture = self.root/f'texture-{index}.png'
+            texture.write_bytes(png(1, 1, [index, 32, 64, 255]))
+            imports.append(rpc('asset.image.import', {'source': self.native(texture), 'color_space': 'srgb'}))
+        images = [self.result(reply)['asset'] for reply in self.run_requests(imports)]
+        labels = [rpc('asset.label', {'asset': asset, 'kind': 'image', 'label': name})
+                  for asset, name in zip(images, names, strict=True) if name]
+        labels.append(rpc('asset.label', {'asset': model, 'kind': 'model', 'label': 'VALVE 泉'}))
+        for reply in self.run_requests(labels):
+            self.assertTrue(self.result(reply)['created'])
+        folder = self.cache(model).parent
+        (folder/(images[-1]+'.pimage.label')).write_text('invalid metadata')
+
+        def catalog(params):
+            return self.result(self.run_requests([rpc('asset.catalog', params)])[0])
+
+        original = catalog({})
+        snapshot = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in folder.iterdir()}
+        self.assertEqual(sum(row['label'] is None for row in original['entries']), 2)
+        query = {'kind': 'image', 'name': 'vAlVe 泉', 'limit': 1}
+        expected = sorted(zip(images[:3], names[:3]), key=lambda record: record[0])
+        cursor = None
+        for index, (asset, label) in enumerate(expected):
+            page = catalog(dict(query, after=cursor) if cursor else query)
+            cursor = asset+'.pimage' if index+1 < len(expected) else None
+            self.assertEqual(page, {'entries': [{'asset': asset, 'kind': 'image', 'label': label}],
+                                    'next_after': cursor})
+        self.assertEqual(catalog({'kind': 'model', 'name': 'valve'})['entries'][0]['asset'], model)
+        self.assertEqual(catalog({'name': 'Café'})['entries'][0]['asset'], images[3])
+        for term in ('CafÉ', 'missing', 'invalid metadata', images[4]):
+            self.assertEqual(catalog({'name': term}), {'entries': [], 'next_after': None})
+        self.assertEqual(catalog({'name': 'x'*128}), {'entries': [], 'next_after': None})
+        invalid = ['', 'x'*129, '泉'*43, None, False, 'x/y', 'x\\y', 'a\nb']
+        for reply in self.run_requests([rpc('asset.catalog', {'name': term}) for term in invalid]):
+            self.error(reply, -32602)
+        discovery = self.result(self.run_requests([
+            rpc('world.describe', {'view': 'method', 'name': 'asset.catalog'})])[0])
+        self.assertEqual(discovery['methods']['asset.catalog']['properties']['name']['maxLength'], 128)
+        self.assertEqual(catalog({}), original)
+        self.assertEqual({path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in folder.iterdir()}, snapshot)
+        self.assertFalse(self.world.exists())
+
     def test_glb_external_data_uri_and_shipping_package(self):
         doc,blob=sphere();import base64
         doc['buffers'][0]['uri']='data:application/octet-stream;base64,'+base64.b64encode(blob).decode()

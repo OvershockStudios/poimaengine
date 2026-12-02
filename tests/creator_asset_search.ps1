@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: Apache-2.0
+# Run with the Creator and native CLI from the same engine source.
+param([Parameter(Mandatory=$true)][string]$Editor, [Parameter(Mandatory=$true)][string]$Output)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+Add-Type @'
+using System;
+using System.Runtime.InteropServices;
+public static class AssetSearchTestWindow {
+    [DllImport("user32.dll", SetLastError = true)]
+    public static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
+}
+'@
+
+$root = [IO.Path]::GetFullPath($Output)
+if (Test-Path -LiteralPath $root) { throw 'Use an unused output folder.' }
+New-Item -ItemType Directory -Path $root | Out-Null
+$root = (Resolve-Path -LiteralPath $root).Path
+$cli = Join-Path (Split-Path -Parent $Editor) 'poima.exe'
+$project = & $cli project create (Join-Path $root 'project') --name 'Asset Search Contract' | ConvertFrom-Json
+if ($LASTEXITCODE -or $project.status -cne 'ok') { throw 'Native project creation failed.' }
+$manifest = $project.result.manifest
+function Invoke-AssetRpc([string]$Method, $Arguments) {
+    $request = @{ jsonrpc='2.0'; id=1; method=$Method; params=$Arguments } | ConvertTo-Json -Depth 8 -Compress
+    $reply = $request | & $cli world --project $manifest | ConvertFrom-Json
+    if ($LASTEXITCODE -or $reply.error) { throw "$Method failed: $($reply.error.message)" }
+    return $reply.result
+}
+$sources = New-Item -ItemType Directory -Path (Join-Path $root 'images')
+$ids = for ($i = 0; $i -lt 67; ++$i) {
+    $file = Join-Path $sources.FullName "$i.png"
+    $bitmap = New-Object Drawing.Bitmap 1,1
+    try {
+        $bitmap.SetPixel(0,0,[Drawing.Color]::FromArgb(255,$i,32,64))
+        $bitmap.Save($file,[Drawing.Imaging.ImageFormat]::Png)
+    } finally { $bitmap.Dispose() }
+    (Invoke-AssetRpc 'asset.image.import' @{ source=$file; color_space='srgb' }).asset
+}
+$ids = @($ids | Sort-Object)
+if (@($ids | Select-Object -Unique).Count -ne 67) { throw 'The native imports lost asset identity.' }
+for ($i = 0; $i -lt 66; ++$i) {
+    $label = if ($i -eq 64) { 'Shelf Zulu' } elseif ($i -eq 65) { 'Other photo' } else { 'Shelf duplicate' }
+    $null = Invoke-AssetRpc 'asset.label' @{ asset=$ids[$i]; kind='image'; label=$label }
+}
+$page = Invoke-AssetRpc 'asset.catalog' @{ name='shelf' }
+if ($page.entries.Count -ne 64 -or $page.next_after -cne "$($ids[63]).pimage") { throw 'Native first search page differed.' }
+$tail = Invoke-AssetRpc 'asset.catalog' @{ name='shelf'; after=$page.next_after }
+if ($tail.entries.Count -ne 1 -or $tail.entries[0].asset -cne $ids[64] -or $null -ne $tail.next_after) {
+    throw 'Native continuation did not reach the tail asset.'
+}
+
+$scope = Join-Path $root 'home'
+$sha = [Security.Cryptography.SHA256]::Create()
+try {
+    $bytes = [Text.Encoding]::UTF8.GetBytes($scope.ToUpperInvariant())
+    $key = [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-','').ToLowerInvariant()
+} finally { $sha.Dispose() }
+$recent = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "Poima\Creator\Recent-v1\$key.json"
+if (Test-Path -LiteralPath $recent) { throw 'The test recent-project scope is already occupied.' }
+$owner = $null
+$report = [ordered]@{ passed=$false; native_matches=65; native_tail=$ids[64] }
+$names = [Windows.Automation.AutomationElement]::NameProperty
+function Find-AssetControl($container,$name) {
+    return $container.FindFirst([Windows.Automation.TreeScope]::Descendants,
+        [Windows.Automation.PropertyCondition]::new($names,$name))
+}
+function Wait-AssetCondition($description,[scriptblock]$probe) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.Elapsed.TotalSeconds -lt 30 -and !$owner.HasExited) {
+        $found = & $probe
+        if ($found) { return $found }
+        Start-Sleep -Milliseconds 100
+    }
+    throw "Timed out waiting for $description."
+}
+function Find-AssetWindow($title) {
+    $condition = [Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::ProcessIdProperty,$owner.Id)
+    return [Windows.Automation.AutomationElement]::RootElement.FindAll(
+        [Windows.Automation.TreeScope]::Children,$condition) | Where-Object { $_.Current.Name -like $title } | Select-Object -First 1
+}
+function Invoke-AssetButton($control) {
+    $control.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+try {
+    # Use a unique Home scope so the direct launch creates no entry in the user's default list.
+    $owner = Start-Process -FilePath $Editor -ArgumentList "--creator `"$manifest`" --projects `"$scope`" --software-ui" -PassThru `
+        -RedirectStandardOutput (Join-Path $root 'creator.stdout') -RedirectStandardError (Join-Path $root 'creator.stderr')
+    $null = $owner.Handle
+    $window = Wait-AssetCondition 'Creator' { Find-AssetWindow 'Asset Search Contract*Poima Creator' }
+    $imports = Wait-AssetCondition 'the import window action' { Find-AssetControl $window ('Import assets' + [char]0x2026) }
+    Invoke-AssetButton $imports
+    $dialog = Wait-AssetCondition 'the asset window' { Find-AssetWindow 'Import assets' }
+    $search = Wait-AssetCondition 'the native search text box' { Find-AssetControl $dialog 'Search assets by name' }
+    $value = $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+    $value.SetValue('SHELF')
+    $more = Wait-AssetCondition 'the filtered continuation' {
+        $button = Find-AssetControl $dialog 'Load more'
+        if ($button -and $button.Current.IsEnabled) { $button }
+    }
+    if (Find-AssetControl $dialog 'Shelf Zulu (image)') { throw 'The tail was made visible before continuing.' }
+    Invoke-AssetButton $more
+    $null = Wait-AssetCondition 'the last filtered page' { !(Find-AssetControl $dialog 'Load more') }
+    $value.SetValue('Shelf Zulu')
+    $match = Wait-AssetCondition 'the sole matching image' { Find-AssetControl $dialog 'Shelf Zulu (image)' }
+    if ($match.Current.HelpText -cne $ids[64]) { throw 'The visible label did not preserve its cooked asset identity.' }
+    $value.SetValue('no matching name')
+    $null = Wait-AssetCondition 'an empty name result' { Find-AssetControl $dialog 'No assets match this name.' }
+    if ((Find-AssetControl $dialog 'Shelf Zulu (image)') -or (Find-AssetControl $dialog 'Load more')) {
+        throw 'The empty query left stale rows or a stale cursor.'
+    }
+    $value.SetValue('other')
+    $value.SetValue('Shelf Zulu')
+    $match = Wait-AssetCondition 'the latest query after rapid changes' { Find-AssetControl $dialog 'Shelf Zulu (image)' }
+    if ($match.Current.HelpText -cne $ids[64] -or (Find-AssetControl $dialog 'Other photo (image)')) {
+        throw 'A previous search response replaced the current query.'
+    }
+    $value.SetValue('')
+    $null = Wait-AssetCondition 'the unfiltered continuation' { Find-AssetControl $dialog 'Load more' }
+    Invoke-AssetButton (Find-AssetControl $dialog 'Done')
+    if (![AssetSearchTestWindow]::PostMessage([IntPtr]$window.Current.NativeWindowHandle,0x0010,[IntPtr]::Zero,[IntPtr]::Zero) -or
+        !$owner.WaitForExit(20000) -or $owner.ExitCode -ne 0) { throw 'Creator did not close naturally.' }
+    $report.passed = $true
+}
+catch {
+    $report.error = $_.ToString()
+    throw
+}
+finally {
+    if ($owner -and !$owner.HasExited) {
+        $report.forced_cleanup = $true
+        $owner.Kill()
+        $owner.WaitForExit()
+    }
+    if (Test-Path -LiteralPath $recent -PathType Leaf) { Remove-Item -LiteralPath $recent }
+    $report | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $root 'report.json') -Encoding UTF8
+}

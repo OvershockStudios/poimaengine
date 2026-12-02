@@ -896,7 +896,7 @@ public:
         if(method=="asset.catalog" || method=="asset.label") {
             const bool label=method=="asset.label";
             if(label)fields(params,{"asset","kind","label"},{"asset","kind","label"});
-            else fields(params,{"kind","after","limit"});
+            else fields(params,{"kind","after","limit","name"});
             const asset_catalog::Kind* kind=nullptr;
             if(params.contains("kind")) {
                 require(params.at("kind").is_string(),"Asset catalog kind must be a string.");
@@ -919,7 +919,14 @@ public:
                 const auto* cursor_kind=asset_catalog::package_kind(after);
                 require(cursor_kind && (!kind || kind==cursor_kind),"Invalid asset catalog cursor for this kind.");
             }
-            try { return asset_catalog::list(asset_directory(),kind,after,static_cast<std::size_t>(limit)); }
+            std::string name;
+            if(params.contains("name")) {
+                require(params.at("name").is_string(),"Asset catalog name filter must be a string.");
+                name=params.at("name");
+                require(name.size()<=asset_catalog::name_limit && asset_catalog::valid_label(name),
+                    "Asset catalog name filter must be 1..128 UTF-8 bytes without path separators or control characters.");
+            }
+            try { return asset_catalog::list(asset_directory(),kind,after,static_cast<std::size_t>(limit),name); }
             catch(const std::exception& error) { throw Error(-32050,asset_diagnostic(error.what())); }
         }
         if(method=="asset.mesh.extract_rigid")return extract_rigid_mesh(params);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 using System.Collections.ObjectModel;
+using System.Text;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
@@ -43,6 +44,9 @@ internal sealed class CreatorAssetWindow : Window
     private readonly Button use = new() { Content = "Add to chat draft" };
     private readonly Button refresh = new() { Content = "Refresh" };
     private readonly Button more = new() { Content = "Load more" };
+    private readonly TextBox search = new() { PlaceholderText = "Search assets by name", MaxLength = 128 };
+    private readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private string activeName = "";
     private string? nextPage;
     private bool busy, closed;
 
@@ -62,11 +66,23 @@ internal sealed class CreatorAssetWindow : Window
         assets.ItemsSource = imported;
         AutomationProperties.SetName(kind, "Asset type");
         AutomationProperties.SetName(assets, "Imported assets");
+        AutomationProperties.SetName(search, "Search assets by name");
+        AutomationProperties.SetAutomationId(search, "creator-asset-search");
+        search.TextChanged += (_, _) => QueueSearch();
+        searchTimer.Tick += (_, _) =>
+        {
+            searchTimer.Stop();
+            ReadPage(reset: true);
+        };
         AutomationProperties.SetAutomationId(status, "creator-import-status");
         assets.ContainerPrepared += (_, args) =>
         {
             if (args.Container is ListBoxItem { Content: CreatorAsset asset })
+            {
                 AutomationProperties.SetName(args.Container, asset.ToString());
+                AutomationProperties.SetHelpText(args.Container, asset.Id);
+                ToolTip.SetTip(args.Container, asset.Id);
+            }
         };
         pick.Click += async (_, _) => await PickAsync();
         Opened += (_, _) => ReadPage(reset: true);
@@ -79,25 +95,46 @@ internal sealed class CreatorAssetWindow : Window
         };
         var done = new Button { Content = "Done", IsCancel = true };
         done.Click += (_, _) => Close();
-        Closed += (_, _) => closed = true;
+        Closed += (_, _) => { closed = true; searchTimer.Stop(); };
 
-        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), RowSpacing = 12, Margin = new Thickness(20) };
+        var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto"), RowSpacing = 12, Margin = new Thickness(20) };
         layout.Children.Add(new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { kind, pick, refresh, more } });
-        Grid.SetRow(assets, 1); layout.Children.Add(assets);
+        Grid.SetRow(search, 1); layout.Children.Add(search);
+        Grid.SetRow(assets, 2); layout.Children.Add(assets);
         var messages = new ScrollViewer { Content = status, MaxHeight = 96 };
-        Grid.SetRow(messages, 2); layout.Children.Add(messages);
+        Grid.SetRow(messages, 3); layout.Children.Add(messages);
         var actions = new WrapPanel { ItemSpacing = 8, HorizontalAlignment = HorizontalAlignment.Right, Children = { use, done } };
-        Grid.SetRow(actions, 3); layout.Children.Add(actions);
+        Grid.SetRow(actions, 4); layout.Children.Add(actions);
         Content = layout;
+        UpdateControls();
+    }
+
+    private void QueueSearch()
+    {
+        var current = search.Text?.Trim() ?? "";
+        if (current == activeName) return;
+        activeName = current;
+        nextPage = null;
+        imported.Clear();
+        searchTimer.Stop();
+        status.Text = "Searching assets…";
+        searchTimer.Start();
         UpdateControls();
     }
 
     private void ReadPage(bool reset)
     {
-        if (busy || (!reset && nextPage is null)) return;
+        if (busy || closed || (!reset && nextPage is null)) return;
+        searchTimer.Stop();
         try
         {
             var request = reset ? new JsonObject() : new JsonObject { ["after"] = nextPage };
+            if (activeName.Length != 0)
+            {
+                if (Encoding.UTF8.GetByteCount(activeName) > 128)
+                    throw new ArgumentException("Shorten the asset search to 128 UTF-8 bytes.");
+                request["name"] = activeName;
+            }
             var result = host.Call("asset.catalog", request);
             var entries = result["entries"]!.AsArray().Select(value =>
             {
@@ -107,7 +144,9 @@ internal sealed class CreatorAssetWindow : Window
             nextPage = result["next_after"]?.GetValue<string>();
             if (reset) imported.Clear();
             foreach (var entry in entries) Include(entry);
-            status.Text = imported.Count == 0 ? "Choose local files to use in this project." : "Select assets to add to your chat draft.";
+            status.Text = imported.Count > 0 ? "Select assets to add to your chat draft."
+                : activeName.Length > 0 ? "No assets match this name."
+                : "Choose local files to use in this project.";
         }
         catch (Exception error) { status.Text = error.Message; }
         UpdateControls();
@@ -159,12 +198,20 @@ internal sealed class CreatorAssetWindow : Window
                             ["label"]!.GetValue<string>();
                     }
                     catch (Exception error) { failures.Add($"{file.Name} imported. Couldn’t save its name. {error.Message}"); }
-                    var asset = Include(new CreatorAsset(name, id, selected.Kind));
+                    var asset = new CreatorAsset(name, id, selected.Kind);
                     if (!added.Contains(asset)) added.Add(asset);
                 }
                 catch (Exception error) { failures.Add($"{file.Name} — {error.Message}"); }
             }
             if (closed || files.Count == 0) return;
+            if (added.Count > 0 && activeName.Length != 0)
+            {
+                activeName = "";
+                search.Text = "";
+                busy = false;
+                ReadPage(reset: true);
+            }
+            foreach (var asset in added) Include(asset);
             assets.SelectedItems?.Clear();
             foreach (var asset in added) assets.SelectedItems?.Add(asset);
             status.Text = failures.Count == 0 ? "Files are ready to use in this project." : string.Join('\n', failures);
@@ -175,7 +222,8 @@ internal sealed class CreatorAssetWindow : Window
 
     private void UpdateControls()
     {
-        pick.IsEnabled = kind.IsEnabled = assets.IsEnabled = !busy;
+        kind.IsEnabled = assets.IsEnabled = search.IsEnabled = !busy;
+        pick.IsEnabled = !busy && !searchTimer.IsEnabled;
         refresh.IsEnabled = !busy;
         more.IsVisible = nextPage is not null;
         more.IsEnabled = !busy && nextPage is not null;

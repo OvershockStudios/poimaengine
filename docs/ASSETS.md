@@ -25,18 +25,27 @@ models. The Console reports image and audio asset IDs.
 Call `asset.catalog` to list models, images and audio available in the
 world's store, including assets that are unused by the scene. An optional
 `kind` selects `model`, `image` or `audio`. Pass `limit` from 1 to 64. The
-default is 64. To continue, supply `next_after` from the previous response as
-`after` with the same kind filter. A null cursor ends the list.
+default is 64. Use `name` to search recorded labels by substring. It accepts
+1–128 UTF-8 bytes without path separators or control characters. ASCII
+letters match regardless of case. Other characters match exactly.
+To continue, supply `next_after` as `after` with the same kind and name.
+A null cursor ends the list.
 
 ```json
-{"jsonrpc":"2.0","id":1,"method":"asset.catalog","params":{"kind":"model","limit":16}}
+{"jsonrpc":"2.0","id":1,"method":"asset.catalog","params":{"kind":"model","name":"valve","limit":16}}
 ```
 
 The order is the cooked filename, including its extension. The command scans
-directory entries and reads optional labels for the returned page. Use the
+directory entries. An unfiltered page reads labels only for its returned
+entries. A name search may read label sidecars for all eligible filenames
+after the cursor, even when the resulting page is empty. It skips assets
+with missing or unusable labels. Equal labels remain separate assets, and
+the filename cursor preserves their order. Neither query reads package
+bytes. Use the
 corresponding inspect command below to verify package bytes before placing or
 assigning an asset. Refresh the first page to see imports that sort before
-your current cursor.
+your current cursor. In Creator, **Search assets by name** applies the same
+filter. Clear it to browse all assets, including entries without a label.
 
 The creator remembers the first display name for each new import using
 `asset.label` with `asset`, `kind` and `label`. Labels are 1–1,024 UTF-8 bytes
