@@ -99,9 +99,11 @@ class ReflectionContract(WaterOpticsContract):
         disabled = self.frame(revision, 'explicit-false', False)
         assert disabled == legacy
         before = self.world.read_bytes()
-        self.cases(('invalid_atmosphere_water_reflection',
-            self.transaction(revision, 9599, component(uid(4), 'LightingEnvironment',
-                environment() | dict(atmosphere=PROFILE | dict(water_reflection='true')))), -32602))
+        malformed = environment() | dict(atmosphere=PROFILE | dict(water_reflection='true'))
+        malformed['sky']['sun'] = uid(5)
+        rejected = self.cases(('invalid_atmosphere_water_reflection',
+            self.transaction(revision, 9599, component(uid(4), 'LightingEnvironment', malformed)), -32602))
+        assert 'Atmosphere water_reflection must be boolean' in json.dumps(rejected), rejected
         assert self.world.read_bytes() == before
         captures = {}
         for roughness in (None, .48):
