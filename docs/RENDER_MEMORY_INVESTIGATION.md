@@ -30,6 +30,37 @@ growth. Its gameplay lineage and scheduled edits differ from the fixed-image
 cohort. Neither experiment identifies why counters drift or shows that the
 current renderer has the same behavior.
 
+## 0.0.491 Windows headless control
+
+One fresh standalone Windows owner advanced the autonomous Performance Yard
+at authored revision 22 with the retained Native AOT image. After one
+initialization tick and menu activation, 2,400 guarded requests committed
+60 ticks each and the compiled controller completed 121 laps. The terminal
+tick was 144,001. No batch was missed or replayed, and no save or replacement
+was serviced. Authored world, cooked assets and gameplay image retained their
+original hashes. The process exited with code 0 after stdin closed.
+
+Windows reported private commit and working set on the same process handle
+every two seconds. All 20 predeclared 120-second windows retained 60 eligible
+queries against a floor of 50. The harness did not persist its phase snapshot.
+The analysis uses the original query brackets, shared monotonic origin and
+the uninterrupted 2,400-second advancement schedule. Separate GPU profiling
+overlapped part of the warmup on the same machine.
+
+| Process memory | 0–120 s median | 1,200–1,320 s median | 2,280–2,400 s median | Tail change | Median tail pairwise slope |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Private commit | 98,359,296 B | 106,590,208 B | 107,945,984 B | +1,355,776 B | +38,571 B/min |
+| Working set | 73,181,184 B | 81,610,752 B | 82,948,096 B | +1,337,344 B | +34,475 B/min |
+
+All 60 readings in the final window were constant for both counters. One
+owner still shows a positive late-window slope. The run excludes Vulkan and
+device audio and does not invoke acoustic mixing. Logical gameplay sound
+events and fixed-tick simulation still run. Explicit 60-tick batches also
+differ from the elapsed clock and submission cadence of a rendered player.
+The cause of this headless change and the current rendered trend remain open.
+[Window results and input pins](evidence/m2-render-memory-headless-491.json),
+[original Windows sampler output](evidence/render-memory-headless-491-windows.json.gz).
+
 ## Current-owner checks
 
 On .490, render preparation computes the current mesh/material/image sets

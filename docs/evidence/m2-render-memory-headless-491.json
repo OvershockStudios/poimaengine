@@ -1,0 +1,509 @@
+{
+  "pid": 31412,
+  "creation_filetime_100ns": "134407177634993260",
+  "elapsed_through_last_receipt_seconds": 2399.0494377,
+  "committed_tick": 144001,
+  "advances": 2400,
+  "nominal_unissued_batches": 0,
+  "windows": [
+    {
+      "start_seconds": 0,
+      "end_seconds": 120,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 96198656,
+          "median": 98359296.0,
+          "maximum": 99295232
+        },
+        "working_set_bytes": {
+          "minimum": 70721536,
+          "median": 73181184.0,
+          "maximum": 74125312
+        }
+      }
+    },
+    {
+      "start_seconds": 120,
+      "end_seconds": 240,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 99295232,
+          "median": 100278272.0,
+          "maximum": 101261312
+        },
+        "working_set_bytes": {
+          "minimum": 74158080,
+          "median": 75132928.0,
+          "maximum": 76103680
+        }
+      }
+    },
+    {
+      "start_seconds": 240,
+      "end_seconds": 360,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 101261312,
+          "median": 102381568.0,
+          "maximum": 103395328
+        },
+        "working_set_bytes": {
+          "minimum": 76136448,
+          "median": 77191168.0,
+          "maximum": 78241792
+        }
+      }
+    },
+    {
+      "start_seconds": 360,
+      "end_seconds": 480,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 103395328,
+          "median": 104321024.0,
+          "maximum": 105304064
+        },
+        "working_set_bytes": {
+          "minimum": 78270464,
+          "median": 79222784.0,
+          "maximum": 80191488
+        }
+      }
+    },
+    {
+      "start_seconds": 480,
+      "end_seconds": 600,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 105304064,
+          "median": 105844736.0,
+          "maximum": 105844736
+        },
+        "working_set_bytes": {
+          "minimum": 80220160,
+          "median": 80867328.0,
+          "maximum": 80867328
+        }
+      }
+    },
+    {
+      "start_seconds": 600,
+      "end_seconds": 720,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 105836544,
+          "median": 105902080.0,
+          "maximum": 105902080
+        },
+        "working_set_bytes": {
+          "minimum": 80867328,
+          "median": 80898048.0,
+          "maximum": 80900096
+        }
+      }
+    },
+    {
+      "start_seconds": 720,
+      "end_seconds": 840,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 105762816,
+          "median": 105771008.0,
+          "maximum": 105836544
+        },
+        "working_set_bytes": {
+          "minimum": 80826368,
+          "median": 80826368.0,
+          "maximum": 80867328
+        }
+      }
+    },
+    {
+      "start_seconds": 840,
+      "end_seconds": 960,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 105762816,
+          "median": 105771008.0,
+          "maximum": 105771008
+        },
+        "working_set_bytes": {
+          "minimum": 80826368,
+          "median": 80826368.0,
+          "maximum": 80826368
+        }
+      }
+    },
+    {
+      "start_seconds": 960,
+      "end_seconds": 1080,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 105771008,
+          "median": 105771008.0,
+          "maximum": 105771008
+        },
+        "working_set_bytes": {
+          "minimum": 80826368,
+          "median": 80826368.0,
+          "maximum": 80826368
+        }
+      }
+    },
+    {
+      "start_seconds": 1080,
+      "end_seconds": 1200,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 105771008,
+          "median": 105803776.0,
+          "maximum": 105803776
+        },
+        "working_set_bytes": {
+          "minimum": 80826368,
+          "median": 80842752.0,
+          "maximum": 80842752
+        }
+      }
+    },
+    {
+      "start_seconds": 1200,
+      "end_seconds": 1320,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 105771008,
+          "median": 106590208.0,
+          "maximum": 107483136
+        },
+        "working_set_bytes": {
+          "minimum": 80826368,
+          "median": 81610752.0,
+          "maximum": 82534400
+        }
+      }
+    },
+    {
+      "start_seconds": 1320,
+      "end_seconds": 1440,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107483136,
+          "median": 107483136.0,
+          "maximum": 107483136
+        },
+        "working_set_bytes": {
+          "minimum": 82534400,
+          "median": 82534400.0,
+          "maximum": 82534400
+        }
+      }
+    },
+    {
+      "start_seconds": 1440,
+      "end_seconds": 1560,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107483136,
+          "median": 107483136.0,
+          "maximum": 107483136
+        },
+        "working_set_bytes": {
+          "minimum": 82534400,
+          "median": 82534400.0,
+          "maximum": 82534400
+        }
+      }
+    },
+    {
+      "start_seconds": 1560,
+      "end_seconds": 1680,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107483136,
+          "median": 107483136.0,
+          "maximum": 107483136
+        },
+        "working_set_bytes": {
+          "minimum": 82534400,
+          "median": 82534400.0,
+          "maximum": 82534400
+        }
+      }
+    },
+    {
+      "start_seconds": 1680,
+      "end_seconds": 1800,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107483136,
+          "median": 107483136.0,
+          "maximum": 107483136
+        },
+        "working_set_bytes": {
+          "minimum": 82534400,
+          "median": 82534400.0,
+          "maximum": 82534400
+        }
+      }
+    },
+    {
+      "start_seconds": 1800,
+      "end_seconds": 1920,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107483136,
+          "median": 107483136.0,
+          "maximum": 107483136
+        },
+        "working_set_bytes": {
+          "minimum": 82534400,
+          "median": 82534400.0,
+          "maximum": 82534400
+        }
+      }
+    },
+    {
+      "start_seconds": 1920,
+      "end_seconds": 2040,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107483136,
+          "median": 107483136.0,
+          "maximum": 107483136
+        },
+        "working_set_bytes": {
+          "minimum": 82534400,
+          "median": 82534400.0,
+          "maximum": 82534400
+        }
+      }
+    },
+    {
+      "start_seconds": 2040,
+      "end_seconds": 2160,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107483136,
+          "median": 107945984.0,
+          "maximum": 107945984
+        },
+        "working_set_bytes": {
+          "minimum": 82534400,
+          "median": 82948096.0,
+          "maximum": 82948096
+        }
+      }
+    },
+    {
+      "start_seconds": 2160,
+      "end_seconds": 2280,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107945984,
+          "median": 107945984.0,
+          "maximum": 107945984
+        },
+        "working_set_bytes": {
+          "minimum": 82948096,
+          "median": 82948096.0,
+          "maximum": 82948096
+        }
+      }
+    },
+    {
+      "start_seconds": 2280,
+      "end_seconds": 2400,
+      "eligible_samples": 60,
+      "count_below_nominal": 0,
+      "committed_ticks": 7200,
+      "memory_bytes": {
+        "private_commit_bytes": {
+          "minimum": 107945984,
+          "median": 107945984.0,
+          "maximum": 107945984
+        },
+        "working_set_bytes": {
+          "minimum": 82948096,
+          "median": 82948096.0,
+          "maximum": 82948096
+        }
+      }
+    }
+  ],
+  "excluded": {
+    "crosses_window_boundary": 0,
+    "outside_declared_play_interval": 0
+  },
+  "memory_samples": 1200,
+  "tail_drift": {
+    "private_commit_bytes": {
+      "first_window_median": 106590208.0,
+      "last_window_median": 107945984.0,
+      "delta_bytes": 1355776.0,
+      "median_pairwise_slope_bytes_per_minute": 38570.666666666664
+    },
+    "working_set_bytes": {
+      "first_window_median": 81610752.0,
+      "last_window_median": 82948096.0,
+      "delta_bytes": 1337344.0,
+      "median_pairwise_slope_bytes_per_minute": 34474.666666666664
+    }
+  },
+  "route_laps": 121,
+  "system_available_physical_bytes": {
+    "samples": 1200,
+    "minimum": 335757312,
+    "maximum": 1932124160,
+    "first": 542572544,
+    "last": 1285218304,
+    "median": 1328943104.0
+  },
+  "rpc_wall_ms_median": 57.84435,
+  "utc_origin": "2026-12-02T20:42:43.942256+00:00",
+  "utc_closed": "2026-12-02T21:22:43.211084+00:00",
+  "sampler_ended": "duration_complete",
+  "raw_sha256": {
+    "state.json": "ebe7510e770a340192e7eaddef7bba4a244a8eb6e93414fbb10b64622c86c255",
+    "advance.jsonl": "8322df8d4775134e4d2eae2d7db610dd723184c1f7c785052a63d5d8eab94e1e",
+    "memory.json": "1e345cc896bef0072373ad9a7b1f599abdada8d00f1263e125fc3e2396896e9f",
+    "phases.json": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+  },
+  "format": "poima.render-memory.headless-control",
+  "version": 1,
+  "run": {
+    "checkpoint": "0.0.491",
+    "platform": "Windows x86_64",
+    "owner": "standalone world",
+    "authored_revision": 22,
+    "native_gameplay": "Windows Native AOT",
+    "sampler_clock": "python.time.monotonic_ns",
+    "duration_seconds": 2400,
+    "memory_interval_seconds": 2,
+    "tick_batch": 60,
+    "batch_interval_seconds": 1,
+    "window_seconds": 120,
+    "warmup_seconds": 1200,
+    "tail_start_seconds": 1200,
+    "minimum_samples": 50,
+    "expected_samples_per_full_window": 60,
+    "catch_up": false,
+    "audio_sink": false,
+    "acoustic_mix": false,
+    "vulkan": false
+  },
+  "inputs": {
+    "binary": "6154c1e4eb3eb9e756fbcfc494901d4dc7e6a51edb7b759c786e40abb3729de5",
+    "runtime": "2bb26cf3cf4d57167d5cae4dc499b2b8a488ee638b6e206702228a5fc46b7447",
+    "version": {
+      "protocol_version": 1,
+      "request_id": null,
+      "command": "version",
+      "status": "ok",
+      "result": {
+        "version": "0.0.491",
+        "compiler": "Clang",
+        "compiler_version": "23.1.2",
+        "target_os": "Windows",
+        "target_arch": "x86_64"
+      },
+      "diagnostics": []
+    },
+    "world": "2624dc6724f60ae4bb315f4ad7e645a36eebd3d35fa78527b1bd9441bf51ea8d",
+    "manifest": "55f048db290f3f50b3d4918c06092e039e9debed64e5daf22ff87cce965086b2",
+    "assets": {
+      "01b613c17e6fd25cd272b4d8bab9d51eae3c18bf8824a335aa90a659ce70ec24.pprov": "01b613c17e6fd25cd272b4d8bab9d51eae3c18bf8824a335aa90a659ce70ec24",
+      "06ed7a9aaa43c779794a7481fe16381ce910d2887b51309649c2fbbb79c06754.paudio": "06ed7a9aaa43c779794a7481fe16381ce910d2887b51309649c2fbbb79c06754",
+      "2452c444107505c95475761ec9681a09ca8a7101678b943b74985ff8f7e3d8a4.pprov": "2452c444107505c95475761ec9681a09ca8a7101678b943b74985ff8f7e3d8a4",
+      "2de1e944925265cddf5a0ba74f4695979e1fa130e951171223e5bfebe49afbf8.paudio": "2de1e944925265cddf5a0ba74f4695979e1fa130e951171223e5bfebe49afbf8",
+      "36a9e69e073d304b5d0b568bff4a336ea344cc4bfe6ddfadf9b1a3c22b79cc01.pprov": "36a9e69e073d304b5d0b568bff4a336ea344cc4bfe6ddfadf9b1a3c22b79cc01",
+      "36c1b117e30d83bc9188c2083f95038e4bb41260129a40a742f2a1f7d81433d0.pprov": "36c1b117e30d83bc9188c2083f95038e4bb41260129a40a742f2a1f7d81433d0",
+      "3f28747207a14c860be7566e57a3f9ce9863d7b0a9a4375088dc08959dbeab4c.paudio": "3f28747207a14c860be7566e57a3f9ce9863d7b0a9a4375088dc08959dbeab4c",
+      "3fa2f178a4175cbc1560f53ea495f075ed2ba029f1db8ebb71bbe78f23f6782b.pnav": "3fa2f178a4175cbc1560f53ea495f075ed2ba029f1db8ebb71bbe78f23f6782b",
+      "44a15236373b1c4b0e2bb373f92e07501dca102ba4e24f0d1aaa0288b302c857.pprov": "44a15236373b1c4b0e2bb373f92e07501dca102ba4e24f0d1aaa0288b302c857",
+      "48ec1f76f9a044c807493ff6f8cc48a6595523a51a82f0f47784cdf19701d2a8.pmodel": "48ec1f76f9a044c807493ff6f8cc48a6595523a51a82f0f47784cdf19701d2a8",
+      "a6da9c42a121a3d8641f470b8ce1bf2c51af35bc839d21f0a5d6294a2d66832f.paudio": "a6da9c42a121a3d8641f470b8ce1bf2c51af35bc839d21f0a5d6294a2d66832f",
+      "b78950f8cc102dbc734541417f3e82b34660cbad187e625ecec02e26540c3e1b.pmodel": "b78950f8cc102dbc734541417f3e82b34660cbad187e625ecec02e26540c3e1b",
+      "e6be35d1873b0319a782cda6df3febef7021e6d8667688897a14dbd10eaf5635.pprov": "e6be35d1873b0319a782cda6df3febef7021e6d8667688897a14dbd10eaf5635",
+      "ec06b0e156c9dfccf44e6b78990f4ceda784698f8a2a97226df0c1832c43bb60.paudio": "ec06b0e156c9dfccf44e6b78990f4ceda784698f8a2a97226df0c1832c43bb60",
+      "fb6af13e1fbe06fb1b2ef506f16acff8b795f2dcae112b9d3c5bd39ed8e765ce.pnav": "fb6af13e1fbe06fb1b2ef506f16acff8b795f2dcae112b9d3c5bd39ed8e765ce"
+    },
+    "gameplay": {
+      "game.poima-components.json": "587d10c4c112e41c7fde979f296091119500e1fbde03f8d1c22e7b0360f0e60c",
+      "native-gameplay.json": "e521c05c9cdc907c09cbe6bc9a7ecd11eec8c16ca695bd8fd4dcd7e419e2d3a9",
+      "notices/DOTNET-NATIVEAOT-10.0.12-LICENSE.txt": "d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b",
+      "notices/DOTNET-NATIVEAOT-10.0.12-THIRD-PARTY-NOTICES.txt": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21",
+      "notices/DOTNET-RUNTIME-10.0.12-LICENSE.txt": "d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b",
+      "notices/DOTNET-RUNTIME-10.0.12-THIRD-PARTY-NOTICES.txt": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21",
+      "notices/POIMA-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "notices/POIMA-THIRD-PARTY-NOTICES.md": "26fba117603cbb8c1dfc02e613ea7327e30eac0de0d3f32f8340d8a19ed7c0e1",
+      "Poima.NativeGame.dll": "ba66e320bbe0375dca25b4934112e7c4bc487e03a5f8980a0618b5cd3b578f80"
+    }
+  },
+  "closure": {
+    "alive_at_eof": true,
+    "exit_code": 0,
+    "forced_cleanup": false
+  },
+  "raw_memory_report": "render-memory-headless-491-windows.json.gz",
+  "window_method": "Using the original monotonic clock origin from the memory report, only include queries wholly contained within one declared 120-second interval. Compute window medians and the median of all late pairwise slopes. The sampler ran throughout one uninterrupted headless control phase. The harness failed to serialize its optional phase snapshot.",
+  "host_activity": "Other native development runs used the same machine. One GPU profiling interval overlapped the warmup at approximately 15\u201317 minutes into this run.",
+  "omitted_from_public_record": "Local paths and complete RPC log remain in private run evidence. The original Windows sampler report is published byte-for-byte when decompressed.",
+  "scope": "Headless fixed-tick batch advancement. Logical game sound events remain active. No Vulkan context, device audio, acoustic mixing, manual input, save/load, edit, reload, or runtime replacement during measurement."
+}
