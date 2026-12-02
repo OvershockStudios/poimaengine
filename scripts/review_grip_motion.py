@@ -10,7 +10,7 @@ from pathlib import Path
 import re
 
 
-def frame(values):
+def frame(values, *, rigid=False):
     if len(values) != 16 or any(type(x) not in (int, float) or not math.isfinite(x) for x in values):
         raise ValueError("Observation requires a finite column-major world matrix.")
     if any(abs(values[i] - expected) > 1e-6 for i, expected in ((3, 0), (7, 0), (11, 0), (15, 1))):
@@ -19,6 +19,8 @@ def frame(values):
     lengths = [math.hypot(*column) for column in columns]
     if min(lengths) < 1e-9:
         raise ValueError("World matrix has a degenerate basis.")
+    if rigid and any(abs(length - 1) > 1e-5 for length in lengths):
+        raise ValueError("Pad review requires a rigid unscaled item frame.")
     axes = tuple(tuple(x / length for x in column) for column, length in zip(columns, lengths))
     x, y, z = axes
     cross = (x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0])
@@ -45,7 +47,7 @@ def selected_samples(request, result, args):
         values = {row["id"]: row["state"].get("world_matrix") for row in result["entities"]}
         selected = (args.camera, args.hand, args.item)
         if all(key in request["params"].get("ids", ()) and values.get(key) is not None for key in selected):
-            return tuple(frame(values[key]) for key in selected)
+            return tuple(frame(values[key], rigid=args.pads is not None and key == args.item) for key in selected)
     else:
         selectors = request["params"]["pairs"]
         observations = result["pairs"]
@@ -62,7 +64,8 @@ def selected_samples(request, result, args):
             distance = row["distance_m"]
             if type(distance) not in (float, int) or not math.isfinite(distance) or distance < 0:
                 raise ValueError("Surface measurement must report a finite nonnegative distance.")
-            probes.append((query, distance * 1000))
+            probe = (query, distance * 1000)
+            probes.append((*probe, row) if args.pads is not None else probe)
         if probes:
             return probes
     return None
@@ -129,7 +132,7 @@ def report(args, joined):
     previous = initial_grip = previous_camera = None
     camera_travel = 0.
     for tick, (guard, (camera, hand, item), contacts) in joined.items():
-        queries, distances = map(list, zip(*contacts))
+        queries, distances = map(list, zip(*(contact[:2] for contact in contacts)))
         if selectors is not None and queries != selectors:
             raise ValueError(f"Surface probe definitions changed at tick {tick}.")
         selectors = queries
@@ -157,6 +160,114 @@ def report(args, joined):
                 peak_hand_step=dict(tick=peak_translation["tick"], distance_mm=peak_translation["hand_step_mm"]),
                 peak_hand_rotation=dict(tick=peak_rotation["tick"], degrees=peak_rotation["hand_step_degrees"]),
                 camera_travel_m=camera_travel, samples=rows)
+
+
+
+def pad_vector(values):
+    if (not isinstance(values, list) or len(values) != 3 or
+            any(type(value) not in (int, float) or not math.isfinite(value) for value in values)):
+        raise ValueError("Pad coordinates and normals require three finite numbers.")
+    return values
+
+
+def dot(left, right):
+    return math.fsum(a * b for a, b in zip(left, right))
+
+
+def pad_definitions(profile, probes, first, last):
+    definitions = profile["pads"]
+    if not isinstance(definitions, list) or not 1 <= len(definitions) <= len(probes):
+        raise ValueError("Select at least one pad from the matched probes.")
+    labels, indices = set(), set()
+    for pad in definitions:
+        name, index, normal, phases = (pad[key] for key in ("name", "probe", "outward_normal", "phases"))
+        if not isinstance(name, str) or not name.strip() or name in labels:
+            raise ValueError("Pad names must be nonempty and unique.")
+        if type(index) is not int or not 0 <= index < len(probes) or index in indices:
+            raise ValueError("Pad probe indices must be distinct and in range.")
+        source, target = (probes[index][key] for key in ("source", "target"))
+        if not ({"triangle", "vertex"} & source.keys()) or not target.get("triangles"):
+            raise ValueError("A pad needs a hand surface sample and a selected item patch.")
+        if abs(math.hypot(*pad_vector(normal)) - 1) > 1e-5:
+            raise ValueError("The pad's item-local outward normal must have unit length.")
+        if not phases:
+            raise ValueError("Each pad needs phases spanning the requested ticks.")
+        next_tick = first
+        for phase in phases:
+            begin, end, state = (phase[key] for key in ("first", "last", "state"))
+            if (type(begin) is not int or type(end) is not int or begin != next_tick or
+                    not begin <= end <= last or state not in ("planted", "sliding", "free")):
+                raise ValueError("Pad phases must consecutively cover the requested ticks.")
+            next_tick = end + 1
+        if next_tick != last + 1:
+            raise ValueError("Pad phases must consecutively cover the requested ticks.")
+        labels.add(name)
+        indices.add(index)
+    return definitions
+
+
+
+def pad_phase_summary(rows):
+    signed = [row["signed_gap_mm"] for row in rows if row["signed_gap_mm"] is not None]
+    return dict(signed_gap_range_mm=[min(signed), max(signed)] if signed else None,
+                contact_samples=sum(row["within_contact_limit"] for row in rows),
+                sample_count=len(rows),
+                max_tangential_drift_mm=max((row["tangential_drift_mm"] for row in rows
+                                            if row["tangential_drift_mm"] is not None), default=None),
+                max_tangential_step_mm=max((row["tangential_step_mm"] for row in rows
+                                           if row["tangential_step_mm"] is not None), default=None))
+
+def pad_report(args, joined, probes):
+    profile = json.loads(args.pads.read_text(encoding="utf-8"))
+    pads = []
+    for pad in pad_definitions(profile, probes, args.first, args.last):
+        normal = pad["outward_normal"]
+        phase_reports, previous_gap, previous_gap_step, previous_contact = [], None, None, None
+        for phase in pad["phases"]:
+            rows, reference, prior_tangent, travel = [], None, None, 0.
+            for tick in range(phase["first"], phase["last"] + 1):
+                _, (_, _, item), contacts = joined[tick]
+                _, distance, measured = contacts[pad["probe"]]
+                origin, basis = item
+                point = pad_vector(measured["source"]["point_m"])
+                delta = [a - b for a, b in zip(point, origin)]
+                local = [dot(axis, delta) for axis in basis]
+                target_normal = measured["target"]["normal"]
+                offset = measured["normal_offset_m"]
+                if target_normal is not None:
+                    if dot(normal, [dot(axis, pad_vector(target_normal)) for axis in basis]) <= 0:
+                        raise ValueError(f"Pad {pad['name']} has inconsistent target winding at tick {tick}.")
+                    if type(offset) not in (float, int) or not math.isfinite(offset):
+                        raise ValueError("A valid target normal requires a finite signed gap.")
+                elif offset is not None:
+                    raise ValueError("An unavailable target normal requires a null signed gap.")
+                gap = None if offset is None else 1000 * offset
+                step = None if gap is None or previous_gap is None else gap - previous_gap
+                step_change = None if step is None or previous_gap_step is None else step - previous_gap_step
+                contact = distance <= args.contact_mm
+                transition = None if previous_contact in (None, contact) else ("enter" if contact else "exit")
+                drift = along = tangent_step = None
+                if phase["state"] == "planted":
+                    if reference is None:
+                        reference = local
+                    delta = [1000 * (a - b) for a, b in zip(local, reference)]
+                    along = dot(delta, normal)
+                    tangent = [value - along * axis for value, axis in zip(delta, normal)]
+                    drift = math.hypot(*tangent)
+                    if prior_tangent is not None:
+                        tangent_step = math.dist(tangent, prior_tangent)
+                        travel += tangent_step
+                    prior_tangent = tangent
+                rows.append(dict(tick=tick, item_local_point_m=local, distance_mm=distance, signed_gap_mm=gap,
+                                 normal_alignment=measured["normal_alignment"], target_triangle=measured["target"]["triangle"],
+                                 within_contact_limit=contact, contact_transition=transition, signed_gap_step_mm=step,
+                                 signed_gap_step_change_mm=step_change, normal_drift_mm=along,
+                                 tangential_drift_mm=drift, tangential_step_mm=tangent_step))
+                previous_gap, previous_gap_step, previous_contact = gap, step, contact
+            phase_reports.append(dict(**phase, tangential_travel_mm=travel if phase["state"] == "planted" else None,
+                                      summary=pad_phase_summary(rows), samples=rows))
+        pads.append(dict(name=pad["name"], probe=pad["probe"], outward_normal=normal, phases=phase_reports))
+    return pads
 
 
 def read_reach(args):
@@ -278,6 +389,7 @@ def main():
     for field in ("session", "camera", "hand", "item"):
         parser.add_argument("--" + field, required=True)
     parser.add_argument("--finger-drawable")
+    parser.add_argument("--pads", type=Path, help="Measure authored per-pad contact phases from a JSON profile.")
     parser.add_argument("--reach", action="store_true", help="Pair an arm's pose with same-tick pickup outcomes.")
     parser.add_argument("--clearance", action="store_true", help="Join pose-clearance segment observations to a reach.")
     parser.add_argument("--shoulder")
@@ -286,7 +398,7 @@ def main():
     parser.add_argument("--last", type=int, required=True)
     parser.add_argument("--contact-mm", type=float)
     args = parser.parse_args()
-    if args.reach and (args.finger_drawable is not None or args.contact_mm is not None):
+    if args.reach and (args.finger_drawable is not None or args.contact_mm is not None or args.pads is not None):
         parser.error("Reach review accepts arm observations and pickup outcomes.")
     if not args.reach and (args.shoulder is not None or args.elbow is not None):
         parser.error("Shoulder and elbow require --reach.")
@@ -309,7 +421,10 @@ def main():
             if args.clearance:
                 result["clearance"] = read_clearance(args, joined)
         else:
-            result = report(args, read_take(args))
+            joined = read_take(args)
+            result = report(args, joined)
+            if args.pads is not None:
+                result["pads"] = pad_report(args, joined, result["probes"])
     except (AttributeError, KeyError, TypeError, ValueError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2, allow_nan=False))

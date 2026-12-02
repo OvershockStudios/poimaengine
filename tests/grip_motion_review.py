@@ -49,7 +49,7 @@ def samples():
 
 
 class GripReview(unittest.TestCase):
-    def run_cli(self, requests, responses, *, reach=False, clearance=False):
+    def run_cli(self, requests, responses, *, reach=False, clearance=False, pads=None):
         with TemporaryDirectory() as temporary:
             inputs = [Path(temporary) / name for name in ("requests.jsonl", "responses.jsonl")]
             for path, messages in zip(inputs, (requests, responses)):
@@ -58,6 +58,10 @@ class GripReview(unittest.TestCase):
                        ["--finger-drawable", SKIN, "--contact-mm", "5"])
             if clearance:
                 options.append("--clearance")
+            if pads is not None:
+                profile = Path(temporary) / "pads.json"
+                profile.write_text(json.dumps(dict(pads=pads)), encoding="utf-8")
+                options.extend(["--pads", str(profile)])
             return subprocess.run([sys.executable, str(ROOT / "scripts/review_grip_motion.py"), *map(str, inputs),
                 "--session", SESSION, "--camera", CAMERA, "--hand", HAND, "--item", ITEM,
                 "--first", "12", "--last", "14", *options], text=True, capture_output=True, timeout=15)
@@ -87,6 +91,65 @@ class GripReview(unittest.TestCase):
         attempt = self.run_cli(requests, responses)
         self.assertNotEqual(attempt.returncode, 0)
         self.assertIn("probe definitions changed at tick 13", attempt.stderr)
+
+    def pad_samples(self):
+        requests, responses = samples()
+        for index, (slide, gap) in enumerate(((0, .002), (.003, .002), (.003, .004))):
+            observation = responses[2 * index]["result"]
+            item = observation["entities"][2]["state"]["world_matrix"]
+            location = [item[12 + axis] + slide * item[axis] + gap * item[4 + axis] for axis in range(3)]
+            query = requests[2 * index + 1]["params"]["pairs"][0]
+            query["source"] = dict(entity=SKIN, triangle=12, barycentric=[.25, .25, .5])
+            query["target"]["triangles"] = [3, 4]
+            sample = responses[2 * index + 1]["result"]["pairs"][0]
+            sample["source"]["point_m"] = location
+            sample["target"].update(normal=item[4:7], triangle=3 + (index == 2))
+            sample.update(distance_m=gap, normal_offset_m=gap, normal_alignment=-1)
+        return requests, responses
+
+    def test_pad_separates_tangential_and_normal_motion_in_item_space(self):
+        pads = [dict(name="index", probe=0, outward_normal=[0, 1, 0],
+                     phases=[dict(first=12, last=14, state="planted")])]
+        args = self.pad_samples()
+        attempt = self.run_cli(*args, pads=pads)
+        self.assertEqual(attempt.returncode, 0, attempt.stderr)
+        detailed = json.loads(attempt.stdout)
+        phase, = detailed.pop("pads")[0]["phases"]
+        initial, later, last = phase["samples"]
+        self.assertEqual(detailed, json.loads(self.run_cli(*args).stdout))
+        self.assertEqual(initial["signed_gap_mm"], 2)
+        self.assertAlmostEqual(later["tangential_step_mm"], 3)
+        self.assertAlmostEqual(later["normal_drift_mm"], 0)
+        self.assertAlmostEqual(last["normal_drift_mm"], 2)
+        self.assertAlmostEqual(last["tangential_step_mm"], 0)
+        self.assertAlmostEqual(last["signed_gap_step_change_mm"], 2)
+        self.assertAlmostEqual(phase["tangential_travel_mm"], 3)
+        self.assertEqual(last["target_triangle"], 4)
+
+    def test_pad_requires_known_winding_and_rigid_item(self):
+        pads = [dict(name="index", probe=0, outward_normal=[0, -1, 0],
+                     phases=[dict(first=12, last=14, state="planted")])]
+        messages = self.pad_samples()
+        attempt = self.run_cli(*messages, pads=pads)
+        self.assertNotEqual(attempt.returncode, 0)
+        self.assertIn("inconsistent target winding", attempt.stderr)
+        pads[0]["outward_normal"] = [0, 1, 0]
+        messages[1][0]["result"]["entities"][2]["state"]["world_matrix"][0] *= 2
+        attempt = self.run_cli(*messages, pads=pads)
+        self.assertNotEqual(attempt.returncode, 0)
+        self.assertIn("rigid unscaled item frame", attempt.stderr)
+
+    def test_pad_reports_only_planted_drift_across_declared_phases(self):
+        pads = [dict(name="index", probe=0, outward_normal=[0, 1, 0], phases=[
+            dict(first=12, last=12, state="planted"), dict(first=13, last=13, state="sliding"),
+            dict(first=14, last=14, state="planted")])]
+        attempt = self.run_cli(*self.pad_samples(), pads=pads)
+        self.assertEqual(attempt.returncode, 0, attempt.stderr)
+        held, sliding, regrip = json.loads(attempt.stdout)["pads"][0]["phases"]
+        self.assertIsNone(sliding["samples"][0]["tangential_drift_mm"])
+        self.assertEqual(regrip["samples"][0]["tangential_drift_mm"], 0)
+        self.assertEqual(regrip["samples"][0]["signed_gap_step_mm"], 2)
+        self.assertEqual(held["tangential_travel_mm"], 0)
 
     def reach_samples(self):
         requests, responses = samples()

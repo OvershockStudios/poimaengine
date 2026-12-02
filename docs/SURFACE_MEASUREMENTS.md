@@ -106,3 +106,48 @@ python3 tests/runtime_surface_measure.py --binary build/linux-game/poima \
 On Windows use the native executable. From WSL add `--windows-interop`.
 The fixture covers posed vertices, edge projection, collapsed faces, topology
 and tick guards, target selection bounds and complete save equality around reads.
+
+## Track sampled pads through a grip
+
+The [grip review tool](PLAYBOOKS.md#review-a-grip-through-an-interrupted-action)
+can add per-pad analysis with `--pads PROFILE.json`. Capture its existing
+paired `runtime.observe` and `runtime.surface.measure` logs at consecutive
+committed ticks. Use a stable vertex or barycentric sample for each hand
+pad and restrict its target query to the corresponding item triangles.
+Use a rigid unscaled item frame. The profile indexes the matched probes
+in their logged order, starting at zero.
+
+```json
+{
+  "pads": [{
+    "name": "index pad",
+    "probe": 0,
+    "outward_normal": [0, 1, 0],
+    "phases": [
+      {"first": 12, "last": 20, "state": "planted"},
+      {"first": 21, "last": 24, "state": "sliding"},
+      {"first": 25, "last": 26, "state": "free"}
+    ]
+  }]
+}
+```
+
+All ranges are inclusive. Each pad's declared phases cover the entire
+requested interval without gaps. Calibrate the unit normal in the item's
+local frame on an outward-wound surface. Use a small continuous patch so
+its returned normals stay in the same hemisphere. Replace the example
+normal, ticks and probe index with those from the reviewed rig.
+
+The report gives signed local gap, unsigned distance, normal alignment
+when available, and changes in gap and contact at each tick. Each planted
+interval uses its first measured hand point as the local drift reference.
+The tool separates displacement along the authored normal from displacement
+in its tangent plane and reports the accumulated tangential travel.
+Sliding and free phases still show gap and contact changes. The reported
+contact sample counts use the existing `--contact-mm` distance threshold.
+Normal alignment can be unavailable for an authored vertex sample. Signed
+gap is unavailable when the selected target triangle has no usable normal.
+
+These sparse measurements establish local geometric witnesses. They cannot
+estimate whole-hand penetration, contact area, force or the final
+viewmodel composition. Confirm visible contact in matched native footage.
