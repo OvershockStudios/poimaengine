@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+using System.Reflection;
+using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
+using Avalonia.Themes.Simple;
+using Avalonia.VisualTree;
+
+AppBuilder.Configure<ProbeApp>().UsePlatformDetect().With(new X11PlatformOptions {
+    RenderingMode = [X11RenderingMode.Software]
+}).StartWithClassicDesktopLifetime(args);
+
+public sealed class ProbeApp : Application
+{
+    private const BindingFlags Fields=BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic;
+    private readonly string root=Environment.GetEnvironmentVariable("POIMA_FAKE_ROOT")!;
+    private readonly List<object> observations = [];
+    private static readonly Assembly Editor=Assembly.Load("Poima.Editor");
+    private const string Reply="Collect three crystals in a quiet cave. Touch the exit after collecting all three.";
+    public override void Initialize() => Styles.Add(new SimpleTheme());
+    public override void OnFrameworkInitializationCompleted()
+    {
+        var desktop=(IClassicDesktopStyleApplicationLifetime)ApplicationLifetime!;
+        var window=new Window { Title="Isolated Creator control witness",Width=1100,Height=970 };
+        desktop.MainWindow=window;
+        window.Opened += async (_,_) =>
+        {
+            int exit=0;
+            try { await Verify(window); }
+            catch(Exception error) { Console.Error.WriteLine(error); exit=1; }
+            File.WriteAllText(Path.Combine(root,"observations.json"),JsonSerializer.Serialize(observations));
+            desktop.Shutdown(exit);
+        };
+        base.OnFrameworkInitializationCompleted();
+    }
+    private static T Field<T>(object target,string name) where T:class =>
+        (T)(target.GetType().GetField(name,Fields)?.GetValue(target)??throw new MissingFieldException(name));
+    private static object? Call(object target,string name,params object[] args) =>
+        target.GetType().GetMethod(name,Fields)!.Invoke(target,args);
+    private static object Make(string name,params object?[] args) =>
+        Activator.CreateInstance(Editor.GetType("Poima.Editor."+name)!,Fields,null,args,null)!;
+    private static bool Visible(Control control) => control.IsVisible && control.GetVisualAncestors().OfType<Visual>().All(parent=>parent.IsVisible);
+    private static void Need(bool condition,string message) { if(!condition)throw new InvalidOperationException(message); }
+    private static void Click(Control chat,string name)
+    {
+        var b=Field<Button>(chat,name);
+        Need(b.IsEffectivelyEnabled && Visible(b),"Cannot invoke "+name);
+        b.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
+    private static async Task Until(Func<bool> condition,string description)
+    {
+        var deadline=DateTime.UtcNow.AddSeconds(10);
+        while(!condition() && DateTime.UtcNow<deadline)await Task.Delay(25);
+        Need(condition(),description);
+    }
+    private static bool Enabled(Control chat,string name) => Field<Button>(chat,name).IsEffectivelyEnabled;
+    private static string Text(Control chat,string name) => Field<TextBlock>(chat,name).Text??"";
+    private static string DraftText(Control chat,string name) => Field<TextBox>(chat,name).Text??"";
+    private static void Set(Control chat,string name,string text) => Field<TextBox>(chat,name).Text=text;
+    private int Sends() => File.Exists(Path.Combine(root,"provider.jsonl"))
+        ? File.ReadLines(Path.Combine(root,"provider.jsonl")).Count(line=>JsonDocument.Parse(line).RootElement.GetProperty("method").GetString()=="turn/start") : 0;
+    private void Record(string stage,Control chat) => observations.Add(new {stage,
+        status=Text(chat,"status"),notice=Text(chat,"imageRetryNotice"),
+        retryVisible=Visible(Field<TextBlock>(chat,"imageRetryNotice")),
+        send=Field<Button>(chat,"send").Content,sendEnabled=Enabled(chat,"send"),
+        images=Field<StackPanel>(chat,"imageChips").Children.Count,
+        briefVisible=Visible(Field<StackPanel>(chat,"briefPanel")),
+        approve=Enabled(chat,"approveBrief"),direct=Enabled(chat,"buildDirect"),lastReply=Enabled(chat,"useLastReply"),
+        prompt=DraftText(chat,"prompt"),brief=DraftText(chat,"briefDraft"),turns=Sends()});
+    private (Control Chat,object State) NewChat(Window window,string name,bool fresh)
+    {
+        var folder=Directory.CreateDirectory(Path.Combine(root,name)).FullName;
+        var stateFolder=Directory.CreateDirectory(Path.Combine(root,name+"-settings")).FullName;
+        var conversation=Make("CreatorConversationStore", Path.Combine(folder,"project.poimaproject"), "project-"+name,stateFolder);
+        var conversationPath=(string)conversation.GetType().GetProperty("FilePath")!.GetValue(conversation)!;
+        var brief=Make("CreatorBriefStore",folder,conversationPath,fresh);
+        var chat=(Control)Make("AgentChat",folder,"poima-ui-fake",true,null,null,conversation,null,brief,(Func<long>)(()=>7));
+        Set(chat,"executable",Path.Combine(root,"fake-provider"));
+        Set(chat,"engine",Path.Combine(root,"fake-provider"));
+        window.Content=chat;
+        return (chat,brief);
+    }
+    private static Task Close(Control chat)=>(Task)Call(chat,"CloseAsync")!;
+    private async Task Verify(Window window)
+    {
+        var (chat,_)=NewChat(window,"guided",true);
+        try
+        {
+            await Task.Delay(90);
+            Need(Visible(Field<StackPanel>(chat,"briefPanel")) && !Enabled(chat,"approveBrief") &&
+                 !Enabled(chat,"useLastReply") && Enabled(chat,"buildDirect") && !Enabled(chat,"send"),"Unexpected first-use control state.");
+            Record("fresh",chat);
+            Click(chat,"connect");
+            await Until(()=>Enabled(chat,"send"),"Codex fake did not connect: "+Text(chat,"status"));
+            Need(Enabled(chat,"addImages"),"Connected image-capable provider did not enable Add images.");
+            Set(chat,"prompt","Plan a tiny cave game");
+            Click(chat,"send");
+            await Until(()=>Enabled(chat,"useLastReply"),"Completed interview did not enable Use last reply: "+Text(chat,"status"));
+            Click(chat,"useLastReply");
+            await Until(()=>DraftText(chat,"briefDraft")==Reply && Enabled(chat,"approveBrief"), "Last reply did not populate the actual brief editor: "+DraftText(chat,"briefDraft"));
+            Need(!File.Exists(Path.Combine(root,"guided","Game brief.md")), "The interview wrote an unapproved brief.");
+            Record("reply copied",chat);
+            var imagePath=Path.Combine(root,"reference.png");
+            File.WriteAllBytes(imagePath,Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4r+AARAwQCgApbgV9qgZvUAAAAABJRU5ErkJggg=="));
+            var storageField=typeof(TopLevel).GetFields(Fields).SingleOrDefault(field=>field.FieldType==typeof(IStorageProvider));
+            Need(storageField is not null,"TopLevel storage provider could not be controlled.");
+            var picker=DispatchProxy.Create<IStorageProvider,Picker>();
+            ((Picker)(object)picker).Path=imagePath;
+            storageField!.SetValue(window,picker);
+            Click(chat,"addImages");
+            await Until(()=>Field<StackPanel>(chat,"imageChips").Children.Count==1,
+                "Normal picker did not queue the reference: "+Text(chat,"status"));
+            Set(chat,"prompt","Consider this image while planning");
+            Click(chat,"send");
+            await Until(()=>Visible(Field<TextBlock>(chat,"imageRetryNotice")) && Enabled(chat,"connect"),"Image did not become a retryable draft: "+Text(chat,"status"));
+            Need(!Enabled(chat,"send") && Field<Button>(chat,"send").Content?.ToString()=="Resend draft" &&
+                Field<StackPanel>(chat,"imageChips").Children.Count==1 && Sends()==2,"Lost image did not stay in held draft.");
+            Need(Text(chat,"imageRetryNotice").Contains("previous send may have reached the agent") &&
+                Text(chat,"imageRetryNotice").Contains("copies selected earlier") &&
+                Field<StackPanel>(chat,"imageChips").GetVisualDescendants().OfType<TextBlock>()
+                    .Any(label=>label.Text=="reference.png"), "The retry notice or selected image label is missing.");
+            Record("first image delivery unclear",chat);
+            File.WriteAllBytes(imagePath,[0,1,2]);File.Delete(imagePath);
+            var saved=Call(chat,"CaptureDraft")!;
+            await Close(chat);
+            var replacement=NewChat(window,"guided",false);
+            chat=replacement.Chat;
+            Call(chat,"RestoreDraft",saved);
+            Need(DraftText(chat,"briefDraft")==Reply && DraftText(chat,"prompt")=="Consider this image while planning" &&
+                Visible(Field<TextBlock>(chat,"imageRetryNotice")),"Rebuilt controls lost the briefing or image retry draft.");
+            Record("draft restored in new controls",chat);
+            Click(chat,"connect");
+            await Until(()=>Enabled(chat,"send"),"Reconnect did not enable explicit resend: "+Text(chat,"status"));
+            Need(Sends()==2,"Reconnect automatically resent an uncertain request.");
+            Click(chat,"send");
+            await Until(()=>Enabled(chat,"send") && !Visible(Field<TextBlock>(chat,"imageRetryNotice")),"Confirmed retry did not clear the notice.");
+            Need(Sends()==3 && Field<StackPanel>(chat,"imageChips").Children.Count==0 &&
+                DraftText(chat,"prompt")=="" && Enabled(chat,"approveBrief"),"Acknowledged retry did not clear only the delivered draft.");
+            var sends=File.ReadLines(Path.Combine(root,"provider.jsonl")).Select(line=>JsonDocument.Parse(line).RootElement)
+                .Where(row=>row.GetProperty("method").GetString()=="turn/start").ToArray();
+            var lost=sends[1].GetProperty("params").GetProperty("input");
+            var retried=sends[2].GetProperty("params").GetProperty("input");
+            Need(lost[0].GetProperty("text").GetString()=="Consider this image while planning" &&
+                 retried[0].GetProperty("text").GetString()!.StartsWith("Consider this image while planning",StringComparison.Ordinal) &&
+                 lost[1].GetRawText()==retried[1].GetRawText(),"Explicit retry changed the entered message or selected reference.");
+            Record("confirmed image resend",chat);
+            Click(chat,"approveBrief");
+            await Until(()=>!Visible(Field<Button>(chat,"approveBrief")) && Enabled(chat,"send") &&
+                DraftText(chat,"prompt")=="Build the approved game brief.","Approval did not open the authoring connection.");
+            Need(Sends()==3 && File.ReadAllText(Path.Combine(root,"guided","Game brief.md"))==Reply+"\n","Approval should persist the brief without automatically sending a build.");
+            Record("approved authoring ready",chat);
+            Click(chat,"send");
+            await Until(()=>Sends()==4 && Enabled(chat,"send") && DraftText(chat,"prompt")=="","Explicit approved build prompt did not complete.");
+            var afterApproval=File.ReadLines(Path.Combine(root,"provider.jsonl")).Select(line=>JsonDocument.Parse(line).RootElement)
+                .Last(row=>row.GetProperty("method").GetString()=="turn/start");
+            Need(!afterApproval.GetProperty("interview").GetBoolean() && afterApproval.GetRawText().Contains("approved this brief"),"Build request lost its approved authoring context.");
+            Record("explicit approved build request",chat);
+            Click(chat,"disconnect");
+            await Until(()=>Enabled(chat,"connect"),"Could not reopen approved authoring for the local preflight case.");
+            Click(chat,"connect");
+            await Until(()=>Enabled(chat,"send"),"Approved authoring did not reconnect.");
+            var briefPath=Path.Combine(root,"guided","Game brief.md");
+            File.WriteAllText(briefPath,new string('x',32769));
+            File.WriteAllBytes(imagePath,Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4r+AARAwQCgApbgV9qgZvUAAAAABJRU5ErkJggg=="));
+            Click(chat,"addImages");
+            await Until(()=>Field<StackPanel>(chat,"imageChips").Children.Count==1,"Preflight image did not queue.");
+            Set(chat,"prompt","Try a send after a local validation error.");
+            Click(chat,"send");
+            await Until(()=>!Enabled(chat,"send") && Visible(Field<Button>(chat,"reviseBrief")) && Enabled(chat,"reviseBrief"),
+                "Unreadable approved brief did not retire the idle authoring connection.");
+            Need(Sends()==4 && Field<StackPanel>(chat,"imageChips").Children.Count==1 &&
+                !Visible(Field<TextBlock>(chat,"imageRetryNotice")) && Text(chat,"briefMessage").Contains("Review"),
+                "Local rejection must keep the draft without marking it as ambiguously delivered.");
+            Record("local send validation rejected",chat);
+            Click(chat,"buildDirect");
+            await Until(()=>Enabled(chat,"connect") && !Visible(Field<StackPanel>(chat,"briefPanel")),
+                "Continue without a brief did not restore the reconnect controls.");
+            Need(Sends()==4 && Field<StackPanel>(chat,"imageChips").Children.Count==1,
+                "Recovering from failed local validation sent or removed the queued draft.");
+            Record("local brief rejection recovered",chat);
+        }
+        finally { await Close(chat); }
+
+        var direct=NewChat(window,"direct",true).Chat;
+        try
+        {
+            Field<ComboBox>(direct,"provider").SelectedIndex=2;
+            await Task.Delay(90);
+            Need(!Enabled(direct,"connect") && !Enabled(direct,"approveBrief") &&
+                Enabled(direct,"buildDirect") && Text(direct,"briefMessage").Contains("guided interview uses Codex"),
+                "Alternative provider did not offer an explicit direct choice.");
+            Record("alternate guided choice",direct);
+            Click(direct,"buildDirect");
+            await Until(()=>!Visible(Field<StackPanel>(direct,"briefPanel")) && Enabled(direct,"connect"),"Direct choice did not unlock the selected provider.");
+            Need(Sends()==4 && !File.Exists(Path.Combine(root,"direct","Game brief.md")),"Direct choice wrote a brief or triggered a wire turn.");
+            Record("direct build choice",direct);
+        }
+        finally { await Close(direct); }
+        Console.WriteLine("Actual Avalonia Creator interview, image retry, draft restoration and direct-build controls passed.");
+    }
+}
+
+public class Picker : DispatchProxy
+{
+    public string Path {get;set;}="";
+    protected override object? Invoke(MethodInfo? method,object?[]? args)
+    {
+        if(method?.Name=="get_CanOpen")return true;
+        if(method?.Name=="OpenFilePickerAsync")
+        {
+            var file=Create<IStorageFile,SelectedFile>();
+            ((SelectedFile)(object)file).Path=Path;
+            return Task.FromResult<IReadOnlyList<IStorageFile>>([file]);
+        }
+        throw new NotSupportedException(method?.Name);
+    }
+}
+
+public class SelectedFile : DispatchProxy
+{
+    public string Path {get;set;}="";
+    protected override object? Invoke(MethodInfo? method,object?[]? args) => method?.Name switch
+    {
+        "get_Name"=>System.IO.Path.GetFileName(Path),
+        "OpenReadAsync"=>Task.FromResult<Stream>(File.OpenRead(Path)),
+        "Dispose"=>null,
+        _=>throw new NotSupportedException(method?.Name)
+    };
+}
