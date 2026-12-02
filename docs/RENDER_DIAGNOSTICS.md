@@ -365,7 +365,8 @@ the pipeline cache UUID. Vulkan validates and indexes its opaque pipeline
 records, including their shader modules and layouts. The renderer creates
 pipelines on demand.
 
-An opted-in capture reports `vulkan_pipeline_cache.seed_status`, `key`,
+An opted-in `render-smoke` or `runtime.capture` reports
+`vulkan_pipeline_cache.seed_status`, `key`,
 `seed_bytes` and `startup_ns`. The startup time covers the cache read, validation
 and insertion. `merged` records successful Vulkan cache import. A pipeline
 may still compile on its first use. Missing, corrupt, oversized, incompatible
