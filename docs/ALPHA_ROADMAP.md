@@ -42,6 +42,11 @@ build and revision, kept the previous pass after the requested deliberate
 failure, restored its source and completed a save in a relocated export.
 The [image-reference trial](evidence/m2-creator-images-302.json) checks visual
 input through the same Windows chat with Codex and Antigravity.
+The [0.0.505 interview and image retry check](evidence/m2-creator-interview-retry-505.json)
+uses a scripted local provider in an isolated Avalonia window. It exercises
+brief approval, the direct choice, and explicit resend with identical image
+bytes after a disconnect. A separate Windows startup probe verifies the
+pinned Codex tool boundary without sending a turn.
 The [0.0.306 review test](evidence/m2-creator-check-results-306.json) opens
 named playtest results, restarts the creator after a failed change, then plays
 and restores the earlier verified build.
