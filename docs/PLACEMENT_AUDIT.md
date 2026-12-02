@@ -141,6 +141,9 @@ query interval. Move or add samples to investigate an isolated result.
 Retain the plan, report and optional original wire log so the corrected
 placement can be checked at its new revision.
 
+For supported static props that need a small vertical correction, use the
+[reviewed grounding workflow](GROUND_PLACEMENTS.md).
+
 Run the original fixture with a supporting CLI using
 `python tests/placement_audit_contract.py PATH_TO_POIMA --output NEW_DIRECTORY`.
 It checks a rotated and nonuniformly scaled prop, clearance, burial, exposed

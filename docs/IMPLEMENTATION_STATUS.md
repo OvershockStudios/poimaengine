@@ -1,8 +1,18 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.482**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.483**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.483 shows [shoreline foam](SHALLOW_WATER.md#add-shoreline-foam)
+from below the local terrain-backed water surface. The Windows AMD forward and
+NVIDIA deferred fixture compares 63 surface locations, including 12 occluded
+rays, against an independent HDR calculation. It checks attenuation under
+increased extinction and the saved phase after relocation. Above-water,
+deep-water, dry, and disabled-foam control captures match the retained
+0.0.480 executable. The change applies to the local surface and leaves
+offshore water, reservoirs, and falling sheets outside this foam profile.
+[Qualification results](evidence/m2-shore-foam-underside-483.json)
 
 Version 0.0.482 adds a [repository tool to ground existing props](GROUND_PLACEMENTS.md).
 It proposes bounded world-Y corrections for static leaf entities from

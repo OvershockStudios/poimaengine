@@ -1,0 +1,269 @@
+{
+  "format": "poima.shore-foam-underside-qualification.v1",
+  "version": "0.0.483",
+  "status": "pass",
+  "scope": "Windows Vulkan local shoreline coloring with the opt-in cooked shore foam profile. Independent linear-HDR probes, same-view controls against 0.0.480, and a source-free relocated save replay.",
+  "candidate_source_base": "0f0cdc5ca24de3e7297523227a032480e81dbda2",
+  "candidate_patch_sha256": "8eda32ee5f1eca081ea1d3260b08d3447577215e3fe59b188feca94026343b01",
+  "source_sha256": {
+    "CMakeLists.txt": "2bd459b635bb4a41576107d01934ade347e66d183b71ed3028a9166d8df978ce",
+    "shaders/water_optics.hlsli": "268ba334ca453e422aa59e31684fc8ca6b4c3be2e64172e04ca95bbf56fe22b3",
+    "tests/water_shore_foam_capture.py": "895afd8c130eba89e592e4615fcdd5da6404bf79d9c475d70203e843bebeec5e",
+    "tests/water_shore_foam_underside_capture.py": "49e852c39b958d23bd21dac42ee42b1844a9d1cd665374a80e6d03f0b9ebc1d1",
+    "tests/water_optics_capture.py": "fa4fbd49cf583216fd52835d9ed4e9957666f5c1d86504f0a7eac1022194c129",
+    "tests/water_sprite_capture.py": "73aba32435e354f3d6149e8a1982fd772e82d22f3ca6a3d11122d3f9c0c7f623",
+    "tests/water_sprite_foam_profile_capture.py": "23d79ba8501b4fe1897869a71f9072077f2692e9c05d48c36cba67aa368556ef"
+  },
+  "windows_installed_sha256": {
+    "bin/poima.exe": "6ea3d98d931f0c2ef76124329dac6715c97e31ec4733de31f177515f0ebb4d7d",
+    "bin/poima_desktop.dll": "9e22d56cc9ffcaa4ae54a555a26e4ff5aaa3e22ba42ca52c4a42d38b3bd2a42c",
+    "runtime.json": "8ade5259fdb23e0e6605bf0f273e06d6f6cc561873ac5968f629b23c2d8a481a"
+  },
+  "verified_spirv_modules": 108,
+  "changed_spirv_sha256": {
+    "height_fog_water_aerial_cs.spv": {
+      "before": "0b9987c85a3745b43dee77c37ea98a61c2ba67ee62457fde5fb5985c760e2f33",
+      "after": "c0979b47f1c7c8f9de8dcd754472dbc8af135fe1859c66eded6eb85d8be46e6b"
+    },
+    "height_fog_water_cs.spv": {
+      "before": "08095c7e62d17b6e4a9ae1edc99959c2be94673a07487ffab74ddd4223e3b852",
+      "after": "93ec0af5f476dab03e1a9fd103862a5e25cf7588bfb2624d621f4184f9da52dc"
+    },
+    "particle_sprite_temporal_water_ps.spv": {
+      "before": "8abd5a4727b8aa9aab83001aff530194aa92bd3c159cee77375c805b17ca6329",
+      "after": "138167dc30290fbbf2e244d5c208a41e0a651a9627c2715902c33bd675033ac5"
+    },
+    "particle_sprite_water_ps.spv": {
+      "before": "f7a9b4f0bb0ea84f9198026c403ce7ada2c1f369b5cc89d0970e2d4693d3fff3",
+      "after": "557f60b304337c9671bd281a80fad5b708af9397601668192fcdcdd5d7a961c6"
+    }
+  },
+  "fixture": {
+    "extent": [
+      640,
+      360
+    ],
+    "shore_foam": {
+      "depth_m": 0.7,
+      "opacity": 0.92
+    },
+    "ticks": [
+      0,
+      64
+    ],
+    "camera_vertical_offset_m": 0.215,
+    "sample_sites_per_case": 63,
+    "base_extinction_per_m": [
+      1.15,
+      0.38,
+      0.16
+    ],
+    "strong_extinction_per_m": [
+      8,
+      8,
+      8
+    ],
+    "component_error_limit": 0.0025
+  },
+  "validation": "Khronos Vulkan layer requested in focused and regression fixtures.",
+  "limits": [
+    "Numeric fixture covers a flat local surface above a sloped terrain bed. Offshore, reservoir and falling-sheet interfaces are outside the shoreline effect.",
+    "Preservation checks cover selected raw HDR and depth probes and BMP comparisons. The relocated fixture establishes the saved-phase image.",
+    "The fixture is a controlled optical check. It does not measure real-time player cadence or visual impact on a broader scene."
+  ],
+  "windows": [
+    {
+      "device": "AMD Radeon(TM) Graphics",
+      "lighting_path": "forward",
+      "control_executable_sha256": "ee2d370774d519cc3e733af8b3c7098ba2939cb3db04e66053a4691707af4d64",
+      "focused_reports_sha256": {
+        "0.0.480": "ec25c1841aef4a617d000d6018f6ef6954e1cc307229cf6a544fbb9f82141d5f",
+        "0.0.483": "97440a1b16c709a509ac528609e193374fdb999a31bd8d5e0facf32748510801"
+      },
+      "same_bmp_as_stock": {
+        "7200-air": "e4a789f83d5a160400a545fe367e7d715eab1016d8debc1994802a24f86f4140",
+        "7200-below": "ac9cdf5f4f95831f1ffecfe2c27958be79267d0a4b82c0a94de22f21239e4c5f",
+        "7200-deep": "c9ef2ac90bcde1fa9c67547846ba5388168004efd82cf4cd9de22eb6f228b457",
+        "7200-dry": "3cd6d72a73cab47bfec81912666708e523858da0d077312f2ac82a55674ff830",
+        "7210-below": "ac9cdf5f4f95831f1ffecfe2c27958be79267d0a4b82c0a94de22f21239e4c5f",
+        "7220-air": "082b3b20fcd66b775c51f9bb30bbc8974a08223efdb46bfd22ecd6878de02f9a",
+        "7220-deep": "c9ef2ac90bcde1fa9c67547846ba5388168004efd82cf4cd9de22eb6f228b457",
+        "7220-dry": "3cd6d72a73cab47bfec81912666708e523858da0d077312f2ac82a55674ff830",
+        "7240-below": "e639c77c73a6f43cbed5424e57fc470baea956ddc05ce8a0860874cbbd0c3932"
+      },
+      "underwater_foam_bmp_sha256": {
+        "7220-below": "e58c3e09d5f2a528ac1f21d7906db41af9f6f68e3df5b15a9d542435e6899af6",
+        "later": "6a1f352d6265cc8dba4d7854288c8d9c6d76dafcc8ea8f9d7a8cb959692dfd5e",
+        "relocated-later": "6a1f352d6265cc8dba4d7854288c8d9c6d76dafcc8ea8f9d7a8cb959692dfd5e",
+        "7250-below": "a3ebc6aa0dd4c661692590b19bd2568a42102c053f674731137c35aeaf4f06d5"
+      },
+      "camera_submersion_m": {
+        "7200-air": 0.0,
+        "7200-below": 0.21500001072883634,
+        "7200-deep": 0.21500001072883634,
+        "7200-dry": 0.0
+      },
+      "occluded_probes": 12,
+      "unoccluded_probes": 51,
+      "max_linear_hdr_component_error": {
+        "initial": 0.00024365385178498622,
+        "later": 0.00024054451825950007,
+        "extinct": 0.00024097895315894347,
+        "above": 0.00043241379991587614
+      },
+      "foam_rgb_delta_euclidean": {
+        "base_extinction": {
+          "min": 0.05638671559200668,
+          "max": 0.09662775128162356
+        },
+        "strong_extinction": {
+          "min": 0.008417445673257418,
+          "max": 0.015198121583466574
+        }
+      },
+      "strong_to_base_delta_ratio": {
+        "min": 0.14928065209832272,
+        "max": 0.20567730004570894
+      },
+      "shore_foam_refraction_fsr_regression": {
+        "baseline_sha256": "d0915dea5bcfa1ba1052bd326176bea2cda7d5b72017527c164f88004187fcfc",
+        "candidate_sha256": "70516b132c431ab3c437367d6ef0d7a24ea3578b87a960494cbcb828382a73b1",
+        "unchanged": [
+          "control",
+          "control-underwater",
+          "zero-opacity",
+          "enabled",
+          "later",
+          "fsr",
+          "relocated",
+          "shadow-control",
+          "shadow-foam"
+        ],
+        "underwater_behavior_changed": true
+      },
+      "other_water_optics_and_media_report_sha256": "5f3d773a5b3dc1fef5cdc4ba536a0812421292b60694f2947c5477bdefedb197",
+      "same_tick_wet_sprite_regression": {
+        "tick": 1,
+        "reports_sha256": {
+          "0.0.480": "3dd81c6838b22e36ed200e3c7a07139e5bee74f72a39bcce9d9809e5e4d6da57",
+          "0.0.483": "2334cf360513a0d20ef00fc1b6f129538d763c7d0c0ce330dbd01d6009c7239b"
+        },
+        "scope": "Opaque reference, empty background and live sprites use the same tick. Existing opaque occlusion and blend assertions pass, including FSR and relocation."
+      },
+      "sprite_foam_profile": {
+        "reports_sha256": {
+          "0.0.480": "d73e21fa88ac6b00878c4ed9ae63286b0af8829c9a0cd6e836a4485cccc6a3b3",
+          "0.0.483": "ecd8c1451b369009466ce199e59eee6d44660588a1e2ab4050dbb139976504a2"
+        },
+        "exact_cross_version_omitted_or_zero_captures": 10,
+        "max_enabled_sprite_linear_hdr_component_error": 0.00040624801044197856,
+        "scope": "Omitted and zero-opacity profiles reproduce stock BMPs and probes with and without sprites. Enabled foam matches stock above the surface and at selected near and far submerged sprite probes that end before the exit. The independent optical model checks the remaining enabled underwater blending. At the occluded sprite probe, same-tick background and sprite color match exactly."
+      }
+    },
+    {
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "lighting_path": "deferred",
+      "control_executable_sha256": "ee2d370774d519cc3e733af8b3c7098ba2939cb3db04e66053a4691707af4d64",
+      "focused_reports_sha256": {
+        "0.0.480": "4a52c1d31f56ee9589cb0aa44c0b3b1c1b27d700536c314f38bef198feb802c0",
+        "0.0.483": "dedf8997f746b3e5940428204a4a1edd9dd8af18f2211c4ea8b236f6282770be"
+      },
+      "same_bmp_as_stock": {
+        "7200-air": "1d403c0bc7dd2f21a2fff05841517c6f321ce55efe5f8dece52de72da4a41765",
+        "7200-below": "ac9cdf5f4f95831f1ffecfe2c27958be79267d0a4b82c0a94de22f21239e4c5f",
+        "7200-deep": "c9ef2ac90bcde1fa9c67547846ba5388168004efd82cf4cd9de22eb6f228b457",
+        "7200-dry": "3cd6d72a73cab47bfec81912666708e523858da0d077312f2ac82a55674ff830",
+        "7210-below": "ac9cdf5f4f95831f1ffecfe2c27958be79267d0a4b82c0a94de22f21239e4c5f",
+        "7220-air": "ac237916d245b07033da87364a3f9c57b57691b55a3358d3ac6135a9d3b534b8",
+        "7220-deep": "c9ef2ac90bcde1fa9c67547846ba5388168004efd82cf4cd9de22eb6f228b457",
+        "7220-dry": "3cd6d72a73cab47bfec81912666708e523858da0d077312f2ac82a55674ff830",
+        "7240-below": "9f74bb38cd74e22e65303269e0c845e2c8ef54016c1464b4a11f5d42f926a111"
+      },
+      "underwater_foam_bmp_sha256": {
+        "7220-below": "d6cdad95e02303d2e3cbec3406cc670d646c37ad8ffbe949e13e7dd75d80ee4c",
+        "later": "5cf133c1cdc802f52d951186e5e98e741afd828a3d53d61e4d8b0fec7fc9c347",
+        "relocated-later": "5cf133c1cdc802f52d951186e5e98e741afd828a3d53d61e4d8b0fec7fc9c347",
+        "7250-below": "0d93e4918e05ae7f5e7b035f567225b2e286a5e9c5775ec760f26f2e89dcbbbc"
+      },
+      "camera_submersion_m": {
+        "7200-air": 0.0,
+        "7200-below": 0.21500001072883634,
+        "7200-deep": 0.21500001072883634,
+        "7200-dry": 0.0
+      },
+      "occluded_probes": 12,
+      "unoccluded_probes": 51,
+      "max_linear_hdr_component_error": {
+        "initial": 0.00024365385178498622,
+        "later": 0.00024054451825950007,
+        "extinct": 0.00024097895315894347,
+        "above": 0.00043241379991587614
+      },
+      "foam_rgb_delta_euclidean": {
+        "base_extinction": {
+          "min": 0.05638671559200668,
+          "max": 0.09662775128162356
+        },
+        "strong_extinction": {
+          "min": 0.008417445673257418,
+          "max": 0.015198121583466574
+        }
+      },
+      "strong_to_base_delta_ratio": {
+        "min": 0.14928065209832272,
+        "max": 0.20567730004570894
+      },
+      "shore_foam_refraction_fsr_regression": {
+        "baseline_sha256": "d8c8ee6cd003feffc9c4604908d07d00d2e6635eba7955c75dfa945dd41d6dc8",
+        "candidate_sha256": "3cdf7ae165673b36003f680d2e5d81620298cbdce05fa053167d0190f7e46167",
+        "unchanged": [
+          "control",
+          "control-underwater",
+          "zero-opacity",
+          "enabled",
+          "later",
+          "fsr",
+          "relocated",
+          "shadow-control",
+          "shadow-foam"
+        ],
+        "underwater_behavior_changed": true
+      },
+      "other_water_optics_and_media_report_sha256": "765e95e731d1259c6bcc96a612fd1633a6ed189756510633bc54b10ee09768ae",
+      "same_tick_wet_sprite_regression": {
+        "tick": 1,
+        "reports_sha256": {
+          "0.0.480": "95f0e4144f74e143e398e494ac792a75168327f571ed8c827c28faace644b9b2",
+          "0.0.483": "1415af111a3388cff31c2c510abb69f8aa9bf150c2b089511176fbb320d7bb1f"
+        },
+        "scope": "Opaque reference, empty background and live sprites use the same tick. Existing opaque occlusion and blend assertions pass, including FSR and relocation."
+      },
+      "sprite_foam_profile": {
+        "reports_sha256": {
+          "0.0.480": "b8d0ebf5d2f211dc2f36e2270f2cdc1bcb80ef7fa4372e068fcc99c6f87845fa",
+          "0.0.483": "013c1d6ff6350cbcf269a818380557c045f0e450447cf035eafaf0dd03562f50"
+        },
+        "exact_cross_version_omitted_or_zero_captures": 10,
+        "max_enabled_sprite_linear_hdr_component_error": 0.00019646025705277737,
+        "scope": "Omitted and zero-opacity profiles reproduce stock BMPs and probes with and without sprites. Enabled foam matches stock above the surface and at selected near and far submerged sprite probes that end before the exit. The independent optical model checks the remaining enabled underwater blending. At the occluded sprite probe, same-tick background and sprite color match exactly."
+      }
+    }
+  ],
+  "retained_failures": [
+    {
+      "stage": "Original wet sprite fixture on 0.0.483",
+      "reason": "The fixture used an empty view at tick zero as the control for live sprites at tick one. With the existing authored shore foam visible from below, the phase changed between captures and confounded the exact occlusion assertion. All existing assertions pass with same-tick controls.",
+      "original_fixture_sha256": "54c5bbf878bbd42834d6045d9a23a669b0e144339848581447fb4d942c0ba09a",
+      "reports_sha256": {
+        "AMD forward": {
+          "0.0.480": "d96cb1b45783fa9e296006aebf00bbbddc048375e31d37f95a1f5fa986a9dd81",
+          "0.0.483": "8be4032d3ab14f3e81632712ad81683b2b3e57d629a612c1dfef79e945ac87f7"
+        },
+        "NVIDIA deferred": {
+          "0.0.480": "a7f54ac992125b64a2c52e74bb8888ae7236a75a47263c9e69d77545294438d3",
+          "0.0.483": "5f2f70ae551de6f12998f8dfa48979070c4459920fa401fb6f54fe225c2d674d"
+        }
+      }
+    }
+  ]
+}

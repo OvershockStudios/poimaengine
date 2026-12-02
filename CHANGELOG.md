@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.483
+
+- Show authored shoreline foam when looking up through local water, with
+  the same surface coverage and attenuation through the intervening water.
+  [Shoreline foam](docs/SHALLOW_WATER.md#add-shoreline-foam)
+
 ## 0.0.482
 
 - Propose bounded vertical corrections for existing static props from

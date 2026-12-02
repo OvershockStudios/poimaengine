@@ -1015,8 +1015,18 @@ and small features fade where the camera cannot resolve them. Geometry in
 front of the surface occludes foam. Ambient light and the linked directional
 sun illuminate it, including ordinary geometry shadows. The profile controls
 a surface effect on local water in single-sample forward and deferred color
-views, including with FSR. Spray, wakes, breaking surf, cloud shadows on foam
-and foam as seen from below the water remain open.
+views, including with FSR. Spray, wakes, breaking surf and cloud shadows
+on foam remain open.
+
+From 0.0.483, a ray exiting the local terrain-backed surface from below
+uses the same depth threshold, opacity and animated coverage as a ray
+entering from above. At covered points, lit foam replaces that share of
+the clear-interface color. The foam radiance passes through the water
+between the surface and the camera, including extinction, scattering and
+light shafts along that part of the path. An opaque hit before the exit
+occludes the foam. Offshore interfaces, reservoir surfaces and falling
+sheets are outside this shoreline profile. Existing cooked shore foam
+profiles use the same depth and opacity fields.
 
 Inspect authored values in `runtime.water.inspect` and the selected
 rendering path in `render_diagnostics.water_optics.shore_foam`. Compare
@@ -1024,6 +1034,23 @@ rendering path in `render_diagnostics.water_optics.shore_foam`. Compare
 and a point outside the water. Capture two committed phases and restore
 the later phase from a save. The independent [Vulkan fixture](../tests/water_shore_foam_capture.py)
 checks those paths and shading under an isolated shadow.
+
+The [underside fixture](../tests/water_shore_foam_underside_capture.py)
+compares co-located surface points from above and below, then checks
+submerged occlusion, increased extinction and saved-phase replay after
+relocation. Run the control against 0.0.480 with `--stock`. Supply that
+adapter's passing evidence and the installed runtime root for 0.0.483.
+
+```sh
+python tests/water_shore_foam_underside_capture.py "$BASELINE" --output "$CONTROL_OUTPUT" --gpu 0 --lighting-path forward --stock
+python tests/water_shore_foam_underside_capture.py "$CANDIDATE" --output "$CANDIDATE_OUTPUT" --gpu 0 --lighting-path forward --baseline "$BASELINE_REPORT" --runtime-root "$CANDIDATE_RUNTIME"
+```
+
+Use the Khronos validation layer. From WSL, add `--windows-interop`.
+Compare empty and sprite views at the same committed tick so the animated
+foam phase stays fixed. The [sprite profile fixture](../tests/water_sprite_foam_profile_capture.py)
+checks omitted, zero-opacity, and enabled foam at that tick.
+[Underside qualification](evidence/m2-shore-foam-underside-483.json)
 
 ### Fit the shoreline to the terrain
 

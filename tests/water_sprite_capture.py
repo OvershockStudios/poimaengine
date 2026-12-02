@@ -168,7 +168,7 @@ class WaterSpriteCapture(WaterContract):
 
     def opaque_references(self, revision):
         captures={}
-        tick=NIGHT if self.args.solar_native_descriptor else 0
+        tick=NIGHT if self.args.solar_native_descriptor else TICK
         for i,name in enumerate(('above','near','far','dry')):
             revision=self.apply(revision,7170+i,self.marker(name,True))
             with self.owner('opaque '+name) as (client,_):
@@ -235,18 +235,17 @@ class WaterSpriteCapture(WaterContract):
         revision,controls=self.opaque_references(revision)
         solar=self.args.solar_native_descriptor is not None
         tick=NIGHT if solar else TICK
-        if solar:
-            with self.owner('night without particles') as (client,_):
-                session=uid(7242)
-                self.start_capture(client,session,revision,7243,tick)
-                baseline={camera:self.render(client,session,tick,camera,'empty',False) for camera in CAMERAS}
+        # Keep the opaque controls and empty background at the live sprite
+        # tick so animated shoreline foam cannot masquerade as a sprite.
+        with self.owner('same tick without particles') as (client,_):
+            session=uid(7242)
+            self.start_capture(client,session,revision,7243,tick)
+            baseline={camera:self.render(client,session,tick,camera,'empty',False) for camera in CAMERAS}
         saves=self.root/'external saves'
         saves.mkdir()
         with self.owner('live particles') as (client,_):
             session=uid(7210)
             self.start_capture(client,session,revision,7244,tick-1)
-            if not solar:
-                baseline={camera:self.render(client,session,0,camera,'empty',False) for camera in CAMERAS}
             step=self.step(session,tick-1,1,7211)['params']
             step['inputs']=[dict(entity=uid(2),actions=[action(BURST,pressed=True)])]
             assert client.call('runtime.step',step)['current_tick']==tick

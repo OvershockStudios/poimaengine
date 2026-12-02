@@ -349,18 +349,25 @@ float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,
         }
         const float3 before = water.extinction_per_m * before_m;
         color=lerp(color,water_medium(reflection,scattering,before,bubbles,path.bubble_before_interface)+shafts_before,fresnel);
-        [branch] if (from_air && !path.offshore_interface && !path.reservoir_interface && path.sheet_side==0 && water_shore_foam.y > 0.0) {
+        [branch] if (water_shore_foam.y > 0.0 && !path.offshore_interface && !path.reservoir_interface &&
+            path.sheet_side==0 && (from_air || before_m>0.0)) {
             const float3 offset = interface_at * ray;
-            const float3 entry = eye + offset;
-            const float coverage = shore_foam_coverage(water, entry, water_interface_footprint(interface_at, relative_y));
+            const float3 surface = eye + offset;
+            const float coverage = shore_foam_coverage(water, surface, water_interface_footprint(interface_at, relative_y));
             float seam_fade=1.0;
             if (water_offshore.x!=0.0) {
-                const float inward=water_offshore.w-dot(entry.xz,offshore_outward());
+                const float inward=water_offshore.w-dot(surface.xz,offshore_outward());
                 seam_fade=smoothstep(0.0,water.camera_cell_size.w,inward);
             }
-            [branch] if (coverage > 0.0)
-                color=lerp(color,water_medium(water_foam_radiance(camera.xyz+offset),scattering,
-                    before,bubbles,path.bubble_before_interface),coverage*seam_fade);
+            [branch] if (coverage > 0.0) {
+                // Surface coverage replaces clear-interface transport. From
+                // below, the foam radiance traverses the same prefix as a
+                // reflection, including light scattered before the exit.
+                float3 foam=water_medium(water_foam_radiance(camera.xyz+offset),scattering,
+                    before,bubbles,path.bubble_before_interface);
+                if (!from_air) foam+=shafts_before;
+                color=lerp(color,foam,coverage*seam_fade);
+            }
         }
         [branch] if (from_air && !path.offshore_interface && path.sheet_side==0 && impact_foam_count(water)>0) {
             const float3 offset=interface_at*ray;

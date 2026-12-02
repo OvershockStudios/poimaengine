@@ -230,7 +230,7 @@ class ShoreFoamCapture(WaterContract):
         zero = self.cook(revision,disabled)
         revision = self.apply(revision,6874,dict(op='water.set',asset=base))
         control = self.observe(revision,'control',6875,None)
-        self.observe(revision,'control-underwater',6876,None,camera=SUBMERGED)
+        underwater_control = self.observe(revision,'control-underwater',6876,None,camera=SUBMERGED)
         revision = self.apply(revision,6877,dict(op='water.set',asset=zero))
         off = self.observe(revision,'zero-opacity',6878,disabled)
         assert off==control and self.measurements['zero-opacity']['sha256']==self.measurements['control']['sha256']
@@ -242,8 +242,16 @@ class ShoreFoamCapture(WaterContract):
             session = uid(6880)
             client.call('runtime.start',self.start(session,revision)['params'])
             first = self.capture(client,session,'enabled',0,FOAM)
-            self.capture(client,session,'enabled-underwater',0,FOAM,camera=SUBMERGED)
-            assert self.measurements['enabled-underwater']['sha256']==self.measurements['control-underwater']['sha256']
+            underwater = self.capture(client,session,'enabled-underwater',0,FOAM,camera=SUBMERGED)
+            if self.args.underside:
+                from water_shore_foam_underside_capture import compare_underwater
+                rows = compare_underwater(PROBES, underwater_control, underwater, (11.3,5.1,-2.65), 61, 0,
+                                          check_clear=not self.args.refraction)
+                assert any(row['coverage']>.025 and not row['blocked'] and
+                           math.dist(row['original'], row['actual'])>.01 for row in rows), rows
+                self.measurements['underside_reference'] = rows
+            else:
+                assert self.measurements['enabled-underwater']['sha256']==self.measurements['control-underwater']['sha256']
             client.call('save.configure',dict(request_id=uid(6881),expected_generation=0,root=self.native(saves)))
             client.call('runtime.step',self.step(session,0,LATER,6882)['params'])
             client.call('save.write',self.write(session,LATER,'checkpoint',6883)['params'])
@@ -269,6 +277,7 @@ def main():
     parser.add_argument('--runtime-root',type=Path)
     parser.add_argument('--fsr',action='store_true')
     parser.add_argument('--refraction',action='store_true')
+    parser.add_argument('--underside',action='store_true',help='Verify the underwater foam branch on a supporting build')
     args = parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix='water-shore-foam-',dir=args.output))
