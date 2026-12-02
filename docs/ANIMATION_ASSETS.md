@@ -184,6 +184,11 @@ off-target motion with [committed frame comparisons](POSE_FRAME_COMPARISON.md)
 and review the skinned pose in the player view. A calibrated angle alone cannot
 verify surface contact.
 
+Use the [static grip recipe](../examples/hand-grip/README.md) to stage a
+single-frame absolute finger pose and derive its matching override mask.
+The recipe checks the selected base clips for translation or scale keys on
+the affected joints.
+
 The operation is available to authoring clients. Packaged read-only players
 consume the resulting model through their regular animation pipeline.
 Run the authoring, composition and exact save continuation check on a

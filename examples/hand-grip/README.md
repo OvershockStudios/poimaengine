@@ -101,6 +101,8 @@ segmented fixture. A skinned human grip requires its own contact calibration
 and motion review on the intended rig. See the
 [first-person review playbook](../../docs/playbooks/character-motion.md).
 
+[Native verification on Windows and Ubuntu](../../docs/evidence/static-hand-grip.md)
+
 Add `--gpu` with the adapter index on a Windows Vulkan build to capture both
 static poses in all four cameras and the selected action phases in the player
 camera. Add `--windows-interop` when invoking the Windows executable from WSL.
