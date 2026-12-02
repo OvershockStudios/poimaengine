@@ -9,7 +9,7 @@ surface it touches. Agents can inspect the acquisition tick, support,
 surface, selected take and voice. On Windows, holding the foot on a moving
 platform produced no additional step. A fresh process reproduced the same
 recorded stereo after loading the save. These checks used the offline mixer.
-[Author and inspect planted footsteps](FOOT_PLANTING.md#play-audio-from-a-plant-acquisition)
+[Author and inspect planted footsteps](FOOT_PLANTING.md#play-audio-from-a-plant-acquisition) · [Windows and Ubuntu recordings](evidence/m2-planted-footsteps-500.md)
 
 Version 0.0.499 fits opt-in rock, log and other broad scatter variants to
 triangulated terrain using authored contact points. The world planner
