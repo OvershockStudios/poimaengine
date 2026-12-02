@@ -5,11 +5,12 @@
 import json
 import math
 import struct
+import subprocess
 import wave
 
-from audio_portal import CLOSED, GATE, OPEN, PORTAL, SOURCE, PortalFixture, energy, main, motion
+from audio_portal import CLOSED, GATE, OPEN, PARTIAL, PORTAL, SOURCE, PortalFixture, energy, main, motion
 from retained_capture import component, expect_error, file_hash, new_id, transform, uid
-from water_listener_audio_contract import RATE, pcm
+from water_listener_audio_contract import FRAMES_PER_TICK, RATE, pcm
 
 ROOM = uid(920)
 PROFILE = dict(half_extents=[3,2,1.5],decay_seconds=2.6,high_frequency_decay_seconds=.8,
@@ -124,6 +125,45 @@ class RoomReturnFixture(PortalFixture):
         assert math.isfinite(left+right) and right>left
         self.data['energy'] = measured | dict(left=left,right=right)
         self.data['energy_windows'] = ranges
+
+    def verify_committed_boundary(self, client):
+        # The single-frame impulse is already inaudible directly when the
+        # doorway opens. Separately rendered closed PCM is the causal oracle.
+        all_ticks = 36
+        start_sound = dict(ticks=1,sounds=[dict(op='play',emitter=SOURCE)])
+        self.sequence = [start_sound,dict(ticks=all_ticks-1)]
+        self.total_ticks = all_ticks
+        session = self.mount(client)
+        closed = self.record(client,session,'boundary always closed')
+        client.call('runtime.stop',dict(session_id=session))
+        assert not any(closed)
+        rows = []
+        for ticks in (6,7,8,9,10,11,12,13):
+            opened = dict(ticks=1,motions=[
+                dict(entity=GATE,position=PARTIAL,rotation=[0,0,0,1],duration_ticks=1)])
+            self.sequence = [start_sound,dict(ticks=ticks-1),opened,dict(ticks=all_ticks-ticks-1)]
+            session = self.mount(client)
+            name = f'boundary open after tick {ticks}'
+            pcm_open = self.record(client,session,name)
+            client.call('runtime.stop',dict(session_id=session))
+            boundary = ticks*FRAMES_PER_TICK
+            changed = next((i//2 for i,(left,right) in enumerate(zip(pcm_open,closed,strict=True))
+                            if left!=right),None)
+            assert changed is not None
+            late = energy(pcm_open,ticks+4,all_ticks)
+            rows.append(dict(closed_ticks=ticks,boundary_frame=boundary,
+                             first_different_frame=changed,late_energy=late))
+            assert late>1e-7
+        self.data['committed_room_returns'] = rows
+        assert all(row['first_different_frame']>=row['boundary_frame'] for row in rows),rows
+        assert all(row['first_different_frame']-row['boundary_frame']<512 for row in rows),rows
+
+    def run(self):
+        super().run()
+        caps = json.loads(subprocess.check_output([self.args.binary,'capabilities'],text=True))['result']['features']
+        with self.owner('committed doorway boundary') as client:
+            self.verify_committed_boundary(client)
+        assert caps.get('audio_room_return_committed_samples_v1') is True
 
     def player(self, game, expected):
         super().player(game,expected)

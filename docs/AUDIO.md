@@ -279,8 +279,12 @@ The room's late tail can reach a listener outside the sending volume through
 a visible aperture route from the room center. The same limits apply as for
 direct portal sound. The return follows route delay, open-area pressure and
 frequency losses. Its stereo blend favors the side of the last opening.
-Door motion fades the return over 512 frames. The room keeps decaying while
-sealed, so opening a door can reveal a tail after the original sound ends.
+Door motion fades the return over 512 frames. The fade begins at the
+committed sample boundary for the changed route, including when a render
+block spans two simulation ticks. Source room membership also changes at
+that boundary. The room keeps decaying while sealed, so opening a door
+can reveal a tail after the original sound ends. Check
+`audio_room_return_committed_samples_v1` in capability discovery for this timing.
 The listener's own volume continues to supply local reverb. A save load
 recalculates the route and starts fresh presentation buffers.
 

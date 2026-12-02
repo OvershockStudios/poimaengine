@@ -166,6 +166,8 @@ struct AudioStream::Impl {
     };
     std::map<std::string,FlowEnvelope> flow_envelopes;
     std::map<std::string,audio_detail::RoomReturnMixer> room_returns;
+    std::optional<AudioReport> previous_room_return_paths;
+    std::uint64_t room_return_boundary=0;
     void configure_room_returns() {
         std::erase_if(room_returns,[&](const auto& old) {
             return std::ranges::none_of(paths.room_returns,[&](const auto& room) { return room.entity==old.first; });
@@ -176,27 +178,43 @@ struct AudioStream::Impl {
         }
         stats.room_returns_observed|=!room_returns.empty();
     }
-    void filter_room_returns(std::span<float> samples,const std::vector<SoundVoice>& states) {
+    void mix_room_returns(std::span<float> samples,const std::vector<SoundVoice>& states,
+                          const AudioReport& observation,std::uint64_t first_sample) {
         if(room_returns.empty())return;
         std::array<std::array<float,audio_block>,max_audio_room_sends> excitation{};
         const auto frames=samples.size()/2;
         for(const auto& voice:states) {
             const auto begin=voice.start_tick*audio_tick_frames;
             const auto end=voice.end_sample();
-            if(end<=cursor || begin>=cursor+frames)continue;
-            const auto& source=path(voice.emitter);
-            if(source.sending_room.empty())continue;
-            const auto room=std::ranges::find(paths.room_returns,source.sending_room,&AudioRoomReturn::entity);
-            if(room==paths.room_returns.end())continue;
-            auto& signal=excitation[static_cast<std::size_t>(room-paths.room_returns.begin())];
+            if(end<=first_sample || begin>=first_sample+frames)continue;
+            const auto source=std::ranges::find(observation.paths,voice.emitter,&AudioPath::entity);
+            if(source==observation.paths.end() || source->sending_room.empty())continue;
+            const auto room=std::ranges::find(observation.room_returns,source->sending_room,&AudioRoomReturn::entity);
+            if(room==observation.room_returns.end())continue;
+            auto& signal=excitation[static_cast<std::size_t>(room-observation.room_returns.begin())];
             const auto& clip=voice.sound.clip->samples;
             const float gain=voice.sound.bus_gain()*voice.sound.gain*voice.gain;
             const auto* flow=voice.sound.water_flow ? &flow_envelopes.at(voice.emitter) : nullptr;
-            for(auto sample=std::max(cursor,begin);sample<std::min(cursor+frames,end);++sample)
-                signal[sample-cursor]+=clip[(sample-begin)%clip.size()]*gain*(flow ? flow->gain(sample) : 1.f);
+            for(auto sample=std::max(first_sample,begin);sample<std::min(first_sample+frames,end);++sample)
+                signal[sample-first_sample]+=clip[(sample-begin)%clip.size()]*gain*(flow ? flow->gain(sample) : 1.f);
         }
-        for(std::size_t i=0;i<paths.room_returns.size();++i)
-            room_returns.at(paths.room_returns[i].entity).mix(std::span(excitation[i]).first(frames),samples);
+        for(std::size_t i=0;i<observation.room_returns.size();++i)
+            room_returns.at(observation.room_returns[i].entity).mix(std::span(excitation[i]).first(frames),samples);
+    }
+    void filter_room_returns(std::span<float> samples,const std::vector<SoundVoice>& states) {
+        // A DSP block may still contain samples from before the latest tick
+        // committed new door, listener or emitter poses.
+        std::size_t prefix=0;
+        if(previous_room_return_paths) {
+            if(cursor<room_return_boundary) {
+                prefix=static_cast<std::size_t>(std::min<std::uint64_t>(room_return_boundary-cursor,samples.size()/2));
+                mix_room_returns(samples.first(prefix*2),states,*previous_room_return_paths,cursor);
+            }
+            if(prefix==samples.size()/2)return;
+            configure_room_returns();
+            previous_room_return_paths.reset();
+        }
+        mix_room_returns(samples.subspan(prefix*2),states,paths,cursor+prefix);
     }
     void sample_flow(const AudioSnapshot& next,std::uint64_t tick) {
         for (const auto& source:next.sources) {
@@ -253,11 +271,15 @@ struct AudioStream::Impl {
     const AudioPath& path(const std::string& entity) const {
         const auto p=std::find_if(paths.paths.begin(),paths.paths.end(),[&](const auto& v){return v.entity==entity;});check(p!=paths.paths.end(),"Playing voice lost its emitter path.");return *p;
     }
-    void synchronize(const AudioSnapshot& next,const std::vector<SoundVoice>& states) {
+    void synchronize(const AudioSnapshot& next,const std::vector<SoundVoice>& states,std::uint64_t prior_commit) {
         if(!same_paths(snapshot,next)) {
-            paths=observer.observe(next);snapshot=next;++stats.path_updates;
+            auto observed=observer.observe(next);
+            if(!previous_room_return_paths && (!paths.room_returns.empty() || !observed.room_returns.empty())) {
+                previous_room_return_paths.emplace(std::move(paths));
+                room_return_boundary=prior_commit;
+            }
+            paths=std::move(observed);snapshot=next;++stats.path_updates;
             record_portal_observation();
-            configure_room_returns();
         }
         // A committed instance removal retires emitter membership. Its delayed
         // and tail DSP voices cannot keep borrowing a now absent propagation
@@ -463,9 +485,11 @@ std::vector<float> AudioStream::advance(std::uint64_t tick,const AudioSnapshot& 
         s.water_blend=snapshot.water_medium ? snapshot.water_medium->blend : 0;
     }
 #endif
+#if POIMA_AUDIO
+    const auto start=std::chrono::steady_clock::now();s.synchronize(snapshot,voices,s.committed);
+#endif
     s.committed=tick*audio_tick_frames;
 #if POIMA_AUDIO
-    const auto start=std::chrono::steady_clock::now();s.synchronize(snapshot,voices);
     if (s.meter) s.meter->reset_pending();
     std::vector<float> result;result.reserve(4*audio_block);std::array<float,2*audio_block> block{};
     while(s.cursor+audio_block<=s.committed || (finish && s.cursor<s.committed)) {
