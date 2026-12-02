@@ -4,10 +4,12 @@
 import argparse
 import json
 import math
+import subprocess
 from pathlib import Path
 import tempfile
 import traceback
 
+from atmosphere_capture import PROFILE as ATMOSPHERE
 from height_fog_capture import environment
 from water_refraction_capture import CAPTURE_SIZE as SIZE, LENS, direction, panel, project
 from world_particles_contract import ParticleContract, transform
@@ -136,8 +138,16 @@ class Capture(WaterContract):
         part=dict(asset=tile['asset'],primitive=0)
         half=math.radians(PITCH)/2
         ops=[dict(op='component.remove',id=uid(1),type=kind) for kind in ('MeshRenderer','BoxCollider')]
-        ops += [dict(op='component.remove',id=uid(5),type='Light'),
-            component(uid(4),'LightingEnvironment',environment() | dict(ambient=[0,0,0])),
+        lighting=environment()
+        if self.args.aerial:
+            lighting['sky'].update(sun=uid(5),sun_intensity=1)
+            lighting['atmosphere']=ATMOSPHERE | dict(aerial_perspective_m=128)
+            sun_angle=math.radians(-35)/2
+            ops += [component(uid(5),'Light',dict(kind='directional',color=[1,.92,.78],enabled=True,intensity=2)),
+                    component(uid(5),'Transform',transform([0,0,0],[math.sin(sun_angle),0,0,math.cos(sun_angle)]))]
+        else:
+            ops.append(dict(op='component.remove',id=uid(5),type='Light'))
+        ops += [component(uid(4),'LightingEnvironment',lighting),
             dict(op='entity.create',id=TILE,name='Mirror pool bed'),
             component(TILE,'StaticMesh',part | dict(visible=True)),
             component(TILE,'MeshCollider',part | dict(friction=.5,restitution=0)),
@@ -190,6 +200,7 @@ class Capture(WaterContract):
         assert receipt['capture_written'] and receipt['hardware'] and receipt['nvrhi_errors']==0
         assert receipt['frames_presented']==self.args.frames and receipt['renderer_reused'] is (tick>0)
         diag=receipt['render_diagnostics']
+        assert diag.get('aerial_perspective',{}).get('active',False) is self.args.aerial
         assert diag['water_optics']['camera_submersion_m']>.45
         assert diag['water_optics'].get(FEATURE,False) is (mode=='on')
         assert math.dist(receipt['camera_world'][12:15],eye)<1e-6
@@ -235,6 +246,51 @@ class Capture(WaterContract):
             assert client.call('runtime.stop',dict(session_id=session))['stopped']
         return dict(observations=observations,water=water,pass_samples=pass_samples)
 
+    def export_contract(self, mode, pin):
+        if self.args.runtime_root is None:
+            return
+        runtime=self.args.runtime_root
+        manifest=json.loads((runtime/'runtime.json').read_bytes())
+        flag='water_'+FEATURE
+        assert manifest['features'][flag] is True
+        args=['project','build',self.native(self.manifest),'--output']
+        diagnostic='Runtime screen-space underwater total internal reflection requires Vulkan water optics.'
+        with tempfile.TemporaryDirectory(prefix='bundle-',dir=self.root) as scratch:
+            folder=Path(scratch)
+            output=folder/'built'
+            receipts=self.measurements.setdefault('export_contract',{})
+            if mode=='on':
+                for label,change,error in (
+                    ('missing_feature',{},'Screen-space underwater total internal reflection requires a compatible Vulkan runtime.'),
+                    ('missing_optics',{'water_optics':False},diagnostic),
+                    ('missing_renderer',{'renderer':False},diagnostic),
+                ):
+                    features=manifest['features'] | change
+                    if label=='missing_feature':
+                        del features[flag]
+                    descriptor=folder/label
+                    descriptor.mkdir()
+                    (descriptor/'runtime.json').write_text(encode(manifest | dict(features=features)))
+                    failed=subprocess.run([str(self.args.binary.resolve()),*args,self.native(output),
+                                          '--runtime',self.native(descriptor)],
+                                          capture_output=True,text=True,timeout=60)
+                    assert failed.returncode==4 and not output.exists(), failed
+                    response=json.loads(failed.stdout)
+                    assert response['diagnostics'][0]['message']==error,response
+                    receipts[label]=response
+            selected=runtime if mode=='on' else self.args.previous_runtime
+            if selected is None:
+                return
+            success(json.loads(self.cli(*args,self.native(output),'--runtime',self.native(selected))))
+            game=output/'game.json'
+            executable=output/json.loads(game.read_bytes())['engine']['executable']
+            inspected=success(json.loads(self.cli('game','inspect',self.native(game),executable=executable)))
+            assert inspected.get('needs_'+flag,False) is (mode=='on')
+            package,=output.rglob('*.pwater')
+            assert file_hash(package)==pin
+            receipts[mode]=dict(water_sha256=pin, runtime_manifest_sha256=file_hash(selected/'runtime.json'),
+                                inspected=inspected.get('needs_'+flag,False))
+
     def run(self):
         revision=self.author()
         levels={}
@@ -247,6 +303,8 @@ class Capture(WaterContract):
             self.cases(('invalid_toggle',rpc('world.water.plan',**invalid),-32602))
         for index,mode in enumerate(modes):
             revision,body,pin=self.bind(revision,mode,index)
+            if not self.args.legacy_only:
+                self.export_contract(mode,pin)
             levels[mode]=body
             self.measurements[mode]=self.exercise(revision,mode,index) | dict(asset=pin)
         if self.args.legacy_only:
@@ -341,7 +399,10 @@ def main():
     cli.add_argument('--frames',type=int,default=8)
     cli.add_argument('--legacy-only',action='store_true')
     cli.add_argument('--stock',type=Path)
+    cli.add_argument('--runtime-root',type=Path)
+    cli.add_argument('--previous-runtime',type=Path)
     cli.add_argument('--profile-passes',action='store_true')
+    cli.add_argument('--aerial',action='store_true')
     args=cli.parse_args()
     if not 1<=args.frames<=128:
         cli.error('--frames must be between 1 and 128.')

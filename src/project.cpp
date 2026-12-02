@@ -694,6 +694,9 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images","model_vertex_colors"},
         {"simulation","renderer","audio","managed","editor"});
     for(const auto& feature:features)require(feature.is_boolean(),"Runtime feature flags must be Boolean.");
+    require(!features.value("water_screen_space_underwater_tir",false) ||
+        (features.at("renderer")==true && features.value("water_optics",false)),
+        "Runtime screen-space underwater total internal reflection requires Vulkan water optics.");
     require(!features.value("surface_layer",false) || features.at("renderer")==true,
         "Runtime surface layers require Vulkan renderer support.");
     require(!features.value("surface_layer_triplanar",false) || features.value("surface_layer",false),
