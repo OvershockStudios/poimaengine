@@ -1577,6 +1577,10 @@ struct Context {
                 frame_constants.water_swell_variation=view.swell_variation;
                 if (roughness && frame_constants.ibl_parameters[0]>0)
                     frame_constants.water_reflection={static_cast<float>(*roughness),1,0,0};
+                if (const auto& surface=water->optics.foam_surface; surface && view.foam_transport_columns>0) {
+                    frame_constants.water_reflection[2]=static_cast<float>(surface->scale_m);
+                    frame_constants.water_reflection[3]=static_cast<float>(surface->density_scale);
+                }
                 aeration=static_cast<std::uint32_t>(std::ranges::count_if(optical_sheets,
                     [](const auto& sheet){ return sheet.heading_width[3]>0; }));
                 prepare_water_foam_light(*water,lighting,aeration>0 || foam_count>0 || view.foam_transport_columns>0);
@@ -1608,6 +1612,11 @@ struct Context {
                 pending_water_optics->foam_transport=WaterFoamTransportDiagnostics{
                     active,view.foam_transport_columns,active && frame_constants.water_shore_foam[3]>0};
             }
+            if (const auto& continuity=water->optics.continuous_surface)
+                pending_water_optics->continuous_surface=WaterContinuousSurfaceDiagnostics{
+                    color_reason=="active" && view.continuous_columns>0,continuity->max_stage_step_m,
+                    view.continuous_columns,view.camera_fitted_surface_m,view.camera_hydraulic_stage_m};
+            pending_water_optics->foam_surface=water->optics.foam_surface;
         }
         if(wants_aerial) {
             const auto reason=color_reason=="active" && !sky_pass.atmosphere_enabled() ?

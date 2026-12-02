@@ -1,8 +1,16 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.488**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.489**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.489 integrates [connected fitted water surfaces](SHALLOW_WATER.md#connect-fitted-water-surfaces)
+and [transported foam styling](SHALLOW_WATER.md#style-transported-foam).
+Fitted surface queries, listener submersion, and optical rendering use
+the same reconstructed top. Buoyant forces, committed flow, and water
+save state use the existing hydraulic path. The original candidates
+were exercised in the combined native and Vulkan fixtures. Qualification
+of the final 0.0.489 runtime and visual review of the cove are pending.
 
 Version 0.0.488 adds [spotlight receivers for small particle sprites](PARTICLES.md#light-a-small-spray-or-dust-sprite).
 Each opted-in sprite samples its bound spot and existing shadow depth at the

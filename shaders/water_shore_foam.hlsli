@@ -39,7 +39,13 @@ float transported_foam_column(uint flags) {
     return float(flags >> 16u) / 65535.0;
 }
 
-float transported_foam_coverage(WaterConstants water, float3 surface) {
+float transported_foam_flow_bias(uint flags) {
+    // Bit 15 belongs to the independent continuous-height selector.
+    const int bits=int((flags>>9u)&63u);
+    return float(bits>=32 ? bits-64 : bits)/31.0;
+}
+
+float transported_foam_coverage(WaterConstants water, float3 surface, out float flow_bias) {
     // Anchor the stencil in the cell that owns the visible interface.
     // A disconnected tap extends the owner's coverage to the barrier.
     const int2 dimensions = water_grid_dimensions(water);
@@ -61,6 +67,10 @@ float transported_foam_coverage(WaterConstants water, float3 surface) {
     const bool corner_open = x_open && z_open && transported_foam_connected(x_flags, z_side) &&
         transported_foam_connected(z_flags, x_side);
     const uint corner = corner_open ? transported_foam_flags(owner + east_west + north_south, dimensions) : anchor;
+    flow_bias=0.0;
+    [branch] if (water_reflection.w>0.0)
+        flow_bias=lerp(lerp(transported_foam_flow_bias(anchor),transported_foam_flow_bias(x_flags),weight.x),
+                       lerp(transported_foam_flow_bias(z_flags),transported_foam_flow_bias(corner),weight.x),weight.y);
     return lerp(lerp(transported_foam_column(anchor), transported_foam_column(x_flags), weight.x),
                 lerp(transported_foam_column(z_flags), transported_foam_column(corner), weight.x), weight.y);
 }
@@ -78,6 +88,50 @@ float foam_noise(float2 at) {
     const float2 weight = f * f * (3.0 - 2.0 * f);
     return lerp(lerp(foam_lattice_value(base), foam_lattice_value(base + int2(1, 0)), weight.x),
         lerp(foam_lattice_value(base + int2(0, 1)), foam_lattice_value(base + int2(1, 1)), weight.x), weight.y);
+}
+
+// Approximate upper percentiles of the combined stationary noise field.
+// The far-field path below uses area density directly.
+float foam_raft_threshold(float density) {
+    static const float2 knots[12] = {
+        float2(0.0,1.0),float2(.01,.83),float2(.04,.77),float2(.10,.714),
+        float2(.20,.652),float2(.35,.580),float2(.50,.517),float2(.80,.381),
+        float2(.90,.320),float2(.96,.260),float2(.99,.20),float2(1.0,0.0)
+    };
+    float threshold=0.0;
+    [unroll] for (uint i=0u;i<11u;++i) {
+        threshold += (knots[i].y-knots[i+1u].y) *
+            saturate((knots[i+1u].x-density)/(knots[i+1u].x-knots[i].x));
+    }
+    return threshold;
+}
+
+float patterned_transport_foam(WaterConstants water,float3 surface,float concentration,float footprint,float flow_bias) {
+    const float scale=water_reflection.z;
+    const float depth_fade=smoothstep(0.0,min(.30*scale,.18),shore_depth(water,surface));
+    const float density=concentration*water_reflection.w*depth_fade;
+    const float footprint_periods=footprint/scale;
+    const float average=smoothstep(.64,1.8,footprint_periods);
+    [branch] if (average>=1.0 || density<=0.0) return density;
+
+    // Broad patches with clear gaps. Smaller irregular pores dissolve patch
+    // margins, while their contrast tapers before they become subpixel.
+    const float2 p=surface.xz/scale;
+    const float2 warp=1.2*(float2(foam_noise(p*.39+float2(11.4,3.2)),
+        foam_noise(p*.39+float2(-4.7,13.1)))-.5);
+    const float2 q=p+warp;
+    const float2 axis=float2(dot(q,float2(.8,.6)),dot(q,float2(-.6,.8)));
+    const float broad=foam_noise(axis*float2(.44,.69));
+    const float medium=foam_noise(axis.yx*float2(-.84,1.24)+float2(8.6,19.4));
+    const float pore=1.0-abs(2.0*foam_noise(axis*float2(2.7,4.1)+float2(-3.1,4.7))-1.0);
+    // Current biases the broad/secondary fields without moving their phase.
+    const float score=(.63-.09*flow_bias)*broad+(.26+.09*flow_bias)*medium+
+        .11*lerp(pore,.64,smoothstep(.065,.36,footprint_periods));
+    const float peak=.70+.30*density;
+    const float threshold=foam_raft_threshold(density/peak);
+    const float edge_width=.055+.095*saturate(footprint_periods);
+    const float patch=peak*smoothstep(0.0,.015,density)*smoothstep(threshold-edge_width,threshold+edge_width,score);
+    return lerp(patch,density,average);
 }
 
 float shore_foam_coverage(WaterConstants water, float3 entry, float footprint) {

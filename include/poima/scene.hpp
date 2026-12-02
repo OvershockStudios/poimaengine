@@ -293,8 +293,8 @@ struct HeightDisplacement {
 
 struct SceneObject {
     std::string entity_id;
-    Matrix4 world;
-    std::array<float, 3> albedo;
+    Matrix4 world{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+    std::array<float, 3> albedo{};
     std::shared_ptr<const MeshAsset> mesh;
     std::optional<PbrMaterial> material;
     std::shared_ptr<const MaterialTextures> textures;
@@ -360,16 +360,25 @@ struct SceneWaterRipples {
 };
 inline constexpr std::size_t max_scene_water_wave_layers=4;
 struct SceneWaterColumn {
+    static constexpr std::uint32_t continuous_surface_bit=1u<<15u;
     static constexpr std::uint32_t foam_neighbors_shift=5,foam_neighbors_mask=0xf;
+    static constexpr std::uint32_t foam_flow_bias_shift=9,foam_flow_bias_mask=0x3f;
+    static constexpr int foam_flow_bias_limit=31;
     static constexpr std::uint32_t foam_coverage_shift=16,foam_coverage_max=65535;
     float floor_m=0,stage_m=0;
     // Bit 0 selects the bed fan. Bits 1..4 disable swell wedges. Bits 5..8 mark
-    // foam connections in the same near-Z, +X, +Z, -X order. Bits 16..31 carry coverage.
+    // foam connections in the same near-Z, +X, +Z, -X order. Bits 9..14
+    // carry signed flow bias in [-31,31]. Bit 15 selects the continuous
+    // surface packet and bits 16..31 carry foam coverage.
     std::uint32_t flags=0;
     float swell_center_m=0;
+    // Continuous columns store resolved region-relative midpoint elevations
+    // in stages, and resolved center/corner top elevations in the swell lanes.
     std::array<float,4> corners{},stages{},swell_corners{};
     std::uint32_t inactive_wedges() const noexcept { return (flags>>1u)&0xfu; }
+    bool continuous_surface() const noexcept { return (flags&continuous_surface_bit)!=0; }
     std::uint32_t foam_neighbors() const noexcept { return (flags>>foam_neighbors_shift)&foam_neighbors_mask; }
+    std::uint32_t foam_flow_bias_bits() const noexcept { return (flags>>foam_flow_bias_shift)&foam_flow_bias_mask; }
     std::uint32_t foam_coverage_unorm() const noexcept { return flags>>foam_coverage_shift; }
     friend bool operator==(const SceneWaterColumn&,const SceneWaterColumn&)=default;
 };
@@ -395,7 +404,7 @@ struct SceneWaterVolume {
     bool shore_foam_transport=false;
     bool surface_swell=false;
     bool surface_wakes=false;
-    bool displaced_surface() const noexcept { return surface_swell || surface_wakes; }
+    bool displaced_surface() const noexcept { return surface_swell || surface_wakes || optics.continuous_surface.has_value(); }
     std::array<SceneWaterRipples,max_scene_water_wave_layers> offshore_swell{};
     std::optional<WaterSwellVariation> swell_variation{};
     // Row-major columns with heights relative to the region's Y origin.

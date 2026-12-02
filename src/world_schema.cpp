@@ -1176,6 +1176,12 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"observation","runtime.water.inspect"}};
     result["water_foam_transport"]={{"available",Runtime::available()},{"profile","world.water.plan.foam_transport"},
         {"runtime_feature","water_foam_transport"},{"observation","runtime.water.inspect"}};
+    result["water_continuous_surface"]={{"available",Runtime::available()},
+        {"profile","world.water.plan.optics.continuous_surface"},
+        {"runtime_feature","water_continuous_surface"},{"observation","runtime.water.inspect"}};
+    result["water_foam_surface"]={{"available",Runtime::available()},
+        {"profile","world.water.plan.optics.foam_surface"},
+        {"runtime_feature","water_foam_surface"},{"observation","runtime.water.inspect"}};
     result["collision_surfaces"]={{"available",Runtime::available()},{"ray_method","runtime.surface.raycast"},
         {"max_name_bytes",max_collision_surface_length},{"max_impact_routes",max_particle_impact_surfaces},
         {"runtime_feature","collision_surfaces"}};

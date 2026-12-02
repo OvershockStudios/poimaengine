@@ -182,6 +182,11 @@
                         {"surface_height_m",column->surface_height_m},{"depth_m",column->depth_m}};
                     row["submersion_m"]=column->submersion_at(y);
                     if (normal) row["column"]["surface_normal"]=*normal;
+                    if (region->optics() && region->optics()->continuous_surface) {
+                        const auto committed=region->grid().sample(column->cell);
+                        row["column"]["surface_model"]="continuous_fitted";
+                        row["column"]["hydraulic_center_stage_m"]=committed.surface_height_m;
+                    }
                 } else if (const auto sea=region ? region->offshore_levels(x,z) : std::nullopt) {
                     const auto [floor,stage]=*sea;
                     row["column"]={{"cell",nullptr},{"offshore",true},{"floor_height_m",floor},

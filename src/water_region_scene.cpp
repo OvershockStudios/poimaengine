@@ -114,17 +114,29 @@ std::shared_ptr<const MeshAsset> clipped_surface_mesh(const SceneWaterVolume& wa
     const float size=static_cast<float>(water.cell_size_m);
     for (std::uint32_t z=0;z<water.cells_z;++z) for (std::uint32_t x=0;x<water.cells_x;++x) {
         const auto& column=water.columns[z*water.cells_x+x];
-        for (std::size_t side=0;side<perimeter.size();++side) {
+        const bool continuous=column.continuous_surface();
+        const std::size_t triangle_count=continuous ? 8u : 4u;
+        for (std::size_t index=0;index<triangle_count;++index) {
+            const auto side=continuous ? index/2u : index;
+            const bool second_half=(index&1u)!=0;
             if (column.inactive_wedges() & (1u<<side)) continue;
             const auto next=(side+1)%perimeter.size();
-            const float stage=column.stages[side];
-            const std::array heights{column.floor_m,column.corners[next],column.corners[side]};
-            const std::array tops{stage+column.swell_center_m,stage+column.swell_corners[next],
-                                  stage+column.swell_corners[side]};
+            const float stage=continuous ? 0.f : column.stages[side];
+            std::array heights{column.floor_m,column.corners[next],column.corners[side]};
+            std::array tops{stage+column.swell_center_m,stage+column.swell_corners[next],
+                            stage+column.swell_corners[side]};
+            std::array<std::array<float,2>,3> triangle{{{.5f,.5f},perimeter[next],perimeter[side]}};
+            if (continuous) {
+                const auto middle=second_half ? 2u : 1u;
+                triangle[middle]={(perimeter[side][0]+perimeter[next][0])*.5f,
+                                  (perimeter[side][1]+perimeter[next][1])*.5f};
+                heights[middle]=(column.corners[side]+column.corners[next])*.5f;
+                tops[middle]=column.stages[side];
+            }
             const std::array depth{tops[0]-heights[0],tops[1]-heights[1],tops[2]-heights[2]};
             if (*std::ranges::max_element(depth)<=0) continue;
-            const std::array<std::array<float,2>,3> triangle{{{.5f,.5f},perimeter[next],perimeter[side]}};
-            const auto gradient=fitted_water_gradient(column.swell_center_m,column.swell_corners,side,size);
+            const auto gradient=fitted_water_gradient(column.swell_center_m,column.swell_corners,side,size,
+                continuous ? &column.stages : nullptr,second_half);
             const auto factor=1/std::sqrt(1+gradient[0]*gradient[0]+gradient[1]*gradient[1]);
             const std::array<float,3> normal{-gradient[0]*factor,factor,-gradient[1]*factor};
             const auto along_x=1/std::sqrt(1+gradient[0]*gradient[0]);
@@ -146,8 +158,8 @@ std::shared_ptr<const MeshAsset> clipped_surface_mesh(const SceneWaterVolume& wa
                 }
             }
             const auto end=static_cast<std::uint32_t>(mesh->vertices.size());
-            for (auto index=first+1;index+1<end;++index)
-                mesh->indices.insert(mesh->indices.end(),{first,index,index+1});
+            for (auto vertex=first+1;vertex+1<end;++vertex)
+                mesh->indices.insert(mesh->indices.end(),{first,vertex,vertex+1});
         }
     }
     cache.size=water.cell_size_m;
@@ -236,13 +248,21 @@ void append_region_scene(const Region& region, SceneSnapshot& scene) {
                 column.floor_m=static_cast<float>(sample.floor_height_m-origin_y);
                 column.stage_m=static_cast<float>(sample.surface_height_m-origin_y);
                 if (volume.optics.follow_terrain) {
-                    const auto fitted=region.fitted_bed({x,z});
+                    const auto fitted=region.presentation_bed({x,z});
                     column.flags=1u|(fitted.inactive_wedges<<1u);
                     column.swell_center_m=static_cast<float>(fitted.swell_center_m);
                     for (std::size_t side=0;side<column.corners.size();++side) {
                         column.corners[side]=static_cast<float>(fitted.corners_m[side]-origin_y);
                         column.stages[side]=static_cast<float>(fitted.stages_m[side]-origin_y);
                         column.swell_corners[side]=static_cast<float>(fitted.swell_corners_m[side]);
+                    }
+                    if (const auto& top=fitted.continuous) {
+                        column.flags|=SceneWaterColumn::continuous_surface_bit;
+                        column.swell_center_m=static_cast<float>(top->center_m-origin_y);
+                        for (std::size_t side=0;side<column.corners.size();++side) {
+                            column.stages[side]=static_cast<float>(top->midpoints_m[side]-origin_y);
+                            column.swell_corners[side]=static_cast<float>(top->corners_m[side]-origin_y);
+                        }
                     }
                 }
                 if (foam_transport && sample.depth_m>0) {
@@ -260,6 +280,7 @@ void append_region_scene(const Region& region, SceneSnapshot& scene) {
         }
     }
     if (has_foam_coverage) {
+        const bool style_flow=volume.optics.foam_surface && region.currents();
         const auto connect=[&](Cell lower,Cell upper,FaceAxis axis,std::uint32_t side) {
             const auto a=grid.sample(lower),b=grid.sample(upper);
             if (a.depth_m<min_foam_depth_m || b.depth_m<min_foam_depth_m) return;
@@ -272,6 +293,14 @@ void append_region_scene(const Region& region, SceneSnapshot& scene) {
         };
         for (std::uint32_t z=0;z<config.cells_z;++z) {
             for (std::uint32_t x=0;x<config.cells_x;++x) {
+                if (style_flow) {
+                    const auto v=region.current_at({x,z},config.origin_x_m+(x+.5)*config.cell_size_m,
+                        config.origin_z_m+(z+.5)*config.cell_size_m);
+                    const auto a=std::abs(v[0]),b=std::abs(v[2]);
+                    const int bias=static_cast<int>(std::lround(SceneWaterColumn::foam_flow_bias_limit*(a-b)/(.5+a+b)));
+                    const auto encoded=static_cast<std::uint32_t>(bias)&SceneWaterColumn::foam_flow_bias_mask;
+                    volume.columns[z*config.cells_x+x].flags|=encoded<<SceneWaterColumn::foam_flow_bias_shift;
+                }
                 if (x+1<config.cells_x) connect({x,z},{x+1,z},FaceAxis::x,1u);
                 if (z+1<config.cells_z) connect({x,z},{x,z+1},FaceAxis::z,2u);
             }

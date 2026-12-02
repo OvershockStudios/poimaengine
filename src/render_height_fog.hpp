@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace poima { struct HeightFog; struct SceneWaterVolume; }
@@ -67,6 +68,8 @@ struct WaterView {
     };
     std::vector<Sheet> sheets;
     std::uint32_t sheet_count=0,foam_count=0,foam_transport_columns=0;
+    std::uint32_t continuous_columns=0;
+    std::optional<double> camera_fitted_surface_m{},camera_hydraulic_stage_m{};
 };
 
 WaterView project_water_view(const SceneWaterVolume& water,const std::array<double,3>& eye,float wave_mode,

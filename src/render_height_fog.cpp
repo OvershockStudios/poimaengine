@@ -124,6 +124,11 @@ WaterView project_water_view(const SceneWaterVolume& water,const std::array<doub
     static_assert(offsetof(SceneWaterColumn,corners)==16 && offsetof(SceneWaterColumn,swell_corners)==48);
     static_assert(max_scene_water_wave_layers==max_offshore_swell_layers);
     static_assert(rs::max_water_column_side<64);
+    if (water.optics.continuous_surface && !valid_water_continuous_surface(*water.optics.continuous_surface))
+        throw std::runtime_error("Invalid continuous fitted water profile.");
+    if (water.optics.foam_surface && (!water.shore_foam_transport ||
+        !valid_water_foam_surface(*water.optics.foam_surface)))
+        throw std::runtime_error("Invalid transported foam surface.");
     if (water.cells_x==0 || water.cells_z==0 || water.cells_x>rs::max_water_column_side ||
         water.cells_z>rs::max_water_column_side || water.columns.size()!=water.cells_x*water.cells_z ||
         !(water.cell_size_m>=.01 && water.cell_size_m<=256) ||
@@ -133,7 +138,9 @@ WaterView project_water_view(const SceneWaterVolume& water,const std::array<doub
         const auto finite=[](auto lane){return std::isfinite(lane);};
         return std::isfinite(cell.floor_m) && std::isfinite(cell.stage_m) && cell.floor_m<=cell.stage_m &&
             (cell.flags&1u)==static_cast<std::uint32_t>(water.optics.follow_terrain) &&
-            (cell.flags&0xfe00u)==0 && (water.shore_foam_transport ||
+            (!cell.continuous_surface() || water.optics.continuous_surface) &&
+            (water.optics.foam_surface ? cell.foam_flow_bias_bits()!=32u : cell.foam_flow_bias_bits()==0) &&
+            (water.shore_foam_transport ||
                 (cell.foam_coverage_unorm()==0 && cell.foam_neighbors()==0)) &&
             cell.inactive_wedges()<=(water.displaced_surface() ? 0xfu : 0u) &&
             (!water.optics.follow_terrain ||
@@ -147,6 +154,9 @@ WaterView project_water_view(const SceneWaterVolume& water,const std::array<doub
         throw std::runtime_error("Invalid water scattering scale.");
     WaterView result{};
     result.foam_transport_columns=poima::water::foam_transport_columns(water);
+    if (water.optics.continuous_surface)
+        result.continuous_columns=static_cast<std::uint32_t>(std::ranges::count_if(water.columns,
+            [](const auto& cell) { return cell.continuous_surface() && cell.inactive_wedges()!=0xfu; }));
     auto& parameters=result.parameters;
     std::array<double,3> local{};
     for (std::size_t axis=0;axis<local.size();++axis) {
@@ -207,13 +217,21 @@ WaterView project_water_view(const SceneWaterVolume& water,const std::array<doub
     if (x>=0 && z>=0 && x<water.cells_x && z<water.cells_z) {
         const auto ix=static_cast<std::size_t>(x),iz=static_cast<std::size_t>(z);
         const auto& column=water.columns[iz*water.cells_x+ix];
+        const std::array<float,4> flat{};
+        const bool continuous=column.continuous_surface();
         const auto levels=water.optics.follow_terrain ?
-            water::fitted_water_levels(column.floor_m,column.corners,column.stages,
+            water::fitted_water_levels(column.floor_m,column.corners,continuous ? flat : column.stages,
                 static_cast<float>(x-static_cast<double>(ix)),static_cast<float>(z-static_cast<double>(iz)),
-                column.swell_center_m,column.swell_corners,column.inactive_wedges()) :
+                column.swell_center_m,column.swell_corners,column.inactive_wedges(),continuous ? &column.stages : nullptr) :
             std::array<float,2>{column.floor_m,column.stage_m};
         if (local[1]>=levels[0] && local[1]<levels[1])
             result.submersion_m=static_cast<double>(levels[1])-local[1];
+        if (water.optics.continuous_surface) {
+            if (levels[1]>levels[0])
+                result.camera_fitted_surface_m=water.origin_m[1]+static_cast<double>(levels[1]);
+            if (column.stage_m>column.floor_m)
+                result.camera_hydraulic_stage_m=water.origin_m[1]+static_cast<double>(column.stage_m);
+        }
     }
     static_assert(sizeof(WaterView::Reservoir)==rs::water_reservoir_bytes);
     if (water.reservoirs.size()>rs::max_water_reservoirs) throw std::runtime_error("Too many optical reservoirs.");

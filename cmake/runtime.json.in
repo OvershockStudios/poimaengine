@@ -28,6 +28,8 @@
     "water_caustics": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_shore_foam": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_foam_transport": @POIMA_RUNTIME_WATER_OPTICS@,
+    "water_continuous_surface": @POIMA_RUNTIME_WATER_OPTICS@,
+    "water_foam_surface": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_terrain_fit": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_surface_swell": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_swell_variation": @POIMA_RUNTIME_WATER_OPTICS@,

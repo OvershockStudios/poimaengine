@@ -16,6 +16,8 @@ using Json = nlohmann::json;
 constexpr auto artifact_format = "poima.water.region";
 
 std::uint32_t artifact_version(const RegionDefinition& definition) noexcept {
+    if (definition.optics && definition.optics->continuous_surface) return 28;
+    if (definition.optics && definition.optics->foam_surface) return 27;
     if (definition.foam_transport) return 26;
     if (definition.optics && definition.optics->sun_shafts>0) return 25;
     if (definition.storage && has_impact_foam(*definition.storage)) return 24;
@@ -271,7 +273,7 @@ void parse_rules(const Json& object, RegionDefinition& definition) {
     if (object.contains("optics")) {
         const auto& value=object.at("optics");
         fields(value, {"extinction_per_m","scattered_radiance"},
-            {"refraction","caustics_strength","shore_foam","follow_terrain","offshore","reflection_roughness","solar_scattering","sun_shafts"});
+            {"refraction","caustics_strength","shore_foam","follow_terrain","offshore","reflection_roughness","solar_scattering","sun_shafts","continuous_surface","foam_surface"});
         if (value.contains("refraction"))
             require(value.at("refraction").is_boolean(),"Water optics refraction must be Boolean.");
         if (value.contains("follow_terrain"))
@@ -290,6 +292,16 @@ void parse_rules(const Json& object, RegionDefinition& definition) {
         definition.optics=WaterOptics{color("extinction_per_m",8),color("scattered_radiance",16),
             value.value("refraction",false),value.contains("caustics_strength") ? number(value.at("caustics_strength")) : 0};
         definition.optics->follow_terrain=value.value("follow_terrain",false);
+        if (value.contains("continuous_surface")) {
+            const auto& profile = value.at("continuous_surface");
+            fields(profile, {"max_stage_step_m"});
+            const WaterContinuousSurface continuous{number(profile.at("max_stage_step_m"))};
+            require(valid_water_continuous_surface(continuous),
+                "Water continuous surface max_stage_step_m must be in [0.001,3].");
+            require(definition.optics->follow_terrain,
+                "Water continuous surface requires optics with follow_terrain enabled.");
+            definition.optics->continuous_surface = continuous;
+        }
         if (value.contains("sun_shafts")) {
             definition.optics->sun_shafts=number(value.at("sun_shafts"));
             require(definition.optics->sun_shafts>=0 && definition.optics->sun_shafts<=1,
@@ -306,6 +318,11 @@ void parse_rules(const Json& object, RegionDefinition& definition) {
             const auto& foam = value.at("shore_foam");
             fields(foam, {"depth_m","opacity"});
             definition.optics->shore_foam = WaterShoreFoam{number(foam.at("depth_m")),number(foam.at("opacity"))};
+        }
+        if (value.contains("foam_surface")) {
+            const auto& foam=value.at("foam_surface");
+            fields(foam,{"scale_m","density_scale"});
+            definition.optics->foam_surface=WaterFoamSurface{number(foam.at("scale_m")),number(foam.at("density_scale"))};
         }
         if (value.contains("offshore")) {
             const auto& sea=value.at("offshore");
@@ -456,7 +473,7 @@ RegionAsset decode_region_asset(std::string_view bytes) {
         "swell_variation", "listener_audio", "optics", "shore_corner_heights_m", "currents", "surface_wakes", "body_displacement",
         "storage", "foam_transport"});
     require(object.at("format") == artifact_format, "Unsupported water asset format.");
-    const auto version=integer(object.at("version"),1,26);
+    const auto version=integer(object.at("version"),1,28);
     RegionAsset asset;
     asset.terrain_recipe_sha256 = hex(object.at("terrain_recipe_sha256"), 64);
     auto& definition = asset.definition;
@@ -552,8 +569,14 @@ Json region_authoring_schemas() {
         {"offshore",object({{"edge",{{"enum",{"min_z","max_x","max_z","min_x"}}}},
             {"surface_height_m",coordinate},{"depth_m",range("number",.1,10'000)}},
             {"edge","surface_height_m","depth_m"})},
+        {"continuous_surface",object({{"max_stage_step_m",range("number",
+            water_continuous_surface_min_stage_step_m,water_continuous_surface_max_stage_step_m)}},
+            {"max_stage_step_m"})},
         {"shore_foam",object({{"depth_m",range("number",.02,3)},{"opacity",range("number",0,1)}},
-            {"depth_m","opacity"})}},
+            {"depth_m","opacity"})},
+        {"foam_surface",object({{"scale_m",range("number",.04,4)},
+            {"density_scale",{{"type","number"},{"exclusiveMinimum",0},{"maximum",1}}}},
+            {"scale_m","density_scale"})}},
         {"extinction_per_m","scattered_radiance"});
     optics["description"] = "Optional transparent surface and depth-dependent RGB extinction and in-scattering. Requires single-sample Vulkan color for optical composition.";
     optics["properties"]["caustics_strength"]["description"] =
@@ -566,10 +589,15 @@ Json region_authoring_schemas() {
         "Strength of directional single scattering inside terrain-bound water and offshore water, using the linked sun's surface-entry shadows. Zero disables it.";
     optics["properties"]["shore_foam"]["description"] =
         "Add surface foam to shallow committed water. Depth is measured vertically in metres. Opacity zero keeps the selected profile with a clear surface.";
+    optics["properties"]["foam_surface"]["description"] =
+        "Shape committed transported foam into filtered strand coverage. Requires positive foam_transport. It changes optical coverage without changing the tracer or water.";
     optics["properties"]["offshore"]["description"] =
         "Extend water across the half-plane beyond one fitted grid side. Its surface and bed are authored elevations independent of the conserved nearshore grid.";
     const Json fitted={{"required",{"follow_terrain"}},{"properties",{{"follow_terrain",{{"const",true}}}}}};
-    optics["if"]={{"required",{"offshore"}}};
+    optics["properties"]["continuous_surface"]["description"] =
+        "Join neighboring fitted optical water surfaces within this stage difference in metres.";
+    optics["if"]={{"anyOf",Json::array({Json{{"required",{"offshore"}}},
+        Json{{"required",{"continuous_surface"}}}})}};
     optics["then"]=fitted;
     const auto currents=object({{"max_speed_m_s",range("number",.1,30)},{"min_depth_m",range("number",.001,1)}},
         {"max_speed_m_s","min_depth_m"});

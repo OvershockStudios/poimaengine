@@ -67,7 +67,10 @@ bool water_caustic_column(float2 xz, out float2 levels,out float2 gradient) {
     levels=water_column_levels(column,uv);
     if ((water_caustic_grid_light.w&8u)!=0u) {
         const uint side=water_bed_side(uv);
-        gradient=water_plane_gradient(water_swell_plane(column,side).yz,side)/size;
+        const float2 wedge=water_bed_wedge_point(uv,side);
+        const float2 slopes=water_connected_surface(column) ?
+            water_top_plane(column,side,wedge.x>.5 ? 1u : 0u).yz : water_swell_plane(column,side).yz;
+        gradient=water_plane_gradient(slopes,side)/size;
     }
     return levels.y > levels.x;
 }

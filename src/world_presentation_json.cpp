@@ -262,6 +262,14 @@ Json render_diagnostics(const RenderDiagnostics& d) {
         if(const auto& transport=water.foam_transport)
             result["water_optics"]["foam_transport"]={{"active",transport->active},
                 {"covered_columns",transport->covered_columns},{"sun_lighting",transport->sun_lighting}};
+        if(const auto& foam=water.foam_surface)
+            result["water_optics"]["foam_surface"]={{"active",water.foam_transport && water.foam_transport->active},
+                {"scale_m",foam->scale_m},{"density_scale",foam->density_scale}};
+        if(const auto& continuous=water.continuous_surface)
+            result["water_optics"]["continuous_surface"]={{"active",continuous->active},
+                {"max_stage_step_m",continuous->max_stage_step_m},{"columns",continuous->columns},
+                {"camera_fitted_surface_m",continuous->camera_fitted_surface_m ? Json(*continuous->camera_fitted_surface_m) : Json(nullptr)},
+                {"camera_hydraulic_stage_m",continuous->camera_hydraulic_stage_m ? Json(*continuous->camera_hydraulic_stage_m) : Json(nullptr)}};
     }
     if(d.atmosphere_sky) {
         const auto& atmosphere=*d.atmosphere_sky;

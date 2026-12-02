@@ -436,6 +436,187 @@ void surface_segments_cross_cells_and_clip_to_the_wet_bed() {
         "Fitted water failed to clip the stage against its local bed.");
 }
 
+void continuous_water_fans_share_wet_edges_and_preserve_barriers() {
+    using namespace poima::water;
+    const auto near=[](double a,double b){return std::abs(a-b)<2e-12;};
+    RegionDefinition definition{
+        .config = {.cells_x=2,.cells_z=2,.relaxation_per_second=0},
+        .floor_heights_m={0,0,0,0}, .initial_depths_m={1,1.2,1.1,1.3},
+        .faces={{{0,0},FaceAxis::x,{0,{}},"use.sluice",1}},
+        .plan_sha256=std::string(64,'a'),
+        .optics=poima::WaterOptics{.extinction_per_m={1,1,1},.scattered_radiance={0,0,0},
+            .follow_terrain=true,.continuous_surface=poima::WaterContinuousSurface{.31}},
+        .shore_corner_heights_m={0,0,0,0,0,0,0,0,0},
+    };
+    Region patched(definition);
+    auto legacy_definition=definition;
+    legacy_definition.optics->continuous_surface.reset();
+    Region legacy(legacy_definition);
+    const auto fan=[&](Cell at) { return patched.presentation_bed(at).continuous.value(); };
+    const auto left=fan({0,0}),right=fan({1,0}),southwest=fan({0,1}),southeast=fan({1,1});
+    require(left.corners_m[2]==right.corners_m[3] && right.corners_m[3]==southwest.corners_m[1] &&
+        southwest.corners_m[1]==southeast.corners_m[0] && near(left.corners_m[2],1.15),
+        "Four-way wet corner did not use the same open-link component on each side.");
+    require(left.midpoints_m[1]==1 && right.midpoints_m[3]==1.2,
+        "An alternate corner path flattened the closed face's own midpoint.");
+    require(southwest.midpoints_m[1]==southeast.midpoints_m[3] && near(southwest.midpoints_m[1],1.2),
+        "An open wet edge did not share the same committed midpoint.");
+    for(double z:{.125,.5,.875,1.125,1.5,1.875}) {
+        const auto point=patched.sample_world(1,z);
+        const auto hit=patched.surface_entry({1,2,z},{1,0,z});
+        require(point && hit && near(point->surface_height_m,hit->position_m[1]),
+            "A vertical entry did not agree with the point query at a half-open shared edge.");
+    }
+    for(double offset:{-.00001,.00001}) {
+        std::optional<std::array<double,3>> sampled_normal;
+        const auto point=patched.sample_world(1+offset,1.75,&sampled_normal);
+        const auto hit=patched.surface_entry({1+offset,2,1.75},{1+offset,0,1.75});
+        require(point && hit && sampled_normal && near(point->surface_height_m,hit->position_m[1]) &&
+            near((*sampled_normal)[0],hit->normal[0]) && near((*sampled_normal)[1],hit->normal[1]) &&
+            near((*sampled_normal)[2],hit->normal[2]),"Half-wedge entry and point normals do not agree.");
+    }
+    require(patched.fitted_bed({0,0}).stages_m==legacy.fitted_bed({0,0}).stages_m,
+        "The presentation profile changed the hydraulic fan.");
+    const std::array<std::array<double,3>,3> axes{{{.25,0,0},{0,.25,0},{0,0,.25}}};
+    const auto body=patched.displaced_by_box({1,1.05,1.25},axes);
+    const auto control=legacy.displaced_by_box({1,1.05,1.25},axes);
+    require(body.volume_m3==control.volume_m3 && body.center_offset_m==control.center_offset_m,
+        "Presentation reconstruction changed buoyancy clipping.");
+    patched.step(toggle);legacy.step(toggle);
+    require(near(fan({0,0}).midpoints_m[1],1.1) && fan({0,0}).midpoints_m[1]==fan({1,0}).midpoints_m[3] &&
+        patched.save()==legacy.save(),"A toggled face did not reconstruct after commit or changed saved state.");
+    Region restored(definition);
+    restored.restore(patched.save(),1);
+    require(restored.presentation_bed({0,0}).continuous->midpoints_m==fan({0,0}).midpoints_m,
+        "Restoring committed gate state changed the reconstructed geometry.");
+
+    definition.faces={{{0,0},FaceAxis::x,{1,1.1},"",1}};
+    Region raised(definition);
+    require(raised.presentation_bed({0,0}).continuous->midpoints_m[1]==1 &&
+        raised.presentation_bed({1,0}).continuous->midpoints_m[3]==1.2,
+        "A raised sill below only one donor merged their optical faces.");
+    definition.faces.clear();
+    definition.optics->continuous_surface->max_stage_step_m=.05;
+    Region drop(definition);
+    require(drop.presentation_bed({0,0}).continuous->midpoints_m[1]==1 &&
+        drop.presentation_bed({1,0}).continuous->midpoints_m[3]==1.2,
+        "The configured geometric step bound did not preserve a falling edge.");
+
+    definition.optics->offshore=poima::WaterOffshore{poima::WaterEdge::max_x,1.6,20};
+    Region joined(definition);
+    const auto sea_fan=joined.presentation_bed({1,0}).continuous.value();
+    require(sea_fan.corners_m[1]==1.6 && sea_fan.corners_m[2]==1.6 &&
+        sea_fan.midpoints_m[1]==1.6 && sea_fan.center_m==1.2,
+        "Continuous terrain water did not retain the exact offshore datum on its selected edge.");
+
+    definition.optics->offshore.reset();
+    definition.config.relaxation_per_second=6;
+    definition.currents=WaterCurrents{1,.01};
+    Region flowing(definition);
+    definition.optics->continuous_surface.reset();
+    Region unsmoothed(definition);
+    for(int tick=0;tick<8;++tick) {
+        flowing.step();unsmoothed.step();
+        const auto smooth=flowing.grid().snapshot(),plain=unsmoothed.grid().snapshot();
+        require(smooth.depths_m==plain.depths_m && smooth.last_transfers->x_m==plain.last_transfers->x_m &&
+            smooth.last_transfers->z_m==plain.last_transfers->z_m && flowing.save()==unsmoothed.save(),
+            "Presentation reconstruction changed accepted flow or the hydraulic save.");
+    }
+}
+
+void continuous_water_preserves_sloped_banks_without_dry_shortcuts() {
+    using namespace poima::water;
+    const auto near=[](double a,double b){return std::abs(a-b)<2e-12;};
+    RegionDefinition definition{
+        .config={.cells_x=2,.cells_z=2,.relaxation_per_second=0},
+        .floor_heights_m={1,0,0,0}, .initial_depths_m={0,.6,.7,.8},
+        .faces={{{1,0},FaceAxis::z,{1,{}},"use.sluice",0}},
+        .plan_sha256=std::string(64,'a'),
+        .optics=poima::WaterOptics{.extinction_per_m={1,1,1},.scattered_radiance={0,0,0},
+            .follow_terrain=true,.continuous_surface=poima::WaterContinuousSurface{.25}},
+        .shore_corner_heights_m={1,0,0,0,0,0,0,0,0},
+    };
+    Region bank(definition);
+    const auto connected=bank.presentation_bed({0,0});
+    const auto east=bank.presentation_bed({1,0}).continuous.value();
+    const auto south=bank.presentation_bed({0,1}).continuous.value();
+    require(connected.continuous && connected.inactive_wedges==9u && connected.continuous->center_m==1 &&
+        near(connected.continuous->corners_m[2],.7) &&
+        connected.continuous->corners_m[2]==east.corners_m[3] &&
+        connected.continuous->corners_m[2]==south.corners_m[1] &&
+        connected.continuous->midpoints_m[1]==east.midpoints_m[3] &&
+        connected.continuous->midpoints_m[2]==south.midpoints_m[0],
+        "The mixed wet/dry T-junction lost its legitimate donor fringe or split its shared edges.");
+    const auto fringe=bank.sample_world(.95,.6);
+    const auto hit=bank.surface_entry({.95,2,.6},{.95,0,.6});
+    require(fringe && hit && fringe->depth_m>0 && near(fringe->surface_height_m,hit->position_m[1]) &&
+        bank.grid().sample({0,0}).depth_m==0 && fringe->volume_m3==0,
+        "A sloped dry cell lost its clipped optical fringe or acquired conserved water.");
+    bank.step(toggle);
+    auto disconnected=bank.presentation_bed({0,0});
+    require(disconnected.continuous && disconnected.continuous->corners_m[2]==0 &&
+        bank.presentation_bed({1,0}).continuous->corners_m[3]==0 &&
+        bank.presentation_bed({0,1}).continuous->corners_m[1]==0,
+        "Independent wet pools at a dry corner retained a positive top connection.");
+    require(bank.sample_world(.75,.75)->depth_m==0 &&
+        !bank.surface_entry({.75,2,.75},{.75,0,.75}) && bank.sample_world(.95,.55)->depth_m>0,
+        "Dry shortcut removal suppressed valid bank coverage or left a wet diagonal.");
+
+    definition.shore_corner_heights_m={1,1,0,1,1,0,0,0,0};
+    Region flat(definition);
+    require(!flat.presentation_bed({0,0}).continuous && flat.sample_world(.95,.55)->depth_m==0,
+        "The fitted fan inundated a flat dry bank above all donor stages.");
+    definition.shore_corner_heights_m={1,0,0,0,0,0,0,0,0};
+    definition.faces.push_back({{0,0},FaceAxis::x,{0,{}},"",1});
+    definition.faces.push_back({{0,0},FaceAxis::z,{1,.75},"",1});
+    Region blocked(definition);
+    require(!blocked.presentation_bed({0,0}).continuous && !blocked.surface_entry({.95,2,.55},{.95,0,.55}),
+        "A closed gate or raised sill granted a dry fringe.");
+
+    for(double bound:{.001,3.}) {
+        definition.optics->continuous_surface->max_stage_step_m=bound;
+        require(poima::water::optics_json(*definition.optics).at("continuous_surface").at("max_stage_step_m")==bound,
+            "The opt-in profile did not serialize its exact bound.");
+        (void)Region(definition);
+    }
+    for(double invalid:{0.,.0009,3.001,std::numeric_limits<double>::infinity(),std::numeric_limits<double>::quiet_NaN()}) {
+        definition.optics->continuous_surface->max_stage_step_m=invalid;
+        rejects<std::invalid_argument>([&]{(void)Region(definition);},"Invalid continuous stage bound was admitted.");
+    }
+    definition.optics->continuous_surface->max_stage_step_m=.1;
+    definition.optics->follow_terrain=false;
+    definition.shore_corner_heights_m.clear();
+    rejects<std::invalid_argument>([&]{(void)Region(definition);},"Continuous surface without a fitted bed was admitted.");
+}
+
+void continuous_water_and_styled_foam_share_committed_state() {
+    using namespace poima::water;
+    auto definition=canal();
+    definition.optics=poima::WaterOptics{.extinction_per_m={1,1,1},.scattered_radiance={0,0,0},.follow_terrain=true};
+    definition.shore_corner_heights_m.assign(15,0);
+    definition.foam_transport=FoamTransport{1,.05,1,.8};
+    Region omitted(definition);
+    definition.optics->continuous_surface=poima::WaterContinuousSurface{.5};
+    definition.optics->foam_surface=poima::WaterFoamSurface{.7,.5};
+    Region combined(definition);
+    const auto encoded=optics_json(*combined.optics());
+    require(encoded.at("continuous_surface")==Json{{"max_stage_step_m",.5}} &&
+        encoded.at("foam_surface")==Json{{"scale_m",.7},{"density_scale",.5}} &&
+        !optics_json(*omitted.optics()).contains("continuous_surface") &&
+        !optics_json(*omitted.optics()).contains("foam_surface"),
+        "Combined or omitted surface profiles serialized incorrectly.");
+    for(int tick=0;tick<4;++tick) {
+        combined.step(repeated_toggle);omitted.step(repeated_toggle);
+        require(combined.save()==omitted.save() && combined.grid().foam()->amounts_m==omitted.grid().foam()->amounts_m,
+            "The optical profiles changed conserved hydraulic or transported foam state.");
+    }
+    definition.foam_transport.reset();
+    rejects<std::invalid_argument>([&]{(void)Region(definition);},"Foam styling without committed transport was admitted.");
+    definition.foam_transport=FoamTransport{1,.05,1,.8};
+    definition.optics->foam_surface->scale_m=.039;
+    rejects<std::invalid_argument>([&]{(void)Region(definition);},"Out-of-bounds style combined with continuity was admitted.");
+}
+
 void displaced_box_volume_matches_analytic_solids() {
     const auto near=[](double measured,double expected) {return std::abs(measured-expected)<1e-12;};
     RegionDefinition definition{
@@ -826,6 +1007,9 @@ int main() {
         swell_shares_cell_edges_and_restores_phase();
         offshore_joins_only_the_selected_edge();
         surface_segments_cross_cells_and_clip_to_the_wet_bed();
+        continuous_water_fans_share_wet_edges_and_preserve_barriers();
+        continuous_water_preserves_sloped_banks_without_dry_shortcuts();
+        continuous_water_and_styled_foam_share_committed_state();
         displaced_box_volume_matches_analytic_solids();
         currents_share_committed_gate_flow_and_restore();
         wake_pulse_propagates_only_across_wet_connected_faces();

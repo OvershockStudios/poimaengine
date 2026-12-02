@@ -55,6 +55,9 @@ public:
     const std::optional<WaterStorage>& storage() const noexcept { return storage_; }
     bool displaced_surface() const noexcept { return !surface_swell_.empty() || wakes_.has_value(); }
     FittedWaterBed fitted_bed(Cell cell) const;
+    // Derived surface for rendering and point/entry queries. Forces continue
+    // to use fitted_bed and committed hydraulic volumes.
+    FittedWaterBed presentation_bed(Cell cell) const;
     std::optional<CellSample> sample_world(double x_m,double z_m,
         std::optional<std::array<double,3>>* surface_normal=nullptr) const;
     std::optional<std::array<double,2>> offshore_levels(double x_m,double z_m) const noexcept;

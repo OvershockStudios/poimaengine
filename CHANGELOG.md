@@ -2,6 +2,17 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.489
+
+- Reconstruct an opt-in continuous fitted surface across connected wet cells.
+  Retain closed gates, raised sills, stage drops and terrain-clipped dry banks.
+  [Connect fitted water surfaces](docs/SHALLOW_WATER.md#connect-fitted-water-surfaces)
+- Style transported foam with spatial patches and a depth fade while retaining
+  its committed coverage and water lighting.
+  [Style transported foam](docs/SHALLOW_WATER.md#style-transported-foam)
+- Initialize default native scene objects with an identity transform and zero
+  preview albedo.
+
 ## 0.0.488
 
 - Add opt-in spotlight illumination and shadows for small particle sprites.

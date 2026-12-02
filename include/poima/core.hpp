@@ -307,6 +307,12 @@ struct WaterFoamTransportDiagnostics {
     std::uint32_t covered_columns=0;
     bool sun_lighting=false;
 };
+struct WaterContinuousSurfaceDiagnostics {
+    bool active=false;
+    double max_stage_step_m=0;
+    std::uint32_t columns=0;
+    std::optional<double> camera_fitted_surface_m{},camera_hydraulic_stage_m{};
+};
 struct WaterOpticsDiagnostics {
     bool active=false;
     std::string_view reason;
@@ -335,6 +341,8 @@ struct WaterOpticsDiagnostics {
     double sun_shafts_strength=0;
     std::string_view sun_shafts_reason{};
     std::optional<WaterFoamTransportDiagnostics> foam_transport{};
+    std::optional<WaterFoamSurface> foam_surface{};
+    std::optional<WaterContinuousSurfaceDiagnostics> continuous_surface{};
 };
 struct AerialPerspectiveDiagnostics {
     bool active=false;

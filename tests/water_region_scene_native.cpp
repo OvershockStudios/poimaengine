@@ -333,6 +333,88 @@ void foam_transport_projection_uses_committed_coverage() {
           (empty&0x30000u)==0x30000u, "The transport flag changed the packed grid dimensions or optical modes.");
 }
 
+void continuous_surface_packet_preserves_hydraulic_stages() {
+    RegionDefinition definition{};
+    definition.config={.cells_x=2,.cells_z=1};
+    definition.floor_heights_m={0,0};
+    definition.initial_depths_m={.30,.358};
+    definition.plan_sha256=std::string(64,'c');
+    definition.optics=WaterOptics{.extinction_per_m={.8,.4,.15},.follow_terrain=true};
+    definition.shore_corner_heights_m.resize(6);
+    const auto legacy=capture(Region(definition));
+    const auto& old=legacy.water_volume->columns;
+    check(!old[0].continuous_surface() && !old[1].continuous_surface() &&
+          old[0].stages[1]==.30f && old[1].stages[3]==.358f,
+          "Optics omission changed the original fitted water packet.");
+    definition.optics->continuous_surface=WaterContinuousSurface{.max_stage_step_m=.08};
+    const auto fitted=capture(Region(definition));
+    const auto& columns=fitted.water_volume->columns;
+    check(columns[0].continuous_surface() && columns[1].continuous_surface() &&
+          columns[0].stage_m==old[0].stage_m && columns[1].stage_m==old[1].stage_m &&
+          columns[0].stages[1]==.329f && columns[1].stages[3]==.329f &&
+          columns[0].swell_corners[1]==columns[1].swell_corners[0] &&
+          columns[0].swell_corners[2]==columns[1].swell_corners[3],
+          "Adjacent open surfaces did not pack a common edge with the original hydraulic stages.");
+    const auto& mesh=*fitted.objects.front().mesh;
+    check(mesh.indices.size()==48,"A continuous pair must emit sixteen fully wet half-wedges.");
+    check(std::ranges::count_if(mesh.vertices,[](const auto& vertex) {
+        return vertex.position==std::array{1.f,.329f,.5f};
+    })==4,"Fallback water mesh did not place both half-wedges at the shared packet midpoint.");
+    definition.faces.push_back({{0,0},FaceAxis::x,{.openness=0}});
+    const auto gated=capture(Region(definition));
+    check(gated.water_volume->columns[0].stages[1]==.30f &&
+          gated.water_volume->columns[1].stages[3]==.358f,
+          "A closed gate forced equal rendered elevations.");
+    definition.faces.clear();
+    definition.optics->continuous_surface->max_stage_step_m=.04;
+    const auto drop=capture(Region(definition));
+    check(drop.water_volume->columns[0].stages[1]==.30f &&
+          drop.water_volume->columns[1].stages[3]==.358f,
+          "A step above the selected bound forced equal rendered elevations.");
+}
+
+void style_flow_and_continuity_use_independent_packet_bits() {
+    RegionDefinition definition{};
+    definition.floor_heights_m={0,0};
+    definition.initial_depths_m={.30,.358};
+    definition.plan_sha256=std::string(64,'d');
+    definition.optics=WaterOptics{.extinction_per_m={.8,.4,.15},.follow_terrain=true};
+    definition.shore_corner_heights_m.resize(6);
+    definition.currents=WaterCurrents{.max_speed_m_s=6,.min_depth_m=.02};
+    definition.foam_transport=FoamTransport{.max_depth_m=1,.min_froude=.5,.half_life_s=1,.source_strength=1};
+    for (bool along_z : {false,true}) for (bool continuous : {false,true}) for (bool styled : {false,true}) {
+        definition.config={.cells_x=along_z ? 1u : 2u,.cells_z=along_z ? 2u : 1u};
+        definition.optics->continuous_surface=continuous ? std::optional{WaterContinuousSurface{.08}} : std::nullopt;
+        definition.optics->foam_surface=styled ? std::optional{WaterFoamSurface{.26,.48}} : std::nullopt;
+        Region region(definition);
+        region.step();
+        auto fixture=region.save();
+        auto& foam=fixture.at("foam_transport");
+        foam["amounts_m"]={.02,0};
+        foam["last_report"]["before_m3"]=.02;
+        foam["last_report"]["after_m3"]=.02;
+        region.restore(fixture,1);
+        const auto scene=capture(region);
+        const auto& column=scene.water_volume->columns[0];
+        check(column.continuous_surface()==continuous && scene.water_volume->optics.foam_surface.has_value()==styled &&
+              scene.water_volume->optics.foam_surface==definition.optics->foam_surface &&
+              column.foam_coverage_unorm()>0 && column.foam_neighbors()==(along_z ? 4u : 2u),
+              "Style or continuous surface changed independent geometry, coverage or wet-face selectors.");
+        if (!styled) {
+            check(column.foam_flow_bias_bits()==0,"Unstyled foam unexpectedly packed a flow bias.");
+        } else {
+            const auto flow=region.current_at({0,0},.5,.5);
+            const double a=std::abs(flow[0]),b=std::abs(flow[2]);
+            const double exact=(a-b)/(.5+a+b);
+            const auto bits=column.foam_flow_bias_bits();
+            const int decoded=bits>=32u ? static_cast<int>(bits)-64 : static_cast<int>(bits);
+            check((along_z ? decoded<0 : decoded>0) && std::abs(decoded)<=31 &&
+                  std::abs(double(decoded)/31-exact)<=.5/31,
+                  "Styled foam flow bias overlapped the geometry bit or exceeded its quantization tolerance.");
+        }
+    }
+}
+
 int main() {
     try {
         uneven_bed_and_footprint();
@@ -342,6 +424,8 @@ int main() {
         terrain_fit_respects_committed_gates();
         water_sheet_projection_tracks_committed_discharge();
         foam_transport_projection_uses_committed_coverage();
+        continuous_surface_packet_preserves_hydraulic_stages();
+        style_flow_and_continuity_use_independent_packet_bits();
         RegionDefinition profile{};
         profile.config={.cells_x=2,.cells_z=1,.origin_x_m=137,.origin_z_m=-20};
         profile.floor_heights_m={4,5};

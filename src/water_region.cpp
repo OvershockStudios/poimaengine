@@ -248,9 +248,13 @@ nlohmann::json optics_json(const WaterOptics& profile) {
     if(profile.sun_shafts>0) result["sun_shafts"]=profile.sun_shafts;
     if(profile.refraction) result["refraction"]=true;
     if(profile.follow_terrain) result["follow_terrain"]=true;
+    if(profile.continuous_surface)
+        result["continuous_surface"]={{"max_stage_step_m",profile.continuous_surface->max_stage_step_m}};
     if(profile.caustics_strength>0) result["caustics_strength"]=profile.caustics_strength;
     if(const auto& foam=profile.shore_foam)
         result["shore_foam"]={{"depth_m",foam->depth_m},{"opacity",foam->opacity}};
+    if(const auto& surface=profile.foam_surface)
+        result["foam_surface"]={{"scale_m",surface->scale_m},{"density_scale",surface->density_scale}};
     if(const auto& sea=profile.offshore) {
         constexpr std::array names{"min_z","max_x","max_z","min_x"};
         result["offshore"]={{"edge",names.at(static_cast<std::size_t>(sea->edge))},
@@ -356,6 +360,12 @@ Region::Region(const RegionDefinition& definition)
             throw std::invalid_argument("Water listener audio needs cutoff_hz in [80,8000], gain in [0,1] and full_depth_m in [0.01,10].");
     }
     if (optics_) {
+        if (const auto& surface=optics_->foam_surface;
+            surface && (!grid_.foam() || !valid_water_foam_surface(*surface)))
+            throw std::invalid_argument("Foam surface needs positive foam transport, scale_m in [.04,4], and density_scale in (0,1].");
+        if (optics_->continuous_surface &&
+            (!optics_->follow_terrain || !valid_water_continuous_surface(*optics_->continuous_surface)))
+            throw std::invalid_argument("Continuous water surface needs terrain fitting and max_stage_step_m in [0.001,3].");
         if (optics_->reflection_roughness && !unit_interval(*optics_->reflection_roughness))
             throw std::invalid_argument("Water reflection roughness must be in [0,1].");
         if (const auto strength=optics_->solar_scattering) {
@@ -519,18 +529,23 @@ std::optional<CellSample> Region::sample_world(double x_m,double z_m,
         if (body_displacement_) sample->depth_m=sample->surface_height_m-sample->floor_height_m;
         return sample;
     }
-    const auto bed=fitted_bed(sample->cell);
+    const auto bed=presentation_bed(sample->cell);
     const auto& sizing=grid_.config();
     const auto u=std::clamp((x_m-sizing.origin_x_m)/sizing.cell_size_m-sample->cell.x,0.,1.);
     const auto v=std::clamp((z_m-sizing.origin_z_m)/sizing.cell_size_m-sample->cell.z,0.,1.);
-    const auto levels=fitted_water_levels(bed.center_m,bed.corners_m,bed.stages_m,u,v,
-        bed.swell_center_m,bed.swell_corners_m,bed.inactive_wedges);
+    const auto* fan=bed.continuous ? &*bed.continuous : nullptr;
+    const auto levels=fan ? fitted_water_levels(bed.center_m,bed.corners_m,std::array<double,4>{},u,v,
+        fan->center_m,fan->corners_m,bed.inactive_wedges,&fan->midpoints_m) :
+        fitted_water_levels(bed.center_m,bed.corners_m,bed.stages_m,u,v,
+            bed.swell_center_m,bed.swell_corners_m,bed.inactive_wedges);
     sample->floor_height_m=levels[0];
     sample->surface_height_m=levels[1];
     sample->depth_m=levels[1]-levels[0];
-    if (surface_normal && (displaced_surface() || (optics_ && optics_->offshore)) && sample->depth_m>0) {
-        const auto gradient=fitted_water_gradient(bed.swell_center_m,bed.swell_corners_m,
-            fitted_water_side(u,v),sizing.cell_size_m);
+    if (surface_normal && (fan || displaced_surface() || (optics_ && optics_->offshore)) && sample->depth_m>0) {
+        const auto side=fitted_water_side(u,v);
+        const auto gradient=fan ? fitted_water_gradient(fan->center_m,fan->corners_m,side,sizing.cell_size_m,
+            &fan->midpoints_m,fitted_water_second_half(u,v,side)) :
+            fitted_water_gradient(bed.swell_center_m,bed.swell_corners_m,side,sizing.cell_size_m);
         const auto scale=1/std::sqrt(1+gradient[0]*gradient[0]+gradient[1]*gradient[1]);
         *surface_normal=std::array{-gradient[0]*scale,scale,-gradient[1]*scale};
     }

@@ -1129,6 +1129,41 @@ lighting path in both runs. The fixture moves the bundle, hides the
 authoring source and compares its restored tick with the authoring run.
 [Foam transport qualification](evidence/m2-water-foam-transport-484.json)
 
+### Style transported foam
+
+Set `foam_surface` inside `optics` on a terrain-fitted region that has
+positive [foam transport](#carry-foam-with-shallow-flow).
+
+```json
+{"foam_surface":{"scale_m":0.26,"density_scale":0.48}}
+```
+
+Choose a world-space pattern scale from 0.04 to 4 m and a density multiplier
+greater than zero and at most one. The surface uses broad patches with finer
+gaps. Committed face flow biases the pattern's texture, and concentration
+continues to control where the foam travels. Very shallow surface coverage
+fades into the bed. Distant and grazing views blend toward the local
+scaled density as pixels cover a larger area. The patterned coverage uses
+the existing foam lighting, shadows, and attenuation from the surface to
+the camera. It leaves the tracer field, accepted transfers, and saved
+ledger intact.
+
+This profile cooks `.pwater` version 27. A region that also selects
+[continuous fitted surfaces](#connect-fitted-water-surfaces) cooks version
+28 and retains both profiles. Omitting the style retains the original
+transport coverage and artifact rules. Dependency and export inspection
+report `needs_water_foam_surface`, and export requires a runtime with
+`features.water_foam_surface`. The renderer reports the profile under
+`render_diagnostics.water_optics.foam_surface`. A selected profile with no
+visible transported coverage can report inactive.
+
+Compare the same committed camera and tick with and without the style.
+The authoring fixture checks the current and retained artifact formats.
+The fitted-surface capture with `--water-style` checks that zero transported
+coverage leaves image bytes and committed water readings unchanged.
+[Authoring fixture](../tests/water_continuous_surface_authoring.py)
+[Fitted-surface capture](../tests/water_continuous_surface_capture.py)
+
 ### Fit the shoreline to the terrain
 
 Set `"follow_terrain":true` inside `optics` to cook `.pwater` version 10.
@@ -1162,6 +1197,62 @@ The [terrain fit fixture](../tests/water_terrain_fit_capture.py) checks an
 affine bed contour, an opening gate, a blocking sill, unchanged cell volumes
 and dry/submerged point audio. It also checks a relocated save with the
 authored project unavailable.
+
+### Connect fitted water surfaces
+
+Set `continuous_surface` inside terrain-fitted `optics` to reconstruct the top
+across connected wet cells.
+
+```json
+{"continuous_surface":{"max_stage_step_m":0.15}}
+```
+
+The maximum eligible stage step is between 0.001 and 3 m. An interior face
+shares its top midpoint when it is open, both committed stages are above its
+hydraulic sill, and their difference is within the authored limit. Each cell
+keeps its committed centre stage. At a common corner, connected wet cells
+share the average stage of their local component. Each original bed triangle
+splits into two at its outer edge midpoint. A closed or excessive-step face
+keeps separate midpoints even when neighboring water connects around one
+corner.
+
+A dry sloping bank can still receive a terrain-clipped fringe from an eligible
+wet neighbor. The wedge uses the donor's shared edge and meets the terrain
+at the dry centre. If disconnected donors would meet through the same dry
+corner, their tops meet the bed there. A flat dry bank above the donor level
+keeps its dry surface. A raised sill above either participating wet stage
+blocks reconstruction across the face. Falling sheets and reservoirs retain
+their own geometry.
+
+Geometric swell and wakes add their committed surface offsets to the shared
+top. The selected outer offshore edge keeps the original offshore datum.
+The original terrain fit and swell still govern buoyant displacement and
+body forces. Point and segment queries, listener submersion, and water
+optics use the reconstructed top. The solver's committed stages, volumes,
+accepted transfers, and water snapshot format are unchanged.
+
+In `runtime.water.inspect`, `cells[].surface_height_m` reports the hydraulic
+stage. For local point queries with this profile, compare
+`column.hydraulic_center_stage_m` to the effective
+`column.surface_height_m`. The point's `surface_model` is
+`continuous_fitted`. Renderer diagnostics expose the fitted camera surface
+and hydraulic centre stage in `water_optics.continuous_surface` when
+available.
+
+The profile cooks `.pwater` version 28. Dependency and export inspection
+report `needs_water_continuous_surface`, and export requires a runtime with
+`features.water_continuous_surface`. Omitting the profile keeps the earlier
+fitted fan and artifact format.
+
+For a headless check, run the fitted-surface fixture without `--gpu`.
+On a hardware Vulkan build, add `--gpu` and select the forward or deferred
+lighting path. Use the validation layer in the adapter runs. The fixture
+covers an open seam, a closed gate, a stage drop, nearshore reflection,
+listener submersion and matched buoyancy. The authoring fixture can compare
+a prior executable with `--baseline` and check runtime package admission
+with `--runtime-root` and `--previous-runtime-root`.
+[Fitted-surface capture](../tests/water_continuous_surface_capture.py)
+[Authoring fixture](../tests/water_continuous_surface_authoring.py)
 
 ## Use translucent particles in water
 

@@ -161,13 +161,15 @@ WaterPath trace_water_grid(WaterConstants water,float3 eye,float3 ray,float max_
             const float highest=max(column.x,max(max(corners.x,corners.y),max(corners.z,corners.w)));
             // Over a wet center all four wedges share one stage. A ray
             // already above the entire bed needs only the flat surface test.
-            coarse=!water_displaced(water) && column.y>column.x && low>=highest;
+            const bool connected=water_connected_surface(surface);
+            coarse=!water_displaced(water) && !connected && column.y>column.x && low>=highest;
             if (!coarse) {
                 const float lowest=min(column.x,min(min(corners.x,corners.y),min(corners.z,corners.w)));
                 const float4 stages=surface.stages;
                 const float4 swell=surface.swell_corners;
                 const float lift=max(surface.swell_center_m,max(max(swell.x,swell.y),max(swell.z,swell.w)));
-                const float top=max(max(stages.x,stages.y),max(stages.z,stages.w))+lift;
+                float top=max(max(stages.x,stages.y),max(stages.z,stages.w))+lift;
+                if (connected) top=max(lift,max(max(stages.x,stages.y),max(stages.z,stages.w)));
                 fit=top>lowest && low<=top && high>=lowest;
             }
         }
@@ -357,8 +359,13 @@ float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,
             float coverage = 0.0;
             [branch] if (water_shore_foam.y > 0.0)
                 coverage = shore_foam_coverage(water, surface, water_interface_footprint(interface_at, relative_y));
-            [branch] if (transport_foam)
-                coverage += (1.0 - coverage) * transported_foam_coverage(water, surface);
+            [branch] if (transport_foam) {
+                float flow_bias;
+                float transport=transported_foam_coverage(water,surface,flow_bias);
+                [branch] if (water_reflection.w>0.0 && transport>0.0)
+                    transport=patterned_transport_foam(water,surface,transport,water_interface_footprint(interface_at,relative_y),flow_bias);
+                coverage += (1.0 - coverage) * transport;
+            }
             float seam_fade=1.0;
             if (water_offshore.x!=0.0) {
                 const float inward=water_offshore.w-dot(surface.xz,offshore_outward());
