@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Local Codex app-server peer for the virtual Creator control fixture."""
+"""Local Codex and ACP peers for the virtual Creator control fixture."""
 import json
 import os
 from pathlib import Path
@@ -15,6 +15,38 @@ interview = any('--review-revision' in argument for argument in sys.argv)
 
 def notify(method, params):
     print(json.dumps(dict(method=method, params=params)), flush=True)
+
+
+def run_acp():
+    session = f'local-acp-{os.getpid()}'
+    for line in sys.stdin:
+        request = json.loads(line)
+        method = request.get('method', '')
+        params = request.get('params', {})
+        with log.open('a') as output:
+            output.write(json.dumps(dict(method=method, params=params, protocol='acp', pid=os.getpid())) + '\n')
+        if 'id' not in request:
+            continue
+        if method == 'initialize':
+            result = dict(protocolVersion=1,
+                          agentInfo=dict(name='@agentclientprotocol/claude-agent-acp', version='0.106.0'),
+                          agentCapabilities=dict(promptCapabilities=dict(image=True)))
+        elif method == 'session/new':
+            result = dict(sessionId=session)
+        elif method == 'session/prompt':
+            assert params['sessionId'] == session
+            update = dict(sessionUpdate='agent_message_chunk', content=dict(type='text', text=reply_text))
+            print(json.dumps(dict(jsonrpc='2.0', method='session/update',
+                                  params=dict(sessionId=session, update=update))), flush=True)
+            result = dict(stopReason='end_turn')
+        else:
+            raise AssertionError(f'Unexpected ACP request {method}')
+        print(json.dumps(dict(jsonrpc='2.0', id=request['id'], result=result)), flush=True)
+
+
+if 'app-server' not in sys.argv:
+    run_acp()
+    sys.exit(0)
 
 
 for line in sys.stdin:

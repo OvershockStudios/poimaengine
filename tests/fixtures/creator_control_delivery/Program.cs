@@ -75,6 +75,17 @@ public sealed class ProbeApp : Application
         Need(process.ExitCode == 0, "Isolated screenshot capture failed.");
     }
 
+    private JsonElement[] Requests(string method) =>
+        File.ReadLines(Path.Combine(root, "provider.jsonl"))
+            .Select(line => JsonDocument.Parse(line).RootElement)
+            .Where(row => row.GetProperty("method").GetString() == method).ToArray();
+
+    private static void SelectProvider(Control chat, string name)
+    {
+        var provider = Field<ComboBox>(chat, "provider");
+        provider.SelectedItem = provider.Items.OfType<string>().Single(item => item == name);
+    }
+
     private int Sends() => File.Exists(Path.Combine(root,"provider.jsonl"))
         ? File.ReadLines(Path.Combine(root,"provider.jsonl")).Count(line=>JsonDocument.Parse(line).RootElement.GetProperty("method").GetString()=="turn/start") : 0;
     private void Record(string stage,Control chat) => observations.Add(new {stage,
@@ -95,6 +106,8 @@ public sealed class ProbeApp : Application
         var chat=(Control)Make("AgentChat",folder,"poima-ui-fake",true,null,null,conversation,null,brief,(Func<long>)(()=>7));
         Set(chat,"executable",Path.Combine(root,"fake-provider"));
         Set(chat,"engine",Path.Combine(root,"fake-provider"));
+        Set(chat,"claudeExecutable",Path.Combine(root,"fake-provider"));
+        Set(chat,"agyExecutable",Path.Combine(root,"fake-provider"));
         window.Content=chat;
         return (chat,brief);
     }
@@ -197,25 +210,85 @@ public sealed class ProbeApp : Application
                 "Continue without a brief did not restore the reconnect controls.");
             Need(Sends()==4 && Field<StackPanel>(chat,"imageChips").Children.Count==1,
                 "Recovering from failed local validation sent or removed the queued draft.");
-            Need(Text(chat,"status")=="Ready to connect without a brief.",
+            Need(Text(chat,"status")=="Connect to build directly.",
                 "Direct continuation left the resolved brief failure in the status line.");
             Record("local brief rejection recovered",chat);
         }
         finally { await Close(chat); }
 
+        var claude = NewChat(window, "claude-guided", true).Chat;
+        try
+        {
+            SelectProvider(claude, "Claude Code");
+            await Until(() => Enabled(claude, "connect") && Text(claude, "briefMessage").Contains("Plan your game with Claude Code"),
+                "Claude Code guided entry did not enable Connect.");
+            Click(claude, "connect");
+            await Until(() => Enabled(claude, "send"), "The fake Claude interview did not connect.");
+            Set(claude, "prompt", "Plan the cave with Claude");
+            Click(claude, "send");
+            await Until(() => Enabled(claude, "useLastReply"), "The completed ACP reply could not be used as a brief.");
+            Click(claude, "useLastReply");
+            await Until(() => DraftText(claude, "briefDraft") == Reply && Enabled(claude, "approveBrief"),
+                "The ACP reply did not populate the editable brief.");
+            var guided = Requests("session/new").Single();
+            var settings = guided.GetProperty("params");
+            var arguments = settings.GetProperty("mcpServers")[0].GetProperty("args").EnumerateArray()
+                .Select(argument => argument.GetString());
+            var options = settings.GetProperty("_meta").GetProperty("claudeCode").GetProperty("options");
+            Need(arguments.SequenceEqual(new[] { "mcp", "--endpoint", "poima-ui-fake", "--review-revision", "7" }) &&
+                 options.GetProperty("tools").GetArrayLength() == 0 &&
+                 options.GetProperty("allowedTools").GetArrayLength() == 3,
+                 "The Claude interview lost its narrowed project tools.");
+            Click(claude, "approveBrief");
+            await Until(() => Enabled(claude, "send") && Text(claude, "status").Contains("new Claude Code chat"),
+                "Approving did not open a new Claude authoring chat.");
+            var sessions = Requests("session/new");
+            Need(sessions.Length == 2 && sessions[1].GetProperty("pid").GetInt32() != guided.GetProperty("pid").GetInt32() &&
+                !sessions[1].GetProperty("params").TryGetProperty("_meta", out _) && Requests("session/prompt").Length == 1,
+                "The Claude handoff must start a fresh unrestricted chat and await explicit Send.");
+            var approved = File.ReadAllBytes(Path.Combine(root, "claude-guided", "Game brief.md"));
+            var digest = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(approved));
+            Need(System.Text.Encoding.UTF8.GetString(approved) == Reply + "\n", "Approved Claude brief changed on disk.");
+            Record("Claude approved chat ready", claude);
+            Click(claude, "send");
+            await Until(() => Requests("session/prompt").Length == 2 && Enabled(claude, "send") && DraftText(claude, "prompt") == "",
+                "The explicit Claude authoring request did not finish.");
+            var prompts = Requests("session/prompt");
+            var authored = prompts[1].GetProperty("params").GetProperty("prompt")[0].GetProperty("text").GetString()!;
+            Need(prompts[0].GetProperty("params").GetProperty("sessionId").GetString() !=
+                 prompts[1].GetProperty("params").GetProperty("sessionId").GetString() &&
+                 authored.Contains(Reply, StringComparison.Ordinal) && authored.Contains(digest, StringComparison.Ordinal),
+                 "The new Claude authoring chat did not receive the approved brief text and identity.");
+            Record("Claude explicit approved authoring", claude);
+        }
+        finally { await Close(claude); }
+
         var direct=NewChat(window,"direct",true).Chat;
         try
         {
-            Field<ComboBox>(direct,"provider").SelectedIndex=2;
+            SelectProvider(direct, "Antigravity");
             await Task.Delay(90);
             Need(!Enabled(direct,"connect") && !Enabled(direct,"approveBrief") &&
-                Enabled(direct,"buildDirect") && Text(direct,"briefMessage").Contains("guided interview uses Codex"),
+                Enabled(direct,"buildDirect") && Text(direct,"briefMessage").Contains("Choose Codex or Claude Code for the guided interview"),
                 "Alternative provider did not offer an explicit direct choice.");
             Record("alternate guided choice",direct);
             Click(direct,"buildDirect");
             await Until(()=>!Visible(Field<StackPanel>(direct,"briefPanel")) && Enabled(direct,"connect"),"Direct choice did not unlock the selected provider.");
             Need(Sends()==4 && !File.Exists(Path.Combine(root,"direct","Game brief.md")),"Direct choice wrote a brief or triggered a wire turn.");
             Record("direct build choice",direct);
+            Need(Requests("session/prompt").Length == 2, "Direct choice sent an unsolicited prompt.");
+            Click(direct, "connect");
+            await Until(() => Enabled(direct, "send"), "Antigravity direct connection did not open.");
+            Set(direct, "prompt", "Build directly in Antigravity");
+            Click(direct, "send");
+            await Until(() => Requests("session/prompt").Length == 3 && Enabled(direct, "send"),
+                "Antigravity direct prompt did not finish.");
+            var opened = Requests("session/new").Last().GetProperty("params");
+            var directPrompt = Requests("session/prompt").Last().GetProperty("params").GetProperty("prompt")[0];
+            Need(!opened.TryGetProperty("_meta", out _) &&
+                directPrompt.GetProperty("text").GetString()!.StartsWith("Build directly in Antigravity", StringComparison.Ordinal),
+                "Antigravity direct path received interview restrictions or the wrong prompt.");
+            Record("Antigravity explicit direct authoring", direct);
         }
         finally { await Close(direct); }
         Console.WriteLine("Actual Avalonia Creator interview, image retry, draft restoration and direct-build controls passed.");
