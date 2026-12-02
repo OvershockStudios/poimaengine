@@ -4,8 +4,14 @@ Updated 2026-12-02 for **0.0.503**. Capability discovery reports what is availab
 
 ## Current limits
 
-The 0.0.503 candidate adds [baked directional room irradiance](DIFFUSE_BOUNCE.md#bake-a-room-for-off-camera-diffuse-illumination).
-Windows and relocated export qualification are pending.
+Version 0.0.503 adds [baked directional room irradiance](DIFFUSE_BOUNCE.md#bake-a-room-for-off-camera-diffuse-illumination).
+AMD forward and NVIDIA deferred reproduced the old output when the profile
+was omitted. Both preserved the off-camera donor's diffuse response,
+matched the baked normal dependence, and kept the sealed neighboring
+receiver unchanged. An opened doorway admitted a separate baked
+contribution. The relocated Windows export reproduced the authored frame
+and probes with the source path hidden.
+[Room irradiance qualification](evidence/m2-room-irradiance-503.md)
 
 Version 0.0.502 adds a [birth velocity contribution for moving emitters](PARTICLES.md#carry-motion-into-detached-spray).
 The native Ubuntu candidate checked analytic speeds, attachment transfer,
