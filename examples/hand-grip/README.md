@@ -82,6 +82,44 @@ layer weight and attachment ownership independently. Opening the pose leaves
 the existing attachment in place until gameplay transfers or releases the
 prop.
 
+## Smooth interruptions in C#
+
+The optional `Poima.StaticGripGame` module drives the staged grip through
+the existing masked-layer service. It controls one dedicated override slot
+with a paused, zero-duration clip at time zero. Keep native weight and clip
+transitions off that slot. Other slots and the moving base clip keep their
+own playback. The standalone module is a sample for a test world. In an
+existing game, use `GripWeightMotion` in the game's own callback.
+
+Build the module with the same .NET SDK and matching Poima gameplay assembly
+as your [CoreCLR host](../../docs/MANAGED_GAMEPLAY.md#build).
+
+```sh
+dotnet build examples/hand-grip/Poima.StaticGripGame.csproj -c Release
+```
+
+Load the type `Poima.HandGrip.StaticGripGame` with `runtime.gameplay.load`.
+Set its `Rig` entity, configured `Slot`, staged `Clip`, and `TransitionTicks`
+from 1 to 3,600. Set `Closed` to integer 0 or 1. Edit `Closed` and
+`TransitionTicks` at the same committed tick to change the target and duration.
+The other fields hold the current plan and are restored with the game save.
+The module reads its committed layer state before writing. It stages a new
+weight only as needed, with the same frozen clip controls.
+
+The weight curve begins with the current speed, approaches a cruise speed,
+and eases to rest at the exact requested endpoint. The two ramps take up to
+two ticks each. Near a weight bound, the entry ramp shortens so a reversal
+stays in the unit interval. Continuing briefly in the previous direction
+can be necessary to preserve velocity. Ramps soften the early response and
+can raise the middle speed if the motion must finish in the same time.
+
+On the segmented fixture the maximum change between consecutive local
+rotation steps fell from 9.33° to 4.67°. Peak rotation in one tick rose from
+7.0° to 9.33° at the same duration. Spending two more ticks on opening
+restored a 7.0° cruise step. This control smooths layer weight. A moving
+base rotation, blend, or IK solve can still affect final angular motion.
+[Compiled motion evidence](../../docs/evidence/interruptible-hand-grip.md)
+
 ## Reproduce the first-person fixture
 
 ```sh
