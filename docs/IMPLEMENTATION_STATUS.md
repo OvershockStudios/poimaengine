@@ -1,8 +1,18 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.504**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.505**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A fresh Windows Creator project can start with a read-only Codex interview.
+The creator can approve a brief, revise it, or choose direct authoring.
+Build history identifies the brief included in a verified snapshot. The
+[interview guide](GAME_BRIEF.md) covers those choices and reference images.
+
+The [grip review tool](SURFACE_MEASUREMENTS.md) can track individual authored
+finger and palm samples. Its gap and sliding measurements cover the selected
+points through a motion sequence. Whole-hand intersection and visible
+contact still need separate review.
 
 The optional cinematic [fly-through mode](../packages/camera/README.md)
 carries motion through intermediate poses. The fixed-tick Windows check

@@ -2,6 +2,15 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.505
+
+- Start a fresh Creator project with a read-only Codex interview, approve
+  the brief or choose direct authoring. Revisit an approved brief and check
+  which version a build included. [Creator interviews](docs/GAME_BRIEF.md)
+- Review and resend reference images after an interrupted agent connection.
+- Measure finger and palm contact gaps and sliding across a grip animation.
+  [Surface measurements](docs/SURFACE_MEASUREMENTS.md)
+
 ## 0.0.504
 
 - Keep a cinematic camera moving through intermediate poses with the optional
