@@ -61,11 +61,11 @@ internal sealed class CreatorWindow : Window
     private (ProjectLocation Project, LaunchOptions Options)? reopen;
     private string? exportedFolder, verifiedCheckpoint, verifiedBundleHash, recoveredManifest;
     private VerifiedPlayback? verifiedPlayback;
-    private string? sharedZip, shareNotice;
+    private string? sharedZip, shareNotice, recoveryNotice;
     private PlaytestAttempt? latestAttempt;
     private CreatorBuildTeam.CombinedCheck? combinedCheck, verifiedCombined;
     private string workDescription = "";
-    private long exportedRevision, recoveredRevision;
+    private long exportedRevision;
     private Task? agentShutdown;
     private readonly TabControl conversations = new()
     {
@@ -570,7 +570,10 @@ internal sealed class CreatorWindow : Window
         var history = await ReadHistory(cancellation);
         var latest = history.GetProperty("latest");
         var tested = history.GetProperty("latest_check");
-        latestAttempt = tested.ValueKind == JsonValueKind.Object ? PlaytestAttempt.FromHistory(tested) : null;
+        var attempt = tested.ValueKind == JsonValueKind.Object ? PlaytestAttempt.FromHistory(tested) : null;
+        if (attempt != latestAttempt)
+            recoveryNotice = null;
+        latestAttempt = attempt;
         if (latest.ValueKind != JsonValueKind.Object)
         {
             if (verifiedCheckpoint is not null) exportedFolder = null;
@@ -721,8 +724,9 @@ internal sealed class CreatorWindow : Window
             string[] arguments = ["recover", checkpoint, "--output", destination];
             if (snapshot is not null) arguments = [.. arguments, "--expected-snapshot-sha256", snapshot];
             var result = await ProjectFiles.Command(arguments);
-            recoveredRevision = result.GetProperty("revision").GetInt64();
+            var revision = result.GetProperty("revision").GetInt64();
             recoveredManifest = result.GetProperty("restored_manifest").GetString();
+            recoveryNotice = $"Revision {revision} was restored as an editable copy.";
         });
     }
 
@@ -925,7 +929,7 @@ internal sealed class CreatorWindow : Window
                 ? gameView?["presented_tick"] is not null ? "Click the game to take control. Press Esc to release the mouse." : "Waiting for the first game frame…"
                 : model.RuntimeId is not null ? "A playtest is running. Stop it to start a preview."
                 : shareNotice is not null ? shareNotice
-                : recoveredManifest is not null ? $"Revision {recoveredRevision} was restored as an editable copy."
+                : recoveryNotice is not null ? recoveryNotice
                 : latestAttempt is { } attempt ? attempt.Summary + (attempt.CanKeep ? " The tested build is ready to keep." : "")
                 : exportedFolder is not null ? $"Exported revision {exportedRevision}. Open the build folder and run launch.cmd."
                 : "Play opens the current project. Chat changes appear the next time you play.");

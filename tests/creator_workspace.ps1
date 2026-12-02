@@ -2133,7 +2133,11 @@ function Inspect-PlaytestDialog($History, [bool]$Passed) {
 function Export-PlaytestCandidate($Project, [bool]$Passed) {
     Write-PlaytestSuite $Project.entry.controller $(if ($Passed) { @(0.5, 1.8) } else { @(100, 101) })
     Invoke-Control 'Export Windows build'
-    $null = Wait-For 'the completed playtest control' { Find-Control 'View playtest results' -Enabled } 90
+    $summary = if ($Passed) { "Revision $($Project.revision) passed all 1 check groups." }
+        else { "Revision $($Project.revision) failed playtesting. 0 of 1 check groups passed." }
+    $null = Wait-For 'the completed playtest verdict and control' {
+        (Find-Control 'View playtest results' -Enabled) -and (Find-Control $summary)
+    } 90
     $current = Read-PlaytestHistory $Project.project_id
     if (!$current.latest_check -or $current.latest_check.passed -ne $Passed -or
         $current.latest_check.revision -ne $Project.revision -or $current.latest_check.retained -ne $Passed) {
@@ -2927,9 +2931,16 @@ try {
         $null = Wait-For 'the restored pending build and the earlier playable build' {
             (Find-Control 'Keep tested build' -Enabled) -and (Find-Control 'Play verified build' -Enabled)
         }
+        Invoke-Control 'Restore verified project as copy'
+        $restoreLabel = "Revision $($pending.latest.revision) was restored as an editable copy."
+        $null = Wait-For 'the recovery copy before keeping the passing attempt' {
+            (Find-Control $restoreLabel) -and (Find-Control 'Open recovered project' -Enabled)
+        }
         Invoke-Control 'Keep tested build'
-        $null = Wait-For 'the exact build to become playable' {
-            (Find-Control 'Play verified build' -Enabled) -and !(Find-Control 'Keep tested build')
+        $null = Wait-For 'the kept verdict to replace the recovery notice' {
+            (Find-Control 'Play verified build' -Enabled) -and !(Find-Control 'Keep tested build') -and
+                (Find-Control "Revision $($pending.latest_check.revision) passed all $($pending.latest_check.groups_total) check groups.") -and
+                (Find-Control 'Open recovered project' -Enabled) -and !(Find-Control $restoreLabel)
         }
         $kept = Read-PlaytestHistory $reopened.project_id
         if (!$kept.latest_check.retained -or $kept.latest_check.snapshot_sha256 -cne $pending.latest_check.snapshot_sha256 -or
@@ -2943,6 +2954,42 @@ try {
             restored_snapshot_sha256 = $kept.latest_check.snapshot_sha256
             report_sha256 = $kept.latest_check.report_sha256
             playable_bundle_sha256 = $kept.latest.bundle_sha256
+        }
+        Invoke-Control 'Restore verified project as copy'
+        $restoreLabel = "Revision $($kept.latest.revision) was restored as an editable copy."
+        $null = Wait-For 'the newly kept revision restored as a copy' { Find-Control $restoreLabel }
+        $edited = Rename-ProjectCamera $reopened 'Post-recovery playtest viewpoint'
+        $failed = Export-PlaytestCandidate $edited $false
+        $verifiedLabel = "Verified revision $($kept.latest.revision) ($($kept.latest.bundle_sha256.Substring(0,12)))"
+        $failedLabel = "Revision $($failed.latest_check.revision) failed playtesting. $($failed.latest_check.groups_passed) of $($failed.latest_check.groups_total) check groups passed."
+        if ($failed.latest.bundle_sha256 -cne $kept.latest.bundle_sha256 -or !(Find-Control $verifiedLabel) -or
+            (Find-Control $restoreLabel) -or !(Find-Control 'Open recovered project' -Enabled)) {
+            throw 'The failed playtest did not supersede the restore notice while preserving the playable build and recovered copy.'
+        }
+        $suite = Join-Path (Split-Path -Parent $manifest) 'game.verify.json'
+        $suiteBytes = [IO.File]::ReadAllBytes($suite)
+        try {
+            Remove-Item -LiteralPath $suite
+            Invoke-Control 'Export Windows build'
+            $null = Wait-For 'the unchecked export with the retained verified build still identified' {
+                (Find-Control "Revision $($edited.revision) was exported without a check suite. The earlier export of revision $($kept.latest.revision) is still available.") -and
+                    (Find-Control $verifiedLabel) -and (Find-Control 'Play verified build' -Enabled)
+            } 90
+        }
+        finally { [IO.File]::WriteAllBytes($suite, $suiteBytes) }
+        Close-Owner
+        $owner = Start-Launcher 'post-recovery-playtest' $manifest
+        $window = Wait-For 'the reopened creator after post-recovery checks' { Find-Window "$name*Poima Creator" }
+        $null = Wait-For 'the failed verdict and retained verified identity on reopen' {
+            (Find-Control $failedLabel) -and (Find-Control $verifiedLabel) -and !(Find-Control $restoreLabel)
+        } 60
+        $report.checks.post_recovery_playtests = [ordered]@{
+            kept_attempt_superseded_restore = $true
+            failed_attempt_superseded_restore = $true
+            unchecked_export_revision = $edited.revision
+            reopened_failed_revision = $failed.latest_check.revision
+            retained_verified_revision = $kept.latest.revision
+            retained_bundle_sha256 = $kept.latest.bundle_sha256
         }
         Close-Owner
     }
