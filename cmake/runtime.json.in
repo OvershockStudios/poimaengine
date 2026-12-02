@@ -25,6 +25,7 @@
     "water_sheet_aeration": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_impact_foam": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_refraction": @POIMA_RUNTIME_WATER_OPTICS@,
+    "water_screen_space_underwater_tir": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_caustics": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_shore_foam": @POIMA_RUNTIME_WATER_OPTICS@,
     "water_foam_transport": @POIMA_RUNTIME_WATER_OPTICS@,

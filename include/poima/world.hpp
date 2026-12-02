@@ -68,6 +68,7 @@ struct WorldPackageContent {
     bool needs_water_listener_audio=false;
     bool needs_water_optics=false;
     bool needs_water_refraction=false;
+    bool needs_water_screen_space_underwater_tir=false;
     bool needs_water_caustics=false;
     bool needs_water_shore_foam=false;
     bool needs_water_foam_transport=false;

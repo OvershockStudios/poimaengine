@@ -87,11 +87,11 @@ float clip_water_viewport_axis(float start, float delta, float lower, float uppe
     return 1.0;
 }
 
-bool water_refraction_hit(WaterConstants water, float3 interface_offset, float3 transmission, bool entering,
-                          uint2 extent, out WaterRefractionHit hit) {
+bool water_screen_hit(WaterConstants water, float3 interface_offset, float3 direction, bool entering,
+                      bool first_opaque_crossing, uint2 extent, out WaterRefractionHit hit) {
     hit = (WaterRefractionHit)0;
     const float3 view_interface = water_view_vector(interface_offset);
-    const float3 view_direction = water_view_vector(transmission);
+    const float3 view_direction = water_view_vector(direction);
     const float near_z = cluster_depth.z + 0.00001;
     float start_m = 0.002;
     float end_m = water_refraction_range_m;
@@ -125,6 +125,7 @@ bool water_refraction_hit(WaterConstants water, float3 interface_offset, float3 
     const uint steps = (uint)min(ceil(pixels), float(water_refraction_steps));
     WaterDepthProbe front;
     bool have_front = water_probe_depth(ray, 0, front);
+    if (first_opaque_crossing && have_front && front.gap>=0.0) return false;
     float previous_fraction = 0.0;
     [loop] for (uint step = 1; step <= steps; ++step) {
         const float fraction = clip * float(step) / float(steps);
@@ -162,9 +163,17 @@ bool water_refraction_hit(WaterConstants water, float3 interface_offset, float3 
                 (1.0 - smoothstep(.8 * water_refraction_range_m, water_refraction_range_m, hit.distance_m));
             return hit.confidence > 0.0;
         }
+        // Reflections cannot skip an ambiguous first opaque crossing
+        // to pick up a brighter surface farther along the ray.
+        if (first_opaque_crossing && have_back && back.gap>=0.0) return false;
         front = back;
         have_front = have_back;
         previous_fraction = fraction;
     }
     return false;
+}
+
+bool water_refraction_hit(WaterConstants water, float3 interface_offset, float3 transmission, bool entering,
+                          uint2 extent, out WaterRefractionHit hit) {
+    return water_screen_hit(water,interface_offset,transmission,entering,false,extent,hit);
 }

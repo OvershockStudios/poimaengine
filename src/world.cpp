@@ -657,6 +657,7 @@ public:
             if(content.needs_water_listener_audio)result["needs_water_listener_audio"]=true;
             if(content.needs_water_optics)result["needs_water_optics"]=true;
             if(content.needs_water_refraction)result["needs_water_refraction"]=true;
+            if(content.needs_water_screen_space_underwater_tir)result["needs_water_screen_space_underwater_tir"]=true;
             if(content.needs_water_caustics)result["needs_water_caustics"]=true;
             if(content.needs_water_shore_foam)result["needs_water_shore_foam"]=true;
             if(content.needs_water_foam_transport)result["needs_water_foam_transport"]=true;

@@ -457,6 +457,8 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
         result.needs_water_listener_audio=asset.definition.listener_audio.has_value();
         result.needs_water_optics=asset.definition.optics.has_value();
         result.needs_water_refraction=asset.definition.optics && asset.definition.optics->refraction;
+        result.needs_water_screen_space_underwater_tir=asset.definition.optics &&
+            asset.definition.optics->screen_space_underwater_tir;
         result.needs_water_caustics=asset.definition.optics && asset.definition.optics->caustics_strength>0;
         result.needs_water_shore_foam=asset.definition.optics && asset.definition.optics->shore_foam.has_value();
         result.needs_water_foam_transport=asset.definition.foam_transport.has_value();

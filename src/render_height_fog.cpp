@@ -172,7 +172,7 @@ WaterView project_water_view(const SceneWaterVolume& water,const std::array<doub
     }
     parameters.camera_cell_size[3]=static_cast<float>(water.cell_size_m);
     parameters.dimensions=poima::water::water_grid_packet(water.cells_x,water.cells_z,
-        result.foam_transport_columns>0,water.optics.refraction,shaped);
+        result.foam_transport_columns>0,water.optics.refraction,shaped,water.optics.screen_space_underwater_tir);
     parameters.radiance_wave_mode[3]=wave_mode;
     const double x=local[0]/water.cell_size_m,z=local[2]/water.cell_size_m;
     if (sea) {

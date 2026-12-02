@@ -16,6 +16,7 @@ using Json = nlohmann::json;
 constexpr auto artifact_format = "poima.water.region";
 
 std::uint32_t artifact_version(const RegionDefinition& definition) noexcept {
+    if (definition.optics && definition.optics->screen_space_underwater_tir) return 29;
     if (definition.optics && definition.optics->continuous_surface) return 28;
     if (definition.optics && definition.optics->foam_surface) return 27;
     if (definition.foam_transport) return 26;
@@ -273,7 +274,7 @@ void parse_rules(const Json& object, RegionDefinition& definition) {
     if (object.contains("optics")) {
         const auto& value=object.at("optics");
         fields(value, {"extinction_per_m","scattered_radiance"},
-            {"refraction","caustics_strength","shore_foam","follow_terrain","offshore","reflection_roughness","solar_scattering","sun_shafts","continuous_surface","foam_surface"});
+            {"refraction","caustics_strength","shore_foam","follow_terrain","offshore","reflection_roughness","solar_scattering","sun_shafts","continuous_surface","foam_surface","screen_space_underwater_tir"});
         if (value.contains("refraction"))
             require(value.at("refraction").is_boolean(),"Water optics refraction must be Boolean.");
         if (value.contains("follow_terrain"))
@@ -306,6 +307,11 @@ void parse_rules(const Json& object, RegionDefinition& definition) {
             definition.optics->sun_shafts=number(value.at("sun_shafts"));
             require(definition.optics->sun_shafts>=0 && definition.optics->sun_shafts<=1,
                 "Water sun_shafts must be in [0,1].");
+        }
+        if (value.contains("screen_space_underwater_tir")) {
+            const auto& enabled=value.at("screen_space_underwater_tir");
+            require(enabled.is_boolean(),"Water screen_space_underwater_tir must be Boolean.");
+            definition.optics->screen_space_underwater_tir=enabled.get<bool>();
         }
         if (value.contains("reflection_roughness"))
             definition.optics->reflection_roughness=number(value.at("reflection_roughness"));
@@ -473,7 +479,7 @@ RegionAsset decode_region_asset(std::string_view bytes) {
         "swell_variation", "listener_audio", "optics", "shore_corner_heights_m", "currents", "surface_wakes", "body_displacement",
         "storage", "foam_transport"});
     require(object.at("format") == artifact_format, "Unsupported water asset format.");
-    const auto version=integer(object.at("version"),1,28);
+    const auto version=integer(object.at("version"),1,29);
     RegionAsset asset;
     asset.terrain_recipe_sha256 = hex(object.at("terrain_recipe_sha256"), 64);
     auto& definition = asset.definition;
@@ -563,6 +569,8 @@ Json region_authoring_schemas() {
         {"follow_terrain",{{"type","boolean"},{"default",false},
             {"description","Fit the optical bed and listener submersion to sampled terrain, respecting dry cells and gate controls."}}},
         {"caustics_strength",range("number",0,1)},
+        {"screen_space_underwater_tir",{{"type","boolean"},{"default",false},
+            {"description","Seek a visible submerged receiver for total internal reflection at the local water surface."}}},
         {"reflection_roughness",range("number",0,1)},
         {"solar_scattering",range("number",0,1)},
         {"sun_shafts",range("number",0,1)},

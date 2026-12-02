@@ -402,6 +402,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_water_listener_audio)result["needs_water_listener_audio"]=true;
     if(p.content.needs_water_optics)result["needs_water_optics"]=true;
     if(p.content.needs_water_refraction)result["needs_water_refraction"]=true;
+    if(p.content.needs_water_screen_space_underwater_tir)result["needs_water_screen_space_underwater_tir"]=true;
     if(p.content.needs_water_caustics)result["needs_water_caustics"]=true;
     if(p.content.needs_water_shore_foam)result["needs_water_shore_foam"]=true;
     if(p.content.needs_water_foam_transport)result["needs_water_foam_transport"]=true;
@@ -566,6 +567,9 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Water optics require a compatible Vulkan runtime.");
     require(!content.needs_water_refraction || runtime.at("features").value("water_refraction",false),
         "Water refraction requires a compatible Vulkan runtime.");
+    require(!content.needs_water_screen_space_underwater_tir ||
+        runtime.at("features").value("water_screen_space_underwater_tir",false),
+        "Screen-space underwater total internal reflection requires a compatible Vulkan runtime.");
     require(!content.needs_water_caustics || runtime.at("features").value("water_caustics",false),
         "Water caustics require a compatible Vulkan runtime.");
     require(!content.needs_water_shore_foam || runtime.at("features").value("water_shore_foam",false),
@@ -683,7 +687,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     const auto& features=value.at("features");
     fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_portals","player_early_reflections","planted_footsteps","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
-        "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
+        "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
         "particle_velocity_inheritance","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
@@ -847,6 +851,7 @@ struct VerifiedGame {
     bool needs_audio_portals=false;
     bool needs_water_optics=false;
     bool needs_water_refraction=false;
+    bool needs_water_screen_space_underwater_tir=false;
     bool needs_water_caustics=false;
     bool needs_water_shore_foam=false;
     bool needs_water_foam_transport=false;
@@ -961,6 +966,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.needs_water_listener_audio=content.needs_water_listener_audio;
     result.needs_water_optics=content.needs_water_optics;
     result.needs_water_refraction=content.needs_water_refraction;
+    result.needs_water_screen_space_underwater_tir=content.needs_water_screen_space_underwater_tir;
     result.needs_water_caustics=content.needs_water_caustics;
     result.needs_water_shore_foam=content.needs_water_shore_foam;
     result.needs_water_foam_transport=content.needs_water_foam_transport;
@@ -1579,6 +1585,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.needs_water_listener_audio)result["needs_water_listener_audio"]=true;
         if(game.needs_water_optics)result["needs_water_optics"]=true;
         if(game.needs_water_refraction)result["needs_water_refraction"]=true;
+        if(game.needs_water_screen_space_underwater_tir)result["needs_water_screen_space_underwater_tir"]=true;
         if(game.needs_water_caustics)result["needs_water_caustics"]=true;
         if(game.needs_water_shore_foam)result["needs_water_shore_foam"]=true;
         if(game.needs_water_foam_transport)result["needs_water_foam_transport"]=true;

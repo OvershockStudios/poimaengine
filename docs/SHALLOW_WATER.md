@@ -944,6 +944,34 @@ Use `--solar-native-descriptor` on the
 [optical sprite fixture](../tests/water_sprite_capture.py) to check blending
 through the dusk medium.
 
+
+### Reflect visible underwater geometry at a total-internal-reflection exit
+
+Set `optics.screen_space_underwater_tir` to `true` to sample visible opaque
+scene radiance along the reflected direction from below the committed
+local water surface. The crossing must be total internal reflection.
+The eye-side and reflected legs must stay within the water, and the
+selected receiver must be submerged. Extinction and scattering apply
+over both legs. This option is independent of refraction.
+
+Use single-sample forward or deferred world-media composition. The
+search uses at most 24 projected depth probes and five refinements
+within 12 m, followed by a bounded local water-column trace. It uses the
+opaque color and depth already available from the camera. An uncertain
+first depth crossing, disocclusion, offscreen direction, wrong medium,
+or unsupported interface retains the ordinary in-water reflection
+fallback. The supported interface is the local water top. Offshore,
+reservoir and falling-sheet interfaces keep their current behavior.
+There is no recursive or geometry-complete reflection. The sprite
+optics path keeps its existing behavior.
+
+A positive selection cooks the provisional `.pwater` version 29 and
+requires `features.water_screen_space_underwater_tir` for export.
+False and omission cook identical bytes. Inspect the authored value
+with `runtime.water.inspect` and the selected compositor setting in
+`render_diagnostics.water_optics.screen_space_underwater_tir`. The
+diagnostic indicates profile selection for the rendered view.
+
 ### Refract the view across the surface
 
 Add `"refraction": true` inside the `optics` profile. This cooks version 7 of

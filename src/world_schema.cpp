@@ -1252,6 +1252,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     result["water_continuous_surface"]={{"available",Runtime::available()},
         {"profile","world.water.plan.optics.continuous_surface"},
         {"runtime_feature","water_continuous_surface"},{"observation","runtime.water.inspect"}};
+    result["water_screen_space_underwater_tir"]={{"available",Runtime::available()},
+        {"profile","world.water.plan.optics.screen_space_underwater_tir"},
+        {"runtime_feature","water_screen_space_underwater_tir"},{"observation","runtime.water.inspect"}};
     result["water_foam_surface"]={{"available",Runtime::available()},
         {"profile","world.water.plan.optics.foam_surface"},
         {"runtime_feature","water_foam_surface"},{"observation","runtime.water.inspect"}};

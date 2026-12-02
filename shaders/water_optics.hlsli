@@ -310,6 +310,30 @@ float3 transport_dry_leg(float3 input_radiance, float3 origin, float3 ray, float
     float distance_before_ray, float2 uv, float2 lookup_span, bool opaque_endpoint);
 #endif
 
+#if defined(POIMA_WATER_AIR_TRANSPORT) && !defined(POIMA_WATER_STRAIGHT_SURFACE)
+float3 water_tir_radiance(WaterConstants water, float3 interface_offset, float3 outgoing,
+    float3 geometry_normal, float3 scattering, uint2 extent) {
+    if (dot(geometry_normal,outgoing)>=-1e-5) return scattering;
+
+    WaterRefractionHit hit;
+    // The reflected direction stays in the incident medium. The same
+    // perspective depth marcher must find a visible submerged opaque receiver.
+    if (!water_screen_hit(water,interface_offset,outgoing,true,true,extent,hit)) return scattering;
+    const float3 surface=water.camera_cell_size.xyz+interface_offset;
+    // Only one continuously wet local leg is supported. A bed, shore or
+    // displaced surface must not be crossed before the sampled receiver.
+    const WaterPath leg=trace_water_grid(water,surface,outgoing,hit.distance_m,false);
+    const float tolerance=max(.004,hit.distance_m*.00002);
+    if (leg.wet_span.x>tolerance || hit.distance_m-leg.length_m>tolerance) return scattering;
+
+    const float3 receiver=surface_radiance.Load(int3(hit.pixel,0)).rgb;
+    float3 transported=water_medium(receiver,scattering,water.extinction_per_m*leg.length_m,scattering,0);
+    [branch] if (water_sun_shafts.y>0.0)
+        transported+=integrate_water_sun(water,surface,outgoing,leg.sun_span);
+    return lerp(scattering,transported,hit.confidence);
+}
+#endif
+
 float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,WaterPath path,uint2 extent
 #if defined(POIMA_WATER_AIR_TRANSPORT)
     , WaterAirTransport air
@@ -413,6 +437,15 @@ float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,
                 reflection = water_environment.SampleLevel(water_sampler, reflect(ray, normal), reflection_roughness * ibl_parameters.w).rgb *
                     ibl_parameters.z;
         }
+#if defined(POIMA_WATER_AIR_TRANSPORT) && !defined(POIMA_WATER_STRAIGHT_SURFACE)
+        else if (water_underwater_tir(water) && path.sheet_side==0 && !path.reservoir_interface &&
+                 !path.offshore_interface && interface_at>.002 &&
+                 path.wet_span.x<=.002 && abs(before_m-interface_at)<=.004 &&
+                 1.333*1.333*(1.0-nv*nv)>=1.0) {
+            reflection=water_tir_radiance(water,interface_at*ray,reflect(ray,normal),geometry_normal,
+                scattering,extent);
+        }
+#endif
         const float3 before = water.extinction_per_m * before_m;
         color=lerp(color,water_medium(reflection,scattering,before,bubbles,path.bubble_before_interface)+shafts_before,fresnel);
         const bool transport_foam = water_foam_transported(water);

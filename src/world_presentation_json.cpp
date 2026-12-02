@@ -235,6 +235,7 @@ Json render_diagnostics(const RenderDiagnostics& d) {
         result["water_optics"]={{"active",water.active},{"reason",water.reason},{"columns",water.columns},
             {"camera_submersion_m",water.camera_submersion_m},{"world_media_gpu",timing(d.height_fog_gpu)}};
         if(water.refraction)result["water_optics"]["refraction"]=true;
+        if(water.screen_space_underwater_tir)result["water_optics"]["screen_space_underwater_tir"]=true;
         if(water.follow_terrain)result["water_optics"]["follow_terrain"]=true;
         if(water.surface_swell)result["water_optics"]["surface_swell"]=true;
         if(water.surface_wakes)result["water_optics"]["surface_wakes"]=true;

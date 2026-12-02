@@ -64,5 +64,6 @@ struct WaterOptics {
     double sun_shafts=0;
     std::optional<WaterContinuousSurface> continuous_surface{};
     std::optional<WaterFoamSurface> foam_surface{};
+    bool screen_space_underwater_tir=false;
 };
 }

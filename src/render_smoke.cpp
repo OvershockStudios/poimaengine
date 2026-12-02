@@ -1675,6 +1675,8 @@ struct Context {
             pending_water_optics->swell_variation=water->swell_variation;
             pending_water_optics->reflection_roughness=roughness;
             pending_water_optics->rough_reflection_active=frame_constants.water_reflection[1]>0;
+            pending_water_optics->screen_space_underwater_tir=color_reason=="active" &&
+                water->optics.screen_space_underwater_tir;
             if (atmosphere_profile && atmosphere_profile->water_reflection)
                 pending_water_optics->atmosphere_reflection_reason=color_reason!="active" ? color_reason :
                     !sky_pass.atmosphere_enabled() ? std::string_view("atmosphere_inactive") :

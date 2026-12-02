@@ -350,6 +350,7 @@ struct WaterOpticsDiagnostics {
     std::optional<WaterFoamTransportDiagnostics> foam_transport{};
     std::optional<WaterFoamSurface> foam_surface{};
     std::optional<WaterContinuousSurfaceDiagnostics> continuous_surface{};
+    bool screen_space_underwater_tir=false;
 };
 struct AerialPerspectiveDiagnostics {
     bool active=false;

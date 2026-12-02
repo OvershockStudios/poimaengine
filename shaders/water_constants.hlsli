@@ -8,6 +8,7 @@ struct WaterConstants {
 
 bool water_displaced(WaterConstants water) { return (water.dimensions & (1u<<17u))!=0u; }
 bool water_foam_transported(WaterConstants water) { return (water.dimensions & (1u<<6u))!=0u; }
+bool water_underwater_tir(WaterConstants water) { return (water.dimensions & (1u<<7u))!=0u; }
 uint water_reservoir_count(WaterConstants water) { return (water.dimensions >> 18u) & 63u; }
 uint water_sheet_count(WaterConstants water) { return (water.dimensions >> 24u) & 15u; }
 uint impact_foam_count(WaterConstants water) { return water.dimensions >> 28u; }

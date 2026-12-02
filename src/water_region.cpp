@@ -260,6 +260,7 @@ nlohmann::json optics_json(const WaterOptics& profile) {
         result["offshore"]={{"edge",names.at(static_cast<std::size_t>(sea->edge))},
             {"surface_height_m",sea->surface_height_m},{"depth_m",sea->depth_m}};
     }
+    if(profile.screen_space_underwater_tir)result["screen_space_underwater_tir"]=true;
     return result;
 }
 
