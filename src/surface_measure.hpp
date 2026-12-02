@@ -3,6 +3,7 @@
 #include "poima/animation.hpp"
 #include "poima/runtime_surface.hpp"
 #include "pose_frames.hpp"
+#include <algorithm>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -15,6 +16,14 @@ using pose_frames::dot;
 
 inline Vector subtract(const Vector& a,const Vector& b) {
     return {a[0]-b[0],a[1]-b[1],a[2]-b[2]};
+}
+inline std::optional<double> normal_offset(const RuntimeSurfaceMeasurement& result) {
+    if(!result.target_normal)return std::nullopt;
+    return dot(subtract(result.source_point,result.target_point),*result.target_normal);
+}
+inline std::optional<double> normal_alignment(const RuntimeSurfaceMeasurement& result) {
+    if(!result.target_normal || !result.source_normal)return std::nullopt;
+    return std::clamp(dot(*result.source_normal,*result.target_normal),-1.,1.);
 }
 inline Vector cross(const Vector& a,const Vector& b) {
     return {a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]};

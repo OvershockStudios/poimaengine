@@ -149,12 +149,30 @@
                 require(!attachment_contains(attachment_graph.get(),item,probe.source) &&
                     !attachment_contains(&candidate,item,probe.source),
                     "Attachment surface source must stay outside the item's effective subtree.");
+                require(!probe.minimum_normal_offset_m ||
+                    (*probe.minimum_normal_offset_m>=-1e9 && *probe.minimum_normal_offset_m<=1e9),
+                    "Minimum surface normal offset must be within -1e9..1e9 metres.");
+                require(!probe.maximum_normal_alignment || (probe.source_weights &&
+                    *probe.maximum_normal_alignment>=-1. && *probe.maximum_normal_alignment<=1.),
+                    "Maximum surface normal alignment requires a triangle source and must be within -1..1.");
                 const auto& source=mesh(probe.source);
                 const auto& target=mesh(probe.target);
                 const auto result=surface_measure::measure(probe,source,target,checks);
-                if(result.distance_m>*probe.distance_limit_m && !missed)
+                if(missed)continue;
+                const char* failed_limit=nullptr;
+                if(result.distance_m>*probe.distance_limit_m)failed_limit="distance_limit_m";
+                if(!failed_limit && probe.minimum_normal_offset_m) {
+                    const auto offset=surface_measure::normal_offset(result);
+                    if(!offset || *offset<*probe.minimum_normal_offset_m)failed_limit="minimum_normal_offset_m";
+                }
+                if(!failed_limit && probe.maximum_normal_alignment) {
+                    const auto alignment=surface_measure::normal_alignment(result);
+                    if(!alignment || *alignment>*probe.maximum_normal_alignment)failed_limit="maximum_normal_alignment";
+                }
+                if(failed_limit)
                     missed=RuntimeAttachmentSurfaceReport{item,candidate.bindings.at(item).anchor,
-                        probe.source,probe.target,i,result,*probe.distance_limit_m};
+                        probe.source,probe.target,i,result,*probe.distance_limit_m,
+                        probe.minimum_normal_offset_m,probe.maximum_normal_alignment,failed_limit};
             }
         }
         if(missed)throw RuntimeAttachmentSurfaceRejected(std::move(*missed));

@@ -524,7 +524,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"then",Json{{"required",Json::array({"revision"})}}}
     });
     references_schema["description"]="Read current authored typed asset references without package I/O. Asset and owner filters are exclusive; continuation requires the returned revision. This evolving API is outside authoring-core v1.";
-    Json result = {{"protocol_version", 1}, {"schema_revision", 269}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
+    Json result = {{"protocol_version", 1}, {"schema_revision", 270}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
         {"methods", {
             {"world.describe", {{"type","object"},{"description","Full discovery by default; catalog lists names, while method/component/section retrieves one entry and mutation selects transaction operation schemas. Read the invariants section before mutations."},{"oneOf",Json::array({
                 object_schema({{"view",{{"enum",{"full","catalog"}},{"default","full"}}}}),
@@ -843,6 +843,10 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"source","target"});
     auto guarded_pair=surface_pair;
     guarded_pair["required"].push_back("distance_limit_m");
+    guarded_pair["properties"]["minimum_normal_offset_m"]={{"type","number"},{"minimum",-1e9},{"maximum",1e9},
+        {"description","Inclusive lower bound on dot(source point minus closest target point, wound target normal)."}};
+    guarded_pair["properties"]["maximum_normal_alignment"]={{"type","number"},{"minimum",-1},{"maximum",1},
+        {"description","Inclusive upper bound on the dot product of wound source and target normals. Requires a source triangle."}};
     guarded_pair["description"]="Source stays outside the item's effective subtree and target stays inside it. Samples candidate transforms before publication.";
     const auto attachment_contact=object_schema({{"item_offset",frame_offset},{"anchor_offset",frame_offset},
         {"position_limit_m",{{"type","number"},{"minimum",0},{"maximum",1e9}}},

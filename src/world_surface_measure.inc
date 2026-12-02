@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Included in World.
-    static RuntimeSurfaceProbe parse_surface_probe(const Json& pair) {
-        fields(pair,{"source","target","distance_limit_m"},{"source","target"});
+    static RuntimeSurfaceProbe parse_surface_probe(const Json& pair,bool attachment=false) {
+        if(attachment)fields(pair,{"source","target","distance_limit_m","minimum_normal_offset_m",
+            "maximum_normal_alignment"},{"source","target","distance_limit_m"});
+        else fields(pair,{"source","target","distance_limit_m"},{"source","target"});
         const auto& source=pair.at("source");
         const auto& target=pair.at("target");
         RuntimeSurfaceProbe probe;
@@ -36,6 +38,15 @@
                 "Distance limit must be within 0..1e9 metres.");
             probe.distance_limit_m=value.get<double>();
         }
+        const auto read_limit=[&](const char* field,double minimum,double maximum)->std::optional<double> {
+            if(!pair.contains(field))return std::nullopt;
+            const auto& value=pair.at(field);
+            require(value.is_number() && std::isfinite(value.get<double>()) && value>=minimum && value<=maximum,
+                std::string("Invalid surface probe limit: ")+field+".");
+            return value.get<double>();
+        };
+        probe.minimum_normal_offset_m=read_limit("minimum_normal_offset_m",-1e9,1e9);
+        probe.maximum_normal_alignment=read_limit("maximum_normal_alignment",-1.,1.);
         return probe;
     }
     static Json surface_measurement_json(const std::string& source,const std::string& target,
@@ -45,14 +56,14 @@
             return normal?Json(*normal):Json(nullptr);
         };
         const auto delta=subtract(result.source_point,result.target_point);
+        const auto offset=normal_offset(result),alignment=normal_alignment(result);
         return {
             {"source",{{"entity",source},{"point_m",result.source_point},{"normal",normal_json(result.source_normal)}}},
             {"target",{{"entity",target},{"triangle",result.target_triangle},{"point_m",result.target_point},
                 {"barycentric",result.target_weights},{"normal",normal_json(result.target_normal)}}},
             {"world_delta_m",delta},{"distance_m",result.distance_m},
-            {"normal_offset_m",result.target_normal?Json(dot(delta,*result.target_normal)):Json(nullptr)},
-            {"normal_alignment",result.target_normal && result.source_normal?
-                Json(std::clamp(dot(*result.source_normal,*result.target_normal),-1.,1.)):Json(nullptr)},
+            {"normal_offset_m",offset?Json(*offset):Json(nullptr)},
+            {"normal_alignment",alignment?Json(*alignment):Json(nullptr)},
             {"within_distance_limit",limit?Json(result.distance_m<=*limit):Json(nullptr)}
         };
     }

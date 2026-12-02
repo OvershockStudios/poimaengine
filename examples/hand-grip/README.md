@@ -77,8 +77,11 @@ Read joint-local rotations with
 [`runtime.pose.joints`](../../docs/JOINT_POSE_CHECKS.md). Compare the wrist
 and prop socket with [`runtime.pose.compare`](../../docs/POSE_FRAME_COMPARISON.md).
 For a skinned hand, sample the pads against actual handle triangles using
-[`runtime.surface.measure`](../../docs/SURFACE_MEASUREMENTS.md). Coordinate
-layer weight and attachment ownership independently. Opening the pose leaves
+[`runtime.surface.measure`](../../docs/SURFACE_MEASUREMENTS.md). During a
+direct service transfer, use [oriented contact limits](../../docs/ITEM_ATTACHMENTS.md#require-contact-at-sampled-points)
+to gate the handoff on the intended side and facing of the authored pad and
+handle. Keep a distance limit to constrain tangential misses at handle edges.
+Coordinate layer weight and attachment ownership independently. Opening the pose leaves
 the existing attachment in place until gameplay transfers or releases the
 prop.
 

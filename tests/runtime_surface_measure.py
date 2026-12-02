@@ -32,7 +32,7 @@ def accessor(document, blob, payload, shape, component_type, count):
     return index
 
 
-def geometry(session):
+def geometry(session, *, pad_approach=False):
     def import_model(label, content, binary):
         path = session.directory/f'{label}.glb'
         path.write_bytes(glb(content, bytes(binary)))
@@ -45,6 +45,17 @@ def geometry(session):
     collapse.update(name='Collapse to an edge')
     collapse['samplers'][0]['output'] = output
     document['animations'].append(collapse)
+    if pad_approach:
+        # Curl the pad around the root hinge. At the grip fixture's scale,
+        # the probe is 34 mm from the hinge in Y and sweeps through +/-5 mm in Z.
+        half_angle = math.asin(.005/.034)/2
+        x, w = math.sin(half_angle), math.cos(half_angle)
+        output = accessor(document, blob, struct.pack('<8f', x,0,0,w,-x,0,0,w), 'VEC4', 5126, 2)
+        approach = copy.deepcopy(document['animations'][0])
+        approach.update(name='Pad curls toward the handle')
+        approach['samplers'][0]['output'] = output
+        approach['channels'][0]['target'].update(node=2,path='rotation')
+        document['animations'].append(approach)
     skin = import_model('skinned', document, blob)
 
     panel, blob = ribbon()
@@ -68,7 +79,8 @@ def geometry(session):
     ops = [
         dict(op='asset.instantiate', id=native.RIG, name='Moving weighted ribbon', asset=skin),
         native.component(native.RIG,'Transform',transform((0,0,.125))),
-        native.component(native.RIG,'AnimationRig',dict(asset=skin,clip=0,time=0,speed=1,loop=False,playing=True)),
+        native.component(native.RIG,'AnimationRig',dict(asset=skin,clip=2 if pad_approach else 0,time=0,speed=1,
+            loop=False,playing=not pad_approach)),
         dict(op='template.set',id=uid(101),name='Extra root',components=dict(Transform=transform((10,0,0)))),
     ]
     for identity, asset, visible, oriented in (

@@ -16,6 +16,8 @@ struct RuntimeSurfaceProbe {
     std::optional<std::array<double,3>> source_weights;
     std::vector<std::size_t> target_triangles; // Empty means all.
     std::optional<double> distance_limit_m;
+    std::optional<double> minimum_normal_offset_m{};
+    std::optional<double> maximum_normal_alignment{};
 };
 struct RuntimeSurfaceMeasurement {
     std::array<double,3> source_point{},target_point{},target_weights{};

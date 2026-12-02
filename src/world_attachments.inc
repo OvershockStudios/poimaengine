@@ -32,9 +32,13 @@
     }
     static Error attachment_surface_error(const RuntimeAttachmentSurfaceRejected& error) {
         const auto& row=error.contact;
-        return Error(-32040,error.what(),{{"entity",row.entity},{"anchor",row.anchor},
+        Json data={{"entity",row.entity},{"anchor",row.anchor},
             {"probe_index",row.probe_index},{"distance_limit_m",row.distance_limit_m},
-            {"surface",surface_measurement_json(row.source,row.target,row.measurement,row.distance_limit_m)}});
+            {"surface",surface_measurement_json(row.source,row.target,row.measurement,row.distance_limit_m)}};
+        if(row.minimum_normal_offset_m)data["minimum_normal_offset_m"]=*row.minimum_normal_offset_m;
+        if(row.maximum_normal_alignment)data["maximum_normal_alignment"]=*row.maximum_normal_alignment;
+        if(row.minimum_normal_offset_m || row.maximum_normal_alignment)data["failed_limit"]=row.failed_limit;
+        return Error(-32040,error.what(),std::move(data));
     }
     Json release_runtime_attachment(const Json& params) {
         fields(params,{"session_id","request_id","expected_tick","expected_structure_revision","item",
@@ -144,9 +148,7 @@
                     require(probes.is_array() && !probes.empty() && probes.size()<=max_attachment_surface_probes,
                         "Attachment contact accepts 1..8 surface probes.");
                     for(const auto& pair:probes) {
-                        auto probe=parse_surface_probe(pair);
-                        require(probe.distance_limit_m.has_value(),"Attachment surface probes require distance_limit_m.");
-                        contact.surface.push_back(std::move(probe));
+                        contact.surface.push_back(parse_surface_probe(pair,true));
                     }
                 }
                 command.contact=std::move(contact);

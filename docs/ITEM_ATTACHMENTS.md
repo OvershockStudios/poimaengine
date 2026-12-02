@@ -117,7 +117,40 @@ target selections support up to 4,096 distinct triangle ordinals per probe.
 Use [surface measurements](SURFACE_MEASUREMENTS.md) to calibrate the sample
 location and distance limit against committed poses.
 
-A distance miss returns `-32040` with the item and anchor IDs, zero-based
+For an oriented handle face, direct `runtime.attachment.apply` probes can
+also set either of these inclusive limits. They apply to both guarded
+keep-world transfers and pickups.
+
+- `minimum_normal_offset_m` bounds the signed projection of the vector from
+  the closest target point to the source point onto the target triangle
+  normal. The positive side is the side the wound target normal points toward.
+  Use a negative limit to allow a small amount of penetration, such as
+  `-0.001` for one millimetre. The range is `[-1e9, 1e9]` metres.
+- `maximum_normal_alignment` bounds the dot product of the source and
+  target triangle normals. It requires a source triangle and barycentric
+  point. Use a value such as `-0.95` for two pads facing each other, within
+  about 18 degrees of opposite directions. The range is `[-1, 1]`.
+
+Both normals follow the world-space winding of the cooked, posed triangle.
+Reversing the target winding also reverses the offset sign. Reversing either
+winding flips the alignment sign. Select consistently wound triangles on the
+intended face. At equal distances the lowest cooked triangle ordinal wins,
+so select the intended face explicitly when an edge joins faces with
+different normals. A required normal that cannot be computed, for example after
+a triangle collapses during deformation, rejects the probe. The distance cap
+still applies and includes tangential separation. A coplanar point just
+outside an edge has zero signed normal offset, so choose an appropriate
+distance cap and additional samples for edge coverage. These checks cover
+the authored samples on the selected surface. Whole-hand collision and
+continuous contact depend on other controls.
+
+Oriented misses include the supplied limits and `failed_limit` in the error
+data. For each probe, the check order is distance, normal offset, then normal
+alignment. An unavailable normal appears as `null` in the corresponding
+measurement. The compiled gameplay probe API continues to use the distance
+guard.
+
+A surface miss returns `-32040` with the item and anchor IDs, zero-based
 `probe_index`, `distance_limit_m`, and a `surface` measurement in the same
 shape as a row from `runtime.surface.measure`. The measurement includes the
 proposed source and closest target points, distance, and winning triangle.
@@ -621,7 +654,10 @@ The [contact fixture](../tests/fixtures/item_attachment_contact/README.md)
 checks the direct and compiled guards and the optional original CC0 rig case.
 
 Run the sampled guard fixture to compare committed and proposed geometry,
-rejected batches, and corrected retries.
+rejected batches, and corrected retries. Its skinned pad curls past an
+authored handle face over 120 ticks. The probe reaches equal 5 mm distances
+on both sides, and the guard accepts the approach side after rejecting the
+back. It also exercises a coplanar sample 11 mm beyond the handle edge.
 
 ```sh
 python3 tests/item_attachment_surface.py --binary build/linux-game/poima \

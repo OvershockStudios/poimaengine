@@ -60,6 +60,9 @@ struct RuntimeAttachmentSurfaceReport {
     std::size_t probe_index=0;
     RuntimeSurfaceMeasurement measurement;
     double distance_limit_m=0;
+    std::optional<double> minimum_normal_offset_m{};
+    std::optional<double> maximum_normal_alignment{};
+    std::string failed_limit{};
 };
 class RuntimeAttachmentSurfaceRejected : public std::runtime_error {
 public:
