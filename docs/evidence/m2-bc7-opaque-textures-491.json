@@ -445,5 +445,173 @@
   "portable_harnesses": {
     "tests/bc7_material_capture.py": "ae6ef927e7f89e967ca89eced08a687a89f96cc3f400622835759d393ac20f1f",
     "tests/bc7_material_authoring.py": "f47d5cedb328b605c5b085a7fd79e58d89ea60f668a31a9f59b1d28716c89dbb"
+  },
+  "exact_linux_headless": {
+    "source_commit": "b5aa0f17250ef13d06e41abef6bb08198eefae22",
+    "compiler": "Clang 21.1.8",
+    "source_manifest_sha256": "5ab0abbbeca583f5037b91645ddd719044bd14880eb224aedf1bff0436087fdc",
+    "build_executable_sha256": "ad7a2a86b67d31dda4fb95046626f0e87aa45c6839a1513395fbc727c14161f5",
+    "installed_executable_sha256": "f9c010c14127340ccc2351375202b14be9f0a165f9b5b87db549f4edc664f6e2",
+    "generated_runtime_descriptor_sha256": "e9f55c19a2d2aef17f1b0c3f6a483c7e12e6be5b7e2bd0302a2140f084b159a3",
+    "tests_passed": [
+      "texture_native",
+      "render_schedule_native",
+      "world_material_native",
+      "world_texture_native",
+      "project_contract",
+      "asset_contract"
+    ],
+    "ctest_xml_sha256": "85bdcf0d417c53febf8f6358b1955e11f409b6bdcc82035923fd6ec8c36b6e5a",
+    "legacy_omitted_compression": {
+      "asset_sha256": "f1bc3195da3e4d425e8dac5f070c2a9c3c4a37d84ce33c4980d75600dc688477",
+      "exact_against_stock_0_0_490": true,
+      "wire_sha256": "31839907ac6b39de88dfbaaf5d5d6d58c012a9cc65bbf08675dd4a9306119ef3"
+    },
+    "authoring": {
+      "source_dimensions": [
+        4096,
+        4096
+      ],
+      "mip_count": 13,
+      "payload_bytes": 22369648,
+      "package_bytes": 22370207,
+      "content_sha256": "c45bf0b7e3c98d3a85457a992ed61606bb083b3190c369789fca20fda2292216",
+      "calls": 43,
+      "atomic_refusals_and_history_passed": true,
+      "notice_sha256": "b3e843763e8d3bdeb0f469ecd4107fc32b5fa27ebee1af10d2066bc339292800",
+      "wire_sha256": "b3a02a85f764acde53bb268688a859e4f221a49ee7aeb554d884c19f0e19383b"
+    },
+    "packaging_exercise": {
+      "scope": "A separate descriptor copy advertises a renderer for packaging and uses the unchanged headless ELF. This exercises source-free relocation and inventory verification. The genuine installed descriptor refuses game export with exit 4 and no output.",
+      "copied_descriptor_sha256": "6766c54aa0c40737859993e0eaae05a85221857668e3338dc668c7069faea771",
+      "bundle_manifest_sha256": "5fc8d7131e5a3f5009c2a105267abd16489d45c0a5b4fb5592176ed501547587",
+      "relocated_game_inspect_exit": 0
+    },
+    "retained_archive_sha256": "d9ed107530678bd682154d76bc93ddb44ac609b44ddc2548d54a0cbab880c869"
+  },
+  "exact_windows": {
+    "source_commit": "b5aa0f17250ef13d06e41abef6bb08198eefae22",
+    "source_base": "ff100242",
+    "compiler": "Clang 23.1.2",
+    "native_executable_sha256": "6154c1e4eb3eb9e756fbcfc494901d4dc7e6a51edb7b759c786e40abb3729de5",
+    "runtime_descriptor_sha256": "2bb26cf3cf4d57167d5cae4dc499b2b8a488ee638b6e206702228a5fc46b7447",
+    "shader_inventory_sha256": "9156f64acd4c739288613e260e5165bf084232fd2270219ec9100d4c410971c0",
+    "generated_spirv_blobs_equal_to_0_0_489": 110,
+    "authoring": {
+      "source_dimensions": [
+        4096,
+        4096
+      ],
+      "mips": 13,
+      "payload_bytes": 22369648,
+      "package_bytes": 22370207,
+      "asset_sha256": "c45bf0b7e3c98d3a85457a992ed61606bb083b3190c369789fca20fda2292216",
+      "atomic_refusal_and_fresh_reopen_cases": 11,
+      "rgba8_fallback_undo_redo": true,
+      "matching_installed_and_bundled_mit_notice_sha256": "b3e843763e8d3bdeb0f469ecd4107fc32b5fa27ebee1af10d2066bc339292800",
+      "older_runtime_descriptor_refused": true,
+      "source_free_relocated_game_inspection": true,
+      "natural_exit": 0,
+      "wire_sha256": "7fbea5763f2fadef17088c35d2ebe8e66cd484ec4de2c830ae43f4e1de17d24c",
+      "bundle_manifest_sha256": "fba62cffc5de8e988c655609c2a536e61a67731128a1965a672f0eab0d38167a"
+    },
+    "native_regressions": [
+      {
+        "name": "texture_native",
+        "natural_exit": 0,
+        "executable_sha256": "ff17cc996af09db0e0020726e5871b31c1d8bd3e135760ab1c8c90388060a990"
+      },
+      {
+        "name": "model_alpha_native",
+        "natural_exit": 0,
+        "checks": 280,
+        "expected_rejections": 68,
+        "executable_sha256": "689415b8f18b61c08cf1d7f435f89b226f6776d898eba77f30a6ec21d6524e20"
+      }
+    ],
+    "gpu": [
+      {
+        "adapter": "AMD Radeon 780M",
+        "lighting": "forward",
+        "native_exit": 0,
+        "standard_khronos_validation": true,
+        "rgba_before_and_return_sha256": "a0bfb7a830dae82a4c6c7772f2de6a0f2a71973b24b7a5b95d1f535bf421c70a",
+        "bc7_bmp_sha256": "0aeeef8554d57e77fb0c0c25515cd501055989b3d4ebcc5db81d593428b59cea",
+        "rgba_upload": {
+          "texture_payload_bytes": 13712,
+          "asset_upload_textures": 2,
+          "asset_upload_meshes": 1
+        },
+        "bc7_upload": {
+          "texture_payload_bytes": 3716,
+          "asset_upload_textures": 2,
+          "asset_upload_meshes": 1
+        },
+        "max_raw_hdr_component_error": 0.019287109375,
+        "depth_and_shading_normal_probes_equal": true,
+        "regions": [
+          {
+            "projected_width_px": 125,
+            "samples": 15129,
+            "max_rgb_code_error": 4,
+            "rms_rgb_code_error": 0.9577981115833928
+          },
+          {
+            "projected_width_px": 9,
+            "samples": 49,
+            "max_rgb_code_error": 8,
+            "rms_rgb_code_error": 3.622492095173133
+          },
+          {
+            "projected_width_px": 1.5,
+            "samples": 1,
+            "max_rgb_code_error": 0,
+            "rms_rgb_code_error": 0.0
+          }
+        ],
+        "report_sha256": "4954802bee202fb808451781e3d37a671f297ef05f34dd1baec3eb7eb929d3e1"
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting": "deferred",
+        "native_exit": 0,
+        "standard_khronos_validation": true,
+        "rgba_before_and_return_sha256": "0ce5da0ea71daf53c1e86d9d2560745f65d0be18ba833707b2d1f583360ca2e6",
+        "bc7_bmp_sha256": "ab85be163979f325ec4cacf1032d86ae1ed9d076361f1a60a393c50e348534f9",
+        "rgba_upload": {
+          "texture_payload_bytes": 13712,
+          "asset_upload_textures": 2,
+          "asset_upload_meshes": 1
+        },
+        "bc7_upload": {
+          "texture_payload_bytes": 3716,
+          "asset_upload_textures": 2,
+          "asset_upload_meshes": 1
+        },
+        "max_raw_hdr_component_error": 0.00439453125,
+        "depth_and_shading_normal_probes_equal": true,
+        "regions": [
+          {
+            "projected_width_px": 125,
+            "samples": 15129,
+            "max_rgb_code_error": 4,
+            "rms_rgb_code_error": 0.9570617154347708
+          },
+          {
+            "projected_width_px": 9,
+            "samples": 49,
+            "max_rgb_code_error": 8,
+            "rms_rgb_code_error": 3.3401291270000346
+          },
+          {
+            "projected_width_px": 1.5,
+            "samples": 1,
+            "max_rgb_code_error": 0,
+            "rms_rgb_code_error": 0.0
+          }
+        ],
+        "report_sha256": "c1e71c1397ba4a5196705c57ad3ec760bbfc41a6a8ba270b317a81a1cd4bf164"
+      }
+    ]
   }
 }

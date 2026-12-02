@@ -5,14 +5,14 @@ Updated 2026-12-02 for **0.0.491**. Capability discovery reports what is availab
 ## Current limits
 
 Version 0.0.491 adds [compressed opaque base color](MATERIAL_AUTHORING.md#opt-in-to-compressed-opaque-base-color).
-A provisional Windows build cooked a standalone 4096×4096 image with
-22,369,648 block bytes across 13 mips and reopened its source-free relocated
-export with the encoder notice in the runtime inventory. Authored bindings
-that misuse the format were refused before commit. On AMD forward and NVIDIA
-deferred, a separate 67×39 fixture used 9,996 fewer logical upload bytes and
-met the fixed display color threshold at all three projected sizes after
-refining the small mips. The exact 0.0.491 qualification is pending.
-[BC7 qualification](evidence/m2-bc7-opaque-textures-491.json)
+The Windows build cooked a standalone 4096×4096 image with 22,369,648
+block bytes across 13 mips and reopened its source-free relocated export
+with the encoder notice in the runtime inventory. Invalid binding edits left
+the saved world intact. On AMD forward and NVIDIA deferred, the 67×39
+fixture used 9,996 fewer logical upload bytes and met the fixed display
+color threshold at all three projected sizes after refining the small mips.
+Linux headless reproduced the cooked asset hash and passed six native and
+service checks. [BC7 qualification](evidence/m2-bc7-opaque-textures-491.json)
 
 Version 0.0.490 reuses a [prepared acoustic scene](AUDIO.md) in timed
 streams while geometry is stable. The integrated Windows build replayed
