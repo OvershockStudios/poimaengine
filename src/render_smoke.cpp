@@ -174,8 +174,10 @@ struct FrameConstants {
     std::array<float,4> water_sun_shafts{};
     std::array<float,4> screen_contact_shadows{};
     std::array<float,4> material_filtering{};
+    std::array<float,4> water_sky_direction{},water_sky_scattering{};
+    std::array<float,4> water_sky_zenith{},water_sky_horizon{},water_sky_ground{};
 };
-static_assert(sizeof(GpuShadow)==80 && sizeof(FrameConstants)==1984);
+static_assert(sizeof(GpuShadow)==80 && sizeof(FrameConstants)==2064);
 static_assert(offsetof(FrameConstants,water_ripple_shape)==1600 && offsetof(FrameConstants,water_ripple_motion)==1616 &&
     offsetof(FrameConstants,water_wave_shapes)==1632 && offsetof(FrameConstants,cloud_shadow_geometry)==1680 &&
     offsetof(FrameConstants,cloud_shadow_controls)==1696 && offsetof(FrameConstants,water_caustic_origin_size)==1712 &&
@@ -184,7 +186,8 @@ static_assert(offsetof(FrameConstants,water_ripple_shape)==1600 && offsetof(Fram
     offsetof(FrameConstants,water_offshore)==1824 && offsetof(FrameConstants,water_offshore_swell)==1840 &&
     offsetof(FrameConstants,water_swell_variation)==1904 && offsetof(FrameConstants,water_reflection)==1920 &&
     offsetof(FrameConstants,water_sun_shafts)==1936 && offsetof(FrameConstants,screen_contact_shadows)==1952 &&
-    offsetof(FrameConstants,material_filtering)==1968);
+    offsetof(FrameConstants,material_filtering)==1968 &&
+    offsetof(FrameConstants,water_sky_direction)==1984 && offsetof(FrameConstants,water_sky_ground)==2048);
 struct SpriteInstance {
     // Both variants occupy the original four 16-byte lanes. Bit 31 of size_or_phase
     // distinguishes ribbons from positive billboard widths.
@@ -1571,6 +1574,7 @@ struct Context {
         frame_constants.water_offshore_swell={};
         frame_constants.water_swell_variation={};
         frame_constants.water_reflection={};
+        frame_constants.water_sky_direction={};
         frame_constants.water_sun_shafts={};
         fog_spots={};
         const auto& selected=lighting.environment.height_fog;
@@ -1605,6 +1609,20 @@ struct Context {
                 frame_constants.water_offshore=view.offshore;
                 frame_constants.water_offshore_swell=view.offshore_swell;
                 frame_constants.water_swell_variation=view.swell_variation;
+                if (atmosphere_profile && atmosphere_profile->water_reflection &&
+                    sky_pass.atmosphere_enabled() && !sky_pass.orbital_enabled() && frame_constants.ibl_parameters[0]>0) {
+                    const auto& sky=lighting.environment.sky;
+                    for(std::size_t axis=0;axis<3;++axis) {
+                        frame_constants.water_sky_direction[axis]=sky_pass.sun_direction()[axis];
+                        frame_constants.water_sky_scattering[axis]=sky_pass.sun_color()[axis]*sky_pass.scattering_gain();
+                        frame_constants.water_sky_zenith[axis]=sky.zenith[axis]*sky_gain;
+                        frame_constants.water_sky_horizon[axis]=sky.horizon[axis]*sky_gain;
+                        frame_constants.water_sky_ground[axis]=sky.ground[axis]*sky_gain;
+                    }
+                    frame_constants.water_sky_direction[3]=1;
+                    frame_constants.water_sky_scattering[3]=lighting.environment.ibl->specular_intensity;
+                    frame_constants.water_sky_horizon[3]=sky.horizon_falloff;
+                }
                 if (roughness && frame_constants.ibl_parameters[0]>0)
                     frame_constants.water_reflection={static_cast<float>(*roughness),1,0,0};
                 if (const auto& surface=water->optics.foam_surface; surface && view.foam_transport_columns>0) {
@@ -1625,6 +1643,11 @@ struct Context {
             pending_water_optics->swell_variation=water->swell_variation;
             pending_water_optics->reflection_roughness=roughness;
             pending_water_optics->rough_reflection_active=frame_constants.water_reflection[1]>0;
+            if (atmosphere_profile && atmosphere_profile->water_reflection)
+                pending_water_optics->atmosphere_reflection_reason=color_reason!="active" ? color_reason :
+                    !sky_pass.atmosphere_enabled() ? std::string_view("atmosphere_inactive") :
+                    sky_pass.orbital_enabled() ? std::string_view("orbital_atmosphere") :
+                    frame_constants.ibl_parameters[0]==0 ? std::string_view("ibl_inactive") : std::string_view("active");
             if (solar_scattering)
                 pending_water_optics->solar_scattering=WaterSolarScatteringDiagnostics{*solar_scattering,sky_gain,scattering_scale};
             if (water->optics.sun_shafts>0) {
@@ -1695,7 +1718,8 @@ struct Context {
                 water_parameters ? environment.brdf : nullptr,
                 water_parameters ? environment.sampler : nullptr,
                 water_parameters ? water_reservoirs.Get() : nullptr,
-                water_parameters ? water_sheets.Get() : nullptr});
+                water_parameters ? water_sheets.Get() : nullptr,
+                frame_constants.water_sky_direction[3]>0 ? sky_pass.atmosphere_view() : nullptr});
         }
         if(selected) {
             const auto light_count=static_cast<std::uint32_t>(std::ranges::count_if(fog_spots,[](auto ordinal){return ordinal!=0;}));
@@ -2981,6 +3005,7 @@ struct Context {
         settings.height_fog_spots=settings.height_fog && (fog_spots[0]!=0 || fog_spots[1]!=0);
         settings.water_caustics=settings.height_fog && frame_constants.water_caustic_grid_light[2]!=0;
         settings.water_shore_foam_sun=settings.height_fog && frame_constants.water_shore_foam[3]>0;
+        settings.water_atmosphere_reflection=settings.height_fog && frame_constants.water_sky_direction[3]>0;
         settings.particle_sprites=!sprite_instances.empty();
         settings.sprite_spotlight=sprite_spotlight_active;
         settings.sky=scene && scene_visible && sky_pass.enabled();settings.products=bool(scene_normal);settings.products_debug=scene_debug_view!=SceneDebugView::color;settings.editor=editor;settings.capture=capture_frame;settings.reconstruction=pending_reconstruction.active;settings.deferred=deferred;settings.ambient_occlusion=ao_enabled;
@@ -3305,6 +3330,8 @@ struct Context {
                         if(binding.slot==5 && (plan.settings.water_shore_foam_sun || plan.settings.sprite_spotlight))identity(f.shadow,binding.resourceHandle);
                         if(binding.slot==8)identity(f.ibl_specular,binding.resourceHandle);
                         if(binding.slot==9)identity(f.ibl_brdf,binding.resourceHandle);
+                        if(binding.slot==12 && plan.settings.water_atmosphere_reflection)
+                            identity(f.atmosphere_view,binding.resourceHandle);
                     }
                 }
             }

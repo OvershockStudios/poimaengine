@@ -337,6 +337,7 @@ struct WaterOpticsDiagnostics {
     std::optional<WaterSwellVariation> swell_variation{};
     std::optional<double> reflection_roughness{};
     bool rough_reflection_active=false;
+    std::optional<std::string_view> atmosphere_reflection_reason{};
     std::optional<WaterSolarScatteringDiagnostics> solar_scattering{};
     double sun_shafts_strength=0;
     std::string_view sun_shafts_reason{};

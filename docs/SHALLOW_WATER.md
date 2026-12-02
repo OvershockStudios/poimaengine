@@ -866,6 +866,37 @@ and export checks the corresponding runtime feature. The
 [Multi-scale ocean lighting](https://www-evasion.imag.fr/Publications/2010/BNH10/),
 [Projected-space specular filtering](https://www.jcgt.org/published/0010/02/02/)
 
+### Reflect the changing clear sky
+
+Enable `LightingEnvironment.atmosphere.water_reflection` to use the current
+clear atmosphere for reflection at air-side optical water interfaces.
+This requires enabled environment IBL and an active, non-orbital atmosphere.
+The renderer samples the atmosphere view table at the reflected world ray
+and includes the sky gradient. Committed sky gain scales the radiance once.
+The IBL specular intensity still controls the strength of the reflection.
+The water's Fresnel response and roughness still determine how much of that
+radiance the surface reflects and across which directions it samples.
+
+The filter uses up to 17 samples from the camera-altitude sky table.
+The clear atmosphere includes the scattering around the sun and excludes
+the drawn solar disk and halo. View clouds, geometry, and light behind
+the interface have their existing paths. Water scattering, foam lighting
+and submerged reflection continue to use their own inputs.
+
+Use one world sample and an active optical water profile. Inspect
+`render_diagnostics.water_optics.atmosphere_reflection` for the active
+state or fallback reason. Omit the setting or set it to false to
+use the cached environment reflection. Project inspection reports
+`needs_water_atmosphere_reflection` for the opt-in. Export requires
+`features.water_atmosphere_reflection`.
+
+The [capture fixture](../tests/water_atmosphere_reflection_capture.py)
+compares mirrored camera rays in clear atmosphere and calm water. It
+also compares opposite sun azimuths at the same gain, isolates bulk
+water from environment reflection, and accepts `--retained` for
+a legacy comparison. [Atmosphere view table](https://doi.org/10.1111/cgf.14050),
+[Dynamic sky capture reference](https://dev.epicgames.com/documentation/unreal-engine/sky-lights-in-unreal-engine)
+
 ### Let scattered water light follow the sky
 
 Set `optics.solar_scattering` to a strength from 0 to 1 when water should

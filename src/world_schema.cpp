@@ -307,7 +307,8 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     auto atmosphere=object_schema({{"sea_level_m",bounded_number(-1e6,1e6)},
         {"planet_center_m",vector(bounded_number(-1e9,1e9),3)},
         {"aerosol_strength",bounded_number(0,4)},{"radiance_scale",bounded_number(0,64)},
-        {"aerial_perspective_m",bounded_number(128,65536)},{"clouds",std::move(clouds)}},
+        {"aerial_perspective_m",bounded_number(128,65536)},{"clouds",std::move(clouds)},
+        {"water_reflection",Json{{"type","boolean"}}}},
         {"aerosol_strength","radiance_scale"});
     atmosphere["if"]={{"required",{"planet_center_m"}}};
     atmosphere["then"]["not"]["anyOf"]=Json::array({
@@ -315,6 +316,8 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     atmosphere["else"]={{"required",{"sea_level_m"}}};
     atmosphere["description"]="Optional atmospheric sky scattering. The profile uses an enabled procedural sky linked to a directional Light. A disabled linked light retains the selection.";
     atmosphere["properties"]["planet_center_m"]["description"]="World-space XYZ center in metres for an Earth-sized atmosphere. The sky uses the radial direction from the center to the camera. This replaces sea_level_m and cannot be combined with aerial perspective or volumetric clouds.";
+    atmosphere["properties"]["water_reflection"]["description"]=
+        "Opt in to directional clear-atmosphere reflections on optical water with active environment IBL and a non-orbital atmosphere.";
     atmosphere["properties"]["aerial_perspective_m"]["description"]="Maximum camera-ray distance in metres for aerial perspective on opaque world geometry. Omitting this leaves atmospheric scattering on the sky.";
     lighting_environment["properties"]["atmosphere"]=std::move(atmosphere);
     const auto fog_light=object_schema({{"entity",id},{"scattering",unit}},{"entity","scattering"});

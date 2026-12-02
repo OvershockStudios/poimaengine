@@ -235,6 +235,9 @@ Json render_diagnostics(const RenderDiagnostics& d) {
         if(water.follow_terrain)result["water_optics"]["follow_terrain"]=true;
         if(water.surface_swell)result["water_optics"]["surface_swell"]=true;
         if(water.surface_wakes)result["water_optics"]["surface_wakes"]=true;
+        if(water.atmosphere_reflection_reason)
+            result["water_optics"]["atmosphere_reflection"]={{"active",*water.atmosphere_reflection_reason=="active"},
+                {"reason",*water.atmosphere_reflection_reason}};
         if(water.offshore)result["water_optics"]["offshore"]=water.active;
         if(water.offshore_swell_layers)
             result["water_optics"]["offshore_swell_layers"]=water.offshore_swell_layers;
@@ -340,6 +343,7 @@ Json lighting_json(const SceneLighting& lighting) {
         atmosphere={{"aerosol_strength",profile.aerosol_strength},{"radiance_scale",profile.radiance_scale}};
         if(profile.planet_center_m)atmosphere["planet_center_m"]=*profile.planet_center_m;
         else atmosphere["sea_level_m"]=profile.sea_level_m;
+        if(profile.water_reflection) atmosphere["water_reflection"]=true;
         if(profile.aerial_perspective_m)
             atmosphere["aerial_perspective_m"]=*profile.aerial_perspective_m;
         if(profile.clouds) {

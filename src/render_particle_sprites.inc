@@ -85,6 +85,7 @@
                 desc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(7))
                     .addItem(nvrhi::BindingLayoutItem::Texture_SRV(8))
                     .addItem(nvrhi::BindingLayoutItem::Texture_SRV(9))
+                    .addItem(nvrhi::BindingLayoutItem::Texture_SRV(12))
                     .addItem(nvrhi::BindingLayoutItem::Sampler(1))
                     .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(10))
                     .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(11));
@@ -124,6 +125,8 @@
             desc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(7,water_columns))
                 .addItem(nvrhi::BindingSetItem::Texture_SRV(8,environment.specular))
                 .addItem(nvrhi::BindingSetItem::Texture_SRV(9,environment.brdf))
+                .addItem(nvrhi::BindingSetItem::Texture_SRV(12,frame_constants.water_sky_direction[3]>0 ?
+                    sky_pass.atmosphere_view() : environment.brdf))
                 .addItem(nvrhi::BindingSetItem::Sampler(1,environment.sampler))
                 .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(10,water_reservoirs))
                 .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(11,water_sheets));

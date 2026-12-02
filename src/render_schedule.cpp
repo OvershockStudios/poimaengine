@@ -436,6 +436,8 @@ void Schedule::validate(bool before_acquire) const {
         if(frame.reflected_hdr==frame.reflection_roughness)fail("screen reflection attachments alias");
         require_distinct_roles(frame.reflection_roughness,frame.reflected_hdr,"screen reflection attachment aliases another resource role");
     } else if(frame.reflection_roughness!=none || frame.reflected_hdr!=none)fail("screen reflection attachments without reflection pass");
+    if(settings.water_atmosphere_reflection && (!atmospheric_sky || !settings.height_fog || frame.water_columns==none))
+        fail("atmospheric water reflection requires sky and water optics");
     if(settings.height_fog) {
         if(!settings.scene || settings.products_debug || frame.color!=frame.hdr)
             fail("height fog requires a single-sample color scene");
@@ -967,7 +969,8 @@ void Schedule::validate(bool before_acquire) const {
                 (settings.screen_diffuse_bounce && !diffuse_bounced) ||
                 (settings.screen_reflections && !screen_reflected))fail("unexpected or premature height fog pass");
             const auto inputs=4u+(world_media_reads_lighting(settings) ? 2u : 0u)+(settings.aerial_perspective ? 2u : 0u)+
-                (frame.water_columns!=none ? 3u : 0u)+(frame.water_reservoirs!=none ? 1u : 0u)+(frame.water_sheets!=none ? 1u : 0u);
+                (frame.water_columns!=none ? 3u : 0u)+(frame.water_reservoirs!=none ? 1u : 0u)+
+                (frame.water_sheets!=none ? 1u : 0u)+(settings.water_atmosphere_reflection ? 1u : 0u);
             if(pass.accesses.size()!=inputs ||
                 !has(surface_radiance(frame,settings),Use::sampled) || !has(frame.depth,Use::sampled) ||
                 !has(frame.frame,Use::constant) || !has(frame.fogged_hdr,Use::image_write))fail("invalid height fog bindings");
@@ -982,6 +985,8 @@ void Schedule::validate(bool before_acquire) const {
                 fail("missing optical reservoirs");
             if(frame.water_sheets!=none && !has(frame.water_sheets,Use::storage_read))
                 fail("missing falling water input");
+            if(settings.water_atmosphere_reflection && !has(frame.atmosphere_view,Use::sampled))
+                fail("missing water atmosphere reflection");
             world_fogged=true;
         }
         if(pass.id==PassId::depth_of_field) {
@@ -999,7 +1004,8 @@ void Schedule::validate(bool before_acquire) const {
             const bool water=water_filtered_sprites(frame,settings);
             const bool lit=settings.sprite_spotlight || (water && settings.water_shore_foam_sun);
             const auto media_inputs=(lit ? 2u : 0u)+(water || lit ? 1u : 0u)+
-                (water ? 3u+(frame.water_reservoirs!=none ? 1u : 0u)+(frame.water_sheets!=none ? 1u : 0u) : 0u);
+                (water ? 3u+(frame.water_reservoirs!=none ? 1u : 0u)+(frame.water_sheets!=none ? 1u : 0u)+
+                (settings.water_atmosphere_reflection ? 1u : 0u) : 0u);
             if(!settings.particle_sprites || !sprites_uploaded || !world_opaque || (settings.deferred && !deferred_lit) ||
                 (settings.screen_diffuse_bounce && !diffuse_bounced) ||
                 (settings.screen_reflections && !screen_reflected) || (settings.height_fog && !world_fogged) || (settings.depth_of_field && !focused) ||
@@ -1012,6 +1018,8 @@ void Schedule::validate(bool before_acquire) const {
                 fail("missing particle optical reservoirs");
             if(water && frame.water_sheets!=none && !has(frame.water_sheets,Use::storage_read))
                 fail("missing particle falling water input");
+            if(water && settings.water_atmosphere_reflection && !has(frame.atmosphere_view,Use::sampled))
+                fail("missing particle water atmosphere reflection");
             if(lit && (!has(frame.frame,Use::constant) || !has(frame.lights,Use::storage_read) || !has(frame.shadow,Use::sampled)))
                 fail("missing particle lighting inputs");
             if(reconstruct_sprites) {
@@ -1331,10 +1339,12 @@ void Schedule::validate(bool before_acquire) const {
                 const bool density=a.resource==frame.atmosphere_density;
                 const auto producer=density ? PassId::atmosphere_density : PassId::atmosphere_view;
                 const bool generated=pass.id==producer && a.use==Use::image_write && a.initialize;
-                const bool consumed=(pass.id==PassId::sky ||
+                const bool reflected=!density && settings.water_atmosphere_reflection && (pass.id==PassId::height_fog ||
+                    (pass.id==PassId::particle_sprites && water_filtered_sprites(frame,settings)));
+                const bool consumed=(pass.id==PassId::sky || reflected ||
                     (density && (pass.id==PassId::atmosphere_view || pass.id==PassId::aerial_perspective || pass.id==PassId::cloud_view))) &&
                     a.use==Use::sampled && !a.initialize;
-                if(!generated && !consumed)fail("atmospheric sky table used outside its producers and sky draw");
+                if(!generated && !consumed)fail("atmospheric sky table used outside its producers and declared consumers");
             }
             if(settings.aerial_perspective && (a.resource==frame.aerial_scattering || a.resource==frame.aerial_transmittance)) {
                 const bool produced=pass.id==PassId::aerial_perspective && a.use==Use::image_write && a.initialize;
@@ -1580,6 +1590,7 @@ Schedule build(FrameResources frame,Settings settings) {
             add(fog,f.water_sheets,Use::storage_read);
             add(fog,f.ibl_specular,Use::sampled);
             add(fog,f.ibl_brdf,Use::sampled);
+            if(settings.water_atmosphere_reflection)add(fog,f.atmosphere_view,Use::sampled);
         }
         add(fog,f.fogged_hdr,Use::image_write,true);
     }
@@ -1608,6 +1619,7 @@ Schedule build(FrameResources frame,Settings settings) {
             add(sprites,f.water_sheets,Use::storage_read);
             add(sprites,f.ibl_specular,Use::sampled);
             add(sprites,f.ibl_brdf,Use::sampled);
+            if(settings.water_atmosphere_reflection)add(sprites,f.atmosphere_view,Use::sampled);
         }
         if(settings.sprite_spotlight || (optical_water && settings.water_shore_foam_sun)) {
             add(sprites,f.lights,Use::storage_read);
