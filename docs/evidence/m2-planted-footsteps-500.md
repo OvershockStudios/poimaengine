@@ -126,6 +126,23 @@ The raw yard report SHA-256 was
 The intervals reflect the original clip, route and contact calibration.
 This measurement covers offline sound and the existing game path.
 
+## Simulation with audio disabled
+
+The installed Ubuntu simulation build ran three focused suites with audio
+disabled and had no Steam Audio library dependency. Its headless descriptor
+correctly refused a playable export because the renderer was absent.
+
+A separate packaging fixture advertised a renderer to exercise the audio
+admission checks. A silent project exported, relocated and advanced two
+native ticks without starting a voice. A project with planted footsteps
+was refused when audio was disabled and again when audio was declared but
+the footstep capability was missing. Both refusals left the destination
+absent. This fixture exercised packaging and simulation without rendering.
+The executable SHA-256 was
+`f00f8934fcf5d51718783937cfe2aec94d4eebd26b20ef4cd48873c0b321c9b1`.
+The qualification receipt SHA-256 was
+`384022d2bf4b97e2585b6639c71bc2af2ed0e0998570cef956b02429e2b1b83b`.
+
 ## Retained fixture failures
 
 An earlier Ubuntu development run reached a guarded save-root refusal before
