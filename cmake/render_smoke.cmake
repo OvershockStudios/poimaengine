@@ -232,6 +232,8 @@ foreach(stage IN LISTS shader_stages)
     endif()
     if(shader MATCHES "^(height_fog_water|particle_sprite.*_water)")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/water_optics.hlsli"
+            "${CMAKE_SOURCE_DIR}/shaders/water_atmosphere_reflection.hlsli"
+            "${CMAKE_SOURCE_DIR}/shaders/atmosphere_lookup.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/water_reservoirs.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/water_sheets.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/water_swell_variation.hlsli"

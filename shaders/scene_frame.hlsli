@@ -43,6 +43,11 @@ cbuffer Frame : register(b1) {
     float4 water_sun_shafts; // Single-scattering strength, one-based sun index, reserved.
     float4 screen_contact_shadows; // World length, view-Z thickness, strength, one-based light index.
     float4 material_filtering; // Geometric specular AA strength, reserved.
+    float4 water_sky_direction; // World direction toward sun, active flag.
+    float4 water_sky_scattering; // Atmosphere radiance RGB multiplier, unscaled IBL gain.
+    float4 water_sky_zenith;
+    float4 water_sky_horizon; // Gradient falloff in W.
+    float4 water_sky_ground;
 };
 static const uint deferred_no_shadow_cast = 64u;
 StructuredBuffer<SceneLight> lights : register(t6);

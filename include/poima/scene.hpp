@@ -153,6 +153,7 @@ struct AtmosphereSettings {
     std::optional<float> aerial_perspective_m;
     std::optional<CloudSettings> clouds;
     std::optional<std::array<double,3>> planet_center_m{};
+    bool water_reflection=false;
 };
 struct LightingEnvironment {
     std::array<float,3> ambient{};

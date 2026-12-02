@@ -76,6 +76,7 @@ nvrhi::BindingSetDesc fog_binding_desc(const Inputs& inputs, nvrhi::ITexture* de
         desc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(7,inputs.water_columns))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(8,inputs.water_specular))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(9,inputs.water_brdf))
+            .addItem(nvrhi::BindingSetItem::Texture_SRV(12,inputs.water_atmosphere_view ? inputs.water_atmosphere_view : inputs.water_brdf))
             .addItem(nvrhi::BindingSetItem::Sampler(1,inputs.water_sampler))
             .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(10,inputs.water_reservoirs))
             .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(11,inputs.water_sheets));
@@ -344,6 +345,7 @@ const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aeri
         desc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(7))
             .addItem(nvrhi::BindingLayoutItem::Texture_SRV(8))
             .addItem(nvrhi::BindingLayoutItem::Texture_SRV(9))
+            .addItem(nvrhi::BindingLayoutItem::Texture_SRV(12))
             .addItem(nvrhi::BindingLayoutItem::Sampler(1))
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(10))
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(11));
@@ -496,7 +498,8 @@ void Pass::verify_bindings(const render_schedule::Schedule& plan) const {
         .water_brdf=water ? texture(frame.ibl_brdf) : nullptr,
         .water_sampler=inputs_.water_sampler,
         .water_reservoirs=frame.water_reservoirs!=render_schedule::none ? buffer(frame.water_reservoirs) : inputs_.water_reservoirs,
-        .water_sheets=frame.water_sheets!=render_schedule::none ? buffer(frame.water_sheets) : inputs_.water_sheets
+        .water_sheets=frame.water_sheets!=render_schedule::none ? buffer(frame.water_sheets) : inputs_.water_sheets,
+        .water_atmosphere_view=plan.settings.water_atmosphere_reflection ? texture(frame.atmosphere_view) : nullptr
     };
     const auto scattering = aerial ? texture(frame.aerial_scattering) : nullptr;
     const auto transmittance = aerial ? texture(frame.aerial_transmittance) : nullptr;

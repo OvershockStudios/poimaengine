@@ -160,7 +160,7 @@ LightingEnvironment environment_value(const Json& value) {
     if(value.contains("sky"))result.sky=sky_value(value.at("sky"));
     if(value.contains("atmosphere")) {
         const auto& profile=value.at("atmosphere");
-        fields(profile,{"sea_level_m","planet_center_m","aerosol_strength","radiance_scale","aerial_perspective_m","clouds"},
+        fields(profile,{"sea_level_m","planet_center_m","aerosol_strength","radiance_scale","aerial_perspective_m","clouds","water_reflection"},
             {"aerosol_strength","radiance_scale"});
         const auto number=[&](const char* name,double minimum,double maximum) {
             const auto& field=profile.at(name);
@@ -184,6 +184,10 @@ LightingEnvironment environment_value(const Json& value) {
         }
         atmosphere.aerosol_strength=static_cast<float>(number("aerosol_strength",0,4));
         atmosphere.radiance_scale=static_cast<float>(number("radiance_scale",0,64));
+        if(profile.contains("water_reflection")) {
+            require(profile.at("water_reflection").is_boolean(),"Atmosphere water_reflection must be boolean.");
+            atmosphere.water_reflection=profile.at("water_reflection");
+        }
         if(profile.contains("aerial_perspective_m"))
             atmosphere.aerial_perspective_m=static_cast<float>(number("aerial_perspective_m",128,65536));
         if(profile.contains("clouds"))atmosphere.clouds=cloud_value(profile.at("clouds"));

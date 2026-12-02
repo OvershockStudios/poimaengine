@@ -36,6 +36,7 @@ struct Inputs {
     nvrhi::ISampler* water_sampler = nullptr;
     nvrhi::IBuffer* water_reservoirs = nullptr;
     nvrhi::IBuffer* water_sheets = nullptr;
+    nvrhi::ITexture* water_atmosphere_view = nullptr;
     friend bool operator==(const Inputs&, const Inputs&) = default;
 };
 

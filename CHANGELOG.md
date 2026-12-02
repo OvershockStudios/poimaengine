@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.495
+
+- Add opt-in clear-atmosphere reflections on optical water. Use the current
+  sky radiance in reflected directions with Fresnel and roughness filtering.
+  [Reflect the changing clear sky](docs/SHALLOW_WATER.md#reflect-the-changing-clear-sky)
+
 ## 0.0.494
 
 - Author fixed-tick, world-space ribbon trails on moving scene entities and

@@ -2303,6 +2303,28 @@ void atmosphere_contracts() {
         }
         ++accepted;
     }
+    auto water_sky_settings=rich();
+    water_sky_settings.height_fog=water_sky_settings.water_atmosphere_reflection=true;
+    Fixture water_sky(water_sky_settings);
+    setup(water_sky,false,false);
+    setup_particle_sprites(water_sky);
+    environment_inputs(water_sky,true);
+    water_sky.f.water_columns=water_sky.add(Kind::buffer,Lifetime::shared);
+    water_sky.f.resources[water_sky.f.water_columns].bytes=8*water_column_bytes;
+    auto reflected_sky=water_sky.plan();
+    reflected_sky.validate();
+    check(access(reflected_sky,PassId::height_fog,water_sky.f.atmosphere_view,Use::sampled),
+        "Water atmosphere reflection must sample the current atmosphere view");
+    ++accepted;
+    erase_access(reflected_sky,PassId::height_fog,water_sky.f.atmosphere_view,Use::sampled);
+    rejects("water atmosphere reflection without the view table",[&]{reflected_sky.validate();});
+    auto reflected_sprite=water_sky.plan();
+    check(access(reflected_sprite,PassId::particle_sprites,water_sky.f.atmosphere_view,Use::sampled),
+        "Water-aware sprites must sample the current atmosphere view");
+    erase_access(reflected_sprite,PassId::particle_sprites,water_sky.f.atmosphere_view,Use::sampled);
+    rejects("water-filtered sprites without the view table",[&]{reflected_sprite.validate();});
+    water_sky.f.atmosphere_density=water_sky.f.atmosphere_view=none;
+    rejects("water atmosphere reflection without an atmospheric sky",[&]{water_sky.plan().validate();});
     auto settings=rich();
     settings.height_fog=settings.aerial_perspective=true;
     Fixture air(settings);

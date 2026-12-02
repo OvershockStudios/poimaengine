@@ -162,6 +162,7 @@ struct Settings {
     bool screen_reflections=false,depth_of_field=false;
     bool height_fog=false,height_fog_spots=false;
     bool water_caustics=false,water_shore_foam_sun=false;
+    bool water_atmosphere_reflection=false;
     bool aerial_perspective=false;
     bool volumetric_clouds=false,cloud_shadows=false;
     bool spatial_aa=false;

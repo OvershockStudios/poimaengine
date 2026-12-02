@@ -40,6 +40,9 @@ public:
     std::uint64_t atmosphere_view_generation() const noexcept { return sky_view_generation_; }
     float atmosphere_observer_height_m() const noexcept { return observer_height_m_; }
     bool orbital_enabled() const noexcept { return orbital_enabled_; }
+    const float* sun_direction() const noexcept { return constants_.sun_intensity; }
+    const float* sun_color() const noexcept { return constants_.sun_color; }
+    float scattering_gain() const noexcept { return constants_.forward_srgb[3]; }
     bool clouds_enabled() const noexcept { return clouds_enabled_; }
     bool cloud_noise_dirty() const noexcept { return clouds_enabled_ && !cloud_noise_initialized_; }
     nvrhi::ITexture* cloud_noise() const noexcept { return cloud_noise_.Get(); }

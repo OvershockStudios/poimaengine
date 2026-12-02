@@ -90,6 +90,7 @@ struct WorldPackageContent {
     bool needs_atmosphere_sky=false;
     bool needs_orbital_atmosphere=false;
     bool needs_aerial_perspective=false;
+    bool needs_water_atmosphere_reflection=false;
     bool needs_volumetric_clouds=false;
     bool needs_cloud_shadows=false;
 };

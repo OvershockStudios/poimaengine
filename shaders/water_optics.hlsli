@@ -7,6 +7,7 @@ StructuredBuffer<WaterColumn> water_columns : register(t7);
 TextureCube<float4> water_environment : register(t8);
 Texture2D<float2> water_brdf : register(t9);
 SamplerState water_sampler : register(s1);
+#include "water_atmosphere_reflection.hlsli"
 
 // An axis-aligned segment of the ray. Small directions are parallel at the
 // supported view distances. The upper edge belongs to the next interval.
@@ -345,7 +346,10 @@ float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,
         float3 reflection = scattering;
         if (from_air) {
             reflection = ambient_exposure.rgb;
-            if (ibl_parameters.x > 0.0)
+            [branch] if (water_sky_direction.w > 0.0) {
+                reflection = water_sky_scattering.w > 0.0 ? water_prefiltered_clear_sky(
+                    reflect(ray, normal), reflection_roughness) * water_sky_scattering.w : 0.0;
+            } else if (ibl_parameters.x > 0.0)
                 reflection = water_environment.SampleLevel(water_sampler, reflect(ray, normal), reflection_roughness * ibl_parameters.w).rgb *
                     ibl_parameters.z;
         }
