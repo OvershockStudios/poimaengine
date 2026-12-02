@@ -2442,13 +2442,21 @@ function Reopen-PlaytestResults($Project, $FailedHistory) {
         $current.latest.bundle_sha256 -cne $FailedHistory.latest.bundle_sha256) {
         throw 'Reopening selected a different test attempt or playable build.'
     }
+    $verifiedLabel = "Verified revision $($current.latest.revision) ($($current.latest.bundle_sha256.Substring(0,12)))"
+    $failedLabel = "Revision $($current.latest_check.revision) failed playtesting. $($current.latest_check.groups_passed) of $($current.latest_check.groups_total) check groups passed."
+    $null = Wait-For 'the exact playable build and the failed attempt on reopen' {
+        (Find-Control $verifiedLabel) -and (Find-Control $failedLabel)
+    }
     Inspect-PlaytestDialog $current $false
     $path = $current.latest_check.report
     $exact = [IO.File]::ReadAllBytes($path)
     try {
         [IO.File]::AppendAllText($path, "`n")
         Invoke-Control 'View playtest results'
-        $null = Wait-For 'report digest rejection' { Find-Control 'The playtest report changed. Reopen the project to refresh its results.' }
+        $null = Wait-For 'report digest rejection with the exact playable build still visible' {
+            (Find-Control 'The playtest report changed. Reopen the project to refresh its results.') -and
+                (Find-Control $verifiedLabel)
+        }
     }
     finally { [IO.File]::WriteAllBytes($path, $exact) }
     $runtime = Join-Path (Split-Path -Parent $current.latest.game_manifest) 'runtime\bin\poima.exe'
@@ -2465,7 +2473,10 @@ function Reopen-PlaytestResults($Project, $FailedHistory) {
         throw 'The retained standalone player failed to close normally.'
     }
     Invoke-Control 'Restore verified project as copy'
-    $null = Wait-For 'an independently editable recovered copy' { Find-Control 'Open recovered project' -Enabled } 60
+    $null = Wait-For 'an independently editable recovered copy' {
+        (Find-Control 'Open recovered project' -Enabled) -and
+            (Find-Control "Revision $($current.latest.revision) was restored as an editable copy.")
+    } 60
     $copies = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *")
     if ($copies.Count -ne 1) { throw 'Expected one restored project copy.' }
     $copy = & $cli project inspect (Join-Path $copies[0].FullName 'project.poimaproject') | ConvertFrom-Json
@@ -2523,6 +2534,9 @@ function Restore-OlderBuild($Project, $Older, $Latest) {
         Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *" |
             Where-Object { $_.FullName -notin $previous } | Select-Object -First 1
     } 60
+    $null = Wait-For 'the selected older revision shown as restored' {
+        Find-Control "Revision $($Older.latest.revision) was restored as an editable copy."
+    }
     $manifestPath = Join-Path $copy.FullName 'project.poimaproject'
     $restored = (& $cli project inspect $manifestPath | ConvertFrom-Json).result
     $before = (& $cli project inspect $manifest | ConvertFrom-Json).result

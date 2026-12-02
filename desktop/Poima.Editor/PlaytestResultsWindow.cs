@@ -24,7 +24,7 @@ internal sealed record PlaytestAttempt(string Report, string Sha256, string Buil
 
     public string Summary => Passed
         ? $"Revision {Revision} passed all {TotalGroups} check groups."
-        : $"Revision {Revision} passed {PassedGroups} of {TotalGroups} check groups.";
+        : $"Revision {Revision} failed playtesting. {PassedGroups} of {TotalGroups} check groups passed.";
 
     public async Task<JsonDocument> ReadReportAsync()
     {

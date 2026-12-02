@@ -65,7 +65,7 @@ internal sealed class CreatorWindow : Window
     private PlaytestAttempt? latestAttempt;
     private CreatorBuildTeam.CombinedCheck? combinedCheck, verifiedCombined;
     private string workDescription = "";
-    private long exportedRevision;
+    private long exportedRevision, recoveredRevision;
     private Task? agentShutdown;
     private readonly TabControl conversations = new()
     {
@@ -721,6 +721,7 @@ internal sealed class CreatorWindow : Window
             string[] arguments = ["recover", checkpoint, "--output", destination];
             if (snapshot is not null) arguments = [.. arguments, "--expected-snapshot-sha256", snapshot];
             var result = await ProjectFiles.Command(arguments);
+            recoveredRevision = result.GetProperty("revision").GetInt64();
             recoveredManifest = result.GetProperty("restored_manifest").GetString();
         });
     }
@@ -896,7 +897,9 @@ internal sealed class CreatorWindow : Window
         chat.IsEnabled = !closing && !closeRequested && !exporting;
         playVerified.IsVisible = verifiedBundleHash is not null;
         playVerified.IsEnabled = canPreview;
-        verifiedPlayStatus.IsVisible = verifiedPlayActive;
+        verifiedPlayStatus.IsVisible = verifiedPlayActive || playVerified.IsVisible;
+        if (!verifiedPlayActive && verifiedBundleHash is { } bundle)
+            verifiedPlayStatus.Text = $"Verified revision {exportedRevision} ({bundle[..12]})";
         showExport.IsVisible = exportedFolder is not null;
         showExport.IsEnabled = !closing && !closeRequested && !exporting;
         shareExport.IsVisible = verifiedCheckpoint is not null;
@@ -922,10 +925,8 @@ internal sealed class CreatorWindow : Window
                 ? gameView?["presented_tick"] is not null ? "Click the game to take control. Press Esc to release the mouse." : "Waiting for the first game frame…"
                 : model.RuntimeId is not null ? "A playtest is running. Stop it to start a preview."
                 : shareNotice is not null ? shareNotice
-                : recoveredManifest is not null ? "The verified project was recovered as an editable copy."
-                : latestAttempt is { } attempt ? attempt.Summary + (attempt.CanKeep ? " The tested build is ready to keep." : "") +
-                    (!attempt.Retained && verifiedCheckpoint is not null
-                    ? $" The last verified build, revision {exportedRevision}, is still playable." : "")
+                : recoveredManifest is not null ? $"Revision {recoveredRevision} was restored as an editable copy."
+                : latestAttempt is { } attempt ? attempt.Summary + (attempt.CanKeep ? " The tested build is ready to keep." : "")
                 : exportedFolder is not null ? $"Exported revision {exportedRevision}. Open the build folder and run launch.cmd."
                 : "Play opens the current project. Chat changes appear the next time you play.");
     }

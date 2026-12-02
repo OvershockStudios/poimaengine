@@ -171,7 +171,11 @@ brief. Verify the results with native observations and keep the report tied
 to the exact export. Agents can [build and retain a passing candidate](GAME_VERIFICATION.md#run-and-inspect)
 and read its verdict in chat. The creator can also export the current project
 after the preview stops. Use **View playtest results** to inspect the named checks.
-Recover a verified copy when you want to edit an earlier passing project.
+The revision and short build ID beside **Play verified build** identify the
+retained build, including after a later playtest fails or you reopen Poima.
+To edit a passing version, restore it as a copy. **Build history** lets you
+choose an earlier retained version. The workspace shows the restored
+revision before you open the editable copy.
 
 For the full authoring and runtime reference, see the engine documentation.
 [Poima documentation](https://github.com/OvershockStudios/poimaengine/tree/main/docs)
