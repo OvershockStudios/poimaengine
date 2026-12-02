@@ -103,7 +103,7 @@
                             {"triangle",contact.triangle ? Json(*contact.triangle) : Json(nullptr)},
                             {"surface",contact.surface.empty() ? Json(nullptr) : Json(contact.surface)},
                             {"outcome",names[static_cast<std::size_t>(receipt->outcome)]},
-                            {"mark_id",receipt->mark_id ? Json(receipt->mark_id) : Json(nullptr)}};
+                            {"mark_id",receipt->mark_id ? Json(std::to_string(receipt->mark_id)) : Json(nullptr)}};
                     }
                     value["last_step"]={{"tick",source.contacts->tick},{"counts",std::move(outcomes)},{"first",std::move(first)}};
                 }

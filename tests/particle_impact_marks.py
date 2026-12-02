@@ -105,7 +105,7 @@ class ImpactMarks(CollisionFixture):
             marks, rows, particles = self.observation(client, session, tick+1)
             observations.append((marks, rows[RED], particles))
         first, last = observations[0][0], observations[-1][0]
-        assert [item['id'] for item in first['marks']] == [1]
+        assert [item['id'] for item in first['marks']] == ['1']
         assert first['marks'][0]['center_m'] == observations[1][0]['marks'][0]['center_m']
         assert any((row['impact_mark']['last_step']['first'] or {}).get('outcome') == 'unmapped'
                    for _, row, _ in observations)
@@ -149,15 +149,15 @@ class ImpactMarks(CollisionFixture):
         trace = rows[RED]['impact_mark']['last_step']
         assert trace['counts'] == dict(placed=3, unmapped=0, unsupported_receiver=0,
                                        command_budget=5, capacity=12), trace
-        assert [mark['id'] for mark in marks['marks']] == [1,2,3,4]
-        assert trace['first']['mark_id'] == 2
+        assert [mark['id'] for mark in marks['marks']] == ['1','2','3','4']
+        assert trace['first']['mark_id'] == '2'
         assert trace['first']['particle'] == rows[RED]['surface_collision']['last_step']['first']['particle']
         assert marks['marks'][0].get('expires_tick') is None
         self.step_once(client, session, 2)
         replacement, rows, _ = self.observation(client, session, 3)
-        assert [mark['id'] for mark in replacement['marks']] == [1,5,6,7]
+        assert [mark['id'] for mark in replacement['marks']] == ['1','5','6','7']
         assert replacement['lifecycle']['recycled'] == 3
-        assert rows[RED]['impact_mark']['last_step']['first']['mark_id'] == 5
+        assert rows[RED]['impact_mark']['last_step']['first']['mark_id'] == '5'
         self.data['contention'] = [marks, trace, replacement]
         client.call('runtime.stop', dict(session_id=session))
 
@@ -174,6 +174,24 @@ class ImpactMarks(CollisionFixture):
         assert trace['first']['receiver'] == SHELF and trace['first']['mark_id'] is None
         assert rows[RED]['impact_burst']['requested_last_step'] == 20
         self.data['unsupported'] = trace
+        client.call('runtime.stop', dict(session_id=session))
+
+        soil = source | dict(impact_mark=dict(by_surface={'soil': STYLE}))
+        edited = client.call('world.transact', dict(base_revision=self.revision, request_id=new_id(),
+            ops=[component(RED, 'Transform', transform([.18,1.5,-5.35])),
+                 component(RED, 'ParticleEmitter', soil)]))
+        self.revision = edited['revision']
+        session = self.mount(client)
+        self.step_once(client, session, 0)
+        self.step_once(client, session, 1)
+        marks, rows, particles = self.observation(client, session, 2)
+        hit = rows[RED]['impact_mark']['last_step']['first']
+        mark, = marks['marks']
+        assert hit['receiver'] == TERRAIN and hit['surface'] == 'soil' and hit['triangle'] is not None
+        assert mark['id'] == hit['mark_id'] and mark['receiver'] == TERRAIN
+        assert math.dist(mark['center_m'],[.18,.08,-5.35]) < .0001
+        assert math.dist(mark['normal'],[0,1,0]) < .0001
+        self.data['triangle'] = dict(mark=mark, hit=hit)
 
     def run(self):
         self.cli('project','create',self.native(self.project),'--name','Maintenance Lantern')
