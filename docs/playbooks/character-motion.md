@@ -74,7 +74,8 @@ frames during an interruption and the return out of the action.
 
 Use the [static grip recipe](../../examples/hand-grip/README.md) to stage
 individual finger segments before reviewing their contact on the intended
-prop and rig.
+prop and rig. The [oriented pickup camera review](../evidence/m2-oriented-pickup-visual.md)
+shows why a sampled pickup verdict and the approach path need separate checks.
 
 Use the [reach and pickup example](../../examples/reach-pickup/README.md) to
 drive the same contact check from game input. Its compiled gameplay combines
