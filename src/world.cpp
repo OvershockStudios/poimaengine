@@ -641,6 +641,7 @@ public:
             if(content.needs_geometric_specular_aa)result["needs_geometric_specular_aa"]=true;
             if(content.needs_alpha_coverage_images)result["needs_alpha_coverage_images"]=true;
             if(content.needs_normal_variance_images)result["needs_normal_variance_images"]=true;
+            if(content.needs_bc7_material_images)result["needs_bc7_material_images"]=true;
             if(content.needs_material_displacement)result["needs_material_displacement"]=true;
             if(content.needs_water_rain)result["needs_water_rain"]=true;
             if(content.needs_water_ripples)result["needs_water_ripples"]=true;
@@ -780,11 +781,14 @@ public:
         try {
             LoadedImage loaded;
             if(method=="asset.image.import") {
-                fields(params,{"source","color_space"},{"source","color_space"});require(params.at("source").is_string(),"Image source path must be a string.");
+                fields(params,{"source","color_space","compression"},{"source","color_space"});require(params.at("source").is_string(),"Image source path must be a string.");
                 const auto text=params.at("source").get<std::string>();require(!text.empty() && text.find('\0')==std::string::npos,"Invalid image source path.");
                 require(params.at("color_space")=="srgb" || params.at("color_space")=="linear","Image color space must be srgb or linear.");
+                const bool bc7=params.contains("compression");
+                require(!bc7 || (params.at("compression")=="bc7_srgb" && params.at("color_space")=="srgb"),
+                    "Image compression must be bc7_srgb with sRGB color space.");
                 auto source=fs::path(std::u8string(text.begin(),text.end()));if(source.is_relative())source=path_.parent_path()/source;
-                loaded=store_image_asset(asset_directory(),source,params.at("color_space")=="srgb");
+                loaded=store_image_asset(asset_directory(),source,params.at("color_space")=="srgb",bc7);
             } else if(method=="asset.image.cutout" || method=="asset.image.normal_variance") {
                 const bool cutout=method=="asset.image.cutout";
                 if(cutout)fields(params,{"asset","image","alpha_threshold"},{"asset","alpha_threshold"});
@@ -801,6 +805,7 @@ public:
                     require(index<model->images.size(),"Model image index is unavailable.",-32050);
                     source=model->images.at(static_cast<std::size_t>(index));
                 } else source=read_image_asset(asset_directory(),asset).image;
+                require(source->format==TextureFormat::rgba8,"Image derivation requires an RGBA8 source.",-32050);
                 const auto cutoff=static_cast<std::uint8_t>(threshold);
                 require(!cutout || !source->normal_variance,"Normal variance images cannot be used as cutout sources.",-32050);
                 const auto cooked=cutout ?
@@ -812,9 +817,10 @@ public:
                 loaded=read_image_asset(asset_directory(),params.at("asset"));
             }
             const auto threshold=loaded.image->alpha_coverage_threshold;
+            const bool bc7=loaded.image->format==TextureFormat::bc7_srgb;
             Json mips=Json::array();
             for(const auto& mip:loaded.image->mips) {
-                Json level={{"width",mip.width},{"height",mip.height},{"bytes",mip.rgba.size()}};
+                Json level={{"width",mip.width},{"height",mip.height},{"bytes",bc7 ? mip.blocks.size() : mip.rgba.size()}};
                 if(threshold) {
                     std::size_t covered=0;
                     for(std::size_t i=3;i<mip.rgba.size();i+=4)covered+=mip.rgba[i]>=threshold;
@@ -822,8 +828,9 @@ public:
                 }
                 mips.push_back(std::move(level));
             }
-            Json result={{"asset",loaded.id},{"format",loaded.image->normal_variance ? "poima.image.v3" : threshold ? "poima.image.v2" : "poima.image.v1"},
+            Json result={{"asset",loaded.id},{"format",bc7 ? "poima.image.v4" : loaded.image->normal_variance ? "poima.image.v3" : threshold ? "poima.image.v2" : "poima.image.v1"},
                 {"bytes",loaded.bytes},{"color_space",loaded.image->srgb ? "srgb" : "linear"},{"mips",mips}};
+            if(bc7) { result["compression"]="bc7_srgb";result["usage"]="opaque_base_color"; }
             if(threshold)result["alpha_threshold"]=threshold;
             if(loaded.image->normal_variance)result["alpha_channel"]="mean_normal_length";
             return result;
@@ -1997,6 +2004,7 @@ public:
         staged["retired_ids"]=retired;validate(staged);validate_animation_document(staged,asset_directory(),model_cache_);
         validate_snow_edit(staged,changed,snow_changed,water_changed);
         validate_mesh_lod_edit(staged,changed);
+        validate_bc7_edits(staged,asset_directory(),changed,changed_templates,changed_ui);
         if(mark_profiles_changed)validate_surface_mark_assets(staged,asset_directory());
         Json result={{"revision",staged.at("revision")},{"committed",true},{"replayed",false},{"changed_ids",changed},{"history_recorded",true},{"history_action",undo ? "undo" : "redo"}};
         if(!changed_templates.empty())result["changed_template_ids"]=changed_templates;
@@ -2042,6 +2050,7 @@ public:
         if(changes.water_touched && staged.contains("water") && !staged.contains("snow"))(void)resolve_water_binding(staged,asset_directory());
         validate_snow_edit(staged,changes.entity_ids,changes.snow_touched,changes.water_touched);
         validate_mesh_lod_edit(staged,changes.entity_ids);
+        validate_bc7_edits(staged,asset_directory(),changes.entity_ids,changes.template_ids,changes.ui_ids);
         if(changes.mark_profiles_touched)validate_surface_mark_assets(staged,asset_directory());
         for(const auto& asset:changes.provenance_assets)if(staged.contains("asset_provenance") && staged.at("asset_provenance").contains(asset))
             validate_provenance_binding(asset_directory(),asset,staged.at("asset_provenance").at(asset));

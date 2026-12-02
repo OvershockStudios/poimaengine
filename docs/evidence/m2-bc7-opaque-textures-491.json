@@ -1,0 +1,449 @@
+{
+  "scope": "Original synthetic standalone opaque base-color assets, material edits, a relocated Windows export and paired Vulkan captures on the two development adapters.",
+  "version": "0.0.491",
+  "commands": [
+    "python3 tests/bc7_material_authoring.py <poima.exe> --runtime-root <installed-runtime> --windows-interop --output <new-directory>",
+    "python3 tests/bc7_material_capture.py <poima.exe> --output <existing-directory> --windows-interop --gpu 0 --lighting-path forward",
+    "python3 tests/bc7_material_capture.py <poima.exe> --output <existing-directory> --windows-interop --gpu 1 --lighting-path deferred"
+  ],
+  "encoder": {
+    "source_commit": "b9438627eef73a1157e84201b6fa6eb2ffd6d9f0",
+    "license": "MIT",
+    "notice_sha256": "b3e843763e8d3bdeb0f469ecd4107fc32b5fa27ebee1af10d2066bc339292800",
+    "refinement": "Optional BC7 mode 2 on mips at most 16 pixels per side, retaining modes 1 and 6. Mode 2 has implicit opaque alpha.",
+    "maximum_additional_partition_candidates_per_texture": 1472
+  },
+  "previous_windows_candidate": {
+    "native_cli_sha256": "a0d6250393d999d064f42b15f8ee1e69f2c796c720a43cafa2d7e04094491cc4",
+    "authoring_wire_sha256": "e816388ec372e6e8bc56b03e672c1d43ea899c3139bf1c40ccde76d66ea09893",
+    "relocated_export_manifest_sha256": "a72088ad81c33619b6cd24a509d264945851f99fc32a2031fd8ab2a2bc1307cd",
+    "known_failure": "Both adapters selected the expected mip and agreed with independent CPU decoding. Their 9-pixel cards exceeded the fixed display RGB RMS criterion. Subsequent fixture corrections check the earlier native height color-space guard and keep history operations within one owner.",
+    "unchanged_gate": {
+      "display_peak_rgb_code_error_max": 12,
+      "display_rgb_code_rmse_max": 4,
+      "raw_hdr_max_component_error": 0.025
+    },
+    "gpu_runs": [
+      {
+        "adapter": "AMD Radeon 780M",
+        "lighting": "forward",
+        "regions": [
+          {
+            "projected_width_px": 125,
+            "pixels": 15129,
+            "peak_rgb_code_error": 4,
+            "rgb_code_rmse": 0.9577981115833928
+          },
+          {
+            "projected_width_px": 9,
+            "pixels": 49,
+            "peak_rgb_code_error": 7,
+            "rgb_code_rmse": 4.4093283922552535
+          },
+          {
+            "projected_width_px": 1.5,
+            "pixels": 1,
+            "peak_rgb_code_error": 0,
+            "rgb_code_rmse": 0.0
+          }
+        ],
+        "report_sha256": "326e6d4b67148b264baa6b1324c053a5793557d5b331115c5048faa476318566"
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting": "deferred",
+        "regions": [
+          {
+            "projected_width_px": 125,
+            "pixels": 15129,
+            "peak_rgb_code_error": 4,
+            "rgb_code_rmse": 0.9570617154347708
+          },
+          {
+            "projected_width_px": 9,
+            "pixels": 49,
+            "peak_rgb_code_error": 7,
+            "rgb_code_rmse": 4.4751771902745645
+          },
+          {
+            "projected_width_px": 1.5,
+            "pixels": 1,
+            "peak_rgb_code_error": 0,
+            "rgb_code_rmse": 0.0
+          }
+        ],
+        "report_sha256": "cb46deca9032e62183939eb36a622b9aafd039d7ae3e3168a610831ce441d94b"
+      }
+    ]
+  },
+  "cpu_codec_comparison": {
+    "compiler": "GCC 16.2, C++20, -O2 final candidate",
+    "method": "Per-mip error in 8-bit RGB codes relative to the native RGBA8 cook, using the pinned upstream bc7decomp reference decoder. Every sampled BC7 alpha was 255. Higher-level payload lengths were unchanged.",
+    "fixtures": [
+      {
+        "source_dimensions": [
+          67,
+          39
+        ],
+        "source_sha256": "70b91c1ca7536deb37b54009115a9661023547cf85395de07c8f9b3c50e5171f",
+        "previous": [
+          {
+            "width": 67,
+            "height": 39,
+            "payload_bytes": 2720,
+            "peak_rgb_code_error": 6,
+            "rgb_code_rmse": 1.45779
+          },
+          {
+            "width": 33,
+            "height": 19,
+            "payload_bytes": 720,
+            "peak_rgb_code_error": 8,
+            "rgb_code_rmse": 2.11599
+          },
+          {
+            "width": 16,
+            "height": 9,
+            "payload_bytes": 192,
+            "peak_rgb_code_error": 11,
+            "rgb_code_rmse": 3.97708
+          },
+          {
+            "width": 8,
+            "height": 4,
+            "payload_bytes": 32,
+            "peak_rgb_code_error": 12,
+            "rgb_code_rmse": 7.2046
+          },
+          {
+            "width": 4,
+            "height": 2,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 22,
+            "rgb_code_rmse": 13.4614
+          },
+          {
+            "width": 2,
+            "height": 1,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 0,
+            "rgb_code_rmse": 0.0
+          },
+          {
+            "width": 1,
+            "height": 1,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 0,
+            "rgb_code_rmse": 0.0
+          }
+        ],
+        "refined": [
+          {
+            "width": 67,
+            "height": 39,
+            "payload_bytes": 2720,
+            "peak_rgb_code_error": 6,
+            "rgb_code_rmse": 1.45779
+          },
+          {
+            "width": 33,
+            "height": 19,
+            "payload_bytes": 720,
+            "peak_rgb_code_error": 8,
+            "rgb_code_rmse": 2.11599
+          },
+          {
+            "width": 16,
+            "height": 9,
+            "payload_bytes": 192,
+            "peak_rgb_code_error": 8,
+            "rgb_code_rmse": 3.28366
+          },
+          {
+            "width": 8,
+            "height": 4,
+            "payload_bytes": 32,
+            "peak_rgb_code_error": 12,
+            "rgb_code_rmse": 5.23609
+          },
+          {
+            "width": 4,
+            "height": 2,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 4,
+            "rgb_code_rmse": 2.38921
+          },
+          {
+            "width": 2,
+            "height": 1,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 0,
+            "rgb_code_rmse": 0.0
+          },
+          {
+            "width": 1,
+            "height": 1,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 0,
+            "rgb_code_rmse": 0.0
+          }
+        ],
+        "refined_package_sha256": "2e1dda884920f7911ed897029e647dd92306df55aade099d225a8840006e5896"
+      },
+      {
+        "source_dimensions": [
+          127,
+          77
+        ],
+        "source_sha256": "fd7e668531c5949925fc06b6598cff575029aa8b3d0e43d22a2b069dd4347532",
+        "previous": [
+          {
+            "width": 127,
+            "height": 77,
+            "payload_bytes": 10240,
+            "peak_rgb_code_error": 64,
+            "rgb_code_rmse": 0.895292
+          },
+          {
+            "width": 63,
+            "height": 38,
+            "payload_bytes": 2560,
+            "peak_rgb_code_error": 101,
+            "rgb_code_rmse": 5.24099
+          },
+          {
+            "width": 31,
+            "height": 19,
+            "payload_bytes": 640,
+            "peak_rgb_code_error": 110,
+            "rgb_code_rmse": 9.59842
+          },
+          {
+            "width": 15,
+            "height": 9,
+            "payload_bytes": 192,
+            "peak_rgb_code_error": 53,
+            "rgb_code_rmse": 9.23252
+          },
+          {
+            "width": 7,
+            "height": 4,
+            "payload_bytes": 32,
+            "peak_rgb_code_error": 70,
+            "rgb_code_rmse": 10.3631
+          },
+          {
+            "width": 3,
+            "height": 2,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 12,
+            "rgb_code_rmse": 4.52155
+          },
+          {
+            "width": 1,
+            "height": 1,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 0,
+            "rgb_code_rmse": 0.0
+          }
+        ],
+        "refined": [
+          {
+            "width": 127,
+            "height": 77,
+            "payload_bytes": 10240,
+            "peak_rgb_code_error": 64,
+            "rgb_code_rmse": 0.895292
+          },
+          {
+            "width": 63,
+            "height": 38,
+            "payload_bytes": 2560,
+            "peak_rgb_code_error": 101,
+            "rgb_code_rmse": 5.24099
+          },
+          {
+            "width": 31,
+            "height": 19,
+            "payload_bytes": 640,
+            "peak_rgb_code_error": 110,
+            "rgb_code_rmse": 9.59842
+          },
+          {
+            "width": 15,
+            "height": 9,
+            "payload_bytes": 192,
+            "peak_rgb_code_error": 53,
+            "rgb_code_rmse": 7.56078
+          },
+          {
+            "width": 7,
+            "height": 4,
+            "payload_bytes": 32,
+            "peak_rgb_code_error": 16,
+            "rgb_code_rmse": 5.60187
+          },
+          {
+            "width": 3,
+            "height": 2,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 4,
+            "rgb_code_rmse": 2.23607
+          },
+          {
+            "width": 1,
+            "height": 1,
+            "payload_bytes": 16,
+            "peak_rgb_code_error": 0,
+            "rgb_code_rmse": 0.0
+          }
+        ],
+        "refined_package_sha256": "f20573af33ccef12cd85f1b5069f8dd8040436d14818c2288f273c41a2410a97"
+      }
+    ],
+    "cook_timing": {
+      "source_dimensions": [
+        512,
+        512
+      ],
+      "synthetic_source_sha256": "cb07ae508bf01eed054131cb4c362847225b46623df0d28a824f92e57cb7c6fe",
+      "method": "One local CPU-only process per take. ABBA process order, one warmup and five timed decode, mip generation and encode observations in each process. Encoded input was already in memory.",
+      "previous": {
+        "observations": 10,
+        "median_ms": 94.298,
+        "minimum_ms": 84.845,
+        "maximum_ms": 102.876,
+        "payload_bytes": 349552,
+        "raw_sha256": "3f0080b025ee6d0db7190481a2e62d698e825b19cc1f6634dbe5b692bd9180bf"
+      },
+      "refined": {
+        "observations": 10,
+        "median_ms": 103.218,
+        "minimum_ms": 99.418,
+        "maximum_ms": 119.985,
+        "payload_bytes": 349552,
+        "raw_sha256": "c8e167a272250e3e5f4fa682d505f0bb4a0a5c313d5cf99f6aa32aa1a7f10296"
+      }
+    }
+  },
+  "first_windows_candidate_failure": {
+    "native_authoring_wire_sha256": "d03f3e2b41abaca5ab0c86f06047f2a93e56b645fc2a92144b048d332b80a0f0",
+    "finding": "The first development candidate committed an emissive BC7 binding and rejected the next project open. Subsequent candidates validate changed bindings before commit."
+  },
+  "refined_windows_trial": {
+    "scope": "Provisional 0.0.490 BC7 development build on the connected-water source base, before the 0.0.491 integration.",
+    "base_revision": "965845ab",
+    "input_patch_sha256": "1aa9aa0c8f7d8126659edf7a8b35430bc9f2e94a373e475d1b4f90ef8b6ee75a",
+    "native_cli_sha256": "23fa5b12caf3000404ab8b852467ca9c392add40d59a5e9e804d36372665f865",
+    "runtime_descriptor_sha256": "b12275366dfd82cb82ca362c74a0105e1bb4e268f8c8af9990fd0eb6431977f6",
+    "compiler": "Clang 23.1.2",
+    "generated_spirv_blobs_equal_to_0_0_489": 110,
+    "authoring": {
+      "source_dimensions": [
+        4096,
+        4096
+      ],
+      "mips": 13,
+      "payload_bytes": 22369648,
+      "package_bytes": 22370207,
+      "asset_sha256": "c45bf0b7e3c98d3a85457a992ed61606bb083b3190c369789fca20fda2292216",
+      "atomic_refusal_and_fresh_reopen_cases": 11,
+      "rgba8_fallback_undo_redo": true,
+      "matching_bundled_mit_notice_sha256": "b3e843763e8d3bdeb0f469ecd4107fc32b5fa27ebee1af10d2066bc339292800",
+      "older_runtime_profile_refused": true,
+      "source_free_relocated_game_inspection": true,
+      "natural_exit": 0,
+      "wire_sha256": "3206295ada22956e3c1099a4b83291525035aaee9940ed25fe9a8d150dfa5c4a",
+      "bundle_manifest_sha256": "9c8fa23ea69974a18c14d31315414ffdd7ee6db52c01f159f7413da48952f3ff"
+    },
+    "native_regressions": [
+      {
+        "name": "texture_native",
+        "natural_exit": 0,
+        "executable_sha256": "0f3befeeaf8a2d6868232b26f8597b283e43f2bc05f4c40bc372b0f9704a5a97"
+      },
+      {
+        "name": "model_alpha_native",
+        "natural_exit": 0,
+        "checks": 280,
+        "expected_rejections": 68,
+        "executable_sha256": "1f9e34d23563905ac507e9a2c0ba183bedb81c948d54ea95af74e8f402bf6c52"
+      }
+    ],
+    "gpu": [
+      {
+        "adapter": "AMD Radeon 780M",
+        "lighting": "forward",
+        "natural_exit": 0,
+        "standard_khronos_validation": true,
+        "rgba_before_and_return_sha256": "a0bfb7a830dae82a4c6c7772f2de6a0f2a71973b24b7a5b95d1f535bf421c70a",
+        "bc7_bmp_sha256": "0aeeef8554d57e77fb0c0c25515cd501055989b3d4ebcc5db81d593428b59cea",
+        "rgba_texture_payload_bytes": 13712,
+        "bc7_texture_payload_bytes": 3716,
+        "max_raw_hdr_component_error": 0.019287109375,
+        "regions": [
+          {
+            "projected_width_px": 125,
+            "samples": 15129,
+            "max_rgb_code_error": 4,
+            "rms_rgb_code_error": 0.9577981115833928
+          },
+          {
+            "projected_width_px": 9,
+            "samples": 49,
+            "max_rgb_code_error": 8,
+            "rms_rgb_code_error": 3.622492095173133
+          },
+          {
+            "projected_width_px": 1.5,
+            "samples": 1,
+            "max_rgb_code_error": 0,
+            "rms_rgb_code_error": 0.0
+          }
+        ],
+        "report_sha256": "6fa560ec6f82e1994742e96384ae3c965a8783101207dd6c5245cb8f87fa4796"
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting": "deferred",
+        "natural_exit": 0,
+        "standard_khronos_validation": true,
+        "rgba_before_and_return_sha256": "0ce5da0ea71daf53c1e86d9d2560745f65d0be18ba833707b2d1f583360ca2e6",
+        "bc7_bmp_sha256": "ab85be163979f325ec4cacf1032d86ae1ed9d076361f1a60a393c50e348534f9",
+        "rgba_texture_payload_bytes": 13712,
+        "bc7_texture_payload_bytes": 3716,
+        "max_raw_hdr_component_error": 0.00439453125,
+        "regions": [
+          {
+            "projected_width_px": 125,
+            "samples": 15129,
+            "max_rgb_code_error": 4,
+            "rms_rgb_code_error": 0.9570617154347708
+          },
+          {
+            "projected_width_px": 9,
+            "samples": 49,
+            "max_rgb_code_error": 8,
+            "rms_rgb_code_error": 3.3401291270000346
+          },
+          {
+            "projected_width_px": 1.5,
+            "samples": 1,
+            "max_rgb_code_error": 0,
+            "rms_rgb_code_error": 0.0
+          }
+        ],
+        "report_sha256": "88893df622a25ab7ec2f7417b746e1aa4912b0eccac16628e246c2b6e8f73969"
+      }
+    ]
+  },
+  "limits": [
+    "The CPU timing run uses a single 512\u00d7512 synthetic input and includes PNG decode, filtering and BC7 encode.",
+    "The Vulkan fixture compares output codes, selected HDR/depth/normal probes and logical upload payload on one synthetic material at three projected sizes.",
+    "The relocated 4K qualification inspects the source-free bundle. The paired visible captures use the smaller synthetic gradient."
+  ],
+  "portable_harnesses": {
+    "tests/bc7_material_capture.py": "ae6ef927e7f89e967ca89eced08a687a89f96cc3f400622835759d393ac20f1f",
+    "tests/bc7_material_authoring.py": "f47d5cedb328b605c5b085a7fd79e58d89ea60f668a31a9f59b1d28716c89dbb"
+  }
+}

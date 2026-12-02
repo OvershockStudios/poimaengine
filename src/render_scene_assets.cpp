@@ -31,10 +31,18 @@ void require(bool condition, const char* detail) {
     if (!condition) throw std::runtime_error(detail);
 }
 
+const std::vector<std::uint8_t>& mip_payload(const TextureMip& mip, TextureFormat format) {
+    return format == TextureFormat::bc7_srgb ? mip.blocks : mip.rgba;
+}
+
 std::size_t image_bytes(const TextureImage& image) {
     std::size_t bytes = 0;
-    for (const auto& mip : image.mips) bytes += mip.rgba.size();
+    for (const auto& mip : image.mips) bytes += mip_payload(mip, image.format).size();
     return bytes;
+}
+
+std::size_t texture_row_bytes(std::uint32_t width, const nvrhi::FormatInfo& format) {
+    return ((std::size_t(width) + format.blockSize - 1) / format.blockSize) * format.bytesPerBlock;
 }
 
 SamplerKey sampler_key(const TextureMap& map) {
@@ -141,9 +149,11 @@ void Cache::flush_uploads(const Upload& upload) {
                 geometry.index_offset());
         }
         for (const auto& [image, texture] : pending_images_) {
+            const auto& format = nvrhi::getFormatInfo(texture->getDesc().format);
             for (std::uint32_t level = 0; level < image->mips.size(); ++level) {
                 const auto& mip = image->mips[level];
-                commands->writeTexture(texture, 0, level, mip.rgba.data(), std::size_t(mip.width) * 4);
+                commands->writeTexture(texture, 0, level, mip_payload(mip, image->format).data(),
+                    texture_row_bytes(mip.width, format));
             }
         }
     } catch (...) {
@@ -303,6 +313,10 @@ const render_shadow_index_ranges::Hierarchy* Cache::shadow_ranges(const MeshAsse
 
 nvrhi::TextureHandle Cache::upload_texture(const Upload& upload, const std::shared_ptr<const TextureImage>& image) {
     if (const auto found = textures_.find(image.get()); found != textures_.end()) return found->second;
+    const bool compressed = image->format == TextureFormat::bc7_srgb;
+    require(!compressed || upload.bc7_srgb_supported,
+        "BC7 sRGB requires native Vulkan BC compression, linear sampling and image transfer support.");
+    require(!image->mips.empty(), "Cooked material texture is missing its mip levels.");
     const auto bytes = image_bytes(*image);
     require(bytes <= texture_budget - texture_bytes_, "GPU texture data exceeds the initial 256 MiB budget.");
 
@@ -310,7 +324,23 @@ nvrhi::TextureHandle Cache::upload_texture(const Upload& upload, const std::shar
     desc.width = image->mips.front().width;
     desc.height = image->mips.front().height;
     desc.mipLevels = static_cast<std::uint32_t>(image->mips.size());
-    desc.format = image->srgb ? nvrhi::Format::SRGBA8_UNORM : nvrhi::Format::RGBA8_UNORM;
+    desc.format = compressed ? nvrhi::Format::BC7_UNORM_SRGB :
+        image->srgb ? nvrhi::Format::SRGBA8_UNORM : nvrhi::Format::RGBA8_UNORM;
+    if (compressed) {
+        require(image->srgb && !image->normal_variance && !image->alpha_coverage_threshold,
+            "Invalid cooked BC7 base color profile.");
+        const auto& format = nvrhi::getFormatInfo(desc.format);
+        auto width = desc.width;
+        auto height = desc.height;
+        for (const auto& mip : image->mips) {
+            const auto rows = (std::size_t(height) + format.blockSize - 1) / format.blockSize;
+            require(width && height && mip.width == width && mip.height == height && mip.rgba.empty() &&
+                mip.blocks.size() == texture_row_bytes(width, format) * rows,
+                "Invalid cooked BC7 mip dimensions or block payload.");
+            width = std::max(1u, width / 2);
+            height = std::max(1u, height / 2);
+        }
+    }
     desc.initialState = nvrhi::ResourceStates::ShaderResource;
     desc.keepInitialState = true;
     desc.debugName = "Cooked material texture";

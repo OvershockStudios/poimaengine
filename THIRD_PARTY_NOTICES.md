@@ -162,6 +162,11 @@ The optional main-engine integration (`POIMA_ENABLE_MANAGED_GAMEPLAY`) now uses 
 - Selected license: MIT (the upstream distribution also offers the Unlicense alternative). The unmodified header and full upstream license are retained in `third_party/stb`; `LICENSE` is installed into `share/poima/licenses/stb`.
 - Native PNG/JPEG decoding only, memory input, no stdio, no SIMD-specific decoder path. Poima supplies bounded allocation callbacks and image limits. Exact hashes are in `third_party/stb/PROVENANCE.json`.
 
+## bc7enc
+
+- Source: https://github.com/richgel999/bc7enc_rdo/tree/b9438627eef73a1157e84201b6fa6eb2ffd6d9f0
+- Selected license: MIT. Poima adds bounded opaque mode 2 search for small mips to the scalar BC7 encoder. Pinned upstream and local file hashes are recorded in `third_party/bc7enc/PROVENANCE.json`. The license is installed in `share/poima/licenses/bc7enc`.
+
 ## MikkTSpace
 
 - Source: https://github.com/mmikk/MikkTSpace/tree/3e895b49d05ea07e4c2133156cfa94369e19e409

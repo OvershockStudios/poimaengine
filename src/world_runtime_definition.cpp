@@ -62,6 +62,8 @@ std::shared_ptr<const MaterialTextures> resolve_textures(const Json& components,
                 const auto model=cache.get(assets,ref.at("asset"));const auto index=revision(ref.at("image"));
                 require(index<model->images.size(),"Texture image index does not exist.",-32050);map.image=model->images[index];
             } else map.image=cache.image(assets,ref.at("asset"));
+            require(map.image->format==TextureFormat::rgba8 || slot==0,
+                "BC7 images require an opaque PBR base color slot.",-32050);
             require(map.image->srgb==(slot==0 || slot==2),"Texture color space does not match its material slot.",-32050);
             require(!map.image->normal_variance || slot==4,"Normal variance images require a normal map slot.",-32050);
             map.wrap_s=ref.value("wrap_s",10497);map.wrap_t=ref.value("wrap_t",10497);map.min_filter=ref.value("min_filter",9987);map.mag_filter=ref.value("mag_filter",9729);
@@ -73,6 +75,7 @@ std::shared_ptr<const MaterialTextures> resolve_textures(const Json& components,
             const auto map=[&](const char* key, bool srgb) -> std::shared_ptr<const TextureImage> {
                 if(!layer->contains(key))return {};
                 auto image=cache.image(assets,layer->at(key));
+                require(image->format==TextureFormat::rgba8,"Surface layer images require RGBA8.",-32050);
                 require(image->srgb==srgb,"Surface layer image has the wrong color space.",-32050);
                 require(!image->normal_variance || std::string_view(key)=="normal",
                     "Normal variance images require a normal map slot.",-32050);
@@ -133,6 +136,9 @@ std::optional<RuntimeMesh> resolve_mesh_component(const Json& components,
     if(components.contains("PbrTextures") || (components.contains("StaticMesh") && components.at("StaticMesh").contains("surface_layer"))) {
         mesh.textures=resolve_textures(components,mesh.mesh,assets,cache);
         if(!mesh.material) { PbrMaterial material;material.base_color=mesh.albedo;material.metallic=0;mesh.material=material; }
+        const auto& color=mesh.textures->maps[0].image;
+        require(!color || color->format==TextureFormat::rgba8 || mesh.material->alpha_mode==MaterialAlphaMode::opaque,
+            "BC7 base color requires an opaque PBR material.",-32050);
         if(mesh.textures->surface_layer)require(mesh.material->alpha_mode==MaterialAlphaMode::opaque,
             "A surface layer requires an opaque base material.",-32050);
         if(mesh.textures->surface_layer)require(mesh.material->diffuse_transmission==0,

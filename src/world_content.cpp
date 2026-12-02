@@ -15,6 +15,7 @@
 #include <array>
 #include <cstddef>
 #include <exception>
+#include <fstream>
 #include <map>
 #include <memory>
 #include <set>
@@ -135,6 +136,7 @@ void resolve_ui_images(ui::Definition& elements, const fs::path& directory, Mode
             const bool first=seen.insert(image.asset).second;
             require(seen.size()<=ui::max_images,"UI exceeds the 32-image budget.",-32050);
             image.texture=assets.image(directory,image.asset);
+            require(image.texture->format==TextureFormat::rgba8,"UI images require RGBA8.",-32050);
             require(image.texture->srgb && !image.texture->mips.empty(),
                 "UI images require a cooked sRGB texture.",-32050);
             const auto& mip=image.texture->mips.front();
@@ -151,6 +153,67 @@ void resolve_ui_images(ui::Definition& elements, const fs::path& directory, Mode
         } catch(const std::exception& error) {
             throw Error(-32050,"UI image "+image.asset+" for element "+element.id+": "+error.what());
         }
+    }
+}
+
+void validate_bc7_edits(const Json& document, const fs::path& directory,
+    const std::set<std::string>& entities, const std::set<std::string>& templates, const std::set<std::string>& ui) {
+    // Preserve existing transaction behavior for unrelated or unavailable
+    // legacy assets. Identify BC7 cheaply here and fully open supported
+    // bindings through the ordinary checked mesh and image loaders.
+    std::map<std::string,bool> formats;
+    const auto bc7=[&](const Json& hash) {
+        const auto& id=hash.get_ref<const std::string&>();
+        auto [found,inserted]=formats.try_emplace(id,false);
+        if(inserted) {
+            try {
+                std::ifstream input(asset_package_path(directory,id,".pimage"),std::ios::binary);
+                std::array<char,8> magic{};
+                found->second=bool(input.read(magic.data(),magic.size())) &&
+                    std::string_view(magic.data(),magic.size())=="POIMAI04";
+            } catch(const std::runtime_error&) {}
+        }
+        return found->second;
+    };
+    ModelCache assets;
+    const auto check_components=[&](const Json& components) {
+        if(components.contains("PbrTextures")) {
+            for(const auto& [slot,ref]:components.at("PbrTextures").items()) {
+                if(!ref.is_object() || !ref.contains("asset") || !bc7(ref.at("asset")))continue;
+                require(!ref.contains("image"),"BC7 images are standalone and cannot use an embedded image index.",-32050);
+                require(slot=="base_color","BC7 images require an opaque PBR base color slot.",-32050);
+                const auto mesh=resolve_mesh_component(components,directory,assets);
+                require(mesh.has_value(),"BC7 base color requires a PBR drawable.",-32050);
+            }
+        }
+        if(components.contains("StaticMesh")) {
+            const auto& mesh=components.at("StaticMesh");
+            if(mesh.contains("surface_layer")) {
+                const auto& layer=mesh.at("surface_layer");
+                for(const auto* map:{"base_color","orm","normal","mask"})
+                    if(layer.contains(map))require(!bc7(layer.at(map)),"Surface layer images require RGBA8.",-32050);
+            }
+            if(mesh.contains("displacement"))
+                require(!bc7(mesh.at("displacement").at("texture")),"Displacement images require RGBA8.",-32050);
+        }
+        if(components.contains("ParticleEmitter") && components.at("ParticleEmitter").contains("sprite"))
+            require(!bc7(components.at("ParticleEmitter").at("sprite").at("texture")),
+                "Particle sprites require RGBA8.",-32050);
+    };
+    for(const auto& id:entities)
+        if(document.at("entities").contains(id))check_components(document.at("entities").at(id).at("components"));
+    for(const auto& id:templates) {
+        if(!document.at("templates").contains(id))continue;
+        const auto& item=document.at("templates").at(id);
+        if(item.contains("entities"))
+            for(const auto& member:item.at("entities"))check_components(member.at("components"));
+        else check_components(item.at("components"));
+    }
+    for(const auto& id:ui) {
+        if(!document.at("ui").contains(id))continue;
+        const auto& element=document.at("ui").at(id);
+        if(element.contains("style") && element.at("style").contains("image"))
+            require(!bc7(element.at("style").at("image").at("asset")),"UI images require RGBA8.",-32050);
     }
 }
 
@@ -184,6 +247,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
         const auto value=assets.image(directory,id);
         result.needs_alpha_coverage_images|=value->alpha_coverage_threshold!=0;
         result.needs_normal_variance_images|=value->normal_variance;
+        result.needs_bc7_material_images|=value->format==TextureFormat::bc7_srgb;
         add(id,".pimage",assets.images.at(id).bytes);
         return value;
     };
@@ -250,6 +314,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
                 const auto& layer=ref.at("surface_layer");
                 for(const auto* slot:{"base_color","orm","normal","mask"})if(layer.contains(slot)) {
                     const auto map=image(layer.at(slot).get<std::string>());
+                    require(map->format==TextureFormat::rgba8,"Surface layer images require RGBA8.",-32050);
                     require(map->srgb==(std::string_view(slot)=="base_color"),"Surface layer image has the wrong color space.",-32050);
                     require(!map->normal_variance || std::string_view(slot)=="normal",
                         "Normal variance images require a normal map slot.",-32050);
@@ -279,8 +344,14 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
                     require(index<source_model->images.size(),"Package texture image index does not exist.",-32050);
                     value=source_model->images[static_cast<std::size_t>(index)];
                 } else value=image(ref.at("asset").get<std::string>());
+                require(value->format==TextureFormat::rgba8 || slot==0,
+                    "BC7 images require an opaque PBR base color slot.",-32050);
                 require(value->srgb==(slot==0 || slot==2),"Package texture color space does not match its material slot.",-32050);
                 require(!value->normal_variance || slot==4,"Normal variance images require a normal map slot.",-32050);
+                if(value->format==TextureFormat::bc7_srgb) {
+                    const auto mesh=resolve_mesh_component(components,directory,assets);
+                    require(mesh.has_value(),"BC7 base color requires a PBR drawable.",-32050);
+                }
             }
         }
         if(components.contains("AudioEmitter")) {

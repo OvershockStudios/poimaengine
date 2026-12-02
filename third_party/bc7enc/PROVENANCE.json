@@ -1,0 +1,18 @@
+{
+  "repository": "https://github.com/richgel999/bc7enc_rdo",
+  "commit": "b9438627eef73a1157e84201b6fa6eb2ffd6d9f0",
+  "component": "Scalar BC7 encoder",
+  "license_selected": "MIT",
+  "upstream_files": {
+    "bc7enc.cpp": "b90444a091530a13c61fa6375583fcc9bc9ca47e474fd71f818876de68c1b581",
+    "bc7enc.h": "f40f4a956ed6a8845b7909e83831de09512424408b32ca29551bf49aee2fecf6",
+    "LICENSE": "b3e843763e8d3bdeb0f469ecd4107fc32b5fa27ebee1af10d2066bc339292800"
+  },
+  "local_changes": {
+    "description": "Enable optional three-subset BC7 mode 2 using the upstream partition table, endpoint solver and block packer.",
+    "files": {
+      "bc7enc.cpp": "adeef192ce8b6ebfcad014672a665e7a63688b797f50c67d14f251b7a980627c",
+      "bc7enc.h": "51204f285f37b92949b68d8dfa2faa1b8fbfb04736a43f534839541dacad122a"
+    }
+  }
+}

@@ -2365,6 +2365,8 @@ Runtime::PreparedMaterialUpdate Runtime::prepare_materials(std::uint64_t expecte
         require(edit.material.diffuse_transmission==0 || !mesh->textures || !mesh->textures->surface_layer,
             "A surface layer requires zero diffuse transmission.");
         auto& definition=candidate->definitions.at(edit.id);
+        if(edit.material.alpha_mode!=MaterialAlphaMode::opaque && mesh->textures && mesh->textures->maps[0].image)
+            require(mesh->textures->maps[0].image->format==TextureFormat::rgba8,"BC7 base color requires an opaque PBR material.");
         if(edit.material.alpha_mode!=MaterialAlphaMode::opaque)
             require(!definition.footprint_surface && !(impl_->snow_binding && impl_->snow_binding->contains(edit.id)) &&
                 std::none_of(surface_marks().begin(),surface_marks().end(),[&](const auto& row){return row.receiver==edit.id;}),
@@ -2445,6 +2447,10 @@ Runtime::PreparedTextureUpdate Runtime::prepare_textures(std::uint64_t expected,
             for(std::size_t slot=0;slot<copy->maps.size();++slot) {
                 const auto& map=copy->maps[slot];require(valid_texture_sampler(map),"Unsupported texture sampler enum.");
                 if(!map.image)continue;
+                const bool bc7=map.image->format==TextureFormat::bc7_srgb;
+                require(!bc7 || (slot==0 && mesh->material->alpha_mode==MaterialAlphaMode::opaque &&
+                    !map.image->alpha_coverage_threshold && !map.image->normal_variance),
+                    "BC7 base color requires an opaque PBR material.");
                 require(map.image->srgb==(slot==0 || slot==2),"Texture image color space does not match slot.");
                 require(!map.image->mips.empty() && map.image->mips.size()<=13,"Invalid texture mip count.");
                 std::uint64_t bytes=0;std::uint32_t width=0,height=0;
@@ -2453,8 +2459,9 @@ Runtime::PreparedTextureUpdate Runtime::prepare_textures(std::uint64_t expected,
                     require(level.width>0 && level.height>0 && level.width<=4096 && level.height<=4096,
                         "Invalid texture mip dimensions.");
                     const auto pixels=std::uint64_t(level.width)*level.height;
-                    require(pixels<=4*1024*1024 && level.rgba.size()==pixels*4,"Invalid texture mip bytes.");
-                    bytes+=level.rgba.size();require(bytes<=32*1024*1024,"Texture image exceeds decoded byte budget.");
+                    require(bc7 ? level.rgba.empty() && level.blocks.size()==bc7_mip_bytes(level.width,level.height) :
+                        level.blocks.empty() && pixels<=4*1024*1024 && level.rgba.size()==pixels*4,"Invalid texture mip bytes.");
+                    bytes+=bc7 ? level.blocks.size() : level.rgba.size();require(bytes<=32*1024*1024,"Texture image exceeds decoded byte budget.");
                     if(mip)require((width!=1 || height!=1) && level.width==std::max(1u,width/2) &&
                         level.height==std::max(1u,height/2),"Invalid texture mip chain.");
                     width=level.width;height=level.height;

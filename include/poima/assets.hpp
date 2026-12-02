@@ -7,12 +7,21 @@
 
 namespace poima {
 struct MeshVertex { std::array<float,3> position{}, normal{}; std::array<float,2> uv{}; std::array<float,4> tangent{1,0,0,0}; };
-struct TextureMip { std::uint32_t width=0,height=0; std::vector<std::uint8_t> rgba; };
+enum class TextureFormat { rgba8, bc7_srgb };
+struct TextureMip {
+    std::uint32_t width=0,height=0;
+    std::vector<std::uint8_t> rgba;
+    std::vector<std::uint8_t> blocks{};
+};
+constexpr std::size_t bc7_mip_bytes(std::uint32_t width,std::uint32_t height) {
+    return ((std::size_t(width)+3)/4)*((std::size_t(height)+3)/4)*16;
+}
 struct TextureImage {
     bool srgb=false;
     std::vector<TextureMip> mips;
     std::uint8_t alpha_coverage_threshold=0;
     bool normal_variance=false; // Alpha stores normalized mean length for mip footprints.
+    TextureFormat format=TextureFormat::rgba8;
 };
 struct TextureMap {
     std::shared_ptr<const TextureImage> image;
@@ -72,6 +81,7 @@ struct ModelAsset {
     std::vector<std::string> diagnostics;
 };
 std::shared_ptr<const TextureImage> decode_texture(std::span<const std::byte> bytes,bool srgb);
+std::shared_ptr<const TextureImage> decode_bc7_texture(std::span<const std::byte> bytes);
 std::vector<TextureMip> texture_mips(TextureMip base,bool srgb,std::uint8_t alpha_coverage_threshold=0);
 TextureImage normal_variance_image(const TextureImage& source);
 bool valid_texture_sampler(const TextureMap& map);

@@ -218,11 +218,12 @@ inline LoadedImage store_cooked_image(const std::filesystem::path& directory,con
     catch(...) {std::error_code unused;std::filesystem::remove(pending,unused);throw;}
     return {id,bytes.size(),image};
 }
-inline LoadedImage store_image_asset(const std::filesystem::path& directory,const std::filesystem::path& source,bool srgb) {
+inline LoadedImage store_image_asset(const std::filesystem::path& directory,const std::filesystem::path& source,bool srgb,bool bc7=false) {
     const auto length=std::filesystem::file_size(source);if(length>32*1024*1024)throw std::runtime_error("Encoded image exceeds 32 MiB.");
     std::string encoded(static_cast<std::size_t>(length),'\0');std::ifstream input(source,std::ios::binary);
     if(!input.read(encoded.data(),static_cast<std::streamsize>(length)))throw std::runtime_error("Image source read failed.");
-    const auto imported=decode_texture(std::as_bytes(std::span(encoded.data(),encoded.size())),srgb);
+    const auto bytes=std::as_bytes(std::span(encoded.data(),encoded.size()));
+    const auto imported=bc7 ? decode_bc7_texture(bytes) : decode_texture(bytes,srgb);
     return store_cooked_image(directory,encode_image(*imported));
 }
 // One observation/runtime creation loads each immutable package once. Bound

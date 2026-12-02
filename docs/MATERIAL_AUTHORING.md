@@ -20,6 +20,25 @@ Use [cutout mip cooking](MATERIAL_ALPHA.md#preserve-cutout-coverage-at-a-distanc
 to derive a coverage-adjusted image from an existing standalone or embedded
 texture. Its own package and inspection record carry the reference cutoff.
 
+## Opt in to compressed opaque base color
+
+Pass `"compression": "bc7_srgb"` to `asset.image.import` with
+`"color_space": "srgb"` to cook an opaque PNG or JPEG as a standalone
+`poima.image.v4` package. The decoder accepts 4096 per side, 16,777,216
+pixels and at most 32 MiB encoded input. Its separate allocation limit is
+192 MiB. Every source alpha texel must be 255. The cooker filters in linear
+light, encodes each level as BC7 and includes the full chain through 1×1.
+A 4096×4096 chain uses 22,369,648 block bytes before metadata. Inspection
+reports the compression, intended usage and per-mip payload sizes.
+
+Assign the hash to `PbrTextures.base_color` on an opaque material. Authored
+transactions reject incompatible bindings before publishing the revision. Use RGBA8
+for masked materials, embedded model images, surface layers, UI, particles
+and pixel derivation. Export requires a runtime advertising
+`bc7_material_images`. Vulkan playback checks the selected adapter's BC7
+sampling and transfer support before using it. The renderer uploads the
+complete chain on first use. Source files can be removed after cooking.
+
 ## Override texture slots
 
 `PbrTextures` is an optional component. Use ordinary `component.set` transactions, for example:
@@ -54,7 +73,7 @@ Built-in boxes have per-face UVs and tangent frames. Adding `PbrTextures` select
 
 The result contains the revision, factor material (or null for a legacy box), effective map references/samplers, normal scale and occlusion strength. It resolves inherited and authored maps in one bounded response. `entity.get` still returns the authored component values; `entity.material` reports what rendering will use. Both are read-only and accept a revision guard.
 
-Runtime creation freezes the resolved image references and factors. Ordinary authored edits leave the running scene unchanged. Explicit [live material editing](LIVE_MATERIALS.md) can adopt base color, emission, metallic, roughness and [alpha settings](MATERIAL_ALPHA.md) on existing authored drawables with `PbrMaterial`, preserving their live state and asset owners. [Live texture editing](LIVE_TEXTURES.md) separately adopts all five maps, samplers and strengths on supported existing PBR drawables. `double_sided`, geometry and general scene changes still require a new runtime. Recorded replay forbids intervening material or texture adoption. Graph compilation, texture transforms, compressed formats and streaming remain future work.
+Runtime creation freezes the resolved image references and factors. Ordinary authored edits leave the running scene unchanged. Explicit [live material editing](LIVE_MATERIALS.md) can adopt base color, emission, metallic, roughness and [alpha settings](MATERIAL_ALPHA.md) on existing authored drawables with `PbrMaterial`, preserving their live state and asset owners. [Live texture editing](LIVE_TEXTURES.md) separately adopts all five maps, samplers and strengths on supported existing PBR drawables. `double_sided`, geometry and general scene changes still require a new runtime. Recorded replay forbids intervening material or texture adoption. Graph compilation, texture transforms and streaming remain future work.
 
 ## Normal mapping and tangents
 

@@ -380,6 +380,7 @@ struct RenderDiagnostics {
     SceneProductsDiagnostics scene_products;
     bool culling=true,draw_instancing=true,profile_requested=false,gpu_timestamps=false;
     bool material_displacement_supported=false;
+    bool bc7_srgb_supported=false;
     std::uint32_t timestamp_valid_bits=0;double timestamp_period_ns=0;
     std::uint64_t completed_submissions=0,gpu_samples_dropped=0;
     std::string gpu_timing_detail="Profiling not requested.";
