@@ -1,0 +1,277 @@
+{
+  "format": "poima.audio-bus-meter-qualification.v1",
+  "version": "0.0.485",
+  "status": "pass",
+  "scope": "Opt-in replay meter_buses through the native world service. Fixture verifies 48 kHz float stereo WAV output, per-path meter sums and retry receipts. Physical device output is outside this qualification.",
+  "source_base": "1c5812dbfc79551f4dc103f2085163c97054e8cd",
+  "source_sha256": {
+    "CMakeLists.txt": "e6902c96fe88caf690c5363ea68cd227221189a56d0f953ddbee72d192d57f9c",
+    "include/poima/audio.hpp": "0dbe6931f102a316527ce5961caebf6f9b692586617d53a5a34c1182ad0d9ccc",
+    "src/audio_stream.cpp": "9588d2624741d431653a1a5b9dd228e89217d3eb36b9d35ecbd1917cea732825",
+    "src/world.cpp": "0aceebf96564c9d56b87028614e928893bf30e2f9f14fc2288a979d3359474c8",
+    "src/world_schema.cpp": "faf48a9230ee7e008f8cf1e331b3276cd1780c2e5aa380e707888acdc3dde054",
+    "tests/audio_bus_meter_contract.py": "8f3af73990cc9611ef9b3bd6c9b07a1a57f35109f0a68313ca20369e459349cf"
+  },
+  "oracle": {
+    "peak": "max(abs(sample))",
+    "rms": "sqrt(sum(square(sample)) / stereo channel sample count)",
+    "over_range_samples": "Exact count of channel samples with abs(sample) > 1",
+    "peak_and_rms_tolerance": {
+      "relative": 1e-05,
+      "absolute": 2e-07
+    },
+    "named_buses_in_fixture": 16
+  },
+  "verified": [
+    "Omitted and explicit false preserve the previous stream shape. Opt-in preserves WAV bytes and logical voice state.",
+    "Every named bus, unassigned voices and the master are observed through the complete rendered frame window. Silence, mute, overload and both kinds of cancellation are covered.",
+    "A failed later replay batch measures only the rendered prefix and publishes no WAV. Same-request retry reproduces original meter values and preserves voice state.",
+    "Room reverb and remote room returns are included in the master. Named contribution meters observe the paths before shared effects."
+  ],
+  "linux": {
+    "version": {
+      "version": "0.0.485",
+      "compiler": "Clang",
+      "compiler_version": "21.1.8",
+      "target_os": "Linux",
+      "target_arch": "x86_64"
+    },
+    "executable_sha256": "9667e7d1fa92d8ae43407c828f5a136185d3eb5f53e645be7796aa76b92415b9",
+    "source_manifest_sha256": "c6d54404490be8f42ec472cf5da3813d19dc1c0442afba5a386729aab258aa22",
+    "ctest_report_sha256": "dd1b09408e8970ff69d4a26ab5820c2c93741312afaf9248f587518cbfd7c134",
+    "tests": [
+      "audio_reflections_native",
+      "world_audio_native",
+      "editor_audio_native",
+      "audio_bus_meter_contract",
+      "water_listener_audio_contract",
+      "audio_save_native",
+      "audio_contract"
+    ],
+    "retained_native_receipts_archive_sha256": "25b4a1e2d9e0ec655a402e78ff0ead0b3b95a6e0fb3bf79c1062d4cb45d0ac6e",
+    "stock_executable_sha256": {
+      "0.0.474": "555ad0ecb5720bce13fbb214db7e0ae5f68f5eeef6f033aedb4116d0b56a6e8a",
+      "0.0.484": "916ebd080c8c99924886ce5bb1be59d4b93f4991c5f3dc9a9f030ef397f2d1f7"
+    },
+    "matching_stock_wav_sha256_each_version": {
+      "solo-positive": "97b0a2476fd2a4754efd5c8193b22bbb63e144379c3387c4f53800c20aeb20b6",
+      "solo-negative": "3b2953bdebe3349b4b53694f9098a96a3eecc51529e23d9210d744a2cb482768",
+      "solo-effects": "2838ca2a0193ea766b85e3909881c2bc54de536d42c90965c382ff4fdd8a4389",
+      "solo-unassigned": "b2b07224e1930a75a9ad393484ff3e0b20998b1c2a847b7b144dfef7cf7f8ea0",
+      "solo-muted": "e22dc2ee636c8859b68975365f0c88e2e963cedbd8c6216ca55eaeb046a85761",
+      "solo-overload": "db5f4533ceb84fa30a0307192c3757f0045e774b27856ed7af3a5234d3b10123",
+      "empty": "e22dc2ee636c8859b68975365f0c88e2e963cedbd8c6216ca55eaeb046a85761",
+      "default": "b8e930bff58ece987794ee58a10f594e26f894345599c8b9d6c122879f9b93f5",
+      "prefix-reference": "10ffe4a392ce9e81c8afd5fa95d7dc83ced19a3175b6b1bb91a3ac8a38891b47",
+      "dry-impulse": "e95939559f3ea9399850575cc9ab324ca4dd417fca1a93430ac82ee6d9b64b9d",
+      "wet-impulse": "0166a66f3a40557a86447a6a6740835a21df65e5db03691dfa8f90ba2292ba9e",
+      "remote-dry": "89703e09902ab258ac515bc93ee585e9df99c8055078657e3d9d1f892e40ebeb",
+      "remote-wet": "a067d11e0897218af5d634437749835247ec8cca118c8d21a7c7b6f4492a7667"
+    },
+    "candidate_reports_sha256": {
+      "vs_0.0.484": "04366694202569d20998d43f5dc14918cde62cc4d9eabbf22936823b52b38876",
+      "vs_0.0.474": "7657e1e37c9a0f4969d6de91e27827c902d9b701eafb55839b2dfe29823a5090"
+    },
+    "stock_reports_sha256": {
+      "0.0.474": "99588130075bb42b0cf5cebbd575ee8f48b9836e03be4a786cfe2574ae0852a2",
+      "0.0.484": "fb2e44bfa61bbadcd7004d1a59baeb464775d206d570f4233d2825732280ba14"
+    },
+    "candidate_wave_files_equal_across_native_runs": 21,
+    "returned_meter_readings_equal_across_native_runs": {
+      "opt-in": {
+        "frames": 12000,
+        "master": {"over_range_samples": 0, "peak": 0.6041433811187744, "rms": 0.15793598806895032},
+        "unassigned": {"over_range_samples": 0, "peak": 0.5370163321495056, "rms": 0.14038756301279348},
+        "selected_buses": {
+          "master": {"over_range_samples": 0, "peak": 0.2685081660747528, "rms": 0.07019378150639674},
+          "effects": {"over_range_samples": 0, "peak": 0.0671270415186882, "rms": 0.017548445376599185},
+          "unassigned": {"over_range_samples": 0, "peak": 0.2685081660747528, "rms": 0.07019380184729818},
+          "muted": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+          "unused0": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0}
+        }
+      },
+      "silence": {
+        "frames": 12000,
+        "master": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {}
+      },
+      "same-bus-cancellation": {
+        "frames": 12000,
+        "master": {"over_range_samples": 0, "peak": 1.2516975402832031e-06, "rms": 1.8761124237344084e-07},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "master": {"over_range_samples": 0, "peak": 1.2516975402832031e-06, "rms": 1.876112423734414e-07}
+        }
+      },
+      "cross-bus-cancellation": {
+        "frames": 12000,
+        "master": {"over_range_samples": 0, "peak": 1.2516975402832031e-06, "rms": 1.8761124237344084e-07},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "master": {"over_range_samples": 0, "peak": 0.2685081660747528, "rms": 0.07019378150639674},
+          "unassigned": {"over_range_samples": 0, "peak": 0.2685081660747528, "rms": 0.07019380184729818}
+        }
+      },
+      "overload-metered": {
+        "frames": 12000,
+        "master": {"over_range_samples": 8656, "peak": 17.18452262878418, "rms": 4.492402009713425},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "overload": {"over_range_samples": 8656, "peak": 17.18452262878418, "rms": 4.49240200971339}
+        }
+      },
+      "partial": {
+        "frames": 3584,
+        "master": {"over_range_samples": 0, "peak": 0.26850810647010803, "rms": 0.12102171115033397},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "master": {"over_range_samples": 0, "peak": 0.26850810647010803, "rms": 0.1210217111503333}
+        }
+      },
+      "wet-impulse-metered": {
+        "frames": 24000,
+        "master": {"over_range_samples": 0, "peak": 0.12121102213859558, "rms": 0.0013366620862886277},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "effects": {"over_range_samples": 0, "peak": 0.12121102213859558, "rms": 0.001204226721748276}
+        }
+      },
+      "remote-wet-metered": {
+        "frames": 36000,
+        "master": {"over_range_samples": 0, "peak": 0.0030420562252402306, "rms": 3.167021833357113e-05},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "effects": {"over_range_samples": 0, "peak": 0.0030420562252402306, "rms": 2.7638410655436395e-05}
+        }
+      }
+    }
+  },
+  "windows": {
+    "version": {
+      "version": "0.0.485",
+      "compiler": "Clang",
+      "compiler_version": "23.1.2",
+      "target_os": "Windows",
+      "target_arch": "x86_64"
+    },
+    "candidate_patch_sha256": "30c8886d9682ff2488aadaf6bf6ffcc5e5b5a287ab0a37dad979547678958b12",
+    "installed_sha256": {
+      "bin/poima.exe": "43ed593d075c3daa02287d70229a55f4cdee403d145a76d1592702f033ec859e",
+      "bin/poima_desktop.dll": "002b4cf9433d8bfff1f10a3fe291ed1e65af7568817ababb3f91a877a89e9a24",
+      "runtime.json": "3f8d7ff2a9bff069924595bbf987090832fa66cca31629115a861be725d83ee3"
+    },
+    "unchanged_spirv_modules": 108,
+    "candidate_report_sha256": "f4f1eb2babfb32d9e50ea4623b04480ad2b44749734dcae96e95f200138c6725",
+    "stock_report_sha256": "bf5c80d399eedd53b8d7c40aa3e2489b29f7deb64189d05d900ed02add535287",
+    "stock_executable_sha256": "a0cee8600b2ed3753ecbfea650981ea81d4cc6f1aef4bf7fbefef3b78dd064cf",
+    "matching_stock_wav_sha256": {
+      "solo-positive": "d2daa46cbac8a59407f8e68ee2e85af8295c3c157eec6d11060f4b0db2dcfb28",
+      "solo-negative": "f5443daa7e23af442ee04817f6704bbfaf183cf28a965d03b09ded15637b3bad",
+      "solo-effects": "6db976fdd9c61ec61f05bc5195305628a6ce67951c8462cc2c3d3f77530b39fe",
+      "solo-unassigned": "0f6e673289568857c09372d64f10533cd3f9712da7a8022c10c68c570a6abb7a",
+      "solo-muted": "e22dc2ee636c8859b68975365f0c88e2e963cedbd8c6216ca55eaeb046a85761",
+      "solo-overload": "ae141e69968df514ec5fff5de5be780e80d4ef3581846bfd62855b7f77abbe9b",
+      "empty": "e22dc2ee636c8859b68975365f0c88e2e963cedbd8c6216ca55eaeb046a85761",
+      "default": "a1b420369e39d874c40eebb9e109de2ef7a25dfd5f0d19edd0559300aea55b00",
+      "prefix-reference": "204ae1433e3355752d224c87cf0abc2bb662394c6c0e865849049f12278c05f3",
+      "dry-impulse": "df767f6675eadab4de8493acea94f7e636362896875a05ae736c13abcc17eea0",
+      "wet-impulse": "baae43edcc220d1886f5ff8162e83a94ce7d4c1f80cb3e6198cc537504d76e8d",
+      "remote-dry": "f5358eb18be690d429d93eb21115b48c9a11b80b418107a3d3f156abf9fc944b",
+      "remote-wet": "3b0f29089a5f8a7401387e60d7df8657fdea5a111b39625667889168fb422147"
+    },
+    "candidate_wave_files": 21,
+    "returned_meter_readings": {
+      "opt-in": {
+        "frames": 12000,
+        "master": {"over_range_samples": 0, "peak": 0.6041435599327087, "rms": 0.15793608987653043},
+        "unassigned": {"over_range_samples": 0, "peak": 0.5370165109634399, "rms": 0.1403876502504086},
+        "selected_buses": {
+          "master": {"over_range_samples": 0, "peak": 0.26850825548171997, "rms": 0.0701938251252043},
+          "effects": {"over_range_samples": 0, "peak": 0.06712706387042999, "rms": 0.017548456281301077},
+          "unassigned": {"over_range_samples": 0, "peak": 0.26850828528404236, "rms": 0.07019384172428599},
+          "muted": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+          "unused0": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0}
+        }
+      },
+      "silence": {
+        "frames": 12000,
+        "master": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {}
+      },
+      "same-bus-cancellation": {
+        "frames": 12000,
+        "master": {"over_range_samples": 0, "peak": 1.3373792171478271e-06, "rms": 1.8853319936010512e-07},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "master": {"over_range_samples": 0, "peak": 1.3373792171478271e-06, "rms": 1.8853319936010533e-07}
+        }
+      },
+      "cross-bus-cancellation": {
+        "frames": 12000,
+        "master": {"over_range_samples": 0, "peak": 1.3373792171478271e-06, "rms": 1.8853319936010512e-07},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "master": {"over_range_samples": 0, "peak": 0.26850825548171997, "rms": 0.0701938251252043},
+          "unassigned": {"over_range_samples": 0, "peak": 0.26850828528404236, "rms": 0.07019384172428599}
+        }
+      },
+      "overload-metered": {
+        "frames": 12000,
+        "master": {"over_range_samples": 8656, "peak": 17.184526443481445, "rms": 4.49240480927614},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "overload": {"over_range_samples": 8656, "peak": 17.184526443481445, "rms": 4.492404809276106}
+        }
+      },
+      "partial": {
+        "frames": 3584,
+        "master": {"over_range_samples": 0, "peak": 0.2685081958770752, "rms": 0.12102178515500206},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "master": {"over_range_samples": 0, "peak": 0.2685081958770752, "rms": 0.12102178515500142}
+        }
+      },
+      "wet-impulse-metered": {
+        "frames": 24000,
+        "master": {"over_range_samples": 0, "peak": 0.12121101468801498, "rms": 0.0013366621920235424},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "effects": {"over_range_samples": 0, "peak": 0.12121101468801498, "rms": 0.0012042268206747832}
+        }
+      },
+      "remote-wet-metered": {
+        "frames": 36000,
+        "master": {"over_range_samples": 0, "peak": 0.0030420557595789433, "rms": 3.167021070746336e-05},
+        "unassigned": {"over_range_samples": 0, "peak": 0.0, "rms": 0.0},
+        "selected_buses": {
+          "effects": {"over_range_samples": 0, "peak": 0.0030420557595789433, "rms": 2.7638401916854783e-05}
+        }
+      }
+    },
+    "regressions": {
+      "audio_contract": {
+        "exit_code": 0,
+        "reported_tests": 29,
+        "skipped": 7,
+        "log_sha256": "c59e3b4d6a536977913ac99b67b5d838a2eb789a867ea1e3410ec9e63b50cc43",
+        "skip_scope": "Two optional CoreCLR cases require supplied managed fixtures. Five skip instances require symlink privileges."
+      },
+      "audio_reflections_native": {
+        "exit_code": 0,
+        "analytic_delay_samples": 505,
+        "delayed_stream_tail_samples": 2674,
+        "log_sha256": "fe9325bb11b615f664032690407be671dd0f847846b252216013630edb3c4663",
+        "executable_sha256": "02567f8829866c70ce7a7a4728b67d765275f34d79961f9b1e395493b1d05c64"
+      }
+    }
+  },
+  "retained_failures": [
+    {
+      "stage": "Initial Windows qualification wrapper",
+      "reason": "The meter candidate and stock completed successfully. The PowerShell wrapper then treated stderr from the existing Python audio unittest as a terminating error when it announced the optional managed case was skipped. Direct invocations subsequently closed with zero status.",
+      "log_sha256": "96b81c84e602caeddbe9c4e8751961202afe8829d2ba717cb94ae76bbf7b87f4"
+    }
+  ]
+}

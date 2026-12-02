@@ -145,8 +145,42 @@ Routing and gains belong to the frozen authored world. Restart the runtime
 to preview a different authored mix. Restoring a save restores its frozen
 mix and reconstructs routes for retained voices from that definition. The
 logical voice save format stays at version 1. This first slice offers direct
-gain routes. Nested buses, live bus controls, effects and metering remain
+gain routes. Nested buses, live bus controls and per-bus effects remain
 future work.
+
+### Meter a replay
+
+Add `"meter_buses":true` to `runtime.audio.replay` to diagnose a moving mix
+using the same recording and voice schedule. The response adds
+`stream.meters` with the number of measured stereo `frames` and three views.
+
+- `buses` maps every name in the frozen catalog to a meter reading.
+- `unassigned` measures the sum of voices without an authored route.
+- `master` measures the final float PCM written to the replay WAV.
+
+Each reading reports linear sample `peak`, `rms` across both channels, and
+`over_range_samples` counting individual channel samples whose magnitude
+exceeds 1. The elapsed window includes silence, muted buses and unused
+buses. The count reflects rendered frames, including the trimmed final
+block, and can be shorter than the requested window if the replay stops.
+Check the master to see whether coincident sounds overload the mix, then
+read the bus and unassigned rows to find the contributing groups.
+
+The bus and unassigned readings sum the spatialized, post-gain direct,
+early reflection and portal paths in each group before the shared room
+reverb, remote room returns and listener water filtering. Master includes
+all those shared stages. Shared effects change the relationship between bus
+levels and master level, and the difference between the meter values does
+not isolate their contribution. The replay has no limiter and the float
+WAV preserves out-of-range samples. The master meter reads these samples
+before player or editor output gain and device conversion.
+
+Metering is off by default and does not change recording audio or logical
+voice state. It uses one stereo DSP block of scratch for each of the at
+most 16 named buses and the unassigned group. The existing 3,600-tick
+replay bound applies. Results cover a replay window, with no stored history
+or live player meter. A retry with the same request ID returns the original
+readings without replaying the audio.
 
 ## Drive an emitter with water flow
 

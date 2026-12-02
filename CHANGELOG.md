@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.485
+
+- Add optional bus and master peak, RMS and over-range measurements to native
+  audio replay. The recorder measures the existing stereo mix and keeps its
+  output and voice schedule intact.
+  [Replay meters](docs/AUDIO_EVENTS.md#meter-a-replay)
+
 ## 0.0.484
 
 - Generate a passive foam tracer in shallow uphill flow and carry it with

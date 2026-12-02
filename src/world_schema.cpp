@@ -1112,11 +1112,14 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     result["audio_buses"]={{"operation","audio.buses.set"},{"catalog",audio_bus_catalog},
         {"routing","Optional AudioEmitter.bus refers to one authored name. Unrouted sources keep unity gain."},
         {"runtime","The mix and routes freeze at session start and persist in the saved authored definition."},
-        {"observation","Routed sources and voices report bus, bus_gain and effective_gain before acoustic path attenuation and output-sink gain."}};
+        {"observation","Routed sources and voices report bus, bus_gain and effective_gain before acoustic path attenuation and output-sink gain."},
+        {"metering","Opt in with runtime.audio.replay meter_buses. Bus and unassigned rows tap the routed stereo sums before shared listener effects. Master measures emitted stereo float PCM before device gain."}};
     const auto audio_segment=object_schema({{"ticks",{{"type","integer"},{"minimum",1},{"maximum",600}}},
         {"inputs",{{"type","array"},{"maxItems",32},{"items",input}}},{"motions",motions},{"sounds",sounds}}, {"ticks"});
     methods["runtime.audio.replay"]=object_schema({{"session_id",id},{"request_id",id},{"expected_tick",rev},{"listener",id},
         {"path",{{"type","string"},{"minLength",1}}},{"early_reflections",{{"type","boolean"},{"default",false}}},
+        {"meter_buses",{{"type","boolean"},{"default",false},
+            {"description","Report peak, RMS and over-range stereo samples for each authored bus, unassigned signals and the master mix."}}},
         {"sequence",{{"type","array"},{"minItems",1},{"maxItems",256},{"items",audio_segment}}}},
         {"session_id","request_id","expected_tick","listener","path","sequence"});
     result["invariants"].push_back("Sound play/stop commands join runtime.step batch rollback and apply on the first tick; C# sound calls share that transaction. Voices use session-local monotonic handles, at most 64 emitting and 256 retained records. runtime.audio.replay advances and records committed ticks (max 3600 total), retaining partial progress and retry receipts on failure. DSP uses persistent filters and does not alter logical voice state.");

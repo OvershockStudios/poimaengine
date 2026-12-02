@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "poima/audio.hpp"
+#include "audio_buses.hpp"
 #include "audio_hrtf.hpp"
 #include "audio_room.hpp"
 #include "audio_water.hpp"
@@ -39,6 +40,80 @@ struct AudioStream::Impl {
     bool finished=false;
     AudioSnapshot snapshot;AudioReport paths;
 #if POIMA_AUDIO
+    struct Level {
+        double peak=0,squares=0;
+        std::uint64_t over_range=0;
+        void add(std::span<const float> samples) noexcept {
+            for (const double sample:samples) {
+                const auto magnitude=std::abs(sample);
+                peak=std::max(peak,magnitude);
+                squares+=sample*sample;
+                over_range+=magnitude>1;
+            }
+        }
+        void merge(const Level& other) noexcept {
+            peak=std::max(peak,other.peak);
+            squares+=other.squares;
+            over_range+=other.over_range;
+        }
+        AudioLevelMeter report(std::uint64_t frames) const noexcept {
+            return {peak,frames ? std::sqrt(squares/(2.*frames)) : 0,over_range};
+        }
+    };
+    struct Meter {
+        struct Slot {
+            std::string name;
+            std::array<float,2*audio_block> samples{};
+            Level total,pending;
+            bool used=false;
+        };
+        std::vector<Slot> slots;
+        Level master;
+        std::uint64_t frames=0;
+        explicit Meter(const audio_buses::Catalog& buses) {
+            check(buses.size()<=audio_buses::max_buses,"Audio meter catalog exceeds 16 buses.");
+            slots.reserve(buses.size()+1);
+            slots.emplace_back(); // Unassigned has a separate slot from any authored name.
+            for (const auto& [name,gain]:buses) {
+                (void)gain;
+                auto& slot=slots.emplace_back();
+                slot.name=name;
+            }
+        }
+        float* target(const AudioEmitter& emitter) {
+            auto found=slots.begin();
+            if (emitter.bus) found=std::ranges::find(slots,emitter.bus->name,&Slot::name);
+            check(found!=slots.end(),"Metered voice refers to a bus outside the frozen catalog.");
+            found->used=true;
+            return found->samples.data();
+        }
+        void reset_pending() noexcept {
+            for (auto& slot:slots) {
+                slot.pending={};
+                if (slot.used) slot.samples.fill(0);
+                slot.used=false;
+            }
+        }
+        void finish_block(std::size_t count) noexcept {
+            for (auto& slot:slots) if (slot.used) {
+                slot.pending.add(std::span(slot.samples).first(count));
+                slot.samples.fill(0);
+                slot.used=false;
+            }
+        }
+        void commit(std::span<const float> pcm) noexcept {
+            master.add(pcm);
+            frames+=pcm.size()/2;
+            for (auto& slot:slots) slot.total.merge(slot.pending);
+        }
+        AudioBusMeters report() const {
+            AudioBusMeters result{frames,master.report(frames),slots.front().total.report(frames),{}};
+            for (auto slot=slots.begin()+1;slot!=slots.end();++slot)
+                result.buses.emplace(slot->name,slot->total.report(frames));
+            return result;
+        }
+    };
+    std::unique_ptr<Meter> meter;
     // At most one 512-frame block is pending at a tick of 800 frames. It
     // may span the previous and current committed listener observations.
     std::optional<audio_detail::WaterFilter> water_filter;
@@ -222,17 +297,17 @@ struct AudioStream::Impl {
     }
     template<class Path>
     void render_secondary(std::span<float> mix,const SoundVoice& state,SecondaryVoice<Path>& branch,
-                          const FlowEnvelope* flow,float target) {
+                          const FlowEnvelope* flow,float target,float* meter_mix) {
         render_path(mix,state,branch.dsp,branch.path.direction,
-                    audio_detail::acoustic_secondary_filter(branch.path),flow,branch.audibility,target);
+                    audio_detail::acoustic_secondary_filter(branch.path),flow,meter_mix,branch.audibility,target);
         branch.audibility=target;
     }
     template<class Path>
     void update_secondary(std::span<float> mix,const SoundVoice& state,std::unique_ptr<SecondaryVoice<Path>>& current,
-                          const std::optional<Path>& selected,const FlowEnvelope* flow,std::uint64_t& handoffs) {
+                          const std::optional<Path>& selected,const FlowEnvelope* flow,std::uint64_t& handoffs,float* meter_mix) {
         if(current && selected && same_secondary(current->path,*selected,current->dsp.delay)) {
             current->path=*selected;
-            render_secondary(mix,state,*current,flow,1);
+            render_secondary(mix,state,*current,flow,1,meter_mix);
             return;
         }
         // An audible replacement needs source samples at its own delayed
@@ -240,18 +315,18 @@ struct AudioStream::Impl {
         const auto end=state.end_sample();
         if(selected && (end==UINT64_MAX || cursor<end+selected->propagation_delay_samples)) {
             auto replacement=make_secondary(*selected,0);
-            if(current && current->audibility>0)render_secondary(mix,state,*current,flow,0);
+            if(current && current->audibility>0)render_secondary(mix,state,*current,flow,0,meter_mix);
             current=std::move(replacement);
-            render_secondary(mix,state,*current,flow,1);
+            render_secondary(mix,state,*current,flow,1,meter_mix);
             ++handoffs;
         } else if(current) {
             // Advance the muted branch in case this face becomes visible
             // again. This also permits its delayed tail to retire naturally.
-            render_secondary(mix,state,*current,flow,0);
+            render_secondary(mix,state,*current,flow,0,meter_mix);
         }
     }
     void render_path(std::span<float> mix,const SoundVoice& state,DspPath& dsp,const std::array<double,3>& direction,
-                     IPLDirectEffectParams params,const FlowEnvelope* flow,float start_audibility=1,float end_audibility=1) {
+                     IPLDirectEffectParams params,const FlowEnvelope* flow,float* meter_mix,float start_audibility=1,float end_audibility=1) {
         if(dsp.done)return;
         const auto begin=state.start_tick*audio_tick_frames+dsp.delay;
         const auto emission_end=state.end_sample();
@@ -277,21 +352,29 @@ struct AudioStream::Impl {
         // Keep filter/tail advancement and retirement identical for muted
         // voices, without touching the output assigned to other sources.
         if(bus_gain==0)return;
-        for(std::size_t k=0;k<audio_block;++k)if(cursor+k>=begin) {
-            float audibility=std::lerp(start_audibility,end_audibility,float(k+1)/audio_block);
-            if(flow) {
-                const float gain=flow->gain(cursor+k);
-                if(gain==0)continue;
-                audibility*=gain;
+        const auto contribute=[&]<bool metered>() {
+            for(std::size_t k=0;k<audio_block;++k)if(cursor+k>=begin) {
+                float audibility=std::lerp(start_audibility,end_audibility,float(k+1)/audio_block);
+                if(flow) {
+                    const float gain=flow->gain(cursor+k);
+                    if(gain==0)continue;
+                    audibility*=gain;
+                }
+                const auto add=[&](std::size_t index,float sample) {
+                    mix[index]+=sample;
+                    if constexpr (metered) meter_mix[index]+=sample;
+                };
+                if(bus_gain==1) {
+                    add(2*k,left[k]*state.sound.gain*state.gain*audibility);
+                    add(2*k+1,right[k]*state.sound.gain*state.gain*audibility);
+                } else {
+                    add(2*k,left[k]*state.sound.gain*state.gain*audibility*bus_gain);
+                    add(2*k+1,right[k]*state.sound.gain*state.gain*audibility*bus_gain);
+                }
             }
-            if(bus_gain==1) {
-                mix[2*k]+=left[k]*state.sound.gain*state.gain*audibility;
-                mix[2*k+1]+=right[k]*state.sound.gain*state.gain*audibility;
-            } else {
-                mix[2*k]+=left[k]*state.sound.gain*state.gain*audibility*bus_gain;
-                mix[2*k+1]+=right[k]*state.sound.gain*state.gain*audibility*bus_gain;
-            }
-        }
+        };
+        if (meter_mix) contribute.template operator()<true>();
+        else contribute.template operator()<false>();
     }
     void block(std::span<float> mix) {
         std::fill(mix.begin(),mix.end(),0);
@@ -307,9 +390,10 @@ struct AudioStream::Impl {
             const FlowEnvelope* flow=nullptr;
             if (voice.state.sound.water_flow)
                 flow=&flow_envelopes.at(voice.state.emitter);
-            render_path(mix,voice.state,voice.direct,current.direction,params,flow);
-            update_secondary(mix,voice.state,voice.reflected,current.reflection,flow,stats.reflection_handoffs);
-            update_secondary(mix,voice.state,voice.portal,current.portal,flow,stats.portal_handoffs);
+            float* meter_mix=meter && voice.state.sound.bus_gain()!=0 ? meter->target(voice.state.sound) : nullptr;
+            render_path(mix,voice.state,voice.direct,current.direction,params,flow,meter_mix);
+            update_secondary(mix,voice.state,voice.reflected,current.reflection,flow,stats.reflection_handoffs,meter_mix);
+            update_secondary(mix,voice.state,voice.portal,current.portal,flow,stats.portal_handoffs,meter_mix);
         }
         std::erase_if(voices,[](const auto& item){
             const auto& voice=*item.second;
@@ -348,7 +432,21 @@ AudioStream::AudioStream(std::uint64_t tick,const AudioSnapshot& initial):impl_(
     IPLAudioSettings audio{audio_rate,audio_block};IPLHRTFSettings hrtf{};hrtf.type=IPL_HRTFTYPE_DEFAULT;hrtf.volume=1;Impl::status(audio_detail::create_hrtf(s.context,&audio,&hrtf,&s.hrtf));
 #endif
 }
+AudioStream::AudioStream(std::uint64_t tick,const AudioSnapshot& initial,const audio_buses::Catalog& buses)
+    :AudioStream(tick,initial) {
+#if POIMA_AUDIO
+    impl_->meter=std::make_unique<Impl::Meter>(buses);
+#else
+    (void)buses;
+#endif
+}
 AudioStream::~AudioStream()=default;
+std::optional<AudioBusMeters> AudioStream::meters() const {
+#if POIMA_AUDIO
+    if (impl_->meter) return impl_->meter->report();
+#endif
+    return {};
+}
 AudioStreamStats AudioStream::stats() const { return impl_->stats; }
 std::vector<float> AudioStream::advance(std::uint64_t tick,const AudioSnapshot& snapshot,const std::vector<SoundVoice>& voices,bool finish) {
     auto& s=*impl_;check(!s.finished && tick*audio_tick_frames>=s.committed,"Audio stream cannot rewind or resume after finish.");
@@ -367,11 +465,13 @@ std::vector<float> AudioStream::advance(std::uint64_t tick,const AudioSnapshot& 
     s.committed=tick*audio_tick_frames;
 #if POIMA_AUDIO
     const auto start=std::chrono::steady_clock::now();s.synchronize(snapshot,voices);
+    if (s.meter) s.meter->reset_pending();
     std::vector<float> result;result.reserve(4*audio_block);std::array<float,2*audio_block> block{};
     while(s.cursor+audio_block<=s.committed || (finish && s.cursor<s.committed)) {
         s.block(block);
         const auto count=static_cast<std::size_t>(std::min<std::uint64_t>(audio_block,s.committed-s.cursor));
         const auto committed_samples = std::span(block).first(count * 2);
+        if (s.meter) s.meter->finish_block(committed_samples.size());
         s.filter_room(committed_samples);
         s.filter_room_returns(committed_samples,voices);
         s.filter_water(committed_samples);
@@ -379,6 +479,7 @@ std::vector<float> AudioStream::advance(std::uint64_t tick,const AudioSnapshot& 
         s.cursor+=count;
     }
     for(float v:result) { check(std::isfinite(v),"Nonfinite streamed audio.");s.stats.peak=std::max(s.stats.peak,std::abs(double(v)));if(std::abs(v)>1)++s.stats.over_range_samples; }
+    if (s.meter) s.meter->commit(result);
     s.stats.frames+=result.size()/2;s.stats.dsp_ms+=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();s.finished=finish;return result;
 #else
     (void)snapshot;(void)voices;(void)finish;throw std::runtime_error("Audio stream is not built.");

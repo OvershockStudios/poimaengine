@@ -197,6 +197,15 @@ struct AudioStreamStats {
     std::uint64_t portal_handoffs=0;
     bool portals_observed=false, portal_budget_exceeded=false;
 };
+struct AudioLevelMeter {
+    double peak=0,rms=0;
+    std::uint64_t over_range_samples=0;
+};
+struct AudioBusMeters {
+    std::uint64_t frames=0;
+    AudioLevelMeter master,unassigned;
+    std::map<std::string,AudioLevelMeter,std::less<>> buses;
+};
 // Persistent native direct/HRTF DSP, fed only after committed simulation ticks.
 // Full 512-frame blocks are rendered up to (never beyond) committed time.
 // finish renders/trims the final partial block. No audio device is required.
@@ -204,9 +213,13 @@ class AudioStream {
     struct Impl;std::unique_ptr<Impl> impl_;
 public:
     AudioStream(std::uint64_t start_tick,const AudioSnapshot& initial);
+    // Supplying the frozen catalog opts in to post-gain bus and final PCM meters.
+    AudioStream(std::uint64_t start_tick,const AudioSnapshot& initial,
+        const std::map<std::string,float,std::less<>>& buses);
     ~AudioStream();
     AudioStream(const AudioStream&)=delete;AudioStream& operator=(const AudioStream&)=delete;
     std::vector<float> advance(std::uint64_t tick,const AudioSnapshot& snapshot,const std::vector<SoundVoice>& voices,bool finish=false);
     AudioStreamStats stats() const;
+    std::optional<AudioBusMeters> meters() const;
 };
 }

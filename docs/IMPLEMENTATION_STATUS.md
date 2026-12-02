@@ -1,8 +1,20 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.484**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.485**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.485 adds [opt-in replay meters](AUDIO_EVENTS.md#meter-a-replay)
+for named buses, unassigned voices, and the final master. The
+`runtime.audio.replay` call reports peak, RMS, and over-range channel
+samples over the rendered stereo frames. Seven Linux audio tests pass,
+including a WAV oracle for cancellation, overload, room returns, and
+partial replay. The Linux candidate matches 13 stock WAVs from each of
+0.0.474 and 0.0.484. The Windows replay fixture also matches all 13 stock
+0.0.484 WAVs. On both platforms, the overload case reports 8,656
+over-range samples and the partial replay meters 3,584 frames.
+Same-request retries return the original meter values.
+[Qualification results](evidence/m2-audio-bus-meters-485.json)
 
 Version 0.0.484 adds [transported shoreline foam](SHALLOW_WATER.md#carry-foam-with-shallow-flow)
 to terrain-fitted local water. A tracer follows accepted shallow-water

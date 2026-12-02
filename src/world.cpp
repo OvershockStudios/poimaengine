@@ -1232,7 +1232,7 @@ public:
         return {{"session_id",runtime_id_},{"tick",tick},{"next_voice",state.next_id()},{"emitting",emitting},{"retained",state.voices().size()},{"has_more",more},{"voices",voices}};
     }
     Json audio_replay(const Json& params) {
-        fields(params,{"session_id","request_id","expected_tick","listener","path","sequence","expected_structure_revision","early_reflections"},{"session_id","request_id","expected_tick","listener","path","sequence"});
+        fields(params,{"session_id","request_id","expected_tick","listener","path","sequence","expected_structure_revision","early_reflections","meter_buses"},{"session_id","request_id","expected_tick","listener","path","sequence"});
         identifier(params.at("session_id"));identifier(params.at("request_id"));revision(params.at("expected_tick"));auto normalized=params;normalized["method"]="runtime.audio.replay";
         for(const auto& receipt:playback_receipts_)if(receipt["params"]["session_id"]==params.at("session_id") && receipt["params"]["request_id"]==params.at("request_id")) {
             require(receipt["params"]==normalized,"Runtime request ID reused with different parameters.",-32010);auto result=receipt["result"];result["replayed"]=true;return result;
@@ -1242,6 +1242,8 @@ public:
         require(audio_available(),"Audio replay is not built. Configure POIMA_ENABLE_AUDIO=ON.",-32003);
         const auto reflections=params.value("early_reflections",Json(false));
         require(reflections.is_boolean(),"early_reflections must be Boolean.");
+        const auto meter_buses=params.value("meter_buses",Json(false));
+        require(meter_buses.is_boolean(),"Audio replay meter_buses must be Boolean.");
         const auto listener=identifier(params.at("listener"));const auto output=capture_output_path(params.at("path"),path_,asset_directory());
         struct Segment { std::uint32_t ticks;std::vector<RuntimeInput> inputs;std::vector<KinematicTarget> motions;std::vector<SoundCommand> sounds; };
         const auto& sequence=params.at("sequence");require(sequence.is_array() && !sequence.empty() && sequence.size()<=256,"Audio replay requires 1..256 segments.");
@@ -1260,7 +1262,9 @@ public:
         std::unique_ptr<AudioStream> stream;
         try {
             initial_audio=snapshot();
-            stream=std::make_unique<AudioStream>(expected,initial_audio);
+            if(meter_buses.get<bool>())
+                stream=std::make_unique<AudioStream>(expected,initial_audio,authored_audio_buses(runtime_document_));
+            else stream=std::make_unique<AudioStream>(expected,initial_audio);
         }catch(const std::exception& e) { throw Error(-32070,e.what()); }
         std::vector<float> pcm;pcm.reserve(static_cast<std::size_t>(total*audio_tick_frames*2));
         auto receipts=playback_receipts_;if(receipts.size()==32)receipts.erase(receipts.begin());receipts.push_back({{"params",normalized},{"result",Json::object()}});
@@ -1297,6 +1301,15 @@ public:
             result["capture"]={{"path",output},{"sha256",content_hash(bytes)},{"frames",pcm.size()/2},{"channels",2},{"sample_rate",audio_rate},{"format","WAV IEEE float32"}};result["success"]=true;result["detail"]="Committed simulation recorded with persistent direct/HRTF voices; no audio device.";
         }catch(const std::exception& e) { result["detail"]=e.what(); }
         result["current_session_id"]=runtime_id_;const auto stats=stream->stats();result["tick"]=runtime_->inspect().tick;result["stream"]={{"frames",stats.frames},{"blocks",stats.blocks},{"voices_started",stats.voices_started},{"path_updates",stats.path_updates},{"peak",stats.peak},{"over_range_samples",stats.over_range_samples},{"dsp_ms",stats.dsp_ms}};
+        if(const auto meters=stream->meters()) {
+            const auto level=[](const AudioLevelMeter& row) -> Json {
+                return {{"peak",row.peak},{"rms",row.rms},{"over_range_samples",row.over_range_samples}};
+            };
+            auto buses=Json::object();
+            for(const auto& [name,row]:meters->buses)buses[name]=level(row);
+            result["stream"]["meters"]={{"frames",meters->frames},{"master",level(meters->master)},
+                {"unassigned",level(meters->unassigned)},{"buses",std::move(buses)}};
+        }
         if(reflections.get<bool>())result["stream"]["reflection_handoffs"]=stats.reflection_handoffs;
         if(stats.portals_observed) {
             result["stream"]["portal_handoffs"]=stats.portal_handoffs;
