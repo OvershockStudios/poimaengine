@@ -197,6 +197,8 @@ public sealed class ProbeApp : Application
                 "Continue without a brief did not restore the reconnect controls.");
             Need(Sends()==4 && Field<StackPanel>(chat,"imageChips").Children.Count==1,
                 "Recovering from failed local validation sent or removed the queued draft.");
+            Need(Text(chat,"status")=="Ready to connect without a brief.",
+                "Direct continuation left the resolved brief failure in the status line.");
             Record("local brief rejection recovered",chat);
         }
         finally { await Close(chat); }

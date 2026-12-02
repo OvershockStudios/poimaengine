@@ -491,6 +491,7 @@ internal sealed class AgentChat : UserControl
             (!currentBrief.Planning && (useBrief || currentBrief.ApprovedHash is null))) return;
         try
         {
+            var priorBriefProblem = briefProblem;
             if (useBrief) currentBrief.Approve(briefDraft.Text ?? "");
             else currentBrief.UseDirectBuild();
             briefProblem = null;
@@ -502,6 +503,8 @@ internal sealed class AgentChat : UserControl
             if (session is { } current) await Retire(current, "Interview finished.", keepDraftImages: true);
             if (closing) return;
             if (useBrief && string.IsNullOrWhiteSpace(prompt.Text)) prompt.Text = "Build the approved game brief.";
+            if (!useBrief && !continueChat && priorBriefProblem is not null && status.Text == priorBriefProblem)
+                status.Text = "Ready to connect without a brief.";
             Controls();
             if (continueChat) await Connect();
             if (!closing && useBrief && ready) status.Text = "Brief approved. Send the build request to begin.";
