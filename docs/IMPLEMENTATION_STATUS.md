@@ -16,6 +16,7 @@ Version 0.0.493 adds `needs_bc7_material_images` to exported-game inspection
 when the verified cooked content requires BC7. The prior vertex-color field
 is independent, and legacy RGBA-only content omits the BC7 field.
 [Project and game inspection](PROJECTS.md#publication-and-immutability)
+[Linux headless evidence](evidence/m2-game-bc7-inspection-493.md)
 
 Version 0.0.492 adds [rigid vertex colors](ASSETS.md#preserve-rigid-vertex-colors)
 to the opt-in import and cooked model workflow. glTF colors multiply linear
