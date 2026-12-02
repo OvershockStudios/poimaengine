@@ -64,7 +64,10 @@ and displaced paths keep their adjacent rules. Cache eligibility still uses
 the original caster records. The existing 16 MiB object-buffer limit bounds the
 copies. At most one additional record per original object is reserved in a
 shadowed instanced scene. If a group does not fit, its adjacent plan still
-runs. Existing adjacent groups need no additional uploaded records.
+runs. Existing adjacent groups need no additional uploaded records. For each
+retired submission the profiler counts the copied records in
+`renderer.shadow_alias_records` and the allocated buffer capacity in
+`renderer.world_object_buffer_bytes`.
 
 Every native draw uses `firstInstance: 0`; `SV_InstanceID` offsets the pushed
 base object index. A flat resolved index carries the object's identity through

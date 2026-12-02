@@ -304,6 +304,8 @@ struct Context {
         DrawCounts draws;
         std::array<render_shadows::ViewWork,max_shadow_views> shadow_work;
         std::uint32_t shadow_profile_views=0;
+        std::uint32_t shadow_alias_records=0;
+        std::uint64_t world_object_buffer_bytes=0;
         bool profile_schedule=false;
         bool profile_media=false,aerial_media=false;
         std::uint32_t profiled_passes=0;
@@ -492,7 +494,7 @@ struct Context {
     std::uint32_t max_indirect_draws=0;
     std::vector<render_batches::Batch> camera_batch_plan,viewmodel_batch_plan;
     std::vector<std::vector<render_shadow_batches::Batch>> shadow_batch_plans;
-    std::uint32_t shadow_object_alias_base=0;
+    std::uint32_t shadow_object_alias_base=0, shadow_object_alias_records=0;
     FrameConstants frame_constants{};
     nvrhi::BufferHandle frame_buffer;
     std::vector<GpuLight> gpu_lights;
@@ -1109,6 +1111,7 @@ struct Context {
         // Skin write/history buffers are selected by prepare_submission_history.
         // Plan only after that boundary, from the exact handles this submission binds.
         camera_batch_plan.clear();viewmodel_batch_plan.clear();shadow_batch_plans.clear();
+        shadow_object_alias_records=0;
         pending_draws.camera_batches=0;pending_draws.shadow_batches=0;pending_draws.gpu_visibility_batches=0;
         if(pending_viewmodel)pending_viewmodel->draws.camera_batches=0;
         if(!scene)return;
@@ -1160,13 +1163,14 @@ struct Context {
                         scene_products_enabled, masked ? 1u : 0u);
                 }
                 const bool groupable=!draw.masked_shadow_bindings && !draw.skin && !draw.displacement &&
-                    !draw.stream_geometry && draw.geometry.indices;
+                    !draw.stream_geometry && !draw.mutable_geometry && draw.geometry.indices;
                 casters.push_back({draw.object_index, refreshed, binding_key, draw.shadow_ranges, groupable});
             }
             require(object_data.size()<=object_capacity,"Scene object records exceed the allocated buffer.");
             auto plan=render_shadow_batches::plan_grouped(casters,static_cast<std::uint32_t>(shadow_plan.size()),
                 diagnostics.draw_instancing,object_capacity-object_data.size());
             shadow_object_alias_base=static_cast<std::uint32_t>(object_data.size());
+            shadow_object_alias_records=static_cast<std::uint32_t>(plan.aliases.size());
             object_data.reserve(object_data.size()+plan.aliases.size());
             for(auto index:plan.aliases) object_data.push_back(object_data.at(index));
             shadow_batch_plans=std::move(plan.views);
@@ -3022,6 +3026,8 @@ struct Context {
                     .schedule_requested=slot.profile_schedule,
                     .scheduled_passes=std::span(slot.profile_pass_order).first(slot.profiled_passes)},diagnostics);
                 render_shadows::profile_views(std::span(slot.shadow_work).first(slot.shadow_profile_views), slot.profile);
+                profiling::deferred_counter(slot.profile,"renderer.shadow_alias_records",slot.shadow_alias_records);
+                profiling::deferred_counter(slot.profile,"renderer.world_object_buffer_bytes",slot.world_object_buffer_bytes);
                 render_vulkan::profile_barriers(slot.barriers, slot.profile);
                 auto reconstruction_gpu=diagnostics.reconstruction.gpu;diagnostics.reconstruction=slot.reconstruction;diagnostics.reconstruction.gpu=reconstruction_gpu;
                 diagnostics.last_draws=slot.draws;diagnostics.light_assignment=slot.lights;diagnostics.viewmodel=slot.viewmodel_diagnostics;
@@ -4069,6 +4075,8 @@ struct Context {
         PerformanceWallScope wall(performance_cpu?&performance_cpu->work.submit_ns:nullptr);
         native->queueSignalSemaphore(nvrhi::CommandQueue::Graphics, swapchain.finished(index), 0);
         slot.started=frame_started;slot.draws=pending_draws;slot.lights=submitted_lights;
+        slot.shadow_alias_records=shadow_object_alias_records;
+        slot.world_object_buffer_bytes=scene ? object_capacity*sizeof(ObjectData) : 0;
         if(slot_viewmodel && pending_viewmodel)slot_viewmodel->draws.camera_batches=pending_viewmodel->draws.camera_batches;
         slot.viewmodel_diagnostics.swap(slot_viewmodel);slot.has_skin=render_skinning::has_draws({draws,viewmodel_draws});slot.viewmodel=viewmodel_enabled ? viewmodel : nullptr;
         slot.skin_ids.swap(submitted_skin_ids);slot.screen_reflections=plan.settings.screen_reflections;slot.height_fog=plan.settings.height_fog;
