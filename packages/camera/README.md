@@ -1,0 +1,57 @@
+# Cinematic camera paths
+
+Use `Poima.Camera.CinematicCameraPath` from compiled gameplay to drive one
+dedicated native camera at fixed ticks. An agent can locate the optional
+`poima.cinematic_camera` source in the engine package catalog when its runtime
+advertises that entry. Use the [guarded source installer](../../docs/CREATOR_GAMEPLAY.md#install-built-in-gameplay-source)
+to copy `CinematicCameraPath.cs` into the project's gameplay source.
+
+## Stage a shot
+
+Create a camera with the final lens settings and place its authored Transform
+at the first shot. Leave it unparented for a world-fixed path. Its orientation
+sets the frame for all key positions. Position a shot origin near the middle
+of a larger region if the track needs more room. A moving parent moves the
+entire local path with it. Use a dedicated camera with unit scale and no
+physical children so gameplay owns its world-pose channel.
+
+A path has 2–64 keys starting at tick zero. Each key stores a local position
+in metres and an XYZW unit quaternion. Local offsets on each axis are bounded
+to ±10 m by the native [camera pose service](../../docs/CAMERA_POSES.md).
+Author strictly increasing ticks. At 60 Hz, 120 ticks is two seconds.
+
+```csharp
+using Poima;
+using Poima.Camera;
+
+// Stage this camera at the first composition in the authored scene.
+var path = new CinematicCameraPath([
+    new(0, CameraPoseOffset.Identity),
+    new(120, new CameraPoseOffset(new(0.7, 0.15, -0.5),
+        new Quaterniond(0, -0.08715574274765817, 0, 0.9961946980917455)))
+]);
+```
+
+Declare `ICameraPoseGame` and call `path.Apply(context, camera, pathTick)` from
+the game callback. Use a held primitive tick for scrubbing, or compute elapsed
+ticks from the shot's saved start. `Sample(tick)` returns the pose without
+accessing the runtime. Sampling an earlier tick produces the same value.
+Sampling beyond the last key holds the final pose.
+
+Each segment eases in and out. Translation follows the straight segment and
+rotation follows the shortest quaternion arc. The camera comes to rest at
+every key, including interior keys. Use one segment for a continuous sweep
+between two compositions. The helper changes the world camera channel. Lens,
+foreground offset, active-camera selection and collision checks use their
+existing controls.
+
+## Check the shot
+
+Use `runtime.entity` and `runtime.camera_pose` at the same committed tick.
+Verify the first, interior and last compositions, and inspect the world forward
+vector through the joins. Compare a seek with the same tick from uninterrupted
+playback. Test line of sight or clearance separately for the camera and subject.
+Render a matched take to judge framing and timing at normal playback speed.
+
+The [Tidebreak fixture](../../tests/fixtures/cinematic_camera/README.md) traces
+the actual committed camera across the move through native CoreCLR gameplay.
