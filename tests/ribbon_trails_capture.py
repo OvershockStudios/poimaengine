@@ -198,12 +198,17 @@ class RibbonContract(ParticleContract):
         if probes:
             probe, = result['render_diagnostics']['scene_products']['probes']
             # The first segment has constant camera depth and no miter tilt.
-            # Project this framebuffer sample back to its centerline plane,
-            # interpolate authored width/opacity, and filter the two texels.
+            # Project the framebuffer sample to its world plane. The GPU
+            # interpolates U in the selected triangle of the tapered quad.
             x, y = (38.5-128)*2/128, (128-128.5)*2/128
             progress = (x-PATH[0][0])/(PATH[1][0]-PATH[0][0])
+            older_width = .35*(1-6/LIFETIME)
+            newer_width = .35*(1-5/LIFETIME)
+            older_share = (1-progress)*older_width/2
+            newer_share = progress*newer_width/2
+            assert -older_share-newer_share < y < -older_share+newer_share
+            u = (y+older_share+newer_share)/newer_width
             life_weight = 1-(6-progress)/LIFETIME
-            u = .5+y/(.35*life_weight)
             texel_weight = u*5-.5-1
             texture_alpha = (1-texel_weight)*128/255+texel_weight
             alpha = .85*life_weight*texture_alpha
