@@ -21,6 +21,7 @@
 | Make a spillway, sluice or pipe sound follow its flow | [Water-driven audio](../AUDIO_EVENTS.md#drive-an-emitter-with-water-flow) | Compare signed port discharge, the gain target and a continuous recording across gate closure and restoration. |
 | Shape a local water surface | [Water regions and ripples](../SHALLOW_WATER.md#author-surface-ripples) | Verify water levels and terrain collision, then compare the visible normals at the same tick after restoring a save. |
 | Light water with underwater sun shafts | [Sun shafts](../SHALLOW_WATER.md#let-sunlight-shaft-through-water) | Compare clear and shadowed views at the same tick, and check that dry pixels and opaque depth stay exact. |
+| Reflect the sunset on a lake or sea | [Clear-sky reflection](../SHALLOW_WATER.md#reflect-the-changing-clear-sky) | Hold the camera and sky brightness fixed. Move the sun to the opposite azimuth and compare the reflected light on smooth and rough water. |
 
 ## Continue an existing project
 
