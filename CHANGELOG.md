@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.501
+
+- Install the optional cinematic camera package into a creator project. Author
+  a shot with timed local poses, preview any tick, and replay it from the same
+  camera anchor. [Cinematic camera paths](packages/camera/README.md)
+
 ## 0.0.500
 
 - Play a surface-specific sound when a character plants a foot. Agents can
