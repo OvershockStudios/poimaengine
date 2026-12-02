@@ -71,6 +71,14 @@ the same chat with authoring tools, and lets you send the build request.
 Individual tool approvals still apply. Choose **Build without interview**
 for an already-defined task or to begin with another provider.
 
-A verified revision can show **Approved brief included** when its checked
+A verified revision can show **Approved brief** and its hash when its checked
 snapshot contains the exact approved text. Read the playtest results and
 play that build to see which parts the checks cover.
+
+Choose **Revise brief** when the agreed player goal changes. You can keep
+making routine edits under the same brief. If the saved text changes outside
+Creator or goes missing, Creator asks you to review it before the next
+agent turn. **Review saved brief** loads the current text or recovers the last
+approved text when the file is missing. Approve the revised text or choose
+**Continue without a brief**. Earlier tested builds keep their brief and
+playtest evidence.

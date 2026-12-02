@@ -73,7 +73,7 @@ internal sealed class CreatorWindow : Window
     };
     private readonly Grid conversationArea = new() { RowDefinitions = new RowDefinitions("*,Auto") };
     private readonly CreatorBriefStore brief;
-    private bool verifiedApprovedBrief;
+    private string? verifiedBriefHash;
     private readonly StackPanel conversationActions = new();
     private CreatorReviews? specialistReviews;
     private CreatorBuildTeam? buildTeam;
@@ -578,7 +578,7 @@ internal sealed class CreatorWindow : Window
         if (attempt != latestAttempt)
             recoveryNotice = null;
         latestAttempt = attempt;
-        verifiedApprovedBrief = false;
+        verifiedBriefHash = null;
         if (latest.ValueKind != JsonValueKind.Object)
         {
             if (verifiedCheckpoint is not null) exportedFolder = null;
@@ -590,10 +590,13 @@ internal sealed class CreatorWindow : Window
         verifiedBundleHash = latest.GetProperty("bundle_sha256").GetString();
         exportedFolder = Path.GetDirectoryName(latest.GetProperty("game_manifest").GetString());
         exportedRevision = latest.GetProperty("revision").GetInt64();
-        if (verifiedCheckpoint is not null && attempt is { Snapshot: { } snapshot } &&
-            attempt.Checkpoint == verifiedCheckpoint && attempt.Build == verifiedBundleHash)
-            verifiedApprovedBrief = brief.MatchesCheckpoint(verifiedCheckpoint, attempt.Report, snapshot);
+        if (verifiedCheckpoint is not null && attempt?.Checkpoint == verifiedCheckpoint && attempt.Build == verifiedBundleHash)
+            verifiedBriefHash = ApprovedBriefForAttempt(attempt);
     }
+
+    private string? ApprovedBriefForAttempt(PlaytestAttempt attempt) =>
+        attempt is { Checkpoint: { } checkpoint, Snapshot: { } snapshot }
+            ? brief.CheckpointBriefHash(checkpoint, attempt.Report, snapshot) : null;
 
     private Task<JsonElement> ReadHistory(CancellationToken cancellation) =>
         ProjectFiles.Command(cancellation, "history", HistoryDirectory(), "--project-id", project.ProjectId);
@@ -617,7 +620,7 @@ internal sealed class CreatorWindow : Window
             using var report = await attempt.ReadReportAsync();
             if (closing || exporting || latestAttempt != attempt) return;
             await new PlaytestResultsWindow(attempt, report.RootElement, verifiedBundleHash, exportedRevision,
-                canKeepBuild: attempt.CanKeep).ShowDialog(this);
+                canKeepBuild: attempt.CanKeep, approvedBriefHash: ApprovedBriefForAttempt(attempt)).ShowDialog(this);
         }
         catch (Exception failure) { error = failure.Message; UpdateControls(); }
     }
@@ -627,7 +630,7 @@ internal sealed class CreatorWindow : Window
         if (!buildHistory.IsEnabled) return;
         try
         {
-            var selected = await new BuildHistoryWindow(ReadHistoryPage, verifiedBundleHash, exportedRevision)
+            var selected = await new BuildHistoryWindow(ReadHistoryPage, verifiedBundleHash, exportedRevision, ApprovedBriefForAttempt)
                 .ShowDialog<BuildHistoryEntry?>(this);
             if (selected is not null && buildHistory.IsEnabled)
                 await RestoreCheckpointAsync(selected.Checkpoint, selected.Snapshot);
@@ -912,7 +915,9 @@ internal sealed class CreatorWindow : Window
         verifiedPlayStatus.IsVisible = verifiedPlayActive || playVerified.IsVisible;
         if (!verifiedPlayActive && verifiedBundleHash is { } bundle)
             verifiedPlayStatus.Text = $"Verified revision {exportedRevision} ({bundle[..12]})" +
-                (verifiedApprovedBrief ? " · Approved brief included" : "");
+                (verifiedBriefHash is { } approved ? (approved == brief.ApprovedHash
+                    ? $" · Approved brief {approved[..12]} included"
+                    : $" · Earlier approved brief {approved[..12]} included") : "");
         showExport.IsVisible = exportedFolder is not null;
         showExport.IsEnabled = !closing && !closeRequested && !exporting;
         shareExport.IsVisible = verifiedCheckpoint is not null;
