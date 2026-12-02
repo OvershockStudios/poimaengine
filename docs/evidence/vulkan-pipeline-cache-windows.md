@@ -51,3 +51,17 @@ after one presented frame.
 The Windows filesystem lifecycle test exercised a competing writer lock, corrupt
 data, driver rejection, incomplete extraction, and a pre-existing staging
 hardlink with mocked Vulkan calls. The native GPU captures ran sequentially.
+
+## Integrated 0.0.510 Windows build
+
+Seven fresh NVIDIA processes repeated the coastal capture on engine commit
+`01d8522c`. Both retained-cache runs and the run after corruption recovery
+reported 13 application-cache hits across 13 Vulkan pipeline calls. Both
+disabled runs, the empty-cache run and the corrupt-cache run reported two
+hits each. Every process exited normally and produced the same BMP as the
+earlier candidate at the same camera. The executable SHA-256 was
+`e0ab34076839ceb5a46f798214f0b38212e7ba3ea75ccc0811ae65fb0ecf3619`.
+
+The AMD timings in the table above remain measurements of the 0.0.505
+candidate. The integrated capture establishes cache behavior and image
+parity on the NVIDIA fixture.
