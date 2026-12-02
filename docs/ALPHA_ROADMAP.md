@@ -35,6 +35,8 @@ Record first-play time, setup and assistance needed, failed attempts, and
 whether the creator could recognize a verified build and recover it.
 The technical release gates below still apply.
 
+Three Windows checks cover parts of this journey. The [packaged launcher test](evidence/m2-windows-creator-preview-505.md) installed the local preview, created a project and presented its first frames. The [recovery test](evidence/m2-creator-earlier-combined.md) reopened an earlier verified game after a later change failed and recovered an editable copy with its working source hidden. The [Home test](evidence/m2-creator-recent-projects.md) started with empty preferences and found an external project after a restart. The last two checks used the production native package with updated Creator assemblies. The fresh-setup trial with a first-time creator remains open.
+
 The [0.0.301 Windows trial](evidence/m2-creator-references-301.json) exercised
 those steps with an automated creator and the installed Codex client.
 Rainlight Greenhouse began as a blank project. The run verified its first
