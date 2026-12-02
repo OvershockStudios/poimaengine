@@ -40,6 +40,18 @@ The checks cover the segmented fixture and its lantern anchor. Finger-pad
 contact, skin deformation and anatomy require a separate observation on a
 representative hand.
 
+## Windows Vulkan snapshots
+
+The NVIDIA GeForce RTX 4070 Laptop GPU produced 13 native 640×360 snapshots
+on the same Windows executable. The run passed 142 native service requests,
+including the capture requests and current discovery fallback. Both complete
+save pairs still matched. The player-position, front, side and top views show
+the neutral and equipped poses. The player-position views also show all five
+intermediate or returning phases in the table. Segment closure is easiest
+to see from the side and top, and the neutral side frame crops part of the
+fingertips. These snapshots sample seven committed ticks of a single action.
+The box markers visualize articulation and do not establish surface contact.
+
 | Input or executable | SHA-256 |
 |---|---|
 | Segmented input GLB | `0f3cfe07753f287c6711ba89ab5a0bcc3c60d0c2f593217aaef4f46ff5ef3cd7` |
