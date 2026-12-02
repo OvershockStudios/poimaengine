@@ -493,7 +493,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"then",Json{{"required",Json::array({"revision"})}}}
     });
     references_schema["description"]="Read current authored typed asset references without package I/O. Asset and owner filters are exclusive; continuation requires the returned revision. This evolving API is outside authoring-core v1.";
-    Json result = {{"protocol_version", 1}, {"schema_revision", 263}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
+    Json result = {{"protocol_version", 1}, {"schema_revision", 264}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
         {"methods", {
             {"world.describe", {{"type","object"},{"description","Full discovery by default; catalog lists names, while method/component/section retrieves one entry and mutation selects transaction operation schemas. Read the invariants section before mutations."},{"oneOf",Json::array({
                 object_schema({{"view",{{"enum",{"full","catalog"}},{"default","full"}}}}),
@@ -555,7 +555,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"command_version",1},{"command_bytes",sizeof(PoimaGameParticleBurstV1)},
         {"attempts_per_tick",max_gameplay_particle_burst_attempts},{"particles_per_request",{{"minimum",1},{"maximum",particles::max_burst}}},
         {"combined_particles_per_emitter_per_tick",particles::max_burst},
-        {"target","An active ParticleEmitter entity or a ParticleEmitter node spawned in this Tick."},
+        {"target","An active billboard ParticleEmitter entity or billboard ParticleEmitter node spawned in this Tick."},
         {"publication","Tick-only. Apply at the final emitter pose after animation and physics. The named-action burst and gameplay requests share the per-emitter limit. Exceeding it rolls back the step batch."},
         {"observation","Read runtime.particles.inspect at the completed tick."}};
     result["gameplay_item_attachments"]={{"feature","item_attachment_v1"},{"services_abi",7},{"services_bytes",528},
@@ -1136,6 +1136,13 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         methods["runtime.foliage.inspect"]["description"]="Read the named drawable at a committed tick. Reports session_id, tick, structure_revision, entity, tip_local_xz, tip_world_offset_m and touch_weight. Include structure_revision when runtime membership has changed. Outside runtime-game-session v1.";
     }
     if(Runtime::available())methods["runtime.particles.inspect"]=particle_observation_schema();
+    result["particle_ribbons"]={{"available",Runtime::available()},{"component","ParticleEmitter.ribbon"},
+        {"observation","runtime.particles.inspect"},{"runtime_feature","scene_particle_ribbons"},
+        {"sample_rate_hz",particles::ticks_per_second},{"max_samples_per_source",max_ribbon_samples},
+        {"max_sources",runtime_particle_limits.emitters},
+        {"max_segments",runtime_particle_limits.emitters*(max_ribbon_samples-1)},
+        {"max_age_ticks",particles::max_lifetime_ticks},{"max_position_abs_m",max_ribbon_position_m},
+        {"presentation","Single-sample Vulkan scene sprite pass."}};
     result["particle_collisions"]={{"available",Runtime::available()},{"component","ParticleEmitter.surface_collision"},
         {"max_live_per_source",particles::max_contact_particles_per_emitter},
         {"max_sweeps_per_tick",runtime_particle_limits.emitters*particles::max_contact_particles_per_emitter},

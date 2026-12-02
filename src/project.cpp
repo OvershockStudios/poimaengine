@@ -703,8 +703,10 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "Runtime particle collisions require simulation support.");
     require(!features.value("scene_particle_spotlights",false) || features.value("scene_particle_sprites",false),
         "Particle spotlight runtime feature requires scene particle sprites.");
-    require(!features.value("scene_particle_ribbons",false) || features.value("scene_particle_sprites",false),
-        "Particle ribbon runtime feature requires scene particle sprites.");
+    require(!features.value("scene_particle_ribbons",false) ||
+        (features.value("scene_particle_sprites",false) && features.value("scene_particles",false) &&
+         features.at("simulation")==true && features.at("renderer")==true),
+        "Particle ribbon runtime feature requires scene particle sprites, simulation and Vulkan rendering.");
     require(!features.value("particle_impact_bursts",false) || features.value("particle_collisions",false),
         "Runtime particle impact bursts require particle collisions.");
     require(!features.value("particle_water_contact",false) ||

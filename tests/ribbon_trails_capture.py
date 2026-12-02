@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+import subprocess
 import traceback
 
 from scene_capture import pixels
@@ -40,7 +41,14 @@ class RibbonContract(ParticleContract):
                                   size_over_life=[[0, 1], [1, 0]], opacity_over_life=[[0, 1], [1, 0]]))
         texture.unlink()
         schema = self.world_call('world.describe', view='component', name='ParticleEmitter')
+        focused = self.world_call('world.describe.select', components=['ParticleEmitter'],
+                                  sections=['particle_ribbons'], methods=['runtime.particles.inspect'])
+        assert focused['components'] == schema['components']
         assert schema['components']['ParticleEmitter']['properties']['ribbon']['properties']['sample_limit']['maximum'] == 64
+        ribbon = focused['sections']['particle_ribbons']
+        assert ribbon['available'] and ribbon['runtime_feature'] == 'scene_particle_ribbons'
+        assert (ribbon['sample_rate_hz'], ribbon['max_sources'], ribbon['max_segments']) == (60, 16, 1008)
+        assert 'ribbon samples' in focused['methods']['runtime.particles.inspect']['description']
         ops = [dict(op='component.remove', id=uid(1), type='MeshRenderer'),
                dict(op='component.remove', id=uid(5), type='Light'),
                component(uid(4), 'LightingEnvironment', dict(ambient=[0]*3, exposure=1))]
@@ -55,8 +63,10 @@ class RibbonContract(ParticleContract):
             if parent:
                 op['parent'] = parent
             ops += [op, component(identity, 'Transform', transform(pose))]
+        omitted = dict(effect, particles_per_second=60)
+        omitted.pop('ribbon')
         ops += [component(CAMERA, 'Camera', LENS), component(DRIVER, 'BoxCollider', BODY),
-                component(TRAIL, 'ParticleEmitter', effect)]
+                component(TRAIL, 'ParticleEmitter', omitted)]
         for identity, center, scale, rgb in (
                 (OCCLUDER, [-.65, .02, -1.7], [.14, .50, .15], [.055]*3),
                 (BACKDROP, [0, 0, -3], [8, 8, .1], [.018]*3),
@@ -66,10 +76,13 @@ class RibbonContract(ParticleContract):
                                                              cast_shadows=False, receive_shadows=False)),
                     component(identity, 'PbrMaterial', dict(base_color=[0]*3, emissive=rgb, metallic=0,
                                                             roughness=1))]
-        ops += [dict(op='template.set', id=TEMPLATE, name='Detachable ribbon marker',
-                     components=dict(Transform=transform(PATH[0]), ParticleEmitter=effect))]
         start = self.world_call('world.inspect')['revision']
         revision = self.world_call('world.transact', request_id=uid(4020), base_revision=start, ops=ops)['revision']
+        self.omission(revision)
+        ribbon_ops = [component(TRAIL, 'ParticleEmitter', effect),
+                      dict(op='template.set', id=TEMPLATE, name='Detachable ribbon marker',
+                           components=dict(Transform=transform(PATH[0]), ParticleEmitter=effect))]
+        revision = self.world_call('world.transact', request_id=uid(4021), base_revision=revision, ops=ribbon_ops)['revision']
         valid = self.world.read_bytes()
         for i, bad in enumerate((
                 effect | dict(sprite=None), effect | dict(spawn_space='local'),
@@ -81,8 +94,59 @@ class RibbonContract(ParticleContract):
             error(reply, -32602)
         assert self.world.read_bytes() == valid
         assert self.world_call('world.dependencies')['needs_particle_ribbons'] is True
-        self.measurements['authored'] = dict(revision=revision, effect=effect, image=image, requests=ops)
+        self.measurements['authored'] = dict(revision=revision, effect=effect, image=image, requests=ops+ribbon_ops)
         return revision
+
+    def omission(self, revision):
+        assert 'needs_particle_ribbons' not in self.world_call('world.dependencies')
+        current_binary = self.args.binary
+        candidates = [('omitted-current', current_binary)]
+        if self.args.legacy_binary:
+            candidates.append(('omitted-legacy', self.args.legacy_binary))
+        reference = None
+        for index, (label, binary) in enumerate(candidates):
+            saves = self.root/(label+' saves')
+            saves.mkdir()
+            self.args.binary = binary
+            try:
+                with self.owner(label, saves=saves) as (client, _):
+                    session = self.initialize(client, revision, uid(4040+index), saves, False)
+                    for tick, point in enumerate(PATH[:7]):
+                        self.move(client, session, tick, point, 4050+tick)
+                    observed = self.observed(client, session, 7)
+                    assert len(observed['particles']) == 7 and 'ribbon' not in observed['sources'][0]
+                    archive = self.save(client, saves, 'omitted', session, 7, 4042)
+                    capture = self.capture_ribbon(client, session, 7, label, 7) if self.args.capture else None
+                    comparison = (dict(observed, session_id=None), archive, capture.read_bytes() if capture else None)
+                    if reference:
+                        assert comparison == reference
+                    reference = comparison
+            finally:
+                self.args.binary = current_binary
+
+    def export_refusals(self):
+        build = success(json.loads(self.cli('version')))
+        target = build['target_os']
+        descriptor = dict(format='poima.runtime', version=1, engine_version=build['version'],
+                          target_os=target, target_arch=build['target_arch'],
+                          executable='bin/poima.exe' if target == 'Windows' else 'bin/poima')
+        runtime = self.root/'Inapplicable runtime descriptors'
+        runtime.mkdir()
+        output = self.root/'Refused bundle'
+        for features, reason in (
+                (dict(scene_particle_ribbons=True), 'requires scene particle sprites, simulation and Vulkan rendering'),
+                (dict(scene_particle_sprites=True), 'particle ribbons require a compatible Vulkan runtime')):
+            flags = dict(simulation=True, renderer=True, audio=False, managed=False, editor=False, scene_particles=True)
+            (runtime/'runtime.json').write_text(json.dumps(dict(descriptor, features=flags | features)), encoding='utf-8')
+            argv = [str(self.args.binary.resolve()), 'project', 'build', self.native(self.manifest),
+                    '--output', self.native(output), '--runtime', self.native(runtime)]
+            completed = subprocess.run(argv, cwd=self.root, capture_output=True, text=True, encoding='utf-8', timeout=90)
+            self.calls.append(dict(argv=argv, runtime=dict(descriptor, features=flags | features),
+                                   exit=completed.returncode, stdout=completed.stdout, stderr=completed.stderr))
+            response = json.loads(completed.stdout)
+            assert completed.returncode and response['status'] == 'error' and any(
+                reason in diagnostic['message'] for diagnostic in response['diagnostics']), response
+            assert not output.exists()
 
     def move(self, client, session, tick, target, request, structure=0):
         self.step(client, session, tick, request, expected_structure_revision=structure,
@@ -208,6 +272,7 @@ class RibbonContract(ParticleContract):
 
     def run(self):
         revision = self.author()
+        self.export_refusals()
         self.exercise(revision)
         if self.args.runtime_root:
             bundle, relocated = self.root/'Bundle', self.root/'Relocated Beacon'
@@ -230,6 +295,7 @@ def main():
     parser.add_argument('binary', type=Path)
     parser.add_argument('output', type=Path, help='New directory for captures, archives and wire evidence.')
     parser.add_argument('--runtime-root', type=Path)
+    parser.add_argument('--legacy-binary', type=Path, help='Compare omitted ribbon against a prior native binary.')
     parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--capture', action='store_true')
     parser.add_argument('--gpu', type=int, default=0)
