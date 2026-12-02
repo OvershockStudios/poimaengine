@@ -130,10 +130,17 @@ function Hash($Path) {
 function SettingsHash {
     if (Test-Path -LiteralPath $ordinary) { Hash $ordinary }
 }
-function Wait-For($Label, [scriptblock]$Probe, [int]$Seconds = 35) {
+function Wait-For($Label, [scriptblock]$Probe, [int]$Seconds = 35, [switch]$BoundProbe) {
     $deadline = [Diagnostics.Stopwatch]::StartNew()
     while ($deadline.Elapsed.TotalSeconds -lt $Seconds) {
-        $found = & $Probe
+        if ($BoundProbe) {
+            $remaining = [int][Math]::Floor($Seconds * 1000 - $deadline.Elapsed.TotalMilliseconds)
+            if ($remaining -lt 1) { break }
+            $found = & $Probe $remaining
+            if ($deadline.Elapsed.TotalSeconds -ge $Seconds) { break }
+        } else {
+            $found = & $Probe
+        }
         if ($found) { return $found }
         Start-Sleep -Milliseconds 100
     }
@@ -183,13 +190,32 @@ function Choose-LauncherFile($Owner, $Window, $Button, $Title, $Path) {
     }
 }
 
-function Inspect-InstalledDesktop($Cli, $Endpoint) {
+function Inspect-InstalledDesktop($Cli, $Endpoint, [int]$TimeoutMs = 2000, [switch]$RetryStartupReadTimeout) {
     $request = '{"jsonrpc":"2.0","id":1,"method":"desktop.inspect"}'
-    $response = $request | & $Cli connect $Endpoint --timeout-ms 2000
-    $exitCode = $LASTEXITCODE
+    # PowerShell 5.1 wraps redirected native stderr in ErrorRecord. Capture it
+    # without treating it as a terminating script error before checking the exit.
+    $previousPreference = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        $output = $request | & $Cli connect $Endpoint --timeout-ms $TimeoutMs 2>&1
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousPreference
+    }
+    $response = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+    $stderr = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { $_.ToString() })
     $response | Add-Content -LiteralPath (Join-Path $run 'first-play-desktop.jsonl') -Encoding UTF8
+    if ($exitCode -ne 0 -or $stderr.Count -gt 0) {
+        @{ exit_code = $exitCode; timeout_ms = $TimeoutMs; stdout = $response; stderr = $stderr } |
+            ConvertTo-Json -Compress | Add-Content -LiteralPath (Join-Path $run 'first-play-transport.jsonl') -Encoding UTF8
+        if ($RetryStartupReadTimeout -and $exitCode -eq 4 -and $stderr.Count -eq 1 -and
+            $stderr[0] -ceq 'Poima internal failure: Local session pending read timed out; connection closed.') {
+            return
+        }
+        throw "The installed creator owner could not be inspected (exit $exitCode): $($stderr -join ' ')"
+    }
     $reply = $response | ConvertFrom-Json
-    if ($exitCode -ne 0 -or $reply.id -ne 1 -or !$reply.result) {
+    if ($reply.id -ne 1 -or !$reply.result) {
         throw 'The installed creator owner could not be inspected.'
     }
     return $reply.result
@@ -211,9 +237,10 @@ function Check-FirstPlay($Workspace, $ProjectPath) {
 
     Invoke-Button $Workspace 'Play project'
     $playing = Wait-For 'a presented frame in the installed Game preview' {
-        $candidate = Inspect-InstalledDesktop $cli $endpoint
+        param($RemainingMs)
+        $candidate = Inspect-InstalledDesktop $cli $endpoint -TimeoutMs ([Math]::Min(2000, $RemainingMs)) -RetryStartupReadTimeout
         if ($candidate.runtime.active -and $candidate.views.game.presented_tick -gt 0) { $candidate }
-    }
+    } -BoundProbe
     $view = $playing.views.game
     if ($playing.runtime.authored_revision -ne $project.revision -or !$playing.runtime.session_id -or
         !$view.attached -or $playing.views.scene.attached -ne $false -or $view.frames_presented -lt 1 -or
