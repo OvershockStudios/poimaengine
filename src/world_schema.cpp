@@ -1161,6 +1161,10 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"profile","AnimationRig.ik[].footsteps"},{"observation","runtime.ik include_footsteps"},
         {"max_named_routes",max_footstep_routes},{"max_takes_per_route",max_footstep_takes},
         {"selection","Deterministic no-immediate-repeat per rig, slot and authored route."}};
+    result["particle_velocity_inheritance"]={{"available",Runtime::available()},
+        {"component","ParticleEmitter.inherit_velocity"},{"observation","runtime.particles.inspect"},
+        {"runtime_feature","particle_velocity_inheritance"},
+        {"sample_rate_hz",particles::ticks_per_second},{"max_displacement_m",particles::max_inheritance_displacement_m}};
     result["particle_ribbons"]={{"available",Runtime::available()},{"component","ParticleEmitter.ribbon"},
         {"observation","runtime.particles.inspect"},{"runtime_feature","scene_particle_ribbons"},
         {"sample_rate_hz",particles::ticks_per_second},{"max_samples_per_source",max_ribbon_samples},

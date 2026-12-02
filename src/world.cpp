@@ -615,6 +615,7 @@ public:
             if(content.needs_navigation)result["needs_navigation"]=true;
             if(content.needs_particles)result["needs_particles"]=true;
             if(content.needs_sprite_particles)result["needs_sprite_particles"]=true;
+            if(content.needs_particle_velocity_inheritance)result["needs_particle_velocity_inheritance"]=true;
             if(content.needs_particle_ribbons)result["needs_particle_ribbons"]=true;
             if(content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
             if(content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;

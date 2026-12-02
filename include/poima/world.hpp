@@ -28,6 +28,7 @@ struct WorldPackageContent {
     bool needs_sprite_particles=false;
     bool needs_particle_ribbons=false;
     bool needs_planted_footsteps=false;
+    bool needs_particle_velocity_inheritance=false;
     bool needs_particle_spotlights=false;
     bool needs_particle_collisions=false;
     bool needs_particle_impact_bursts=false;

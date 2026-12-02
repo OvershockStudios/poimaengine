@@ -3,6 +3,7 @@
 """Check birth-only world velocity through a native fixed-tick project."""
 import argparse
 import json
+import subprocess
 from pathlib import Path
 import tempfile
 
@@ -24,6 +25,11 @@ class InheritanceContract(ParticleContract):
         schema = self.world_call('world.describe', view='component', name='ParticleEmitter')
         factor = schema['components']['ParticleEmitter']['properties']['inherit_velocity']
         assert (factor['minimum'], factor['maximum'], factor['default']) == (0, 1, 0), factor
+        discovery = self.world_call('world.describe', view='section', name='particle_velocity_inheritance')
+        available = discovery['sections']['particle_velocity_inheritance']
+        assert available == dict(available=True, component='ParticleEmitter.inherit_velocity',
+                                 observation='runtime.particles.inspect', runtime_feature='particle_velocity_inheritance',
+                                 sample_rate_hz=60, max_displacement_m=4), available
         collider = dict(motion='kinematic', half_extents=[.1]*3, mass=1, friction=.5, restitution=0)
         operations = []
         for entity, name, position in [(MOVE, 'First boom', [0, 5, 0]), (ANCHOR, 'Second boom', [20, 5, 0]),
@@ -183,6 +189,64 @@ class InheritanceContract(ParticleContract):
             assert binding['anchor'] == NEAR_ANCHOR, binding
             self.verify_birth(self.motion(client, session, 2, 845, .5, NEAR_ANCHOR, structure=1), 6)
 
+    def export_checks(self, revision):
+        need = 'needs_particle_velocity_inheritance'
+        feature = 'particle_velocity_inheritance'
+        version = success(json.loads(self.cli('version')))
+        executable = 'bin/poima.exe' if version['target_os'] == 'Windows' else 'bin/poima'
+        flags = dict(simulation=True, renderer=True, scene_particles=True,
+                     audio=False, managed=False, editor=False)
+        descriptor = dict(format='poima.runtime', version=1, engine_version=version['version'],
+                          target_os=version['target_os'], target_arch=version['target_arch'],
+                          executable=executable)
+        runtime, destination = self.root/'runtime descriptor fixture', self.root/'refused bundle'
+        (runtime/'bin').mkdir(parents=True)
+
+        def needs(expected):
+            inspected = success(json.loads(self.cli('project', 'inspect', self.native(self.manifest))))
+            for result in (self.world_call('world.dependencies'), inspected):
+                assert (need in result) == expected
+                if expected:
+                    assert result[need] is True
+
+        def refuses(features, reason):
+            runtime_json = dict(descriptor, features=features)
+            (runtime/'runtime.json').write_text(json.dumps(runtime_json), encoding='utf-8')
+            command = [str(self.args.binary.resolve()), 'project', 'build', self.native(self.manifest),
+                       '--output', self.native(destination), '--runtime', self.native(runtime)]
+            child = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', timeout=90)
+            self.calls.append(dict(argv=command, runtime=runtime_json, exit=child.returncode,
+                                   stdout=child.stdout, stderr=child.stderr))
+            reply = json.loads(child.stdout)
+            assert child.returncode == 4 and reply['status'] == 'error', reply
+            assert any(reason in row['message'] for row in reply['diagnostics']), reply
+            assert not destination.exists()
+
+        needs(True)
+        required = 'particle velocity inheritance requires a compatible simulation runtime'
+        refuses(flags, required)
+        refuses(flags | {feature: False}, required)
+        refuses(flags | {feature: True, 'scene_particles': False},
+                'runtime feature requires simulation and scene particles')
+        # This fixture deliberately has no executable. Reaching that check
+        # proves the descriptor and feature dependency passed without packaging.
+        missing = 'Expected an existing regular file without symlink'
+        refuses(flags | {feature: True}, missing)
+
+        def remove(revision, number, operations):
+            return self.world_call('world.transact', request_id=uid(number),
+                                   base_revision=revision, ops=operations)['revision']
+
+        revision = remove(revision, 860, [
+            dict(op='component.remove', id=entity, type='ParticleEmitter') for entity in SOURCE[2:]])
+        needs(True)  # Only the explicit zero entity and opted-in template remain.
+        revision = remove(revision, 861, [dict(op='component.remove', id=SOURCE[1], type='ParticleEmitter')])
+        needs(True)  # Template-only dependencies must also gate bundles.
+        refuses(flags, required)
+        remove(revision, 862, [dict(op='template.remove', id=SPRAY_TEMPLATE)])
+        needs(False)  # The remaining omitted-value emitter uses the old descriptor.
+        refuses(flags, missing)
+
     def run_fixture(self):
         revision = self.author()
         saves = self.root/'slots'
@@ -205,6 +269,7 @@ class InheritanceContract(ParticleContract):
         self.detached_drain(revision)
         if self.args.assembly:
             self.gameplay_transfer(revision)
+        self.export_checks(revision)
         (self.root/'result.json').write_text(json.dumps(dict(passed=True, calls=self.calls,
             measurements=self.measurements), indent=2)+'\n', encoding='utf-8')
 

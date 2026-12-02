@@ -59,7 +59,11 @@ Set `inherit_velocity` to a fraction from 0 to 1 on a world-simulated
 billboard emitter. The source can still use either spawn space. Poima adds the
 fraction of the emitter origin's world velocity to the particle's authored
 launch velocity after converting the authored axes. A value of 0 uses only
-the authored launch velocity. The default is 0.
+the authored launch velocity. The default is 0. Omit the field for an export targeting a runtime that
+predates this option. The frozen world retains any explicitly supplied
+value, including zero, so export requires `features.particle_velocity_inheritance`
+when the field is present. Check `world.dependencies` or `project inspect`
+for `needs_particle_velocity_inheritance`.
 
 The origin comes from the final rigid pose after physics, animation and
 attachment updates. For example, `inherit_velocity: 0.5` on a nozzle moving

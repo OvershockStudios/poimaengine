@@ -257,6 +257,8 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
     std::set<std::string,std::less<>> particle_water_ports,audio_water_ports;
     auto collect_particle_emitter=[&](const Json& emitter) {
         result.needs_particles=true;
+        // Frozen world JSON carries explicit zero too, which older parsers reject.
+        if(emitter.contains("inherit_velocity"))result.needs_particle_velocity_inheritance=true;
         if(emitter.contains("surface_collision"))result.needs_particle_collisions=true;
         if(emitter.contains("water_contact"))result.needs_particle_water_contact=true;
         if (emitter.contains("water_flow")) {
