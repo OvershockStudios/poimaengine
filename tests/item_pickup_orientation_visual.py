@@ -14,7 +14,7 @@ from item_attachment_release import release_params
 from item_attachment_surface_gameplay import configuration, load, parameters
 from item_pickup_orientation_gameplay import FEATURES, GAME, HOLDER, VALUES, author, measure, press
 from runtime_pose_frames import id_request, pose_camera, uid
-from runtime_surface_measure import probe, SKIN, TARGET
+from runtime_surface_measure import probe, REVERSED, SKIN, TARGET
 import world_physical_contract as native
 
 CAMERAS = {name: uid(240 + i) for i, name in enumerate(('player', 'left', 'right', 'top'))}
@@ -28,7 +28,8 @@ def review_scene(owner):
     revision = author(owner)
     # Flatten camera ownership for a four-camera geometry review. The original
     # compiled parity fixture retains its authored player-only CameraDraw.
-    ops = [dict(op='component.remove',id=TARGET,type='CameraDraw')]
+    ops = [dict(op='component.remove',id=TARGET,type='CameraDraw'),
+           dict(op='entity.delete',id=REVERSED,recursive=False)]
     for name, identity in CAMERAS.items():
         ops.extend((
             dict(op='entity.create',id=identity,name=f'Pickup review {name}'),
