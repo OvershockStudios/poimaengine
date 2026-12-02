@@ -16,7 +16,7 @@ namespace Poima.Editor;
 /// <summary>Chat client over the shared engine endpoint; never calls NativeHost from a worker.</summary>
 internal sealed class AgentChat : UserControl
 {
-    internal sealed record Draft(string? Text, (string Name, AgentImage Image)[] Images,
+    internal sealed record Draft(string? Text, ReferenceImageAttachment[] Images,
         int Provider, string? Codex, string? Antigravity, string? Claude, string? Model, string? Conversation);
 
     private readonly string projectRoot, endpoint;
@@ -45,7 +45,12 @@ internal sealed class AgentChat : UserControl
     private readonly ScrollViewer approvalScroll;
     private readonly Button addImages = new() { Content = "Add images", IsEnabled = false, IsVisible = false };
     private readonly StackPanel imageChips = new() { Spacing = 3, IsVisible = false };
-    private readonly List<(string Name, AgentImage Image, Control Chip)> images = [];
+    private sealed class DraftImage(ReferenceImageAttachment attachment)
+    {
+        public ReferenceImageAttachment Attachment { get; set; } = attachment;
+    }
+    private readonly List<DraftImage> images = [];
+    private ReferenceImageRegionWindow? imageRegionWindow;
     private readonly Button connect = new() { Content = "Connect" }, disconnect = new() { Content = "Disconnect", IsEnabled = false },
         send = new() { Content = "Send", IsEnabled = false }, stop = new() { Content = "Stop", IsEnabled = false };
     private readonly Button getAgent = new() { IsVisible = false };
@@ -68,7 +73,7 @@ internal sealed class AgentChat : UserControl
     private bool acpReceivedReply, codexSupportsImages, pickingImages, codexMissing, codexNeedsUpdate;
     private bool claudeMissing, antigravityMissing, claudeNeedsSignIn;
     private Task? connectingTask, closingTask, retiringTask, installingTask;
-    public bool Busy => submitting || activeTurn is not null || connecting || pickingImages ||
+    public bool Busy => submitting || activeTurn is not null || connecting || pickingImages || imageRegionWindow is not null ||
         agentInstall is not null || retiringTask?.IsCompleted == false;
     private string ProviderName => provider.SelectedItem as string ?? "Codex";
     private string? ResumeThread => string.IsNullOrWhiteSpace(thread.Text) || thread.Text.Trim() == unusedConversation
@@ -265,7 +270,7 @@ internal sealed class AgentChat : UserControl
 
     public Task CloseAsync() => closingTask ??= CloseCoreAsync();
 
-    internal Draft CaptureDraft() => new(prompt.Text, images.Select(item => (item.Name, item.Image)).ToArray(),
+    internal Draft CaptureDraft() => new(prompt.Text, images.Select(item => item.Attachment).ToArray(),
         provider.SelectedIndex, executable.Text, agyExecutable.Text, claudeExecutable.Text, model.Text, ResumeThread);
 
     internal void RestoreDraft(Draft draft)
@@ -278,7 +283,7 @@ internal sealed class AgentChat : UserControl
         provider.SelectedIndex = draft.Provider;
         prompt.Text = draft.Text;
         prompt.CaretIndex = draft.Text?.Length ?? 0;
-        foreach (var (name, image) in draft.Images) AddImage(name, image);
+        foreach (var image in draft.Images) AddImage(image);
         status.Text = "Reconnect to your agent to continue.";
         Controls();
     }
@@ -309,6 +314,7 @@ internal sealed class AgentChat : UserControl
     private async Task CloseCoreAsync()
     {
         closing = true; Controls(); lifetime.Cancel();
+        imageRegionWindow?.Close();
         agentInstall?.Stop();
         antigravitySignIn?.Cancel();
         if (signIn is { } dialog) await dialog.CancelAsync();
@@ -326,7 +332,7 @@ internal sealed class AgentChat : UserControl
     private void Controls()
     {
         var live = ready && session?.ConversationId is not null && !closing;
-        send.IsEnabled = live && activeTurn is null && !submitting && !pickingImages;
+        send.IsEnabled = live && activeTurn is null && !submitting && !pickingImages && imageRegionWindow is null;
         var imageSupport = session is AcpSession acp ? acp.SupportsImages : session is CodexSession && codexSupportsImages;
         addImages.IsVisible = live && imageSupport;
         addImages.IsEnabled = addImages.IsVisible && send.IsEnabled && images.Count < AgentImage.MaximumCount;
@@ -677,7 +683,7 @@ internal sealed class AgentChat : UserControl
                 foreach (var file in files)
                     selected.Add((file.Name, await ReferenceImage.ReadAsync(file, lifetime.Token)));
                 if (closing || !ReferenceEquals(session, connection)) return;
-                foreach (var item in selected) AddImage(item.Name, item.Image);
+                foreach (var item in selected) AddImage(new ReferenceImageAttachment(item.Name, item.Image));
                 status.Text = images.Count == 1 ? "One image ready to send." : $"{images.Count} images ready to send.";
                 prompt.Focus();
             }
@@ -690,17 +696,48 @@ internal sealed class AgentChat : UserControl
         finally { pickingImages = false; Controls(); }
     }
 
-    private void AddImage(string name, AgentImage image)
+    private void AddImage(ReferenceImageAttachment attachment)
     {
-        var chip = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
-        var label = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
-        ToolTip.SetTip(label, name);
+        var entry = new DraftImage(attachment);
+        var chip = new StackPanel { Spacing = 4 };
+        var label = new TextBlock
+        {
+            Text = attachment.Name, TextWrapping = TextWrapping.Wrap, MaxLines = 2,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        var selectionStatus = new TextBlock { Text = "Region only", IsVisible = false };
+        AutomationProperties.SetLiveSetting(selectionStatus, AutomationLiveSetting.Polite);
+        ToolTip.SetTip(label, attachment.Name);
+        var select = new Button { Content = "Select region" };
+        AutomationProperties.SetName(select, "Select region in " + attachment.Name);
+        var clear = new Button { Content = "Remove region" };
+        AutomationProperties.SetName(clear, "Remove region from " + attachment.Name);
         var remove = new Button { Content = "×" };
-        AutomationProperties.SetName(remove, "Remove image " + name);
-        Grid.SetColumn(remove, 1);
+        AutomationProperties.SetName(remove, "Remove image " + attachment.Name);
+        var imageActions = new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { select, clear, remove } };
         chip.Children.Add(label);
-        chip.Children.Add(remove);
-        var entry = (name, image, (Control)chip);
+        chip.Children.Add(selectionStatus);
+        chip.Children.Add(imageActions);
+
+        void RefreshChip()
+        {
+            var selected = entry.Attachment.Selection is not null;
+            selectionStatus.IsVisible = selected;
+            AutomationProperties.SetHelpText(select, selected ? "Region only. Open the preview to adjust it." : "The whole image will be sent.");
+            clear.IsVisible = selected;
+        }
+
+        select.Click += async (_, _) =>
+        {
+            await EditImageRegion(entry);
+            RefreshChip();
+        };
+        clear.Click += (_, _) =>
+        {
+            entry.Attachment = entry.Attachment with { Selection = null };
+            status.Text = "Whole image ready to send.";
+            RefreshChip();
+        };
         remove.Click += (_, _) =>
         {
             images.Remove(entry);
@@ -710,8 +747,35 @@ internal sealed class AgentChat : UserControl
             Controls();
         };
         images.Add(entry);
+        RefreshChip();
         imageChips.Children.Add(chip);
         imageChips.IsVisible = true;
+    }
+
+    private async Task EditImageRegion(DraftImage image)
+    {
+        if (!send.IsEnabled || TopLevel.GetTopLevel(this) is not Window owner) return;
+        try
+        {
+            var dialog = new ReferenceImageRegionWindow(image.Attachment);
+            imageRegionWindow = dialog;
+            Controls();
+            var selection = await dialog.ShowDialog<ReferenceImageSelection?>(owner);
+            if (!closing && selection is not null && images.Contains(image))
+            {
+                image.Attachment = image.Attachment with { Selection = selection };
+                status.Text = "Image region ready to send.";
+            }
+        }
+        catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException)
+        {
+            status.Text = error.Message;
+        }
+        finally
+        {
+            imageRegionWindow = null;
+            Controls();
+        }
     }
 
     private void ClearImages()
@@ -727,9 +791,11 @@ internal sealed class AgentChat : UserControl
         completed.Clear();
         lastSuccessfulCodexTurn = null;
         var text = prompt.Text; submitting = true; cancelRequested = false; Controls();
-        var attachments = images.Select(entry => entry.Image).ToArray();
-        var names = images.Count == 0 ? "" : "\nImages: " + string.Join(", ", images.Select(entry => entry.Name));
+        var attachments = images.Select(entry => entry.Attachment.OutgoingImage).ToArray();
+        var names = images.Count == 0 ? "" : "\nImages: " + string.Join(", ", images.Select(entry => entry.Attachment.Name));
         var payload = !sentGameplayContext && gameplayToolContext is not null ? text + "\n\n" + gameplayToolContext : text;
+        var regions = string.Join('\n', images.Select((entry, index) => entry.Attachment.RegionNote(index)).OfType<string>());
+        if (regions.Length != 0) payload += "\n\n" + regions;
         Append("\nYou: " + text + names + "\n\n" + ProviderName + ": "); status.Text = "Working…";
         try
         {

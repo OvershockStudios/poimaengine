@@ -105,7 +105,11 @@ with the ID from its manifest.
 New projects include instructions for the agent to ask you about your game
 before building it. Describe the experience you want to play. If your agent
 supports image input, choose **Add images** to send a sketch or screenshot
-with your message. [Plan a game](https://github.com/OvershockStudios/poimaengine/blob/main/docs/GAME_BRIEF.md)
+with your message. For an attached image, select **Select region**, drag a
+rectangle on the original, and check **Region to send** before choosing
+**Use region**. The selected crop replaces that image in the outgoing
+message. **Remove region** restores the whole image in the draft.
+[Plan a game](https://github.com/OvershockStudios/poimaengine/blob/main/docs/GAME_BRIEF.md)
 
 ## Ask specialists to review the scene
 

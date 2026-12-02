@@ -25,7 +25,7 @@ internal static class ReferenceImage
         return await Task.Run(() => Normalize(copy.GetBuffer().AsSpan(0, (int)copy.Length)), token);
     }
 
-    private static AgentImage Normalize(ReadOnlySpan<byte> bytes)
+    internal static AgentImage Normalize(ReadOnlySpan<byte> bytes)
     {
         using var data = SKData.CreateCopy(bytes);
         using var codec = SKCodec.Create(data);

@@ -87,6 +87,12 @@ Useful arguments are `--gpu N` for both native viewports, `--samples 1|4`, and a
    side and 2 MiB, reducing resolution further when necessary. Remove a
    reference before sending with the button beside its name. The connected
    provider receives the prepared images as part of the message.
+   **Select region** opens the attached image and a crop preview. Drag a
+   rectangle and choose **Use region** to send the crop in that attachment
+   position. The agent receives bounds normalized to the attached image after
+   orientation correction, with the origin at the top-left and the axes
+   increasing right and down. **Remove region** restores the full attachment.
+   Escape closes the preview and keeps the previous selection.
 3. Choose **Play** when the agent turn finishes. Play uses the project's
    current saved entry, camera, input profile and audio setting. Click the game
    to control it and press Esc to release the mouse. Choose **Stop** before

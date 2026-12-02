@@ -19,6 +19,8 @@ public sealed class AgentImage
         data = Convert.ToBase64String(bytes);
     }
 
+    public byte[] CopyEncodedBytes() => Convert.FromBase64String(data);
+
     internal JsonObject CodexInput() => new() { ["type"] = "image", ["url"] = $"data:{mimeType};base64,{data}" };
     internal JsonObject AcpInput() => new() { ["type"] = "image", ["mimeType"] = mimeType, ["data"] = data };
 
