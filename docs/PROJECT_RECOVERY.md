@@ -214,6 +214,7 @@ manifests.
 Add `-WithWorkerReopen -WithEarlierCombinedHistory` to the combined-draft
 fixture, without `-WithLeadVerification`, to check earlier-round playback
 and recovery after switching rounds and restarting Creator.
+[Windows earlier-round qualification](evidence/m2-creator-earlier-combined.md)
 
 The creator combines scene changes and their cooked dependencies. Use the CLI
 when the integration also needs selected source files.
