@@ -570,6 +570,8 @@ struct RuntimeParticleSource {
     bool water_contact=false;
     std::optional<RuntimeParticleWaterFlowObservation> water_flow{};
     std::optional<std::vector<RuntimeParticleRibbonSample>> ribbon{};
+    double inherit_velocity=0.0;
+    particles::VectorRange authored_velocity_m_s{};
 };
 struct RuntimeParticleObservation {
     bool active=false;

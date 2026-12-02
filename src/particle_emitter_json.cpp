@@ -120,11 +120,17 @@ Json curve_schema(double max_multiplier) {
 RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     fields(value, {"spawn_space", "simulation_space", "lifetime_ticks", "size_m", "linear_rgb"},
         {"seed", "particles_per_second", "live_limit", "emitting", "offset_m", "velocity_m_s", "acceleration_m_s2",
-            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow", "ribbon"});
+            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow", "ribbon", "inherit_velocity"});
     RuntimeParticleEmitter result;
     auto& config = result.config;
     config.spawn_space = space(value.at("spawn_space"));
     config.simulation_space = space(value.at("simulation_space"));
+    if (value.contains("inherit_velocity")) {
+        config.inherit_velocity = number(value.at("inherit_velocity"), 0, 1);
+        require(config.inherit_velocity == 0 || (config.simulation_space == particles::Space::World &&
+            !value.contains("rain") && !value.contains("water_flow") && !value.contains("ribbon")),
+            "Particle velocity inheritance needs world billboard simulation without weather or water-driven births.");
+    }
     config.lifetime_ticks = integer(value.at("lifetime_ticks"), 1, particles::max_lifetime_ticks);
     config.size_m = static_cast<float>(number(value.at("size_m"), min_size, max_size));
     const auto color = vector(value.at("linear_rgb"), 0, 1);
@@ -311,7 +317,7 @@ Json particle_emitter_schema() {
         {"seed", {{"type", "string"}, {"pattern", "^[0-9a-f]{16}$"}, {"default", "0000000000000000"}}},
         {"particles_per_second", range("integer", 0, particles::max_rate)}, {"live_limit", range("integer", 0, live_capacity)},
         {"emitting", {{"type", "boolean"}, {"default", true}}}, {"offset_m", limits},
-        {"velocity_m_s", limits}, {"acceleration_m_s2", v}, {"burst", burst}, {"sprite", std::move(sprite)},
+        {"velocity_m_s", limits}, {"inherit_velocity", range("number", 0, 1)}, {"acceleration_m_s2", v}, {"burst", burst}, {"sprite", std::move(sprite)},
         {"rain", std::move(rain)}, {"surface_collision", {{"const", "expire"},
             {"description", "Retire world particles on a swept centre contact with a static or kinematic collider."}}},
         {"water_contact", {{"const", true}, {"description", "Include the committed water surface in swept contacts."}}},
@@ -328,6 +334,15 @@ Json particle_emitter_schema() {
     result["dependentRequired"] = {{"impact_burst", {"surface_collision"}}, {"water_contact", {"surface_collision"}}};
     result["allOf"]=Json::array({Json{{"if",{{"required",{"water_flow"}}}},
         {"then",{{"not",{{"required",{"rain"}}}},{"properties",{{"particles_per_second",{{"const",0}}}}}}}}});
+    result["properties"]["inherit_velocity"]["default"] = 0;
+    result["properties"]["inherit_velocity"]["description"] =
+        "Fraction of the source's committed world-origin velocity added once to ordinary world-particle births.";
+    const Json inheritance_enabled = {{"required", {"inherit_velocity"}},
+        {"properties", {{"inherit_velocity", {{"exclusiveMinimum", 0}}}}}};
+    const Json inheritance_constraints = {{"properties", {{"simulation_space", {{"const", "world"}}}}},
+        {"not", {{"anyOf", {Json{{"required", {"rain"}}}, Json{{"required", {"water_flow"}}},
+            Json{{"required", {"ribbon"}}}}}}}};
+    result["allOf"].push_back({{"if", inheritance_enabled}, {"then", inheritance_constraints}});
     auto ribbon_exclusions = Json::array();
     for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
         "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow"})
@@ -355,7 +370,7 @@ Json particle_observation_schema() {
         {"tick", {{"type", "integer"}, {"minimum", 0}, {"maximum", 9007199254740991ULL}}},
         {"after", {{"type", "string"}, {"pattern", "^[1-9][0-9]{0,19}$"}}},
         {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 64}, {"default", 32}}}}, {"session_id", "tick"});
-    result["description"] = "Read committed counts, source poses, ordered world-space particles and bounded ribbon samples. Sprite rows include sampled presentation. Authored rain adds its current window and last sampled shelter. Water-flow sources report port, direction, volume, fractional phase and scheduled births. Continue after the returned decimal ID at the same tick.";
+    result["description"] = "Read committed counts, source poses, ordered world-space particles and bounded ribbon samples. Sources with velocity inheritance report the authored velocity range, factor and last birth velocity contribution. Sprite rows include sampled presentation. Authored rain adds its current window and last sampled shelter. Water-flow sources report port, direction, volume, fractional phase and scheduled births. Continue after the returned decimal ID at the same tick.";
     return result;
 }
 } // namespace poima

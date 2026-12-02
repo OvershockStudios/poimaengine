@@ -406,6 +406,7 @@
             auto& node=registry.get<Node>(e);
             node.world=prepared.at(node.id);node.hierarchy_cache.invalidate();node.world_recomputed=true;
         }
+        rebase_particle_attachment_velocity(graph.get());
         attachment_graph=graph->bindings.empty() ? nullptr : std::move(graph);
     }
     RuntimeStructureResult change_attachments(std::uint64_t expected,std::span<const RuntimeAttachmentCommand> commands,

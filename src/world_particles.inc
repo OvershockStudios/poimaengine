@@ -29,6 +29,11 @@
             sources.push_back({{"id", std::to_string(source.id)}, {"entity", source.entity}, {"draining", source.draining},
                 {"position_m", source.status.pose.position_m}, {"rotation", source.status.pose.rotation},
                 {"emitting", source.status.emitting}, {"counts", counts(source.status.particles)}});
+            if(source.inherit_velocity > 0)
+                sources.back()["velocity_inheritance"]={{"factor",source.inherit_velocity},
+                    {"authored_velocity_m_s",{{"minimum",source.authored_velocity_m_s.minimum},
+                        {"maximum",source.authored_velocity_m_s.maximum}}},
+                    {"contribution_m_s",source.status.inherited_velocity_m_s}};
             if(source.ribbon) {
                 auto samples=Json::array();
                 for(const auto& sample:*source.ribbon)

@@ -9,6 +9,7 @@
         std::optional<RuntimeParticleContactSample> contacts{};
         RuntimeParticleWaterFlowSample water_flow{};
         std::vector<RuntimeParticleRibbonSample> ribbon;
+        bool rebase_velocity=false;
     };
     struct ParticleRuntime {
         ParticleRuntime()=default;
@@ -124,7 +125,27 @@
         }
         if(!samples.empty())samples.front().starts_strip=true;
     }
-    void synchronize_particles() {
+    void rebase_particle_attachment_velocity(const AttachmentGraph* next) {
+        if(!particle_runtime)return;
+        const auto* previous=attachment_graph.get();
+        for(auto& [id,source]:particle_runtime->sources) {
+            if(source.draining || source.definition.config.inherit_velocity==0 ||
+                !topology->identities.contains(source.entity))continue;
+            const auto* node=&registry.get<Node>(find(source.entity));
+            while(node) {
+                const auto* before=attachment(previous,node->id);
+                const auto* after=attachment(next,node->id);
+                if(bool(before)!=bool(after) || (before && after &&
+                    (before->anchor!=after->anchor || before->offset!=after->offset || before->released!=after->released))) {
+                    source.rebase_velocity=true;
+                    break;
+                }
+                const auto& parent=transform_parent(*node,after);
+                node=parent.empty() ? nullptr : &registry.get<Node>(find(parent));
+            }
+        }
+    }
+    void synchronize_particles(bool advancing=false) {
         if(!particle_runtime)return;
         auto& state=*particle_runtime;
         if(state.membership!=topology) {
@@ -149,6 +170,8 @@
                 const auto& definition=*entity.particle_emitter;
                 require(!definition.water_contact || definition.config.expire_on_contact,
                     "Particle water contact requires surface collision.");
+                require(definition.config.inherit_velocity==0 || (!definition.rain && !definition.water_flow && !definition.ribbon),
+                    "Particle velocity inheritance needs ordinary billboard births.");
                 validate_water_flow_emitter(definition);
                 validate_ribbon_emitter(definition);
                 require(definition.burst_count<=particles::max_burst && (definition.burst_count ? valid_input_action_name(definition.burst_action) : definition.burst_action.empty()),
@@ -170,13 +193,17 @@
             }
             state.membership=topology;
         }
-        for(const auto& [id,source]:state.sources)if(!source.draining) {
+        for(auto& [id,source]:state.sources)if(!source.draining) {
             const auto pose=particle_pose(registry.get<Node>(find(source.entity)).world);
             if(source.definition.ribbon)
                 require(std::ranges::all_of(pose.position_m,[](double coordinate) {
                     return std::isfinite(coordinate) && std::abs(coordinate)<=max_ribbon_position_m;
                 }),"Ribbon source is outside its world position bounds.");
-            state.system.commit_pose(id,pose);
+            if(source.definition.config.inherit_velocity==0 || source.rebase_velocity ||
+                (!advancing && state.system.emitter_status(id).pose!=pose))
+                state.system.commit_pose(id,pose);
+            else if(advancing)state.system.set_pose(id,pose);
+            source.rebase_velocity=false;
         }
     }
     void step_precipitation(std::optional<std::uint32_t> rain_nm) {
@@ -288,7 +315,7 @@
     void step_particles(std::span<const std::string_view> pressed,std::optional<std::uint32_t> rain_nm) {
         if(!particle_runtime)return;
         profiling::Scope profile("runtime.particles",static_cast<std::int64_t>(tick));
-        synchronize_particles();
+        synchronize_particles(true);
         auto& state=*particle_runtime;
         for(const auto& [id,source]:state.sources)if(!source.draining && source.definition.burst_count &&
             std::binary_search(pressed.begin(),pressed.end(),source.definition.burst_action))
@@ -356,7 +383,8 @@
                 source.draining ? std::nullopt : source.definition.impact_burst,source.definition.water_contact,
                 source.definition.water_flow ? std::optional(RuntimeParticleWaterFlowObservation{
                     *source.definition.water_flow,source.water_flow}) : std::nullopt,
-                source.definition.ribbon ? std::optional(source.ribbon) : std::nullopt});
+                source.definition.ribbon ? std::optional(source.ribbon) : std::nullopt,
+                source.definition.config.inherit_velocity,source.definition.config.velocity_m_s});
         }
         return result;
     }

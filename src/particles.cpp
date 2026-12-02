@@ -83,6 +83,9 @@ void validate(const EmitterConfig& config, std::size_t capacity) {
     if (config.expire_on_contact && (config.simulation_space != Space::World || config.live_limit == 0 ||
         config.live_limit > max_contact_particles_per_emitter))
         throw std::invalid_argument("Particle collision needs world simulation and a live limit of 1..64.");
+    if (!std::isfinite(config.inherit_velocity) || config.inherit_velocity < 0 || config.inherit_velocity > 1 ||
+        (config.inherit_velocity > 0 && config.simulation_space != Space::World))
+        throw std::invalid_argument("Particle velocity inheritance needs a factor in [0, 1] and world simulation.");
     if (!valid_range(config.offset_m) || !valid_range(config.velocity_m_s) || !bounded(config.acceleration_m_s2))
         throw std::invalid_argument("Particle emitter vector or range is outside its bounds.");
     if (!std::isfinite(config.size_m) || config.size_m <= 0 || config.size_m > component_limit)
@@ -181,7 +184,13 @@ RestoreSlot validate_emitter(const SnapshotEmitter& emitter, const Status& statu
     auto initial_position = range_magnitudes(config.offset_m, rotated);
     if (config.simulation_space == Space::World)
         for (auto& component : initial_position) component += component_limit;
-    return {0, spawns_per_tick, initial_position, range_magnitudes(config.velocity_m_s, rotated)};
+    auto initial_velocity = range_magnitudes(config.velocity_m_s, rotated);
+    const auto inherited_limit = config.inherit_velocity * max_inheritance_displacement_m / tick_dt;
+    require_snapshot(std::hypot(emitter.status.inherited_velocity_m_s[0], emitter.status.inherited_velocity_m_s[1],
+        emitter.status.inherited_velocity_m_s[2]) <= inherited_limit * (1 + 1e-12),
+        "Particle snapshot inherited velocity exceeds its configured bound.");
+    for (auto& component : initial_velocity) component += inherited_limit;
+    return {0, spawns_per_tick, initial_position, initial_velocity};
 }
 
 bool within_integrated_bound(double value, double offset, double radius) noexcept {
@@ -265,6 +274,7 @@ void System::commit_pose(EmitterId id, const Pose& pose) {
     auto& emitter = emitters_[find(id)];
     const auto normalized = canonical_pose(pose);
     emitter.status.pose = emitter.next_pose = normalized;
+    emitter.status.inherited_velocity_m_s = {};
 }
 
 void System::set_emitting(EmitterId id, bool emitting) {
@@ -288,10 +298,10 @@ void System::spawn(std::size_t slot) {
         requested += phase / ticks_per_second;
         state.rate_phase = phase % ticks_per_second;
     }
-    spawn_at(slot, requested, state.pose);
+    spawn_at(slot, requested, state.pose, state.inherited_velocity_m_s);
 }
 
-void System::spawn_at(std::size_t slot, std::size_t requested, const Pose& pose) {
+void System::spawn_at(std::size_t slot, std::size_t requested, const Pose& pose, const Vec3& inherited) {
     if (requested == 0) return;
     auto& emitter = emitters_[slot];
     const auto& config = emitter.config;
@@ -306,6 +316,7 @@ void System::spawn_at(std::size_t slot, std::size_t requested, const Pose& pose)
     total.dropped += dropped;
 
     const bool world = config.simulation_space == Space::World;
+    const bool inherit = inherited != Vec3{};
     const auto conversion = world ? pose.rotation : inverse_rotation(pose.rotation);
     for (std::size_t index = 0; index < admitted; ++index) {
         const auto start = (first + index) * 6;
@@ -315,6 +326,7 @@ void System::spawn_at(std::size_t slot, std::size_t requested, const Pose& pose)
             offset = rotate(conversion, offset);
             velocity = rotate(conversion, velocity);
         }
+        if (inherit) velocity = add(velocity, inherited);
         const auto position = world ? add(pose.position_m, offset) : offset;
         particles_.push_back(SnapshotParticle{++total.spawned, slot, position, velocity, 0});
     }
@@ -382,6 +394,14 @@ void System::step(ContactTest contacts) {
     for (std::size_t slot = 0; slot < emitters_.size(); ++slot) {
         auto& emitter = emitters_[slot];
         if (emitter.id == 0) continue;
+        if (const auto factor = emitter.config.inherit_velocity; factor > 0) {
+            Vec3 displacement{};
+            for (std::size_t axis = 0; axis < displacement.size(); ++axis)
+                displacement[axis] = emitter.next_pose.position_m[axis] - emitter.status.pose.position_m[axis];
+            emitter.status.inherited_velocity_m_s =
+                std::hypot(displacement[0], displacement[1], displacement[2]) <= max_inheritance_displacement_m
+                ? scale(displacement, factor / tick_dt) : Vec3{};
+        }
         emitter.status.pose = emitter.next_pose;
         spawn(slot);
         if (placements) for (const auto& burst : placements->bursts[slot]) spawn_at(slot, burst.count, burst.pose);
