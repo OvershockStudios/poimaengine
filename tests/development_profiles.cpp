@@ -132,6 +132,73 @@ int contract_main(int argc,char** argv){
             bool denied=false;try{publish_only.dispatch("development.export",params(true,"disabled-export"));}catch(const dev::ServiceError& error){check(error.code==-32004,"Wrong disabled-operation error.");denied=true;}
             check(denied && publish_only.dispatch("development.jobs",Json::object()).at("jobs").empty(),"Publish-only profile granted export authority.");
         }
+        for(bool restricted_parent:{false,true})for(bool restricted_first:{false,true}) {
+            const auto suffix=std::to_string(sequence++);
+            const auto parent=root/"projects"/("mixed-"+suffix);
+            const auto nested=parent/"nested";
+            fs::create_directories(nested);
+            std::ofstream(parent/"Game.csproj")<<"fixture\n";
+            std::ofstream(nested/"Game.csproj")<<"fixture\n";
+            auto full=profile;
+            full.name=restricted_first ? "z_full" : "a_full";
+            full.project_root=restricted_parent ? nested : parent;
+            full.output_root=root/"outputs"/("full-"+suffix);
+            fs::create_directory(full.output_root);
+            auto restricted=profile;
+            restricted.name=restricted_first ? "a_precompiled" : "z_precompiled";
+            restricted.precompiled_only=true;
+            restricted.project_root=restricted_parent ? parent : nested;
+            restricted.output_root=root/"outputs"/("restricted-"+suffix);
+            fs::create_directory(restricted.output_root);
+            restricted.verify_publish={};
+            restricted.python.clear();restricted.publisher.clear();restricted.dotnet.clear();
+            dev::Service mixed;
+            if(restricted_first)mixed.configure({restricted,full});
+            else mixed.configure({full,restricted});
+            const auto full_world=full.project_root/"world.json";
+            const auto restricted_world=restricted.project_root/"world.json";
+            const auto restricted_catalog=mixed.dispatch("development.profiles",Json::object(),restricted_world).at("profiles");
+            check(restricted_catalog.size()==1 && restricted_catalog[0].at("name")==restricted.name &&
+                restricted_catalog[0].at("precompiled_only")==true && restricted_catalog[0].at("publish")==false,
+                "Precompiled owner discovery exposed a full profile.");
+            const auto full_catalog=mixed.dispatch("development.profiles",Json::object(),full_world).at("profiles");
+            check(full_catalog.size()==2 && std::ranges::any_of(full_catalog,[&](const Json& row){
+                return row.at("name")==full.name && row.at("publish")==true;
+            }),"Nested full owner lost existing build discovery.");
+            const auto compile_request=[&](const dev::Profile& target){
+                return Json{{"request_id",id(sequence++)},{"executable",utf8(executable)},
+                    {"project",utf8(target.project_root/"Game.csproj")},{"output",utf8(root/("compile-"+suffix))}};
+            };
+            const auto deny_compile=[&](const dev::Profile& target,const fs::path& world) {
+                bool denied=false;
+                try{(void)mixed.dispatch("development.compile",compile_request(target),world);}
+                catch(const dev::ServiceError& error){check(error.code==-32004,"Wrong scoped compile refusal.");denied=true;}
+                check(denied,"Mixed configuration admitted compiler work on a precompiled project.");
+            };
+            deny_compile(restricted,full_world);
+            deny_compile(full,restricted_world);
+            const auto deny_publish=[&](const fs::path& owner,const std::string& target) {
+                bool denied=false;
+                try{(void)mixed.dispatch("development.publish",{{"request_id",id(sequence++)},
+                    {"profile",full.name},{"project",target},{"output","publish"},{"type","Fixture.Game"}},owner);}
+                catch(const dev::ServiceError& error){check(error.code==-32004,"Wrong scoped publish refusal.");denied=true;}
+                check(denied,"Full profile admitted native publication on behalf of a precompiled project.");
+            };
+            deny_publish(restricted_world,"Game.csproj");
+            if(!restricted_parent)deny_publish(full_world,"nested/Game.csproj");
+            check(mixed.dispatch("development.jobs",Json::object()).at("jobs").empty(),"Scoped denials started a job.");
+            const auto approved=mixed.dispatch("development.compile",compile_request(full),full_world);
+            const auto finish=std::chrono::steady_clock::now()+10s;
+            for(;;) {
+                const auto status=mixed.dispatch("development.inspect",{{"job_id",approved.at("job_id")}});
+                if(status.at("terminal")==true) {
+                    check(status.at("state")=="succeeded","Nested full compile fixture failed.");
+                    break;
+                }
+                check(std::chrono::steady_clock::now()<finish,"Nested full compile fixture timed out.");
+                std::this_thread::sleep_for(5ms);
+            }
+        }
         dev::Service after_compile;const auto legacy=after_compile.dispatch("development.compile",{{"request_id",id(sequence++)},{"executable",utf8(executable)},{"project",utf8(profile.project_root/path(project_name))},{"output",utf8(root/"legacy-output")}});
         immutable=false;try{after_compile.configure({profile});}catch(const std::exception&){immutable=true;}check(immutable,"Profiles configured after an accepted legacy compile.");
         const auto legacy_deadline=std::chrono::steady_clock::now()+10s;

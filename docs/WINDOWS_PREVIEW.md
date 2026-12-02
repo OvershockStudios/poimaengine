@@ -51,7 +51,8 @@ editing, standalone export, and gameplay verification. A connected agent
 can write checks and retain a passing build using the project’s
 `creator` profile. The checks run the saved project with its engine
 components and any already attached Native AOT module. To compile or
-publish new C# gameplay, open **Set up gameplay builds**.
+publish new C# gameplay, open **Set up gameplay builds**. The build tools
+profile also enables C# source edits and attaching a published module.
 
 If Visual Studio Installer opens, add **Desktop development
 with C++** with x64 MSVC and a Windows SDK, then return to Poima and select

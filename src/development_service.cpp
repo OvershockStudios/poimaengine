@@ -47,6 +47,18 @@ bool within(const fs::path& child,const fs::path& root) {
     }
     return true;
 }
+const Profile* precompiled_scope(const std::map<std::string,Profile>& profiles,const fs::path& requested) {
+    if(requested.empty())return nullptr;
+    const auto path=requested.lexically_normal();
+    const Profile* closest=nullptr;
+    for(const auto& [name,profile]:profiles) {
+        (void)name;
+        if(!within(path,profile.project_root))continue;
+        if(!closest || (within(profile.project_root,closest->project_root) &&
+            (!within(closest->project_root,profile.project_root) || profile.precompiled_only)))closest=&profile;
+    }
+    return closest && closest->precompiled_only ? closest : nullptr;
+}
 bool overlap(const fs::path& a,const fs::path& b) {return within(a,b) || within(b,a);}
 void checked_components(const fs::path& path) {
     auto current=path.root_path();
@@ -279,9 +291,17 @@ void Service::configure(std::vector<Profile> profiles) {
     profiles_=std::move(selected);configured_=true;
 }
 Json Service::dispatch(const std::string& method,const Json& p,const fs::path& owned_world) {
+    const auto* owned_precompiled=precompiled_scope(profiles_,owned_world);
+    const auto require_gameplay_tools=[&](const fs::path& target={}) {
+        need(!owned_precompiled && !precompiled_scope(profiles_,target),
+            "C# gameplay authoring requires a build tools profile. Use Set up gameplay builds in Creator.",-32004);
+    };
     if(method=="development.profiles") {
         fields(p,{});Json result=Json::array();
         for(const auto& [name,profile]:profiles_) {
+            if(owned_precompiled && (!profile.precompiled_only ||
+                !within(profile.project_root,owned_precompiled->project_root) ||
+                !within(owned_precompiled->project_root,profile.project_root)))continue;
             Json item={{"name",name},{"fingerprint",profile.fingerprint},{"target_rid",profile.target_rid},{"publish",bool(profile.verify_publish)},{"export",bool(profile.verify_export)}};
             if(profile.precompiled_only)item["precompiled_only"]=true;
             if(profile.inspect_project || profile.adopt_gameplay)item.update({{"project_inspect",bool(profile.inspect_project)},{"gameplay_adopt",bool(profile.adopt_gameplay)}});
@@ -298,12 +318,14 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         return Json::parse(list_project_source_packages().json).at("result");
     }
     if(method=="project.package.install") {
+        require_gameplay_tools();
         fields(p,{"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"},
             {"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"});
         const auto selected=profiles_.find(text(p.at("profile"),64));
         need(selected!=profiles_.end() && !owned_world.empty() && bool(selected->second.gameplay_source),
             "Source package installation requires a configured project owner.",-32004);
         const auto manifest=contained(selected->second.project_root,relative(p.at("project")),true);
+        require_gameplay_tools(manifest);
         need(project_manifest_extension(lower_extension(manifest)),"Package installation expects a project manifest.");
         if(jobs_)for(const auto& job:jobs_->list())
             need(terminal(job.state),"Wait for the current development jobs before installing project source.",-32009);
@@ -320,6 +342,7 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
     const bool verification=method=="project.verification.read" || method=="project.verification.write";
     if(verification || method=="project.source.read" || method=="project.source.write") {
         const bool write=method.ends_with(".write");
+        if(!verification)require_gameplay_tools();
         if(verification) {
             if(write)fields(p,{"profile","project","expected_sha256","text"},{"profile","project","expected_sha256","text"});
             else fields(p,{"profile","project"},{"profile","project"});
@@ -333,6 +356,7 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         const auto& edit_file=verification ? profile.verification_suite : profile.gameplay_source;
         need(bool(edit_file),"This profile does not provide the selected project file operation.",-32004);
         const auto manifest=contained(profile.project_root,relative(p.at("project")),true);
+        if(!verification)require_gameplay_tools(manifest);
         need(project_manifest_extension(lower_extension(manifest)),"File access expects a project manifest.");
         Json request=Json::object();
         if(!verification)request["path"]=relative(p.at("path"));
@@ -351,6 +375,7 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
     }
     if(method=="project.inspect" || method=="project.gameplay.adopt") {
         const bool adopt=method=="project.gameplay.adopt";
+        if(adopt)require_gameplay_tools();
         if(adopt)fields(p,{"profile","project","artifact","request_id","expected_project_sha256","expected_artifact_sha256","values"},
                          {"profile","project","artifact","request_id","expected_project_sha256","expected_artifact_sha256"});
         else fields(p,{"profile","project"},{"profile","project"});
@@ -366,6 +391,7 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         const auto selected=profiles_.find(name);need(selected!=profiles_.end(),"Development profile is unavailable.",-32004);const auto& profile=selected->second;
         need(adopt ? bool(profile.adopt_gameplay):bool(profile.inspect_project),"Development profile does not enable this project operation.",-32004);
         const auto project=contained(profile.project_root,project_name,true);
+        if(adopt)require_gameplay_tools(project);
         need(project_manifest_extension(lower_extension(project)),"Project inspection/adoption expects a .poimaproject or .json manifest.");
         std::string result;
         try {
@@ -414,10 +440,12 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         Json normalized={{"method",method},{"request_id",id},{"timeout_ms",timeout}};
         std::string project_name,output_name,type;const Profile* profile=nullptr;
         if(compile) {
+            require_gameplay_tools();
             need(profiles_.empty() || !std::ranges::all_of(profiles_,[](const auto& item) {
                 return item.second.precompiled_only;
             }),"C# compilation requires a build tools profile. Use Set up gameplay builds in Creator.",-32004);
             const auto executable=absolute(p.at("executable")),project=absolute(p.at("project")),output=absolute(p.at("output"));
+            require_gameplay_tools(project);
             need(lower_extension(project)==".csproj","Compile expects a C# project (.csproj).");
             const auto configuration=p.contains("configuration") ? text(p.at("configuration"),32):std::string("Debug");need(configuration=="Debug" || configuration=="Release","Configuration must be Debug or Release.");
             const auto restore=p.contains("restore") ? p.at("restore"):Json(true);need(restore.is_boolean(),"Restore must be a boolean.");
@@ -448,6 +476,7 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
             }
         }else {
             const auto name=text(p.at("profile"),64);const auto selected=profiles_.find(name);need(selected!=profiles_.end(),"Development profile is unavailable.",-32004);profile=&selected->second;
+            if(publish)require_gameplay_tools();
             if(publish && profile->precompiled_only)
                 throw ServiceError(-32004,"Native gameplay publishing requires a build tools profile. Use Set up gameplay builds in Creator.");
             need(publish ? bool(profile->verify_publish):bool(profile->verify_export),"Development profile does not enable this operation.",-32004);
@@ -471,6 +500,7 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         need(used_requests_.size()<4096,"Session development request budget exhausted.",-32090);
         if(!compile) {
             const auto project=contained(profile->project_root,project_name,true);
+            if(publish)require_gameplay_tools(project);
             const auto extension=lower_extension(project);
             need(publish ? extension==".csproj" : project_manifest_extension(extension),"Unexpected development project extension.");
             fs::path output;
