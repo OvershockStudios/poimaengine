@@ -4,6 +4,12 @@ using System.Text.Json.Nodes;
 using Poima.AgentHost;
 using Poima.Editor;
 
+if (args.Length == 0 && Environment.GetEnvironmentVariable(AcpInterviewContract.Mode) is { } acpInterview)
+{
+    await AcpInterviewContract.RunPeerAsync(acpInterview);
+    return;
+}
+
 if (args.Length > 0 && args[0] is "--codex" or "--codex-no-shell")
 { await CodexIntegration.RunAsync(args); return; }
 if (args is ["--codex-login", var client, var engine, var directory])
@@ -175,3 +181,4 @@ await AgentInstallContract.VerifyAsync(WindowsClaudeInstall.Package, WindowsClau
 await AgentInstallContract.VerifyAsync(WindowsAntigravityInstall.Package, WindowsAntigravityInstall.PackageUrl, WindowsAntigravityInstall.DownloadBytes);
 CreatorConversationContract.Verify();
 await CodexInterviewContract.VerifyAsync(token);
+await AcpInterviewContract.VerifyAsync(token);

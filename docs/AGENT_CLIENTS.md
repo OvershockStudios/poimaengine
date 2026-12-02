@@ -212,6 +212,14 @@ Poima supplies the open project's native MCP endpoint over ACP v1, streams
 responses and shows tool approval cards. Each Connect opens a new
 conversation. [Claude ACP adapter](https://github.com/agentclientprotocol/claude-agent-acp)
 
+In a guided Creator interview, Poima uses the pinned Claude ACP 0.106.0
+adapter's session options to start Claude Code without its built-in tools,
+user and project tool settings, or hooks. The registered Poima MCP server
+exposes only discovery, references, and revision-pinned inspection, and
+Creator declines permission requests during the interview. Approval opens
+a new Claude Code authoring session. The first message carries the exact
+approved brief and its hash. [Claude ACP 0.106.0 session options](https://github.com/agentclientprotocol/claude-agent-acp/blob/v0.106.0/src/new-session-meta.ts)
+
 ## Antigravity in Poima
 
 Select **Antigravity**, then **Connect Antigravity**. If the CLI is missing,
@@ -233,7 +241,7 @@ conversation and keeps your draft and attachments.
 Poima runs the installed client with your project as its working directory
 and supplies an MCP connection to the open native world. The chat streams
 text, displays once-only tool approval choices, and can request cancellation.
-Antigravity uses its own credentials, model and permission settings. It starts
+For a fresh Creator project with Antigravity, choose **Build without interview**. Antigravity uses its own credentials, model and permission settings. It starts
 a new conversation each time you connect. [ACP v1](https://agentclientprotocol.com/protocol/v1/session-setup)
 
 To use the standalone Antigravity App, IDE or CLI, add a server to the

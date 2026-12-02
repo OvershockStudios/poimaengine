@@ -8,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Poima.AgentHost;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -34,6 +35,7 @@ internal sealed class AgentChat : UserControl
     private readonly Button buildDirect = new() { Content = "Build without interview" };
     private readonly TextBlock briefMessage = new() { TextWrapping = TextWrapping.Wrap };
     private string? completedBriefReply, briefProblem;
+    private StringBuilder? acpBriefReply;
     private bool briefReopenRequired;
     private (string Turn, string Text)? pendingBriefReply;
     private const string InterviewContext = "Interview the creator about their first game. Ask one to three short questions at a time. " +
@@ -98,6 +100,7 @@ internal sealed class AgentChat : UserControl
     public bool Busy => submitting || activeTurn is not null || connecting || pickingImages || imageRegionWindow is not null ||
         agentInstall is not null || retiringTask?.IsCompleted == false;
     private string ProviderName => provider.SelectedItem as string ?? "Codex";
+    private bool SupportsInterview => ProviderName is "Codex" or "Claude Code";
     private string? ResumeThread => string.IsNullOrWhiteSpace(thread.Text) || thread.Text.Trim() == unusedConversation
         ? null : thread.Text.Trim();
     public AgentChat(string projectRoot, string endpoint, bool creator = false,
@@ -402,7 +405,7 @@ internal sealed class AgentChat : UserControl
         stop.IsEnabled = live && !cancelRequested && (activeTurn is not null || session is AcpSession && submitting);
         var interviewing = brief?.Planning == true;
         connect.IsEnabled = !Busy && session is null && !closing && briefProblem is null &&
-            (!interviewing || ProviderName == "Codex");
+            (!interviewing || SupportsInterview);
         getAgent.IsEnabled = signIntoClaude.IsEnabled = connect.IsEnabled;
         signIntoAntigravity.IsEnabled = !Busy && !closing;
         disconnect.IsEnabled = live && !Busy;
@@ -431,14 +434,14 @@ internal sealed class AgentChat : UserControl
         if (!briefPanel.IsVisible) return;
         var canChoose = !closing && !Busy;
         briefMessage.IsVisible = reviewing || briefProblem is not null;
-        briefMessage.Text = briefProblem ?? brief?.InitializationError ?? (ProviderName == "Codex"
+        briefMessage.Text = briefProblem ?? brief?.InitializationError ?? (SupportsInterview
             ? revising ? "Review the new scope. Agent edits resume after you approve the revised brief."
-                : "Plan your game with Codex. Agent edits start after you approve a brief."
-            : "The guided interview uses Codex. Select Codex or continue directly.");
+                : $"Plan your game with {ProviderName}. Agent edits start after you approve a brief."
+            : "Choose Codex or Claude Code for the guided interview, or continue directly.");
         briefDraft.IsVisible = useLastReply.IsVisible = approveBrief.IsVisible = reviewing && !briefReopenRequired;
         useLastReply.IsEnabled = canChoose && completedBriefReply is not null;
         briefDraft.IsReadOnly = !canChoose;
-        approveBrief.IsEnabled = canChoose && ProviderName == "Codex" && !string.IsNullOrWhiteSpace(briefDraft.Text);
+        approveBrief.IsEnabled = canChoose && SupportsInterview && !string.IsNullOrWhiteSpace(briefDraft.Text);
         reviseBrief.IsVisible = (approved || revising) && !briefReopenRequired;
         reviseBrief.Content = briefProblem is not null || revising ? "Review saved brief" : "Revise brief";
         reviseBrief.IsEnabled = canChoose;
@@ -468,7 +471,7 @@ internal sealed class AgentChat : UserControl
         if (brief is not { } currentBrief || Busy || closing) return;
         try
         {
-            var reconnect = session is CodexSession;
+            var reconnect = session is not null;
             var draft = currentBrief.BeginRevision();
             completedBriefReply = null;
             pendingBriefReply = null;
@@ -477,7 +480,7 @@ internal sealed class AgentChat : UserControl
             briefReopenRequired = false;
             if (session is { } current) await Retire(current, "Reviewing the brief.", keepDraftImages: true);
             Controls();
-            if (!closing && reconnect && ProviderName == "Codex") await Connect();
+            if (!closing && reconnect && SupportsInterview) await Connect();
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -507,7 +510,10 @@ internal sealed class AgentChat : UserControl
                 status.Text = "Ready to connect without a brief.";
             Controls();
             if (continueChat) await Connect();
-            if (!closing && useBrief && ready) status.Text = "Brief approved. Send the build request to begin.";
+            else status.Text = useBrief ? "Brief approved. Connect to start authoring." : "Connect to build directly.";
+            if (!closing && useBrief && ready)
+                status.Text = session is AcpSession ? "Brief approved. Send the build request in the new Claude Code chat."
+                    : "Brief approved. Send the build request to begin.";
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
@@ -529,7 +535,7 @@ internal sealed class AgentChat : UserControl
 
     private async Task Connect(bool authenticateAntigravity = false)
     {
-        if (brief?.Planning == true && ProviderName != "Codex") return;
+        if (brief?.Planning == true && !SupportsInterview) return;
         if (!CheckBriefSource(out _)) { Controls(); return; }
         connecting = true; Controls();
         status.Text = "Connecting…";
@@ -566,6 +572,9 @@ internal sealed class AgentChat : UserControl
                         endpoint, projectRoot, readPlanningRevision!(), startup.Token),
                 "Antigravity" => await AcpSession.ConnectAsync(agyExecutable.Text ?? "", engine.Text ?? "",
                     endpoint, projectRoot, startup.Token),
+                "Claude Code" when brief?.Planning == true =>
+                    await AcpSession.ConnectClaudeInterviewAsync(claudeExecutable.Text ?? "", engine.Text ?? "",
+                        endpoint, projectRoot, readPlanningRevision!(), startup.Token),
                 "Claude Code" => await AcpSession.ConnectAsync(claudeExecutable.Text ?? "", [], engine.Text ?? "",
                     endpoint, projectRoot, startup.Token),
                 _ => await CodexSession.ConnectAsync(executable.Text ?? "", engine.Text ?? "",
@@ -994,9 +1003,16 @@ internal sealed class AgentChat : UserControl
             if (current is AcpSession acp)
             {
                 acpReceivedReply = false;
-                var reason = await acp.PromptAsync(payload, attachments, lifetime.Token);
+                acpBriefReply = brief?.Planning == true ? new StringBuilder() : null;
+                string reason;
+                try { reason = await acp.PromptAsync(payload, attachments, lifetime.Token); }
+                catch { acpBriefReply = null; throw; }
+                var proposedBrief = acpBriefReply?.ToString();
+                acpBriefReply = null;
                 if (ReferenceEquals(session, current))
                 {
+                    if (reason == "end_turn" && !string.IsNullOrWhiteSpace(proposedBrief))
+                        completedBriefReply = proposedBrief;
                     sentGameplayContext = true;
                     prompt.Text = ""; ClearImages(); imageDelivery.SetRetry(false);
                     status.Text = reason switch
@@ -1272,7 +1288,8 @@ internal sealed class AgentChat : UserControl
             string? Option(string kind) => options.FirstOrDefault(option => option["kind"]?.GetValue<string>() == kind)?["optionId"]?.GetValue<string>();
             var allow = Option("allow_once");
             var deny = PermissionOutcome(Option("reject_once"));
-            if (matches && submitting && !cancelRequested && approvals.Children.Count < 16 && !string.IsNullOrEmpty(allow))
+            if (current is AcpSession { IsInterview: false } && brief?.Planning != true && matches && submitting && !cancelRequested &&
+                approvals.Children.Count < 16 && !string.IsNullOrEmpty(allow))
             {
                 var detail = DescribeAcpTool(parameters?["toolCall"] as JsonObject);
                 if (detail is { Length: > 0 and <= 16384 })
@@ -1293,6 +1310,11 @@ internal sealed class AgentChat : UserControl
             {
                 var text = content["text"]?.GetValue<string>() ?? "";
                 if (!string.IsNullOrWhiteSpace(text)) acpReceivedReply = true;
+                if (acpBriefReply is { } draft)
+                {
+                    if (text.Length <= briefDraft.MaxLength - draft.Length) draft.Append(text);
+                    else acpBriefReply = null;
+                }
                 Append(text, markdown: true);
             }
             else if (kind is "tool_call" or "tool_call_update" && submitting &&
