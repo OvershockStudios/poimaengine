@@ -61,7 +61,7 @@ def main():
     cache = root/'cache'
     cache.mkdir()
     project = root/'Project'
-    evidence = dict(passed=False,binary_sha256=file_hash(args.binary),artifacts=str(root),gpus={},
+    evidence = dict(passed=False,binary_sha256=file_hash(args.binary),harness_sha256=file_hash(Path(__file__)),artifacts=str(root),gpus={},
                     driver_cache='Uncontrolled. First owner is cold only with respect to the Poima application directory.')
 
     def native(path):
@@ -146,7 +146,8 @@ def main():
                         assert before[other]==after[other]
                 else:
                     assert status is None and before==after
-                runs.append(dict(label=label,cache=status,cache_files_before=before,cache_files_after=after,
+                runs.append(dict(label=label,owner_process=owner.transport.process_id,natural_exit=owner.transport.returncode,
+                    cache=status,cache_files_before=before,cache_files_after=after,
                     wall_capture_ns=capture_wall,image_sha256=image_hash,api_calls=timing,wire=str(wire)))
                 print(name,status,len(timing),flush=True)
         evidence['passed']=True
