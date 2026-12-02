@@ -658,6 +658,7 @@ rejected batches, and corrected retries. Its skinned pad curls past an
 authored handle face over 120 ticks. The probe reaches equal 5 mm distances
 on both sides, and the guard accepts the approach side after rejecting the
 back. It also exercises a coplanar sample 11 mm beyond the handle edge.
+[Native qualification results](evidence/m2-oriented-grip-contact.md)
 
 ```sh
 python3 tests/item_attachment_surface.py --binary build/linux-game/poima \
