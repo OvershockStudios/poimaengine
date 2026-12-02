@@ -62,3 +62,32 @@ python3 tests/static_grip_motion.py --binary /path/to/poima \
 | Ubuntu executable | `66e01753586c96aee61cfec507ca80dbd5b37b117edfd3a5eac065fc6a2d83b9` |
 | CoreCLR bridge | `ec0af88189443a3e33351c0f7f77e47eb28676a6d23a189338a0dce3ad1f4a20` |
 | Example assembly | `a5600df851eb20afef0d98836e01aa81251bd12271af1cae741d385323c60d2a` |
+
+## Source package and creator build
+
+The [optional animation package](../../packages/animation/README.md) was
+built as a project reference and loaded as a separate `Poima.Animation.dll`
+through the example's dependency manifest. The resulting game repeated all
+299 native requests and both complete save comparisons.
+
+A fresh project from `poima project create --gameplay` also built against a
+separately generated format-v2 authoring pack. Its copied
+`packages/animation/` directory and explicit project reference were added
+after creation. The creator build produced both its game assembly and the
+animation dependency, then passed the same 299-request CoreCLR fixture with
+the installed pack's bridge. Selected pose, layer, and braking observations
+matched exactly across the three cohorts. Each run compared whole archives
+within its own assembly identity. Both builds completed with zero warnings.
+
+This check qualifies trusted source consumption and managed development.
+The creator starter and authoring pack inventories do not contain the
+optional source package. NativeAOT publication and a packaged player export
+were not exercised for this helper.
+
+| Artifact | SHA-256 |
+|---|---|
+| Packaged example assembly | `dfc6144268becf41467550f7aa369f195187c582a4c1129f3db87ce7f5985fbf` |
+| Example animation dependency | `0e3fc9bdaae3e8539e18af32b76fa1de8439730611177acf4751846507f83eb7` |
+| Format-v2 authoring pack manifest | `7c2e3308bec6cb1bdf9a8359f303faa12588fc443d5824bf6f21cb55365ee439` |
+| Installed-pack creator game assembly | `d6cb6663a270652a8cbcda1d2bba074c3499471d53c3b6312cea3341f33bde39` |
+| Creator build animation dependency | `6257cb7dbc72079650830f01ffb5f36db3e34d2fb58cb0cef7e82666481ce733` |

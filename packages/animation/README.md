@@ -12,8 +12,10 @@ and save state.
 ## Add to a creator project
 
 Copy this directory from the Poima source checkout into your trusted game
-source tree. If the game project is in `Gameplay/` and the package is in
-`packages/animation/` beside it, add this to the game project file:
+source tree. The normal creator scaffold puts its project at
+`gameplay-src/Game.csproj`. With the copied package at
+`packages/animation/` beside `gameplay-src/`, add this to the game project
+file:
 
 ```xml
 <ItemGroup>
@@ -25,7 +27,13 @@ Use the game's usual .NET 10 and Poima gameplay SDK configuration, including
 the [installed authoring pack](../../docs/AUTHORING_TOOLS.md) where applicable.
 The source package is available from the repository. The installed authoring
 pack does not supply it, so keep the referenced directory with the project
-when moving or archiving its sources.
+when moving or archiving its sources. The creator's guarded
+[gameplay source editor](../../docs/CREATOR_GAMEPLAY.md#write-compiled-c-gameplay)
+writes C# files under `gameplay-src/`. Adding a project reference is an
+ordinary trusted project-file edit outside that editor. If you can only
+edit C# sources, you can include the contents of `GripWeightMotion.cs`
+directly as a source file in `gameplay-src/` instead. Use one of these
+consumption paths per game.
 
 For CoreCLR, keep `Poima.Animation.dll` and the game dependency manifest
 alongside the game DLL in its build output. The NativeAOT publisher builds

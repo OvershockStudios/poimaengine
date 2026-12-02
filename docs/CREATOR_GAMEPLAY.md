@@ -62,6 +62,13 @@ Wait for running development jobs to finish before changing files through
 this service. Keep external file edits coordinated with the shared owner.
 Compile and attach the written source through the normal publish flow.
 
+For interruptible grip weight motion, add the
+[optional animation source package](../packages/animation/README.md) to a
+trusted game project. It is available from the Poima source repository.
+The installed authoring pack provides the SDK and build tools, and the
+guarded source editor can add the package's C# helper file when you supply
+its contents.
+
 In a project without starter source, create a C# project under its source
 tree. The installed publisher supplies `PoimaAuthoringRoot` from the
 selected pack. This import works when the project and preview move to
