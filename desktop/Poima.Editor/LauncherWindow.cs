@@ -36,6 +36,7 @@ internal sealed class LauncherWindow : Window
         Styles.Add(new StyleInclude(new Uri("avares://Poima.Editor/"))
         { Source = new Uri("avares://Poima.Editor/Themes/CreatorControls.axaml") });
         AutomationProperties.SetName(projectName, "Project name");
+        AutomationProperties.SetAutomationId(status, "creator-home-status");
 
         var logo = LauncherBackdrop.Load("Poima.png");
         var wordmark = new Image { Source = logo, Height = 52, HorizontalAlignment = HorizontalAlignment.Left };

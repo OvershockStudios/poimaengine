@@ -208,7 +208,7 @@ $report = [ordered]@{
     checks = [ordered]@{}
 }
 
-function Wait-For($Label, [scriptblock]$Probe, [int]$Timeout = 30) {
+function Wait-For($Label, [scriptblock]$Probe, [int]$Timeout = 30, [scriptblock]$TimeoutDetail) {
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
     while ($watch.Elapsed.TotalSeconds -lt $Timeout) {
         if ($owner.HasExited) { throw "Poima exited while waiting for $Label." }
@@ -216,6 +216,8 @@ function Wait-For($Label, [scriptblock]$Probe, [int]$Timeout = 30) {
         if ($result) { return $result }
         Start-Sleep -Milliseconds 100
     }
+    $detail = if ($TimeoutDetail) { & $TimeoutDetail }
+    if ($detail) { throw "Timed out waiting for ${Label}. Home status: $detail." }
     throw "Timed out waiting for $Label."
 }
 
@@ -226,6 +228,50 @@ function Find-Window($Title) {
         [System.Windows.Automation.TreeScope]::Children, $condition)
     foreach ($candidate in $windows) {
         if ($candidate.Current.Name -like $Title) { return $candidate }
+    }
+}
+
+function Get-CreatorHomeStatusLabels {
+    return [ordered]@{
+        ('Checking gameplay build tools' + [char]0x2026) = 'checking_build_tools'
+        'Authoring pack files cannot be hardlinked.' = 'authoring_pack_hardlinked'
+        'Authoring pack contains a link or wrong file kind.' = 'authoring_pack_wrong_file_kind'
+        'Authoring pack contains a reparse point.' = 'authoring_pack_reparse_point'
+        'Development profile paths cannot contain reparse points.' = 'development_profile_reparse_point'
+    }
+}
+
+function Get-CreatorHomeStatusCode([string]$Text) {
+    # UI status can contain a local path or account. Emit only fixed codes.
+    if ([string]::IsNullOrWhiteSpace($Text)) { return 'no_visible_status' }
+    $labels = Get-CreatorHomeStatusLabels
+    foreach ($label in $labels.Keys) {
+        if ($Text -ceq $label) { return $labels[$label] }
+    }
+    return 'unclassified_status'
+}
+
+function Read-CreatorHomeStatus {
+    try {
+        $home = Find-Window 'Poima'
+        if (!$home -or $home.Current.IsOffscreen) { return 'home_not_visible' }
+        $descendants = [System.Windows.Automation.TreeScope]::Descendants
+        $condition = [System.Windows.Automation.PropertyCondition]::new(
+            [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'creator-home-status')
+        $status = $home.FindFirst($descendants, $condition)
+        if ($status -and !$status.Current.IsOffscreen) { return Get-CreatorHomeStatusCode $status.Current.Name }
+
+        # Older packages have no stable status ID. Look only for known labels,
+        # without enumerating or retaining the rest of the Home controls.
+        foreach ($label in (Get-CreatorHomeStatusLabels).Keys) {
+            $condition = [System.Windows.Automation.PropertyCondition]::new(
+                [System.Windows.Automation.AutomationElement]::NameProperty, $label)
+            $status = $home.FindFirst($descendants, $condition)
+            if ($status -and !$status.Current.IsOffscreen) { return Get-CreatorHomeStatusCode $status.Current.Name }
+        }
+        return 'no_visible_known_status'
+    } catch {
+        return 'status_probe_unavailable'
     }
 }
 
@@ -2696,7 +2742,10 @@ try {
     $field = Wait-For 'Project name' { Find-Control 'Project name' -Enabled }
     $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($name)
     Invoke-Control 'Create project'
-    $window = Wait-For 'the creator window' { Find-Window "$name*Poima Creator" }
+    $window = Wait-For 'the creator window' { Find-Window "$name*Poima Creator" } -TimeoutDetail {
+        $report.home_handoff_timeout_status = Read-CreatorHomeStatus
+        $report.home_handoff_timeout_status
+    }
     $project = Inspect-Project
     $endpoint = 'poima-' + $project.project_id
     $report.checks.created = [ordered]@{ id = $project.project_id; revision = $project.revision }
