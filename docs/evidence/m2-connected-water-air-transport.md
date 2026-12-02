@@ -1,6 +1,6 @@
 # Windows acceptance for connected water and air transport
 
-The checked candidate applied this shader correction to the 0.0.507 native Windows tree. It separately linked an experimental, opt-in primary-ray readback. Normal checks ran with that diagnostic disabled. The 0.0.512 source includes the transport correction and analytic fixture. Exact 0.0.512 hardware requalification, AMD forward coverage, disconnected wet spans and a dedicated bent-ray oracle remain open.
+The checked candidate applied this shader correction to the 0.0.507 native Windows tree. It separately linked an experimental, opt-in primary-ray readback. Normal checks ran with that diagnostic disabled. The 0.0.512 source includes the transport correction and analytic fixture. The exact 0.0.512 Windows runtime later passed the AMD forward checks below. Disconnected wet spans and a dedicated bent-ray oracle remain open.
 
 ## Reproduce
 
@@ -39,3 +39,40 @@ An earlier synthetic setup had an upward camera with no opaque samples. It stopp
 - Combined qualification tree: `8c7a9690693d7dd160c358a379841e22936430b6`.
 - Combined qualification PE SHA-256: `2d50ea743bd06049d72fc2b6d55dfcc4b5b0e373a1de8344e21bda3d13a9df46`.
 - The shader inventory changed the two water/height-fog compositor permutations and added the test-only readback shader. The standalone fog and temporal and non-temporal water particle shader hashes matched the comparison build.
+
+## Exact 0.0.512 AMD forward check
+
+The stock control used 0.0.510 at `01d8522ccabfe6cb882102663404d083df6f5743`.
+The corrected runtime came from `882a306e5cb00d30565b07ea3e82d1fdf55bf456`
+with the production shader set. The 125 active shader modules matched the
+embedded cache identity `66dc24bcaffa92158380bfd9761176e522b4141c53a378e9243addb2d04a4d5e`.
+Compared with stock, the active modules changed only in the two water/height-fog
+compositor permutations. The active set omitted the experimental readback.
+
+Run the fixture above with `--gpu 0 --lighting-path forward`. The AMD Radeon
+Graphics run again measured 19 entries, 18 dry samples with water bound,
+2 fully wet rays, 1 transmissive exit, 3 total internal reflections and 41 dry
+samples with water unbound. Maximum scene-linear RGB error against the
+corrected analytic oracle was 0.000391. The stock and corrected water-unbound
+BMPs were byte-identical at SHA-256
+`6bf6730b0a87da341a99df9df40ada6d0aef9646a362d2bae4dfa5999923b58c`.
+
+The same coastal dive held at tick 386 used forward rendering without
+reconstruction on both builds. Camera, fish and water observations matched
+across the three held ticks. All eight captured raw HDR and depth probes
+matched exactly. One grazing sample changed by [-0.0109, -0.0117, -0.0162].
+Two-frame world-media pass means were 7.016 ms for stock and 7.237 ms for the
+corrected build. Each accepted capture presented two hardware frames with
+zero NVRHI errors. An initial probe request incorrectly retained deferred-only
+GTAO in the forward path. A second used an invalid mode name. The matched
+captures used the supported `none` mode and identical inputs.
+
+| Retained identity | SHA-256 |
+| --- | --- |
+| Stock 0.0.510 Windows PE | `e0ab34076839ceb5a46f798214f0b38212e7ba3ea75ccc0811ae65fb0ecf3619` |
+| Exact 0.0.512 Windows PE | `2996bb81311df34a909afa7696c1a3430292ab51e498a3f8fa047b0aec008c40` |
+| Stock AMD synthetic receipt | `2d4fe510e4f9d3fe26371f4b39118dadbdee011c8996d0139f74f5719aa2094d` |
+| Exact 0.0.512 AMD synthetic receipt | `d88b209ec88bee37582dfddf12585b4dec041e8e6010cc217b74cd91159bd18e` |
+
+This adds AMD forward coverage for the connected-span shader path. The NVIDIA
+deferred check above used the earlier qualification build.
