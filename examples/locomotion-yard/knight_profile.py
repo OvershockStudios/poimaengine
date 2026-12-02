@@ -87,6 +87,11 @@ def author_knight(game,source_directory,launcher):
     visual=[o for o in ops if o.get('op')=='asset.instantiate'and o.get('id')==launcher.uid(launcher.RIG)]
     need(len(visual)==1,'Exactly one existing visual attachment')
     visual[0]['name']='KayKit Knight original library'
+    if getattr(getattr(game,'args',None),'knight_footsteps',False):
+        from knight_footsteps import author_operations
+        floor=next(op for op in ops if op.get('id')==launcher.uid(1) and op.get('type')=='BoxCollider')
+        floor['value']['surface']='concrete'
+        ops.extend(author_operations(game,launcher.uid(launcher.RIG),asset,launcher,IDLE_INDEX))
     authored_receipt=game.rpc('world.transact',dict(request_id=uuid.uuid4().hex,base_revision=1,ops=ops))
     navigation=game.rpc('world.navigation.bake',dict(revision=2,profile=dict(**capsule,climb=0)))['asset']
     provenance=game.rpc('asset.provenance.create',dict(record=dict(format='poima.asset-provenance',version=1,asset=asset,kind='model',title='KayKit Adventurers1.0 Knight — original76-take library',creator='Kay Lousberg',source=SOURCE_URL,license=dict(identifier='CC0-1.0',notice='Kay Lousberg, KayKit Adventurers1.0. Original CC0-1.0 license retained with the supplied source. All76 original takes, geometry, bindings and embedded atlas retained. Idle and Running_A are gameplay selections; no source conversion, retargeting or stride/contact calibration.'))))

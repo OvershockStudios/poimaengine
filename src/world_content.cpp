@@ -296,6 +296,9 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
     // Only active component references are dependencies. Receipt/history
     // payloads may mention retired assets and are deliberately not scanned.
     auto collect_components=[&](const Json& components) {
+        if(components.contains("AnimationRig") && components.at("AnimationRig").contains("ik"))
+            for(const auto& chain:components.at("AnimationRig").at("ik"))
+                if(chain.contains("footsteps"))result.needs_planted_footsteps=true;
         if(components.contains("ParticleEmitter"))collect_particle_emitter(components.at("ParticleEmitter"));
         if(components.contains("BoxCollider") && components.at("BoxCollider").contains("buoyancy"))
             result.needs_water_buoyancy=true;

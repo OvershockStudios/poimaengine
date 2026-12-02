@@ -509,11 +509,57 @@ RuntimeIkCommand ik_control_value(const Json& value) {
     }
     return result;
 }
+RuntimeFootstepProfile footstep_profile_value(const Json& value) {
+    fields(value,{"by_surface","fallback","seed","min_weight"},{});
+    RuntimeFootstepProfile profile;
+    if(value.contains("seed")) {
+        const auto seed=revision(value.at("seed"));
+        require(seed<=std::numeric_limits<std::uint32_t>::max(),"Footstep seed must be uint32.");
+        profile.seed=static_cast<std::uint32_t>(seed);
+    }
+    if(value.contains("min_weight")) {
+        const auto& minimum=value.at("min_weight");
+        require(minimum.is_number() && minimum>=0 && minimum<=1,"Footstep min_weight must be 0..1.");
+        profile.min_weight=minimum.get<double>();
+    }
+    const auto route=[](const Json& row) {
+        fields(row,{"emitters","gain"},{"emitters"});
+        const auto& emitters=row.at("emitters");
+        require(emitters.is_array() && !emitters.empty() && emitters.size()<=max_footstep_takes,
+            "A footstep route needs 1..8 authored AudioEmitter IDs.");
+        RuntimeFootstepRoute result;
+        std::set<std::string> unique;
+        for(const auto& value:emitters) {
+            auto emitter=identifier(value);
+            require(unique.insert(emitter).second,"Footstep take emitters must be unique per route.");
+            result.emitters.push_back(std::move(emitter));
+        }
+        if(row.contains("gain")) {
+            const auto& gain=row.at("gain");
+            require(gain.is_number() && gain>0 && gain<=4,"Footstep gain must be greater than zero and at most four.");
+            result.gain=gain.get<float>();
+            require(result.gain>0,"Footstep gain is below the supported float range.");
+        }
+        return result;
+    };
+    if(value.contains("fallback")) profile.fallback=route(value.at("fallback"));
+    if(value.contains("by_surface")) {
+        const auto& surfaces=value.at("by_surface");
+        require(surfaces.is_object() && !surfaces.empty() && surfaces.size()<=max_footstep_routes,
+            "Footsteps allow 1..8 named collision surfaces.");
+        for(const auto& [name,row]:surfaces.items()) {
+            require(valid_collision_surface(name),"Invalid footstep collision surface name.");
+            profile.by_surface.emplace(name,route(row));
+        }
+    }
+    require(profile.fallback || !profile.by_surface.empty(),"Footsteps require a named surface or fallback route.");
+    return profile;
+}
 std::vector<RuntimeTwoBoneIk> animation_ik_value(const Json& values) {
     require(values.is_array() && values.size()<=8,"AnimationRig IK permits at most eight chains.");
     std::vector<RuntimeTwoBoneIk> result;std::set<std::uint32_t> slots;
     for(const auto& value:values) {
-        fields(value,{"slot","root","middle","end","target","pole","enabled","space","weight","end_orientation","metric","grounding","target_node"},{"slot","root","middle","end","target","pole"});
+        fields(value,{"slot","root","middle","end","target","pole","enabled","space","weight","end_orientation","metric","grounding","target_node","footsteps"},{"slot","root","middle","end","target","pole"});
         const auto control=ik_control_value(value);require(slots.insert(control.slot).second,"Duplicate authored IK slot.");
         RuntimeTwoBoneIk chain;chain.slot=control.slot;chain.enabled=control.enabled;chain.space=control.space;chain.target=control.target;chain.pole=control.pole;chain.weight=control.weight;
         chain.end_orientation=control.end_orientation;
@@ -548,6 +594,10 @@ std::vector<RuntimeTwoBoneIk> animation_ik_value(const Json& values) {
             require(!value.contains("end_orientation"),"Grounding owns the end orientation; do not supply end_orientation.");
             try { grounding::validate(definition); }catch(const std::runtime_error& error){throw Error(-32602,error.what());}
             chain.grounding=definition;
+        }
+        if(value.contains("footsteps")) {
+            require(chain.grounding && chain.grounding->plant_lock,"Footsteps require plant_lock grounding.");
+            chain.footsteps=footstep_profile_value(value.at("footsteps"));
         }
         if(value.contains("metric")) {
             require(value.at("metric").is_string() && (value.at("metric")=="uniform" || value.at("metric")=="near-uniform-v1"),
@@ -1167,6 +1217,9 @@ static void validate_template_graph(const Json& document,const Json& recipe,
             local_reference(bag.at("AnimationRig").at("root_motion").at("actor"),"CharacterController");
         if(bag.contains("PhysicalRig") && bag.at("PhysicalRig").contains("controller_handoff"))
             local_reference(bag.at("PhysicalRig").at("controller_handoff").at("actor"),"CharacterController");
+        if(bag.contains("AnimationRig") && bag.at("AnimationRig").contains("ik"))
+            for(const auto& chain:bag.at("AnimationRig").at("ik"))
+                require(!chain.contains("footsteps"),"Footsteps currently require an authored rig outside the spawn catalog.");
         if(bag.contains("SkinnedMesh"))local_reference(bag.at("SkinnedMesh").at("rig"),"AnimationRig");
         if(bag.contains("ParticleEmitter") && bag.at("ParticleEmitter").contains("sprite")) {
             const auto& sprite=bag.at("ParticleEmitter").at("sprite");
@@ -1437,6 +1490,28 @@ void validate(const Json& doc) {
                 require(emitter.contains("Light") && emitter.at("Light").at("kind")=="spot",
                     "Height fog spot light must reference an authored spot Light.");
             }
+        }
+    }
+    for(const auto& [id,entity]:entities.items()) {
+        (void)id;
+        const auto& bag=entity.at("components");
+        if(!bag.contains("AnimationRig") || !bag.at("AnimationRig").contains("ik"))continue;
+        for(const auto& chain:bag.at("AnimationRig").at("ik")) {
+            if(!chain.contains("footsteps"))continue;
+            const auto profile=footstep_profile_value(chain.at("footsteps"));
+            const auto validate_route=[&](const RuntimeFootstepRoute& route) {
+                std::set<std::string> clips;
+                for(const auto& emitter:route.emitters) {
+                    require(entities.contains(emitter) && entities.at(emitter).at("components").contains("AudioEmitter"),
+                        "Footstep take must name an authored AudioEmitter.");
+                    const auto& component=entities.at(emitter).at("components").at("AudioEmitter");
+                    require(component.value("enabled",true) && !component.value("loop",false) && !component.contains("water_flow") &&
+                        clips.insert(component.at("asset").get<std::string>()).second,
+                        "Footstep takes require enabled nonlooping emitters with distinct audio assets in each route.");
+                }
+            };
+            for(const auto& [surface,route]:profile.by_surface) { (void)surface;validate_route(route); }
+            if(profile.fallback)validate_route(*profile.fallback);
         }
     }
     require(light_count<=max_scene_lights && environment_count<=1,"World permits at most 1024 enabled lights and one LightingEnvironment.");

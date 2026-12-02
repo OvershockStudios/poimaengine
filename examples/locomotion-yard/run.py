@@ -369,11 +369,14 @@ def main():
     for name in ('hostfxr', 'bridge', 'assembly', 'descriptor'):
         parser.add_argument('--'+name, type=Path)
     parser.add_argument('--source-profile', choices=('kenney-fbx', 'kaykit-knight-original-glb-v1'), default='kenney-fbx')
+    parser.add_argument('--knight-footsteps', action='store_true', help='Play licensed contact-driven footsteps in the Knight profile.')
     parser.add_argument('--guard-sources', action='store_true', help='Require inspected normalized model fingerprints during source imports.')
     parser.add_argument('--native-bounds', action='store_true', help='Measure rest geometry through asset.animation.bounds (requires native 0.0.178 or later).')
     parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--gpu', type=int, default=-1)
     args = parser.parse_args()
+    if args.knight_footsteps and args.source_profile!='kaykit-knight-original-glb-v1':
+        parser.error('--knight-footsteps requires the original Knight profile.')
     if bool(args.descriptor) == bool(args.assembly): parser.error('Supply assembly or descriptor, exclusively.')
     if not args.descriptor and not (args.hostfxr and args.bridge): parser.error('CoreCLR requires hostfxr and bridge.')
     if args.output.exists(): parser.error('Use a new output directory to preserve existing worlds and saves.')
@@ -391,7 +394,7 @@ def main():
         print('WASD move; mouse look; Tab releases cursor. Dispatch routes the courier. Physics owns travel; original Idle/Run clips drive its retained visual rig.', flush=True)
         game.rpc('runtime.play', dict(request_id=uuid.uuid4().hex, session_id=game.session,
             expected_tick=game.tick, controller=uid(PLAYER), camera=uid(CAMERA), mode='interactive',
-            width=1280, height=720, gpu=args.gpu), timeout=86400)
+            width=1280, height=720, gpu=args.gpu, **({'audio':True} if args.knight_footsteps else {})), timeout=86400)
     finally:
         try: game.close()
         finally:

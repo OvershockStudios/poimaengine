@@ -616,6 +616,7 @@ public:
             if(content.needs_particles)result["needs_particles"]=true;
             if(content.needs_sprite_particles)result["needs_sprite_particles"]=true;
             if(content.needs_particle_ribbons)result["needs_particle_ribbons"]=true;
+            if(content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
             if(content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
             if(content.needs_particle_collisions)result["needs_particle_collisions"]=true;
             if(content.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
@@ -1771,10 +1772,11 @@ public:
             catch(const std::runtime_error& error){throw Error(-32602,error.what());}
         }
         if(method=="runtime.ik") {
-            fields(params,{"session_id","tick","entity","slot","include_end_orientation","include_metric","include_grounding","include_planting","include_target_node"},{"session_id","tick","entity","slot"});runtime_guard(params);
+            fields(params,{"session_id","tick","entity","slot","include_end_orientation","include_metric","include_grounding","include_planting","include_target_node","include_footsteps"},{"session_id","tick","entity","slot"});runtime_guard(params);
             if(params.contains("include_end_orientation"))require(params.at("include_end_orientation").is_boolean(),"include_end_orientation must be boolean.");
             if(params.contains("include_metric"))require(params.at("include_metric").is_boolean(),"include_metric must be boolean.");
             if(params.contains("include_grounding"))require(params.at("include_grounding").is_boolean(),"include_grounding must be boolean.");
+            if(params.contains("include_footsteps"))require(params.at("include_footsteps").is_boolean(),"include_footsteps must be boolean.");
             if(params.contains("include_planting"))require(params.at("include_planting").is_boolean(),"include_planting must be boolean.");
             if(params.contains("include_target_node"))require(params.at("include_target_node").is_boolean(),"include_target_node must be boolean.");
             require(revision(params.at("tick"))==runtime_->inspect().tick,"Runtime tick conflict.",-32009);
@@ -1819,6 +1821,25 @@ public:
                             {"input_sole",g.input_sole},{"ray_origin",g.ray_origin},{"hit",hit},{"actual_sole",g.actual_sole},{"actual_normal",g.actual_normal},
                             {"position_error",g.position_error ? Json(*g.position_error) : Json(nullptr)},
                             {"normal_error",g.normal_error ? Json(*g.normal_error) : Json(nullptr)}};
+                    }
+                }
+                if(state && params.value("include_footsteps",false)) {
+                    value["footsteps"]=nullptr;
+                    if(const auto* foot=runtime_->footsteps(entity,static_cast<std::uint32_t>(slot))) {
+                        const auto tick=runtime_->inspect().tick;
+                        auto routes=Json::array();
+                        for(const auto& [name,selection]:foot->selections)
+                            routes.push_back({{"surface",name.empty() ? Json(nullptr) : Json(name)},
+                                {"plays",selection.plays},{"take_index",selection.take}});
+                        Json event=nullptr;
+                        if(const auto& row=foot->last_acquisition)
+                            event={{"tick",row->tick},{"support",row->support},
+                                {"surface",row->surface.empty() ? Json(nullptr) : Json(row->surface)},
+                                {"position_m",row->position},{"reason",row->reason},{"gain",row->gain},
+                                {"emitter",row->emitter ? Json(*row->emitter) : Json(nullptr)},
+                                {"voice",row->voice ? Json(*row->voice) : Json(nullptr)}};
+                        value["footsteps"]={{"acquired_now",foot->last_acquisition && foot->last_acquisition->tick==tick},
+                            {"last_acquisition",std::move(event)},{"routes",std::move(routes)}};
                     }
                 }
                 if(state && params.value("include_planting",false)) {

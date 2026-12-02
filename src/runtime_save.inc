@@ -253,6 +253,8 @@ void Runtime::Impl::restore_wetness(const SaveJson& archive) {
     wetness_live=std::move(state);
 }
 
+#include "runtime_footsteps_save.inc"
+
 SaveJson Runtime::Impl::archive_precipitation() const {
     const auto& state=*particle_runtime;
     const auto& window=*state.rain;
@@ -598,6 +600,7 @@ std::string Runtime::save_snapshot(const std::string& content_sha256) const {
         require(s.water_region->grid().tick()==s.tick,"Water region tick differs from its runtime.");
         payload["water"]=s.water_region->save();
     }
+    if(!s.footstep_states.empty())payload["footsteps"]=s.archive_footsteps();
     if(s.snow_live)payload["snow"]=s.archive_snow();
     if(s.wetness_live)payload["wetness"]=s.archive_wetness();
     if(s.solar_lighting_live)payload["solar_lighting"]=solar_lighting_json(*s.solar_lighting_live);
@@ -660,6 +663,13 @@ std::unique_ptr<Runtime> Runtime::restore_snapshot_data(const RuntimeDefinition&
     require(save_digest(digest) && digest==save_hash(data.dump()),"Runtime snapshot checksum mismatch.");
     // Authenticate the original complete payload before validating a separately
     // named optional extension; every legacy field and unknown-key rejection stays exact.
+    const bool footstep_content=Impl::definition_has_footsteps(definition);
+    require(data.contains("footsteps")==footstep_content,"Snapshot footstep membership differs from frozen content.");
+    SaveJson footstep_extension;
+    if(footstep_content) {
+        footstep_extension=std::move(data.at("footsteps"));
+        data.erase("footsteps");
+    }
     require(data.contains("water")==definition.water.has_value(),"Snapshot water membership differs from frozen content.");
     SaveJson water_extension;
     if(definition.water) {
@@ -1313,6 +1323,7 @@ std::unique_ptr<Runtime> Runtime::restore_snapshot_data(const RuntimeDefinition&
     std::map<std::string,AudioEmitter> emitters;
     for(auto e:s.topology->order)if(const auto* emitter=s.registry.try_get<AudioEmitter>(e))emitters.emplace(s.registry.get<Node>(e).id,*emitter);
     s.sounds.load_state(data.at("sound").dump(),tick,emitters);
+    if(footstep_content)s.restore_footsteps(footstep_extension);
     for(const auto& [rig,owner]:s.physical_owners)if(owner->recovery)s.validate_recovery_history(rig,*owner->recovery);
     saved_gameplay=data.at("gameplay").dump();saved_gameplay_revision=game_revision;
     return candidate;

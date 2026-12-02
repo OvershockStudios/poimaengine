@@ -98,7 +98,7 @@ std::uint64_t SoundState::play(const std::string& emitter,const AudioEmitter& so
     if(!std::isfinite(gain) || gain<0 || gain>4)throw std::runtime_error("Sound event gain must be in [0,4].");
     if(next_>=9007199254740991ULL)throw std::runtime_error("Sound voice identity limit reached.");
     const auto sample=tick*audio_tick_frames;
-    if(std::count_if(voices_.begin(),voices_.end(),[&](const auto& v){return v.emitting(sample);})>=64)throw std::runtime_error("At most 64 emitting sound voices.");
+    if(std::count_if(voices_.begin(),voices_.end(),[&](const auto& v){return v.emitting(sample);})>=max_emitting_sound_voices)throw std::runtime_error("At most 64 emitting sound voices.");
     if(voices_.size()==256) {
         const auto old=std::find_if(voices_.begin(),voices_.end(),[&](const auto& v){return !v.emitting(sample);});
         if(old==voices_.end())throw std::runtime_error("Sound history capacity reached.");

@@ -308,6 +308,34 @@ struct RuntimeGroundingCommand {
     bool enabled=true;
     double weight=1;
 };
+inline constexpr std::size_t max_footstep_routes=8, max_footstep_takes=8;
+struct RuntimeFootstepRoute {
+    std::vector<std::string> emitters;
+    float gain=1;
+};
+struct RuntimeFootstepProfile {
+    std::map<std::string,RuntimeFootstepRoute,std::less<>> by_surface;
+    std::optional<RuntimeFootstepRoute> fallback;
+    std::uint32_t seed=0;
+    double min_weight=0;
+};
+struct RuntimeFootstepSelection {
+    std::uint64_t plays=0;
+    std::size_t take=0;
+};
+struct RuntimeFootstepEvent {
+    std::uint64_t tick=0;
+    std::string support,surface,reason;
+    std::array<double,3> position{};
+    std::optional<std::string> emitter;
+    std::optional<std::uint64_t> voice;
+    float gain=0;
+};
+struct RuntimeFootstepState {
+    // An empty key is the authored fallback route.
+    std::map<std::string,RuntimeFootstepSelection,std::less<>> selections;
+    std::optional<RuntimeFootstepEvent> last_acquisition;
+};
 struct RuntimeTwoBoneIk {
     std::uint32_t slot=1,root=0,middle=0,end=0;
     bool enabled=true;
@@ -318,6 +346,7 @@ struct RuntimeTwoBoneIk {
     RuntimeIkMetricPolicy metric_policy=RuntimeIkMetricPolicy::Uniform;
     std::optional<RuntimeGroundingDefinition> grounding=std::nullopt;
     std::optional<std::uint32_t> target_node=std::nullopt;
+    std::optional<RuntimeFootstepProfile> footsteps{};
 };
 struct RuntimeIkCommand {
     std::string entity;
@@ -915,6 +944,7 @@ public:
     std::optional<PhysicalRigAnimationObservation> physical_animation(const std::string& id) const;
     std::optional<RuntimeAnimationLayerState> animation_layer(const std::string& id,std::uint32_t slot) const;
     std::optional<RuntimeIkState> ik(const std::string& id,std::uint32_t slot) const;
+    const RuntimeFootstepState* footsteps(const std::string& id,std::uint32_t slot) const;
     std::optional<RuntimeGroundingCommand> grounding(const std::string& id,std::uint32_t slot) const;
     std::optional<RuntimeRootMotionState> root_motion(const std::string& id) const;
     std::optional<RuntimeCameraPoseState> camera_pose(const std::string& id) const;

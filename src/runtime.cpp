@@ -778,6 +778,7 @@ struct Runtime::Impl {
 #include "runtime_capsule_query.inc"
 #include "runtime_viewmodel_clearance.inc"
 #include "runtime_particles.inc"
+#include "runtime_footsteps.inc"
 #include "runtime_water_bodies.inc"
 #include "runtime_surface_marks.inc"
     void initialize(const RuntimeDefinition& definition,const RuntimePhysicsBootstrap* restored=nullptr) {
@@ -968,6 +969,13 @@ struct Runtime::Impl {
             if(animations->procedural_enabled(id) && !animations->procedural_suspended(id))
                 animations->record_procedural_final(id,tick,registry.get<Node>(find(id)).world);
         for(const auto& id:candidate->physical_rigs)record_recovery_final(id,*physical_owners.at(id));
+        for(const auto& recipe:definition.templates)
+            require(std::ranges::none_of(recipe.entities,[](const auto& entity) {
+                return entity.animation_rig && std::ranges::any_of(entity.animation_rig->ik,[](const auto& chain) {
+                    return chain.footsteps.has_value();
+                });
+            }),"Footsteps need authored world rigs.");
+        initialize_footsteps();
         if(definition_has_particles(definition)) {
             particle_runtime=std::make_unique<ParticleRuntime>();
             if(definition_has_rain(definition))particle_runtime->rain.emplace();
@@ -1951,6 +1959,7 @@ struct Runtime::Impl {
         const auto save_checkpoint=save_queue;const auto ui_checkpoint=ui_model;
         auto game_checkpoint=game ? game->state() : std::vector<std::uint64_t>{};
         auto sound_checkpoint=sounds;
+        auto footstep_checkpoint=footstep_states;
         auto water_checkpoint=water_region;
         auto particle_checkpoint=particle_runtime ? std::make_unique<ParticleRuntime>(*particle_runtime) : nullptr;
         const auto surface_checkpoint=surface_marks;
@@ -2222,6 +2231,7 @@ struct Runtime::Impl {
                 prune_snow_holds();
                 ++tick;animation_locals(true);sync();physical_record_final();
                 finish_game_attachments();
+                step_footsteps();
                 for(const auto e:topology->characters)registry.get<Controller>(e).character->EndTick();
                 const auto rain_nm=advance_wetness(weather);
                 step_particles(pressed_actions,rain_nm);
@@ -2255,6 +2265,7 @@ struct Runtime::Impl {
             animations->restore(animation_checkpoint);
             for(const auto& [e,local]:local_checkpoint)registry.get<Node>(e).local=local;
             sounds=std::move(sound_checkpoint);
+            footstep_states=std::move(footstep_checkpoint);
             static_assert(std::is_nothrow_move_assignable_v<decltype(water_region)>);
             water_region=std::move(water_checkpoint);
             if(game)game->state().swap(game_checkpoint);
@@ -2691,6 +2702,10 @@ std::optional<PhysicalRigAnimationObservation> Runtime::physical_animation(const
 std::optional<RuntimeAnimationLayerState> Runtime::animation_layer(const std::string& id,std::uint32_t slot) const { (void)impl_->find(id);return impl_->animations->layer_state(id,slot,impl_->tick); }
 std::optional<RuntimeIkState> Runtime::ik(const std::string& id,std::uint32_t slot) const {
     (void)impl_->find(id);require(slot>=1 && slot<=8,"IK slot must be 1..8.");return impl_->observation_ik(id,slot);
+}
+const RuntimeFootstepState* Runtime::footsteps(const std::string& id,std::uint32_t slot) const {
+    const auto found=impl_->footstep_states.find({id,slot});
+    return found==impl_->footstep_states.end() ? nullptr : &found->second;
 }
 std::optional<RuntimeGroundingCommand> Runtime::grounding(const std::string& id,std::uint32_t slot) const {
     (void)impl_->find(id);require(slot>=1 && slot<=8,"Grounding slot must be 1..8.");return impl_->animations->grounding_control(id,slot);

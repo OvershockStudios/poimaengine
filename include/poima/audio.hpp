@@ -157,6 +157,7 @@ bool audio_available();
 // source cursor changes or background work. frames=0 requests paths only.
 AudioReport observe_audio(const AudioSnapshot& snapshot,std::uint32_t frames=0);
 inline constexpr std::uint64_t audio_tick_frames=audio_rate/60;
+inline constexpr std::size_t max_emitting_sound_voices=64;
 struct SoundCommand { bool stop=false;std::string emitter;std::uint64_t voice=0;float gain=1; };
 struct SoundVoice {
     std::uint64_t id=0,start_tick=0;

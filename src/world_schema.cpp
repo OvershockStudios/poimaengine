@@ -183,7 +183,23 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     ik_chain["grounding"]["if"]={{"required",{"plant_release_height"}}};
     ik_chain["grounding"]["then"]={{"required",{"plant_lock"}},{"properties",{{"plant_lock",{{"const",true}}}}}};
     ik_chain["grounding"]["description"]="Optional native foot contact owner. Unit orthogonal sole axes and plant_height < lift_height required. At most two feet per rig, 64 per world. Only final post-physics sampling probes static/kinematic supports; misses and raised feet preserve animation. Requires upright positive uniform wrapper. Manual controls and explicit end_orientation are rejected for owned slots.";
-    rig_fields["ik"]={{"type","array"},{"maxItems",8},{"items",object_schema(ik_chain,{"slot","root","middle","end","target","pole"})}};
+    const auto footstep_route=object_schema({
+        {"emitters",{{"type","array"},{"minItems",1},{"maxItems",max_footstep_takes},{"uniqueItems",true},
+            {"items",id}}},
+        {"gain",{{"type","number"},{"exclusiveMinimum",0},{"maximum",4},{"default",1}}}},{"emitters"});
+    ik_chain["footsteps"]=object_schema({
+        {"by_surface",{{"type","object"},{"minProperties",1},{"maxProperties",max_footstep_routes},
+            {"propertyNames",{{"pattern","^[a-z][a-z0-9_.-]{0,31}$"}}},{"additionalProperties",footstep_route}}},
+        {"fallback",footstep_route},{"seed",{{"type","integer"},{"minimum",0},{"maximum",4294967295ULL},{"default",0}}},
+        {"min_weight",{{"type","number"},{"minimum",0},{"maximum",1},{"default",0}}}},{});
+    ik_chain["footsteps"]["anyOf"]={Json{{"required",{"by_surface"}}},Json{{"required",{"fallback"}}}};
+    ik_chain["footsteps"]["description"]="Play one authored AudioEmitter on a fresh committed plant_lock acquisition. "
+        "Use the support's collision surface or an explicit fallback. Deterministic no-immediate-repeat selection per foot and route.";
+    auto authored_ik=object_schema(ik_chain,{"slot","root","middle","end","target","pole"});
+    authored_ik["if"]={{"required",{"footsteps"}}};
+    authored_ik["then"]={{"required",{"grounding"}},{"properties",{{"grounding",
+        {{"required",{"plant_lock"}},{"properties",{{"plant_lock",{{"const",true}}}}}}}}}};
+    rig_fields["ik"]={{"type","array"},{"maxItems",8},{"items",std::move(authored_ik)}};
     Json root_fields={{"node",model_node},{"mode",{{"enum",{"extract","character"}},{"default","extract"}}},
         {"actor",parent},{"enabled",{{"type","boolean"},{"default",true}}},{"yaw",{{"type","boolean"},{"default",false}}}};
     auto root_profile=object_schema(root_fields,{"node"});
@@ -716,12 +732,13 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"include_metric",{{"type","boolean"},{"default",false}}},
         {"include_grounding",{{"type","boolean"},{"default",false}}},
         {"include_planting",{{"type","boolean"},{"default",false}}},
+        {"include_footsteps",{{"type","boolean"},{"default",false}}},
         {"include_target_node",{{"type","boolean"},{"default",false}}}}, {"session_id","tick","entity","slot"});
     methods["runtime.ik"]["description"]="Read cached committed two-bone IK controls and diagnostics with exact session/tick. Returns source=runtime and state=null for an existing nonrig or absent configured slot; missing entity rejects. State includes frozen model indices, target/pole/space/weight/enabled, actual world end_position/target_error and clamped/pole_fallback. Inspection never samples or advances.";
     methods["runtime.ik"]["description"]=methods["runtime.ik"]["description"].get<std::string>()+" Opt-in include_end_orientation adds state.end_orientation=null or requested goal rotation/weight, actual rig-space rotation and angular_error radians. The default response shape is unchanged.";
     methods["runtime.ik"]["description"]=methods["runtime.ik"]["description"].get<std::string>()+" Opt-in include_metric adds state.metric=null for the uniform profile, or near-uniform-v1 cached evaluated/frame/Gram/local-scale and unweighted endpoint diagnostics. Frame/Gram/local-scale errors are maxima over the incoming and published poses. Inactive metric errors are null. The authored metric profile is frozen; runtime.step cannot replace it.";
     methods["runtime.ik"]["description"]=methods["runtime.ik"]["description"].get<std::string>()+" Opt-in include_grounding adds cached grounding decisions, probe counts, support and full-affine sole diagnostics, or null for manual slots. It never queries physics.";
-    methods["runtime.ik"]["description"]=methods["runtime.ik"]["description"].get<std::string>()+" Independent include_planting adds state.planting=null or cached armed/status/support-local anchor, world sole/normal/heading targets and achieved residuals for plant_lock slots. It changes neither the previous grounding shape nor state; inspection never resolves support frames or probes.";
+    methods["runtime.ik"]["description"]=methods["runtime.ik"]["description"].get<std::string>()+" Independent include_footsteps adds the latest committed acquisition, reason and per-route variation state. Independent include_planting adds state.planting=null or cached armed/status/support-local anchor, world sole/normal/heading targets and achieved residuals for plant_lock slots. It changes neither the previous grounding shape nor state; inspection never resolves support frames or probes.";
     methods["runtime.ik"]["description"]=methods["runtime.ik"]["description"].get<std::string>()+" Opt-in include_target_node adds the frozen attachment node index or null. For anchored slots the reported target, pole and orientation goal are the requested attachment-local values. Position and orientation errors include the committed attachment transform.";
     const Json sounds={{"type","array"},{"maxItems",64},{"items",{{"oneOf",Json::array({
         object_schema({{"op",{{"const","play"}}},{"emitter",id},{"gain",{{"type","number"},{"minimum",0},{"maximum",4},{"default",1}}}}, {"op","emitter"}),
@@ -1139,6 +1156,11 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         methods["runtime.foliage.inspect"]["description"]="Read the named drawable at a committed tick. Reports session_id, tick, structure_revision, entity, tip_local_xz, tip_world_offset_m and touch_weight. Include structure_revision when runtime membership has changed. Outside runtime-game-session v1.";
     }
     if(Runtime::available())methods["runtime.particles.inspect"]=particle_observation_schema();
+    result["planted_footsteps"]={{"available",Runtime::available()},
+        {"offline_pcm",Runtime::available() && audio_available()},{"runtime_feature","planted_footsteps"},
+        {"profile","AnimationRig.ik[].footsteps"},{"observation","runtime.ik include_footsteps"},
+        {"max_named_routes",max_footstep_routes},{"max_takes_per_route",max_footstep_takes},
+        {"selection","Deterministic no-immediate-repeat per rig, slot and authored route."}};
     result["particle_ribbons"]={{"available",Runtime::available()},{"component","ParticleEmitter.ribbon"},
         {"observation","runtime.particles.inspect"},{"runtime_feature","scene_particle_ribbons"},
         {"sample_rate_hz",particles::ticks_per_second},{"max_samples_per_source",max_ribbon_samples},

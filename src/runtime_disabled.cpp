@@ -55,6 +55,7 @@ std::optional<ProceduralPoseObservation> Runtime::procedural_pose(const std::str
 std::optional<PhysicalRigPartObservation> Runtime::physical_part(const std::string&,const std::string&) const { throw std::runtime_error("Simulation support is not built."); }
 std::optional<RuntimeAnimationLayerState> Runtime::animation_layer(const std::string&,std::uint32_t) const { throw std::runtime_error("Simulation is not built."); }
 std::optional<RuntimeIkState> Runtime::ik(const std::string&,std::uint32_t) const { throw std::runtime_error("Simulation is not built."); }
+const RuntimeFootstepState* Runtime::footsteps(const std::string&,std::uint32_t) const { throw std::runtime_error("Simulation is not built."); }
 std::optional<RuntimeGroundingCommand> Runtime::grounding(const std::string&,std::uint32_t) const { throw std::runtime_error("Simulation is not built."); }
 std::optional<RuntimeCharacterStanceState> Runtime::character_stance(const std::string&) const { throw std::runtime_error("Simulation is not built."); }
 std::optional<RuntimeRootMotionState> Runtime::root_motion(const std::string&) const { throw std::runtime_error("Simulation is not built."); }
