@@ -29,6 +29,12 @@
             sources.push_back({{"id", std::to_string(source.id)}, {"entity", source.entity}, {"draining", source.draining},
                 {"position_m", source.status.pose.position_m}, {"rotation", source.status.pose.rotation},
                 {"emitting", source.status.emitting}, {"counts", counts(source.status.particles)}});
+            if(source.ribbon) {
+                auto samples=Json::array();
+                for(const auto& sample:*source.ribbon)
+                    samples.push_back({{"tick",sample.tick},{"position_m",sample.position_m},{"starts_strip",sample.starts_strip}});
+                sources.back()["ribbon"]={{"samples",std::move(samples)}};
+            }
             if(source.rain) {
                 const auto& rain=*source.rain;
                 sources.back()["rain"]={{"phase",rain.phase},{"scheduled_births",rain.scheduled_births},

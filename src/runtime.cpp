@@ -2940,6 +2940,10 @@ void Runtime::append_particles(SceneSnapshot& scene) const {
                 spotlight,spotlight ? authored->spotlight_gain : 0.f});
         }
     }
+    for(const auto& [id,source]:impl_->particle_runtime->sources)
+        if(source.definition.ribbon)
+            particles::append_ribbon_segments(sprites,scene.camera_world,impl_->tick,styles_by_emitter.at(id).style,
+                source.definition,source.ribbon);
     particles::append_scene_particles(scene,opaque);
     scene.particle_sprites=std::move(sprites);
 }

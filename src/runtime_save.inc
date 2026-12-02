@@ -333,10 +333,11 @@ void Runtime::Impl::restore_particles(const RuntimeDefinition& definition,const 
     std::set<std::string> source_entities;
     particles::EmitterId previous_id=0;
     std::size_t active_count=0;
-    bool has_water_flow=false;
+    bool has_water_flow=false,has_ribbon=false;
     std::map<particles::EmitterId,ParticleBinding> sources;
     for(const auto& row:source_rows) {
-        if (row.contains("water_flow")) save_fields(row,{"id","entity","template_id","template_node","draining","water_flow"});
+        if (row.contains("ribbon")) save_fields(row,{"id","entity","template_id","template_node","draining","ribbon"});
+        else if (row.contains("water_flow")) save_fields(row,{"id","entity","template_id","template_node","draining","water_flow"});
         else save_fields(row,{"id","entity","template_id","template_node","draining"});
         const auto id=save_integer(row.at("id"));
         require(id>previous_id && id<frontier && emitters.contains(id),"Saved particle sources must be in allocated emitter order.");
@@ -363,8 +364,9 @@ void Runtime::Impl::restore_particles(const RuntimeDefinition& definition,const 
                 const auto found=std::find_if(recipe.entities.begin(),recipe.entities.end(),[&](const auto& node){return node.id==template_node;});
                 if(found!=recipe.entities.end() && found->particle_emitter)frozen=&*found->particle_emitter;
             }
-            require(frozen && frozen->config.simulation_space==particles::Space::World && emitter.status.particles.live,
-                "Saved draining particle source must retain live world particles from a frozen template node.");
+            require(frozen && frozen->config.simulation_space==particles::Space::World &&
+                (frozen->ribbon || emitter.status.particles.live),
+                "Saved draining particle source must retain world effects from a frozen template node.");
         } else {
             require(active!=topology->definitions.end() && active->second.particle_emitter &&
                 particle_origin(entity)==std::pair(template_id,template_node),
@@ -382,6 +384,33 @@ void Runtime::Impl::restore_particles(const RuntimeDefinition& definition,const 
             "Saved particle source configuration, rate state or pose differs from its committed definition.");
         auto& source=sources.emplace(id,ParticleBinding{entity,template_id,template_node,*frozen,draining}).first->second;
         require(row.contains("water_flow")==frozen->water_flow.has_value(),"Saved particle water flow differs from frozen content.");
+        require(row.contains("ribbon")==frozen->ribbon.has_value(),"Saved particle ribbon differs from frozen content.");
+        if (const auto& profile=frozen->ribbon) {
+            validate_ribbon_emitter(*frozen);
+            has_ribbon=true;
+            const auto& samples=row.at("ribbon");
+            require(samples.is_array() && samples.size()<=profile->sample_limit &&
+                (samples.empty() || frozen->config.emitting) && (!draining || !samples.empty()) &&
+                emitter.status.particles==particles::Counts{} && !emitter.status.rate_phase,
+                "Saved ribbon sample count or emitter state is out of bounds.");
+            for (const auto& sample:samples) {
+                save_fields(sample,{"tick","position_m","starts_strip"});
+                const auto sample_tick=save_integer(sample.at("tick"),tick);
+                const auto position=save_vector<3>(sample.at("position_m"),max_ribbon_position_m);
+                require(sample_tick>0 && tick-sample_tick<frozen->config.lifetime_ticks &&
+                    sample.at("starts_strip").is_boolean(),"Saved ribbon sample falls outside its lifetime.");
+                const bool starts_strip=sample.at("starts_strip").get<bool>();
+                if (source.ribbon.empty()) require(starts_strip,"Saved ribbon must begin a strip.");
+                else {
+                    const auto& previous=source.ribbon.back();
+                    const auto distance=ribbon_distance(previous.position_m,position);
+                    require(sample_tick>previous.tick && distance>=profile->min_spacing_m &&
+                        starts_strip==(distance>profile->break_distance_m),
+                        "Saved ribbon has invalid sample order, spacing or strip breaks.");
+                }
+                source.ribbon.push_back({sample_tick,position,starts_strip});
+            }
+        }
         if (const auto& profile=frozen->water_flow) {
             validate_water_flow_emitter(*frozen);
             has_water_flow=true;
@@ -404,7 +433,7 @@ void Runtime::Impl::restore_particles(const RuntimeDefinition& definition,const 
             }
         }
     }
-    require(save_integer(particle_extension.at("version"))==(has_water_flow ? 2u : 1u),
+    require(save_integer(particle_extension.at("version"))==(has_ribbon ? 3u : has_water_flow ? 2u : 1u),
         "Saved particle extension version differs from its flow source membership.");
     require(active_count==static_cast<std::size_t>(std::count_if(topology->definitions.begin(),topology->definitions.end(),
         [](const auto& row){return row.second.particle_emitter.has_value();})),"Saved active particle source membership is incomplete.");
@@ -575,10 +604,17 @@ std::string Runtime::save_snapshot(const std::string& content_sha256) const {
     if(const auto* particles=s.particle_runtime.get()) {
         require(particles->system.status().tick==s.tick,"Particle system tick differs from its runtime.");
         SaveJson sources=SaveJson::array();
-        bool has_water_flow=false;
+        bool has_water_flow=false,has_ribbon=false;
         for(const auto& [id,source]:particles->sources) {
             sources.push_back({{"id",id},{"entity",source.entity},{"template_id",source.template_id},
                 {"template_node",source.template_node},{"draining",source.draining}});
+            if (source.definition.ribbon) {
+                has_ribbon=true;
+                auto samples=SaveJson::array();
+                for (const auto& sample:source.ribbon)
+                    samples.push_back({{"tick",sample.tick},{"position_m",sample.position_m},{"starts_strip",sample.starts_strip}});
+                sources.back()["ribbon"]=std::move(samples);
+            }
             if (source.definition.water_flow) {
                 has_water_flow=true;
                 const auto& flow=source.water_flow;
@@ -586,7 +622,7 @@ std::string Runtime::save_snapshot(const std::string& content_sha256) const {
                     {"phase_microlitres",flow.phase_microlitres},{"scheduled_births",flow.scheduled_births}};
             }
         }
-        payload["particles"]={{"version",has_water_flow ? 2u : 1u},{"next_emitter_id",particles->next_id},{"sources",std::move(sources)},
+        payload["particles"]={{"version",has_ribbon ? 3u : has_water_flow ? 2u : 1u},{"next_emitter_id",particles->next_id},{"sources",std::move(sources)},
             {"state",poima::particles::snapshot_json(particles->system.snapshot())}};
         if(particles->rain)payload["particles"]["precipitation"]=s.archive_precipitation();
     }
@@ -661,7 +697,7 @@ std::unique_ptr<Runtime> Runtime::restore_snapshot_data(const RuntimeDefinition&
         particle_extension=std::move(data.at("particles"));data.erase("particles");
         if(rain_content)save_fields(particle_extension,{"version","next_emitter_id","sources","state","precipitation"});
         else save_fields(particle_extension,{"version","next_emitter_id","sources","state"});
-        const auto particle_version=save_integer(particle_extension.at("version"),2);
+        const auto particle_version=save_integer(particle_extension.at("version"),3);
         require(particle_version>=1,"Unsupported runtime particle extension version.");
     }
     SaveJson surface_extension=nullptr;

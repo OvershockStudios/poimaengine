@@ -120,7 +120,7 @@ Json curve_schema(double max_multiplier) {
 RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     fields(value, {"spawn_space", "simulation_space", "lifetime_ticks", "size_m", "linear_rgb"},
         {"seed", "particles_per_second", "live_limit", "emitting", "offset_m", "velocity_m_s", "acceleration_m_s2",
-            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow"});
+            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow", "ribbon"});
     RuntimeParticleEmitter result;
     auto& config = result.config;
     config.spawn_space = space(value.at("spawn_space"));
@@ -246,6 +246,23 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
             if (direction=="both") profile.direction=WaterFlowDirection::Both;
         }
     }
+    if (value.contains("ribbon")) {
+        const auto& ribbon = value.at("ribbon");
+        fields(ribbon, {"sample_limit", "min_spacing_m", "break_distance_m"});
+        require(config.spawn_space == particles::Space::World && config.simulation_space == particles::Space::World &&
+            result.sprite && !result.sprite->flipbook && result.sprite->spotlight_entity.empty(),
+            "A ribbon needs world spaces and a sprite without flipbook or spotlight.");
+        for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
+            "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow"})
+            require(!value.contains(field), "Ribbon sources cannot use billboard emission fields.");
+        require(config.lifetime_ticks >= 2, "Ribbon lifetime must be at least two ticks.");
+        result.ribbon = RuntimeParticleRibbon{
+            integer(ribbon.at("sample_limit"), 2, max_ribbon_samples),
+            number(ribbon.at("min_spacing_m"), min_ribbon_spacing_m, max_ribbon_break_distance_m),
+            number(ribbon.at("break_distance_m"), min_ribbon_spacing_m, max_ribbon_break_distance_m)};
+        require(result.ribbon->min_spacing_m < result.ribbon->break_distance_m,
+            "Ribbon break distance must exceed minimum spacing.");
+    }
     return result;
 }
 
@@ -298,7 +315,11 @@ Json particle_emitter_schema() {
         {"rain", std::move(rain)}, {"surface_collision", {{"const", "expire"},
             {"description", "Retire world particles on a swept centre contact with a static or kinematic collider."}}},
         {"water_contact", {{"const", true}, {"description", "Include the committed water surface in swept contacts."}}},
-        {"impact_burst", std::move(impact_burst)},{"water_flow",std::move(water_flow)}},
+        {"impact_burst", std::move(impact_burst)},{"water_flow",std::move(water_flow)},
+        {"ribbon", object({{"sample_limit", range("integer", 2, max_ribbon_samples)},
+            {"min_spacing_m", range("number", min_ribbon_spacing_m, max_ribbon_break_distance_m)},
+            {"break_distance_m", range("number", min_ribbon_spacing_m, max_ribbon_break_distance_m)}},
+            {"sample_limit", "min_spacing_m", "break_distance_m"})}},
         {"spawn_space", "simulation_space", "lifetime_ticks", "size_m", "linear_rgb"});
     result["description"] = "Fixed-tick billboards with optional translucent cooked image sprites. Spawn space selects birth axes. Simulation space selects whether live particles follow the source. Burst actions use named pressed edges. Authored rain uses world spaces, zero continuous rate and no explicit bursts.";
     result["if"] = {{"required", {"surface_collision"}}};
@@ -307,6 +328,25 @@ Json particle_emitter_schema() {
     result["dependentRequired"] = {{"impact_burst", {"surface_collision"}}, {"water_contact", {"surface_collision"}}};
     result["allOf"]=Json::array({Json{{"if",{{"required",{"water_flow"}}}},
         {"then",{{"not",{{"required",{"rain"}}}},{"properties",{{"particles_per_second",{{"const",0}}}}}}}}});
+    auto ribbon_exclusions = Json::array();
+    for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
+        "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "water_flow"})
+        ribbon_exclusions.push_back({{"required", {field}}});
+    Json ribbon_sprite;
+    ribbon_sprite["not"]["anyOf"] = {Json{{"required", {"flipbook"}}}, Json{{"required", {"spotlight"}}}};
+    const Json ribbon_fields = {
+        {"spawn_space", {{"const", "world"}}},
+        {"simulation_space", {{"const", "world"}}},
+        {"lifetime_ticks", range("integer", 2, particles::max_lifetime_ticks)},
+        {"sprite", std::move(ribbon_sprite)}
+    };
+    const Json ribbon_constraints = {
+        {"required", {"sprite"}}, {"properties", ribbon_fields}, {"not", {{"anyOf", std::move(ribbon_exclusions)}}}
+    };
+    result["allOf"].push_back({{"if", {{"required", {"ribbon"}}}}, {"then", ribbon_constraints}});
+    result["properties"]["ribbon"]["description"] =
+        "Keep a bounded world-space trail of committed source positions. Break distance must exceed minimum spacing. "
+        "Sprite size and opacity curves are evaluated separately at each endpoint.";
     return result;
 }
 
@@ -315,7 +355,7 @@ Json particle_observation_schema() {
         {"tick", {{"type", "integer"}, {"minimum", 0}, {"maximum", 9007199254740991ULL}}},
         {"after", {{"type", "string"}, {"pattern", "^[1-9][0-9]{0,19}$"}}},
         {"limit", {{"type", "integer"}, {"minimum", 1}, {"maximum", 64}, {"default", 32}}}}, {"session_id", "tick"});
-    result["description"] = "Read committed counts, source poses and ordered world-space particles. Sprite rows include sampled presentation. Authored rain adds its current window and last sampled shelter. Water-flow sources report port, direction, volume, fractional phase and scheduled births. Continue after the returned decimal ID at the same tick.";
+    result["description"] = "Read committed counts, source poses, ordered world-space particles and bounded ribbon samples. Sprite rows include sampled presentation. Authored rain adds its current window and last sampled shelter. Water-flow sources report port, direction, volume, fractional phase and scheduled births. Continue after the returned decimal ID at the same tick.";
     return result;
 }
 } // namespace poima

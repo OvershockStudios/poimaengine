@@ -361,7 +361,7 @@ python3 tests/sprite_lifetime_capture.py "$runtime/bin/poima.exe" \
   --windows-interop --runtime-root "$runtime" --output build/sprite-lifetimes --gpu 0
 ```
 
-Surface deposition, mesh and ribbon rendering, general VFX graphs, translucent
+Surface deposition, mesh particle rendering, general VFX graphs, translucent
 MSAA and temporal reconstruction, and production-scale frame budgets are
 further work.
 
@@ -672,3 +672,74 @@ build/poima-particles-test
 The fixture checks both spawn axes against a rotating emitter, attached and
 detached trajectories, expiry, same-seed replay, random sequence continuity
 under overflow, capacity ordering, removal and invalid inputs.
+
+## Draw a moving beacon's ribbon
+
+Set `ribbon` on a world-space `ParticleEmitter` to sample the entity's
+committed position as it moves. A child of the beacon carriage follows the
+carriage, and an attached source follows its resolved anchor. The previous
+points stay where they were recorded in the world. For example, the following
+component draws a cyan trail with a narrowing, fading tail. Replace the texture
+with a cooked image digest from `asset.image.import`.
+
+```json
+{
+  "spawn_space": "world",
+  "simulation_space": "world",
+  "lifetime_ticks": 12,
+  "size_m": 0.35,
+  "linear_rgb": [0.08, 0.9, 1],
+  "ribbon": {
+    "sample_limit": 8,
+    "min_spacing_m": 0.05,
+    "break_distance_m": 0.9
+  },
+  "sprite": {
+    "texture": "0000000000000000000000000000000000000000000000000000000000000000",
+    "opacity": 0.85,
+    "depth_fade_m": 0.1,
+    "size_over_life": [[0, 1], [1, 0]],
+    "opacity_over_life": [[0, 1], [1, 0]]
+  }
+}
+```
+
+At the end of a tick, expired points are removed and an emitting source may
+append one point. The first point starts a strip. Later points are sampled
+at least `min_spacing_m` from the last retained point. A move greater than
+`break_distance_m` starts a separate strip, leaving the earlier strip to age
+out. The threshold measures distance from the last recorded sample. The
+oldest point is discarded at the sample limit. Tick zero and same-tick
+attachment edits take no samples. Despawned template sources drain in world
+space, holding one of the 16 scene emitter slots until their histories expire.
+Use `emitting: false` for an authored dormant source.
+
+Set the limit from 2 to 64 points and the lifetime from 2 to 36,000 ticks.
+Spacing starts at 0.001 m. Break distance must exceed spacing and is capped at
+100 m. The source needs a proper rigid transform, with its origin inside
+±1,000,000 m per world axis. A ribbon uses the source origin and the sprite's
+full texture. Continuous and burst emission, randomized offsets, acceleration,
+collision, rain, water flow, spotlight and flipbook options belong to
+billboard emitters.
+
+`size_m` controls the strip's full width. The sprite curves sample each
+endpoint at its own age. The texture's horizontal coordinate runs across the
+strip and its vertical coordinate is normalized age. Neighboring segments
+share bounded miter joins. Sharp reversals use separate caps. The renderer
+skips segments parallel to the camera axis and clips visible crossings against
+the active lens. Segments blend in back-to-front midpoint order with the
+sprite pass's per-fragment opaque depth and HDR color. Intersecting
+translucent surfaces inherit the limits of segment-level sorting. Ribbon
+presentation uses the single-sample Vulkan sprite pass.
+
+`runtime.particles.inspect` returns ordered points on each ribbon source,
+including its tick, world position and strip start flag. Billboard counts and
+paging continue to report billboard particles. Saves retain the history,
+including draining sources. Export requires an installed runtime whose
+`features.scene_particle_ribbons` is true.
+
+```sh
+python3 tests/ribbon_trails_capture.py build/linux-game/poima /tmp/beacon-headless
+python3 tests/ribbon_trails_capture.py "$runtime/bin/poima.exe" build/beacon-vulkan \
+  --windows-interop --runtime-root "$runtime" --capture --gpu 0
+```

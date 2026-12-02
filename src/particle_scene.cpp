@@ -8,6 +8,7 @@
 #include <iterator>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <stdexcept>
 
 namespace poima::particles {
@@ -168,6 +169,77 @@ SpriteCatalog build_sprite_catalog(const RuntimeDefinition& definition) {
         result.styles.push_back({digest, textures.at(digest), fade});
     }
     return result;
+}
+
+void append_ribbon_segments(SceneParticleSprites& sprites, const Matrix4& camera, std::uint64_t tick,
+    std::uint32_t style, const RuntimeParticleEmitter& emitter, std::span<const RuntimeParticleRibbonSample> samples) {
+    if (samples.size() < 2) return;
+    const auto& texture = sprites.styles.at(style).texture->mips.front();
+    const auto camera_axis = axis(camera, 2);
+    std::array<Vec3, max_ribbon_samples - 1> segment_sides{};
+    std::array<SpriteSample, max_ribbon_samples> appearance{};
+    for (std::size_t i = 0; i < samples.size(); ++i) {
+        const auto& sample = samples[i];
+        Instance instance{};
+        instance.age_ticks = static_cast<std::uint32_t>(tick - sample.tick);
+        instance.lifetime_ticks = emitter.config.lifetime_ticks;
+        instance.size_m = emitter.config.size_m;
+        instance.linear_rgba = emitter.config.linear_rgba;
+        appearance[i] = sample_sprite(instance, *emitter.sprite, texture);
+        if (i == 0 || sample.starts_strip) continue;
+        const auto& from = samples[i - 1].position_m;
+        const auto& to = sample.position_m;
+        const Vec3 tangent{to[0] - from[0], to[1] - from[1], to[2] - from[2]};
+        auto side = cross(camera_axis, tangent);
+        const double length = std::sqrt(dot(side, side));
+        // A segment parallel to the view direction has no projected length.
+        if (length < 1e-8 * std::sqrt(dot(tangent, tangent))) continue;
+        for (auto& value : side) value /= length;
+        segment_sides[i - 1] = side;
+    }
+
+    const auto edge = [&](std::size_t point, const Vec3& side, const Vec3& adjacent) {
+        auto lateral = side;
+        const double alignment = dot(side, adjacent);
+        // Both incident segments produce the same bounded miter. A reversal
+        // gets two capped edges instead of an unbounded miter and flipped UVs.
+        if (dot(adjacent, adjacent) > 0 && alignment >= -.5) {
+            const double reciprocal = 1 / (1 + alignment);
+            for (std::size_t j = 0; j < lateral.size(); ++j)
+                lateral[j] = (side[j] + adjacent[j]) * reciprocal;
+        }
+        std::array<Vec3, 2> corners{samples[point].position_m, samples[point].position_m};
+        const auto half_width = appearance[point].size_m * .5;
+        for (std::size_t j = 0; j < lateral.size(); ++j) {
+            corners[0][j] -= lateral[j] * half_width;
+            corners[1][j] += lateral[j] * half_width;
+        }
+        return corners;
+    };
+
+    for (std::size_t i = 0; i + 1 < samples.size(); ++i) {
+        const auto& side = segment_sides[i];
+        if (dot(side, side) == 0 || (appearance[i].size_m == 0 && appearance[i + 1].size_m == 0) ||
+            (appearance[i].opacity == 0 && appearance[i + 1].opacity == 0)) continue;
+        const auto older = edge(i, side, i == 0 ? Vec3{} : segment_sides[i - 1]);
+        const auto newer = edge(i + 1, side, i + 2 < samples.size() ? segment_sides[i + 1] : Vec3{});
+        SceneParticleSprite sprite;
+        sprite.id = sprites.instances.empty() ? 1 : sprites.instances.back().id + 1;
+        sprite.style = style;
+        for (std::size_t j = 0; j < sprite.position_m.size(); ++j)
+            sprite.position_m[j] = std::midpoint(samples[i].position_m[j], samples[i + 1].position_m[j]);
+        sprite.size_m = emitter.config.size_m;
+        sprite.linear_rgba = emitter.config.linear_rgba;
+        sprite.linear_rgba[3] = 1;
+        sprite.texel_rect = appearance[i].texel_rect;
+        sprite.ribbon = SceneRibbonSegment{
+            {older[0], older[1], newer[0], newer[1]},
+            {appearance[i].opacity, appearance[i + 1].opacity},
+            {static_cast<float>(tick - samples[i].tick) / emitter.config.lifetime_ticks,
+                static_cast<float>(tick - samples[i + 1].tick) / emitter.config.lifetime_ticks}
+        };
+        sprites.instances.push_back(std::move(sprite));
+    }
 }
 
 void append_scene_particles(SceneSnapshot& scene, std::span<const Instance> instances) {

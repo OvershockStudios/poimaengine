@@ -270,6 +270,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
         const auto sprite=emitter.find("sprite");
         if(sprite==emitter.end())return;
         result.needs_sprite_particles=true;
+        if(emitter.contains("ribbon"))result.needs_particle_ribbons=true;
         if(sprite->contains("spotlight"))result.needs_particle_spotlights=true;
         const auto& id=sprite->at("texture").get_ref<const std::string&>();
         try {
