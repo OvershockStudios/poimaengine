@@ -30,6 +30,29 @@ float3 decode_normal(float2 oct) {
     if(n.z<0)n.xy=(1-abs(n.yx))*normal_sign(n.xy);
     return normalize(n);
 }
+void apply_room_irradiance(inout float3 color,SceneSurface material,float3 world,float ambient_visibility) {
+    [loop] for(uint index=0;index<irradiance_volume_count.x;++index) {
+        const float3 low=world-irradiance_volumes[index].minimum_strength.xyz;
+        const float3 high=irradiance_volumes[index].maximum_fade.xyz-world;
+        if(any(low<0) || any(high<=0)) continue;
+        const float3 normal=material.normal;
+        const float3 weight=normal*normal;
+        const float3 incident=
+            weight.x*irradiance_volumes[index].irradiance[normal.x<0 ? 1 : 0].rgb+
+            weight.y*irradiance_volumes[index].irradiance[normal.y<0 ? 3 : 2].rgb+
+            weight.z*irradiance_volumes[index].irradiance[normal.z<0 ? 5 : 4].rgb;
+        const float fade_m=irradiance_volumes[index].maximum_fade.w;
+        float edge=1;
+        if(fade_m>0) {
+            const float3 margin=min(low,high);
+            edge=saturate(min(margin.x,min(margin.y,margin.z))/fade_m);
+        }
+        const float gain=edge*irradiance_volumes[index].minimum_strength.w;
+        color+=material.base*incident*(gain*(1-material.metallic)*(1-material.diffuse_transmission)*
+            material.occlusion*ambient_visibility*(.96/3.14159265359));
+        break;
+    }
+}
 #if POIMA_DIFFUSE_DONOR
 float3 shade_surface(SceneSurface material,float3 world,float2 pixel,float ambient_visibility,out float3 donor) {
     donor=0;
@@ -43,6 +66,8 @@ float3 shade_surface(SceneSurface material,float3 world,float2 pixel,float ambie
     } else {
         const float3 v=normalize(camera.xyz-world);
         color=material.base*(1-material.metallic)*ambient_exposure.rgb*material.occlusion*ambient_visibility+material.emission;
+        [branch] if(irradiance_volume_count.x>0)
+            apply_room_irradiance(color,material,world,ambient_visibility);
         // Material and screen-space AO are each applied once to environment
         // response, including specular. Direct light and emission are unchanged.
         [branch] if(ibl_parameters.x>0)
