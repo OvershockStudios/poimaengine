@@ -183,6 +183,7 @@ Reply capabilities() {
         ",\"game_runtime_service\":" + boolean(POIMA_SIMULATION != 0) +
         ",\"scene_capture\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"render_diagnostics\":" + boolean(POIMA_RENDER_SMOKE != 0) +
+        ",\"vulkan_pipeline_cache\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"frustum_culling\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"draw_instancing\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"gpu_visibility\":" + boolean(POIMA_RENDER_SMOKE != 0) +

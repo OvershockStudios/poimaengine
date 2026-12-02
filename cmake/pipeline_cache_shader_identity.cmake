@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+include("${INPUT}")
+list(SORT shader_modules)
+set(manifest "")
+foreach(module IN LISTS shader_modules)
+    file(SHA256 "${module}" digest)
+    get_filename_component(filename "${module}" NAME)
+    string(APPEND manifest "${digest} ${filename}\n")
+endforeach()
+string(SHA256 identity "${manifest}")
+file(CONFIGURE OUTPUT "${OUTPUT}" CONTENT "// SPDX-License-Identifier: Apache-2.0\n#pragma once\nnamespace poima { inline constexpr auto vulkan_shader_identity = \"${identity}\"; }\n" @ONLY)

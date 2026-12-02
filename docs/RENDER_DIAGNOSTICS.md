@@ -348,3 +348,42 @@ The capture call also includes readback and image output. These samples
 leave continuous frame pacing, memory residency, and shipped-game
 performance unqualified.
 [Measured results and executable identities](evidence/m2-terrain-foliage-traversal-476.json)
+
+## Opt-in Vulkan pipeline cache
+
+`capabilities` reports `vulkan_pipeline_cache` for builds with the Vulkan
+renderer. Set `POIMA_VULKAN_PIPELINE_CACHE_DIRECTORY` to an existing absolute
+directory you control before launching the owner. Use an application cache
+directory outside a project, save directory or export. With the variable
+unset, the renderer uses NVRHI’s in-memory cache without filesystem access.
+
+The renderer borrows the cache from the owning NVRHI device. It reads at most
+16 MiB of driver data plus a small Poima header before any renderer pipeline is
+created. The file key includes the Poima version, a checksum of the built-in
+SPIR-V modules, Vulkan API and driver versions, the vendor and device IDs, and
+the pipeline cache UUID. Vulkan validates and indexes its opaque pipeline
+records, including their shader modules and layouts. The renderer creates
+pipelines on demand.
+
+An opted-in capture reports `vulkan_pipeline_cache.seed_status`, `key`,
+`seed_bytes` and `startup_ns`. The startup time covers the cache read, validation
+and insertion. `merged` records successful Vulkan cache import. A pipeline
+may still compile on its first use. Missing, corrupt, oversized, incompatible
+or driver-rejected data falls back to an in-memory cache. An invalid or
+unavailable directory leaves caching in memory.
+
+On healthy shutdown after a completed render submission, a nonblocking lock
+serializes writers sharing one key. A writer merges compatible data already
+published by another owner. It flushes and atomically replaces the cache via a
+sibling staging file, with the latest valid file retained on write failure.
+An unchanged file is left alone. Close may read another file and write a
+replacement, with the same payload bound. The empty lock file can remain
+between sessions. Clear cache files while renderers using the directory are
+closed. Older key files can accumulate and are safe to remove.
+
+Evaluate startup with fresh owners for an absent application cache, a valid
+cache from a naturally closed owner, and a disabled application cache control.
+Keep the scene, shaders, driver and adapter fixed. Record the driver cache
+conditions separately. Measure individual Vulkan `vkCreate*Pipelines` API
+calls, cache startup I/O and time to first presented frame. Capture image
+checks and Vulkan validation apply independently of the timing comparison.

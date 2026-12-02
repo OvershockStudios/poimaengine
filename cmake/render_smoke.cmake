@@ -19,6 +19,8 @@ FetchContent_Declare(nvrhi
 FetchContent_MakeAvailable(nvrhi)
 include("${CMAKE_CURRENT_LIST_DIR}/nvrhi_vulkan_barriers.cmake")
 poima_batch_nvrhi_vulkan_barriers()
+include("${CMAKE_CURRENT_LIST_DIR}/nvrhi_vulkan_pipeline_cache.cmake")
+poima_expose_nvrhi_vulkan_pipeline_cache()
 
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
@@ -266,6 +268,7 @@ foreach(stage IN LISTS shader_stages)
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/environment_ibl.hlsli")
     endif()
     set(header "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader_target}_${stage}.hpp")
+    list(APPEND poima_shader_modules "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader_target}_${stage}.spv")
     add_custom_command(OUTPUT "${header}"
         BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader_target}_${stage}.spv"
         COMMAND "${POIMA_DXC}" ${shader_defines} -spirv -T "${stage}_6_0" -E "${entry}"
@@ -279,6 +282,14 @@ foreach(stage IN LISTS shader_stages)
     target_sources(poima_core PRIVATE "${header}")
 endforeach()
 endforeach()
+set(poima_shader_manifest "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/pipeline_cache_shader_modules.cmake")
+set(poima_shader_identity "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/pipeline_cache_shader_identity.hpp")
+file(GENERATE OUTPUT "${poima_shader_manifest}" CONTENT "set(shader_modules [=[${poima_shader_modules}]=])\n")
+add_custom_command(OUTPUT "${poima_shader_identity}"
+    COMMAND "${CMAKE_COMMAND}" "-DINPUT=${poima_shader_manifest}" "-DOUTPUT=${poima_shader_identity}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/pipeline_cache_shader_identity.cmake"
+    DEPENDS ${poima_shader_modules} "${poima_shader_manifest}" cmake/pipeline_cache_shader_identity.cmake VERBATIM)
+target_sources(poima_core PRIVATE "${poima_shader_identity}" src/render_vulkan_pipeline_cache.cpp)
 set(poima_startup_wordmark "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/startup_wordmark.hpp")
 set(poima_startup_png "${CMAKE_CURRENT_SOURCE_DIR}/desktop/Poima.Launcher/Poima.png")
 add_custom_command(OUTPUT "${poima_startup_wordmark}"
@@ -314,4 +325,19 @@ target_link_libraries(poima-gamepad-sdl-test PRIVATE SDL3::SDL3-static)
 target_include_directories(poima-gamepad-sdl-test SYSTEM PRIVATE "${CMAKE_SOURCE_DIR}/third_party")
 if(POIMA_BUILD_TESTS)
     add_test(NAME gamepad_sdl COMMAND poima-gamepad-sdl-test)
+endif()
+
+if(POIMA_BUILD_TESTS)
+    add_executable(poima-vulkan-pipeline-cache-file-test tests/vulkan_pipeline_cache_file.cpp)
+    target_compile_features(poima-vulkan-pipeline-cache-file-test PRIVATE cxx_std_20)
+    target_include_directories(poima-vulkan-pipeline-cache-file-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(poima-vulkan-pipeline-cache-file-test PRIVATE poima_core)
+    add_test(NAME vulkan_pipeline_cache_file COMMAND poima-vulkan-pipeline-cache-file-test)
+
+    add_executable(poima-vulkan-pipeline-cache-lifecycle-test tests/vulkan_pipeline_cache_lifecycle.cpp)
+    target_compile_features(poima-vulkan-pipeline-cache-lifecycle-test PRIVATE cxx_std_20)
+    target_include_directories(poima-vulkan-pipeline-cache-lifecycle-test PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(poima-vulkan-pipeline-cache-lifecycle-test PRIVATE poima_core Vulkan::Headers)
+    add_test(NAME vulkan_pipeline_cache_lifecycle COMMAND poima-vulkan-pipeline-cache-lifecycle-test
+        "${CMAKE_CURRENT_BINARY_DIR}/vulkan-pipeline-cache-lifecycle-fixture")
 endif()

@@ -369,7 +369,13 @@ struct AutoExposureDiagnostics {
     // Adapted stops, target stops, metered log2 luminance, and multiplier.
     std::optional<std::array<float,4>> measured;
 };
+struct VulkanPipelineCacheDiagnostics {
+    std::string_view seed_status;
+    std::string key;
+    std::uint64_t seed_bytes=0,startup_ns=0;
+};
 struct RenderDiagnostics {
+    std::optional<VulkanPipelineCacheDiagnostics> vulkan_pipeline_cache;
     gpu_memory::Diagnostics memory_budget;
     bool deferred=false;
     std::uint64_t deferred_buffer_bytes=0;

@@ -154,6 +154,11 @@ Json render_diagnostics(const RenderDiagnostics& d) {
         result["frame_execution"]["renderer_id"]=f.renderer_id;
         result["frame_execution"]["last_completed_submission_id"]=f.last_completed_submission_id ? Json(f.last_completed_submission_id) : Json(nullptr);
     }
+    if(d.vulkan_pipeline_cache) {
+        const auto& cache=*d.vulkan_pipeline_cache;
+        result["vulkan_pipeline_cache"]={{"seed_status",cache.seed_status},{"key",cache.key},
+            {"seed_bytes",cache.seed_bytes},{"startup_ns",cache.startup_ns}};
+    }
     if(d.gpu_visibility_requested) {
         const auto& draw=d.last_draws;
         const auto* reason=draw.gpu_visibility_candidates ? "active" :

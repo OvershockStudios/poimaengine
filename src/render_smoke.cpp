@@ -80,6 +80,8 @@
 #include "render_media_timing.hpp"
 #include "render_vulkan_frame.hpp"
 #include "render_vulkan_instance.hpp"
+#include "render_vulkan_pipeline_cache.hpp"
+#include "render_vulkan_pipeline_cache_object.hpp"
 #include <nvrhi/vulkan.h>
 #include <nvrhi/validation.h>
 #define SDL_MAIN_HANDLED
@@ -495,6 +497,7 @@ struct Context {
     render_skinning::Pass skinning;
     nvrhi::BufferHandle skin_readback;
     RenderDiagnostics diagnostics;
+    render_vulkan::PipelineCache pipeline_cache;
     gpu_memory::Sampler memory_sampler;
     const std::thread::id memory_owner=std::this_thread::get_id();
     DrawCounts pending_draws;
@@ -515,10 +518,12 @@ struct Context {
 
     ~Context() {
         if (device) {
-            try { if(checked)retire_frames(true); } catch (...) { /* Preserve the original diagnostic. */ }
+            bool retired=true;
+            try { if(checked)retire_frames(true); } catch (...) { retired=false; /* Preserve the original diagnostic. */ }
             try { swapchain.retire(device,dispatch,diagnostics.frame_execution); } catch (...) { renderer_fault=true; /* Preserve the original diagnostic. */ }
             // Partial recording/submission faults can leave work outside a slot.
             if(renderer_fault)try {++diagnostics.frame_execution.device_idle_waits;device.waitIdle(dispatch);} catch(...) {}
+            if(retired && !renderer_fault && diagnostics.completed_submissions) pipeline_cache.save(device,dispatch);
         }
         commands = nullptr;viewmodel.reset();viewmodel_draws.clear();viewmodel_objects.clear();for(auto& slot:slots)slot.viewmodel.reset();
         game_ui.release_gpu();
@@ -820,8 +825,12 @@ struct Context {
         native = nvrhi::vulkan::createDevice(desc);
         require(static_cast<bool>(native), "NVRHI device initialization failed.");
         checked = nvrhi::validation::createValidationLayer(native);
+        const auto cache=native->getNativeObject(pipeline_cache_native_object);
+        const auto properties=physical.getProperties(dispatch);
+        pipeline_cache.prepare(device,vk::PipelineCache(static_cast<VkPipelineCache>(cache.pointer)),
+            properties,dispatch,diagnostics);
 
-        const auto limits = physical.getProperties(dispatch).limits;
+        const auto& limits = properties.limits;
         const auto requested_samples = static_cast<vk::SampleCountFlagBits>(samples);
         require((limits.framebufferColorSampleCounts & requested_samples) && (limits.framebufferDepthSampleCounts & requested_samples),
             "Requested scene MSAA sample count is unavailable on the selected GPU.");
