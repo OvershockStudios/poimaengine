@@ -489,6 +489,7 @@ covers ordinary released-item pickup. The arm clearance and fallback
 overloads below continue to accept distance probes. The
 [compiled fixture](../tests/fixtures/item_pickup_orientation_gameplay/README.md)
 exercises the drop, curl and pickup actions.
+[CoreCLR and Native AOT qualification](evidence/m2-compiled-oriented-pickup.md)
 
 ### Recheck the arm after movement
 
