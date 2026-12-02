@@ -73,6 +73,26 @@ The position bound is the local per-axis endpoint box. A curved path can
 cross different geometry from the straight segments through the same keys.
 Review clearance and composition before substituting it into a shot.
 
+## Update an earlier installed camera source
+
+Read the newer engine's package catalog before choosing a digest. The
+original 0.0.501 camera helper used SHA-256
+`ca79c4d059a0bbbe492bab6baac9252bc33ca4e8cb720ad67d3817b22f1972c3`.
+An install guarded by that previous digest rejects after the package changes.
+An install guarded by the newer digest also rejects if the existing file
+has different bytes. Both refusals preserve the file.
+
+Use `project.source.read` to retain the current file and its SHA-256.
+Obtain the new helper from the matching source revision or from a guarded
+install into a separate scratch creator project. When the current file
+matches the previous package digest and you want the upgrade, replace it
+with `project.source.write` using the exact current file SHA-256. If the
+current file contains custom edits, reconcile it against the previous copy
+and the newer helper before writing the merged text. Keep those edits in a
+project checkpoint and use the current digest as the write guard. A change
+between read and write rejects. Build again and verify the existing camera
+callback before opting into fly-through.
+
 ## Check the shot
 
 Use `runtime.entity` and `runtime.camera_pose` at the same committed tick.
