@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.506
+
+- Use a read-only Claude interview to refine the game brief. Approval opens a
+  new authoring conversation with the agreed text. [Game brief](docs/GAME_BRIEF.md)
+- Reopen a verified combined game from an earlier round of worker agents.
+  [Project workers](docs/PROJECT_RECOVERY.md)
+
 ## 0.0.505
 
 - Start a fresh Creator project with a read-only Codex interview, approve
