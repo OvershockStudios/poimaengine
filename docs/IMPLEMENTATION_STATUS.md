@@ -4,7 +4,7 @@ Updated 2026-12-02 for **0.0.507**. Capability discovery reports what is availab
 
 ## Current limits
 
-World-space emitters can leave [timed impact marks](PARTICLES.md#place-a-timed-mark-from-the-same-impact). The headless test inspected receiver-local placement, expiry and save continuation. Windows rendering of marks created by particles still needs qualification.
+World-space emitters can leave [timed impact marks](PARTICLES.md#place-a-timed-mark-from-the-same-impact). The headless test inspected receiver-local placement, expiry and save continuation. On the AMD and NVIDIA laptop GPUs, a rendered test mark turned with its receiver through 90 degrees. After expiry, the image matched the unmarked control on each device.
 
 A fresh Windows Creator project can start with a read-only Codex or Claude
 Code interview. Approval opens a new Claude Code authoring chat and waits
