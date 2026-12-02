@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 using System.Text.Json.Nodes;
+using System.Threading.Channels;
 using Poima.AgentHost;
+using Poima.Editor;
 
 internal static class AcpContract
 {
@@ -70,7 +72,75 @@ internal static class AcpContract
         Console.WriteLine("ACP v1 session, shared endpoint, image capability and payload, exact approval and ordered prompt completion passed.");
     }
 
-    public static async Task RunPeerAsync(bool supportsImages = true, bool requiresAuth = false)
+    public static async Task VerifyImageDeliveryAsync(CancellationToken token)
+    {
+        var executable = Environment.ProcessPath!;
+        var directory = Directory.CreateTempSubdirectory("poima-reference-image-");
+        try
+        {
+            var path = Path.Combine(directory.FullName, "reference.png");
+            var original = Convert.FromBase64String(Png);
+            await File.WriteAllBytesAsync(path, original, token);
+            var selected = new AgentImage(await File.ReadAllBytesAsync(path, token));
+            var delivery = new AgentImageDelivery();
+            async Task<AcpSession> Connect(string command)
+            {
+                var agent = await AcpSession.ConnectAsync(executable, ["acp", command], executable,
+                    "acp-contract", directory.FullName, token);
+                await agent.OpenAsync(token);
+                return agent;
+            }
+
+            await using (var dropped = await Connect("drop-image"))
+            {
+                delivery.Begin(includesImages: true);
+                var prompt = dropped.PromptAsync("Read Poima", [selected], token);
+                try
+                {
+                    _ = await dropped.Events.ReadAsync(token);
+                    throw new InvalidOperationException("Provider unexpectedly completed the image request.");
+                }
+                catch (ChannelClosedException)
+                {
+                    Check(delivery.DeferDisconnect("First image disconnected"),
+                        "Retirement must wait for the pending image request outcome.");
+                }
+                try
+                {
+                    _ = await prompt;
+                    throw new InvalidOperationException("First image was unexpectedly acknowledged.");
+                }
+                catch (AgentExchangeException error) when (error.OutcomeUnknown) { delivery.DeliveryUncertain(); }
+                Check(delivery.NeedsRetry && delivery.End() == "First image disconnected",
+                    "The ambiguous first image must keep its explicit retry state.");
+            }
+
+            // Editing or deleting the original does not replace an already selected copy.
+            await File.WriteAllBytesAsync(path, [0, 1, 2], token);
+            File.Delete(path);
+            await using (var accepted = await Connect("accept-image"))
+            {
+                Check(delivery.NeedsRetry && original.SequenceEqual(selected.CopyEncodedBytes()),
+                    "Connecting again must leave the original image and explicit resend intact.");
+                delivery.Begin(includesImages: true);
+                Check(await accepted.PromptAsync("Read Poima", [selected], token) == "end_turn",
+                    "Explicit resend must complete through the provider.");
+                delivery.SetRetry(false);
+                Check(delivery.End() is null && !delivery.NeedsRetry,
+                    "An acknowledged image send must clear retry state.");
+            }
+            delivery.Begin(includesImages: false);
+            Check(!delivery.DeferDisconnect("Text-only disconnect"), "Image retry must not delay text-only retirement.");
+            delivery.DeliveryUncertain();
+            Check(delivery.End() is null && !delivery.NeedsRetry,
+                "An ambiguous text-only send must keep the existing behavior.");
+            Console.WriteLine("First-image disconnect, explicit resend of the selected copy, and acknowledged completion passed.");
+        }
+        finally { directory.Delete(recursive: true); }
+    }
+
+    public static async Task RunPeerAsync(bool supportsImages = true, bool requiresAuth = false,
+        string? imageDelivery = null)
     {
         async Task<JsonObject> Read(string? method)
         {
@@ -143,6 +213,13 @@ internal static class AcpContract
         Check(content?.Count == 2 && content[0]?["text"]?.GetValue<string>() == "Read Poima" &&
             JsonNode.DeepEquals(content[1], new JsonObject { ["type"] = "image", ["mimeType"] = "image/png", ["data"] = Png }),
             "Prompt text and exact encoded image");
+        if (imageDelivery == "drop") return;
+        if (imageDelivery == "accept")
+        {
+            await Reply(prompt, new() { ["stopReason"] = "end_turn" });
+            Check(await Console.In.ReadLineAsync() is null, "Image draft sent more than once.");
+            return;
+        }
         await Delta("POIMA_");
         await Send(new() { ["id"] = "review-poima-tool", ["method"] = "session/request_permission" });
         var permission = JsonNode.Parse((await Console.In.ReadLineAsync())!)!;

@@ -18,7 +18,7 @@ internal sealed class AgentChat : UserControl
 {
     internal sealed record Draft(string? Text, ReferenceImageAttachment[] Images,
         int Provider, string? Codex, string? Antigravity, string? Claude, string? Model, string? Conversation,
-        string? Brief, string? LastInterviewReply);
+        string? Brief, string? LastInterviewReply, bool ImageRetry);
 
     private readonly string projectRoot, endpoint;
     private readonly bool creator;
@@ -65,6 +65,8 @@ internal sealed class AgentChat : UserControl
         public ReferenceImageAttachment Attachment { get; set; } = attachment;
     }
     private readonly List<DraftImage> images = [];
+    private readonly AgentImageDelivery imageDelivery = new();
+    private readonly TextBlock imageRetryNotice = new() { IsVisible = false, TextWrapping = TextWrapping.Wrap };
     private ReferenceImageRegionWindow? imageRegionWindow;
     private readonly Button connect = new() { Content = "Connect" }, disconnect = new() { Content = "Disconnect", IsEnabled = false },
         send = new() { Content = "Send", IsEnabled = false }, stop = new() { Content = "Stop", IsEnabled = false };
@@ -189,7 +191,7 @@ internal sealed class AgentChat : UserControl
             approveBrief.Click += async (_, _) => await (connectingTask = FinishInterview(useBrief: true));
             buildDirect.Click += async (_, _) => await (connectingTask = FinishInterview(useBrief: false));
         }
-        var composer = new StackPanel { Spacing = 6, Children = { briefPanel, imageChips, prompt } };
+        var composer = new StackPanel { Spacing = 6, Children = { briefPanel, imageRetryNotice, imageChips, prompt } };
         Grid.SetRow(composer, 4); root.Children.Add(composer);
         var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         actions.Children.Add(send); actions.Children.Add(stop); actions.Children.Add(addImages);
@@ -199,6 +201,7 @@ internal sealed class AgentChat : UserControl
         AutomationProperties.SetName(connect, "Agent Connect"); AutomationProperties.SetName(send, "Agent Send"); AutomationProperties.SetName(stop, "Agent Stop");
         AutomationProperties.SetName(disconnect, "Agent Disconnect"); AutomationProperties.SetName(status, "Agent status");
         AutomationProperties.SetName(allowEdits, "Agent allow world edits");
+        AutomationProperties.SetLiveSetting(imageRetryNotice, AutomationLiveSetting.Polite);
         ToolTip.SetTip(addImages, "Send PNG or JPEG references with your next message.");
         connect.Click += async (_, _) => await (connectingTask = Connect());
         newChat.Click += async (_, _) =>
@@ -303,7 +306,7 @@ internal sealed class AgentChat : UserControl
 
     internal Draft CaptureDraft() => new(prompt.Text, images.Select(item => item.Attachment).ToArray(),
         provider.SelectedIndex, executable.Text, agyExecutable.Text, claudeExecutable.Text, model.Text, ResumeThread,
-        briefDraft.Text, completedBriefReply);
+        briefDraft.Text, completedBriefReply, imageDelivery.NeedsRetry);
 
     internal void RestoreDraft(Draft draft)
     {
@@ -318,6 +321,7 @@ internal sealed class AgentChat : UserControl
         briefDraft.Text = draft.Brief;
         completedBriefReply = draft.LastInterviewReply;
         foreach (var image in draft.Images) AddImage(image);
+        imageDelivery.SetRetry(draft.ImageRetry);
         status.Text = "Reconnect to your agent to continue.";
         Controls();
     }
@@ -366,11 +370,24 @@ internal sealed class AgentChat : UserControl
     private void Controls()
     {
         var live = ready && session?.ConversationId is not null && !closing;
-        send.IsEnabled = live && activeTurn is null && !submitting && !pickingImages && imageRegionWindow is null;
+        var canCompose = live && activeTurn is null && !submitting && !pickingImages && imageRegionWindow is null;
         var imageSupport = session is AcpSession acp ? acp.SupportsImages : session is CodexSession && codexSupportsImages;
+        var unsupportedImages = live && !imageSupport && images.Count > 0;
+        send.IsEnabled = canCompose && !unsupportedImages;
+        send.Content = imageDelivery.NeedsRetry ? "Resend draft" : "Send";
+        AutomationProperties.SetName(send, imageDelivery.NeedsRetry ? "Agent Resend draft" : "Agent Send");
+        imageRetryNotice.IsVisible = imageDelivery.NeedsRetry || unsupportedImages;
+        const string textOnlyNotice = "This agent accepts text only. Remove the images or switch agents.";
+        if (imageDelivery.NeedsRetry)
+        {
+            var references = images.Count == 0 ? "" : " Attached references use the copies selected earlier.";
+            imageRetryNotice.Text = "The previous send may have reached the agent. Review this draft before resending." +
+                references + (unsupportedImages ? " " + textOnlyNotice : "");
+        }
+        else imageRetryNotice.Text = unsupportedImages ? textOnlyNotice : "";
         addImages.IsVisible = live && imageSupport;
-        addImages.IsEnabled = addImages.IsVisible && send.IsEnabled && images.Count < AgentImage.MaximumCount;
-        imageChips.IsEnabled = send.IsEnabled;
+        addImages.IsEnabled = addImages.IsVisible && canCompose && images.Count < AgentImage.MaximumCount;
+        imageChips.IsEnabled = canCompose;
         prompt.IsReadOnly = submitting;
         stop.IsEnabled = live && !cancelRequested && (activeTurn is not null || session is AcpSession && submitting);
         var interviewing = brief?.Planning == true;
@@ -872,7 +889,9 @@ internal sealed class AgentChat : UserControl
         if (!send.IsEnabled || session is not { } current || string.IsNullOrWhiteSpace(prompt.Text)) return;
         completed.Clear();
         lastSuccessfulCodexTurn = null;
-        var text = prompt.Text; submitting = true; cancelRequested = false; Controls();
+        var text = prompt.Text; submitting = true; cancelRequested = false;
+        imageDelivery.Begin(images.Count > 0);
+        Controls();
         var attachments = images.Select(entry => entry.Attachment.OutgoingImage).ToArray();
         var names = images.Count == 0 ? "" : "\nImages: " + string.Join(", ", images.Select(entry => entry.Attachment.Name));
         string? context = null;
@@ -902,7 +921,7 @@ internal sealed class AgentChat : UserControl
                 if (ReferenceEquals(session, current))
                 {
                     sentGameplayContext = true;
-                    prompt.Text = ""; ClearImages();
+                    prompt.Text = ""; ClearImages(); imageDelivery.SetRetry(false);
                     status.Text = reason switch
                     {
                         "end_turn" => acpReceivedReply ? "Turn completed" : ProviderName + " ended the turn without a reply.",
@@ -917,7 +936,7 @@ internal sealed class AgentChat : UserControl
             if (ReferenceEquals(session, current))
             {
                 sentGameplayContext = true;
-                prompt.Text = ""; ClearImages();
+                prompt.Text = ""; ClearImages(); imageDelivery.SetRetry(false);
                 unusedConversation = null;
                 if (!completed.Contains(id)) activeTurn = submittedCodexTurn = id;
                 else if (lastSuccessfulCodexTurn == id) RememberCompletedChat(current.ConversationId);
@@ -935,16 +954,19 @@ internal sealed class AgentChat : UserControl
                 if (error is AgentExchangeException { OutcomeUnknown: true })
                 {
                     if (current is CodexSession) unusedConversation = null;
+                    imageDelivery.DeliveryUncertain();
                     await Retire(current, error.Message);
                 }
             }
         }
         finally
         {
+            var deferredDisconnect = imageDelivery.End();
             if (ReferenceEquals(session, current))
             {
                 submitting = false;
                 if (current is AcpSession) ClearApprovals();
+                if (deferredDisconnect is not null) await Retire(current, deferredDisconnect);
             }
             Controls();
         }
@@ -995,7 +1017,11 @@ internal sealed class AgentChat : UserControl
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (!closing && ReferenceEquals(session, current))
-                    _ = Retire(current, "Connection ended: " + error.Message);
+                {
+                    var message = "Connection ended: " + error.Message;
+                    // Let the pending send classify the outcome before retirement can clear images.
+                    if (!imageDelivery.DeferDisconnect(message)) _ = Retire(current, message);
+                }
             });
         }
     }
@@ -1005,7 +1031,7 @@ internal sealed class AgentChat : UserControl
         session = null; ready = false; activeTurn = null; submitting = false; cancelRequested = false;
         submittedCodexTurn = null;
         ClearApprovals();
-        if (!keepDraftImages) ClearImages();
+        if (!keepDraftImages && !imageDelivery.NeedsRetry) ClearImages();
         status.Text = message;
         antigravitySignIn?.Cancel();
         if (signIn is { } dialog) await dialog.CancelAsync();

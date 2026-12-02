@@ -26,6 +26,8 @@ if (args is ["acp"])
     return;
 }
 if (args is ["acp", "text"]) { await AcpContract.RunPeerAsync(supportsImages: false); return; }
+if (args is ["acp", "drop-image"]) { await AcpContract.RunPeerAsync(imageDelivery: "drop"); return; }
+if (args is ["acp", "accept-image"]) { await AcpContract.RunPeerAsync(imageDelivery: "accept"); return; }
 if (args is ["acp", "sign-in"]) { await AcpContract.RunPeerAsync(requiresAuth: true); return; }
 
 if (args.Length > 0 && args[0] == "peer")
@@ -164,6 +166,7 @@ foreach (var disposeDuringWrite in new[] { false, true })
 }
 Console.WriteLine("Agent RPC contracts passed: concurrency, Unicode, errors, approval IDs, cancellation, late replies, diagnostics, EOF, malformed/oversized frames, event overflow, partial-write shutdown and concurrent disposal.");
 await AcpContract.VerifyAsync(token);
+await AcpContract.VerifyImageDeliveryAsync(token);
 await CodexLoginContract.VerifyAsync(Environment.ProcessPath!, Environment.ProcessPath!, Directory.GetCurrentDirectory(), useFixture: true);
 await CodexReviewContract.VerifyAsync(token);
 await CodexDraftContract.VerifyAsync(token);
