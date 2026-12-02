@@ -91,12 +91,18 @@ struct GeometrySlice {
     std::uint64_t uploaded_vertex_bytes() const {return prior_geometry ? 2*vertex_bytes : vertex_bytes;}
     friend bool operator==(const GeometrySlice&,const GeometrySlice&)=default;
 };
+struct ImmutableGeometrySlice {
+    std::uint64_t vertex_offset=0,vertex_bytes=0,index_bytes=0;
+    std::uint32_t index_offset=0;
+    friend bool operator==(const ImmutableGeometrySlice&,const ImmutableGeometrySlice&)=default;
+};
 struct DrawInputs {
     ResourceId vertices=none,indices=none;
     std::vector<ResourceId> textures;
     ResourceId previous_vertices=none;
     GeometrySlice stream{};
     ResourceId height_texture=none;
+    ImmutableGeometrySlice immutable{};
 };
 struct ProbePoint {std::uint32_t x=0,y=0;};
 struct ProbeCopy {ResourceId source=none,destination=none;};

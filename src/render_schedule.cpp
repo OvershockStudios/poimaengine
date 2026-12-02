@@ -101,8 +101,22 @@ void Schedule::validate(bool before_acquire) const {
             }
             if(!streamed) {
                 if(draw.stream!=GeometrySlice{})fail("static geometry has a streaming slice");
+                const auto& slice=draw.immutable;
+                if(slice!=ImmutableGeometrySlice{}) {
+                    required(draw.vertices);required(draw.indices);
+                    const auto valid_range=[](const Resource& r,std::uint64_t offset,std::uint64_t size) {
+                        return r.kind==Kind::buffer && r.lifetime==Lifetime::imported && r.initialized &&
+                            size && size%4==0 && offset%4==0 && offset<=r.bytes && size<=r.bytes-offset;
+                    };
+                    if(draw.vertices==draw.indices ||
+                        (draw.previous_vertices!=none && draw.previous_vertices!=draw.vertices) ||
+                        !valid_range(resource(draw.vertices),slice.vertex_offset,slice.vertex_bytes) ||
+                        !valid_range(resource(draw.indices),slice.index_offset,slice.index_bytes))
+                        fail("immutable geometry has an invalid buffer slice");
+                }
                 continue;
             }
+            if(draw.immutable!=ImmutableGeometrySlice{})fail("streamed geometry has an immutable slice");
             const auto& slice=draw.stream;
             if((!camera && !shadow) || draw.vertices!=frame.streamed_vertices || draw.indices!=frame.streamed_indices ||
                 draw.previous_vertices!=(camera && settings.products ? draw.vertices : none))

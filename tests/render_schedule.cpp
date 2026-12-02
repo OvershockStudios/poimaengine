@@ -93,6 +93,29 @@ void environment_inputs(Fixture& fixture,bool dummy=false) {
 Pass& pass(Schedule& p,PassId id){auto i=std::find_if(p.passes.begin(),p.passes.end(),[&](const auto& v){return v.id==id;});check(i!=p.passes.end(),"Fixture required pass absent");return *i;}
 void erase_access(Schedule& p,PassId id,ResourceId resource,Use use){auto& accesses=pass(p,id).accesses;const auto n=std::erase_if(accesses,[&](const auto& a){return a.resource==resource && a.use==use;});check(n>0,"Fixture mutation did not remove an access");}
 Settings rich(){Settings s;s.scene=s.clustered=s.sky=s.game_ui=s.capture=true;s.slot=1;s.image=2;return s;}
+void immutable_geometry_contracts() {
+    auto settings=rich();
+    settings.products=true;
+    Fixture fixture(settings,1,true);
+    auto& frame=fixture.f;
+    const auto vertices=fixture.add(Kind::buffer,Lifetime::imported,true);
+    const auto indices=fixture.add(Kind::buffer,Lifetime::imported,true);
+    for(const auto& slice : {ImmutableGeometrySlice{0,96,12,0}, ImmutableGeometrySlice{96,96,24,12}}) {
+        frame.camera_draws.push_back({.vertices=vertices,.indices=indices,.textures={},.previous_vertices=vertices,.immutable=slice});
+        frame.shadow_draws.push_back({.vertices=vertices,.indices=indices,.textures={},.immutable=slice});
+    }
+    auto valid=fixture.plan();valid.validate();++accepted;
+    const auto bad=[&](const char* name,auto mutate) {
+        auto changed=valid;
+        mutate(changed.frame.camera_draws.back(),changed.frame.resources);
+        rejects(name,[&]{changed.validate();});
+    };
+    bad("immutable index offset misaligned",[](auto& draw,auto&){++draw.immutable.index_offset;});
+    bad("immutable vertex range outside allocation",[](auto& draw,auto&){draw.immutable.vertex_bytes=164;});
+    bad("immutable resource used as stream",[](auto& draw,auto&){draw.stream={0,0,96,24};});
+    bad("immutable previous vertices differ",[](auto& draw,auto&){draw.previous_vertices=draw.indices;});
+    bad("immutable geometry uses incomplete page",[](auto& draw,auto& resources){resources[draw.indices].initialized=false;});
+}
 void streamed_geometry_contracts() {
     for(bool products:{false,true}) {
         auto settings=rich();settings.products=products;
@@ -2444,4 +2467,4 @@ void visibility_contracts() {
 }
 }
 
-int main(){try{matrix();faults();products();motion_contracts();reconstruction_contracts();deferred_contracts();deferred_color_contracts();viewmodel_contracts();ambient_occlusion_contracts();masked_shadow_contracts();environment_contracts();bloom_contracts();post_effect_contracts();output_grade_contracts();aces2_table_contracts();shadow_reuse_contracts();displacement_contracts();streamed_geometry_contracts();mutable_geometry_contracts();particle_sprite_contracts();surface_mark_contracts();screen_reflection_contracts();screen_diffuse_bounce_contracts();half_resolution_diffuse_contracts();height_fog_contracts();depth_of_field_contracts();composed_reconstruction_contracts();reconstructed_sprite_contracts();spatial_aa_contracts();auto_exposure_contracts();atmosphere_contracts();visibility_contracts();std::cout<<"Production render schedule: "<<accepted<<" valid variants, "<<rejected<<" rejected contract mutations.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(){try{matrix();faults();products();motion_contracts();reconstruction_contracts();deferred_contracts();deferred_color_contracts();viewmodel_contracts();ambient_occlusion_contracts();masked_shadow_contracts();environment_contracts();bloom_contracts();post_effect_contracts();output_grade_contracts();aces2_table_contracts();shadow_reuse_contracts();displacement_contracts();immutable_geometry_contracts();streamed_geometry_contracts();mutable_geometry_contracts();particle_sprite_contracts();surface_mark_contracts();screen_reflection_contracts();screen_diffuse_bounce_contracts();half_resolution_diffuse_contracts();height_fog_contracts();depth_of_field_contracts();composed_reconstruction_contracts();reconstructed_sprite_contracts();spatial_aa_contracts();auto_exposure_contracts();atmosphere_contracts();visibility_contracts();std::cout<<"Production render schedule: "<<accepted<<" valid variants, "<<rejected<<" rejected contract mutations.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

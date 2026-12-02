@@ -5,6 +5,7 @@
 #include "poima/profiler.hpp"
 #include "render_environment_ibl.hpp"
 
+#include <algorithm>
 #include <stdexcept>
 
 namespace poima::render_scene_assets {
@@ -13,6 +14,17 @@ namespace {
 constexpr std::size_t texture_budget = 256 * 1024 * 1024;
 constexpr std::size_t upload_payload_limit = 64 * 1024 * 1024;
 constexpr std::size_t upload_copy_limit = 256;
+constexpr std::size_t page_vertex_bytes = 1024 * 1024;
+constexpr std::size_t page_index_bytes = 512 * 1024;
+constexpr std::size_t geometry_page_limit = 16;
+constexpr std::size_t min_paged_meshes = 8;
+static_assert(sizeof(MeshVertex) % 4 == 0 && sizeof(std::uint32_t) == 4);
+
+bool fits_geometry_page(const MeshAsset& mesh) {
+    return mesh.influences.empty() && !mesh.vertices.empty() && !mesh.indices.empty() &&
+        mesh.vertices.size() <= page_vertex_bytes / sizeof(MeshVertex) &&
+        mesh.indices.size() <= page_index_bytes / sizeof(std::uint32_t);
+}
 using Clock = std::chrono::steady_clock;
 
 void require(bool condition, const char* detail) {
@@ -59,6 +71,8 @@ void Cache::release_gpu() noexcept {
     pending_images_.clear();
     pending_bytes_ = pending_copies_ = 0;
     geometry_.clear();
+    geometry_pages_.clear();
+    geometry_pages_enabled_ = false;
     materials_.clear();
     material_keys_.clear();
     height_bindings_.clear();
@@ -86,10 +100,10 @@ void Cache::report_preparation_profile() noexcept {
     auto& profile = preparation_profile_;
     if (!profile.active) return;
     profiling::counter("renderer.asset_geometry_allocate_buffers", profile.geometry_buffers);
-    profiling::counter("renderer.asset_geometry_allocate_ns", profile.geometry_allocate.count());
+    profiling::counter("renderer.asset_geometry_allocate_ns", static_cast<std::uint64_t>(profile.geometry_allocate.count()));
     profiling::counter("renderer.asset_shadow_hierarchies", profile.shadow_hierarchies);
-    profiling::counter("renderer.asset_shadow_hierarchy_ns", profile.shadow_hierarchy.count());
-    profiling::counter("renderer.asset_upload_wait_ns", profile.upload_wait.count());
+    profiling::counter("renderer.asset_shadow_hierarchy_ns", static_cast<std::uint64_t>(profile.shadow_hierarchy.count()));
+    profiling::counter("renderer.asset_upload_wait_ns", static_cast<std::uint64_t>(profile.upload_wait.count()));
     profile.active = false;
 }
 
@@ -121,8 +135,10 @@ void Cache::flush_uploads(const Upload& upload) {
     commands->open();
     try {
         for (const auto& [mesh, geometry] : pending_meshes_) {
-            commands->writeBuffer(geometry.vertices, mesh->vertices.data(), mesh->vertices.size() * sizeof(MeshVertex));
-            commands->writeBuffer(geometry.indices, mesh->indices.data(), mesh->indices.size() * sizeof(std::uint32_t));
+            commands->writeBuffer(geometry.vertices, mesh->vertices.data(), mesh->vertices.size() * sizeof(MeshVertex),
+                geometry.vertex_offset());
+            commands->writeBuffer(geometry.indices, mesh->indices.data(), mesh->indices.size() * sizeof(std::uint32_t),
+                geometry.index_offset());
         }
         for (const auto& [image, texture] : pending_images_) {
             for (std::uint32_t level = 0; level < image->mips.size(); ++level) {
@@ -146,6 +162,66 @@ void Cache::flush_uploads(const Upload& upload) {
     pending_bytes_ = pending_copies_ = 0;
 }
 
+void Cache::allocate_geometry_buffers(const Upload& upload, const nvrhi::BufferDesc& vertices,
+    const nvrhi::BufferDesc& indices, nvrhi::BufferHandle& vertex_buffer, nvrhi::BufferHandle& index_buffer) {
+    const auto started = preparation_profile_.active ? Clock::now() : Clock::time_point{};
+    vertex_buffer = upload.device.createBuffer(vertices);
+    index_buffer = upload.device.createBuffer(indices);
+    if (preparation_profile_.active) {
+        preparation_profile_.geometry_allocate +=
+            std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - started);
+        preparation_profile_.geometry_buffers += bool(vertex_buffer) + bool(index_buffer);
+    }
+    require(vertex_buffer && index_buffer, "Imported geometry buffer creation failed.");
+}
+
+bool Cache::place_geometry(const Upload& upload, render_draw::Geometry& geometry,
+    nvrhi::BufferDesc vertices, nvrhi::BufferDesc indices) {
+    const auto vertex_bytes = vertices.byteSize;
+    const auto index_bytes = indices.byteSize;
+    auto found = std::find_if(geometry_pages_.rbegin(), geometry_pages_.rend(), [&](const GeometryPage& page) {
+        return vertex_bytes <= page_vertex_bytes - page.vertex_end &&
+            index_bytes <= page_index_bytes - page.index_end;
+    });
+    if (found == geometry_pages_.rend()) {
+        if (geometry_pages_.size() == geometry_page_limit) return false;
+        vertices.byteSize = page_vertex_bytes;
+        vertices.debugName = "Immutable geometry vertex page";
+        indices.byteSize = page_index_bytes;
+        indices.debugName = "Immutable geometry index page";
+        GeometryPage page;
+        allocate_geometry_buffers(upload, vertices, indices, page.vertices, page.indices);
+        geometry_pages_.push_back(std::move(page));
+        found = geometry_pages_.rbegin();
+    }
+    auto& page = *found;
+    geometry.vertices = page.vertices;
+    geometry.indices = page.indices;
+    geometry.immutable = {
+        .vertex_offset = page.vertex_end,
+        .vertex_bytes = vertex_bytes,
+        .index_bytes = index_bytes,
+        .index_offset = static_cast<std::uint32_t>(page.index_end),
+    };
+    // Append into unwritten ranges only. An already submitted draw or shadow
+    // cache can retain the buffers and continue to address its original range.
+    page.vertex_end += vertex_bytes;
+    page.index_end += index_bytes;
+    page.live_bytes += vertex_bytes + index_bytes;
+    ++page.live_slices;
+    return true;
+}
+
+void Cache::release_geometry_slice(const render_draw::Geometry& geometry) {
+    if (!geometry.immutable.vertex_bytes) return;
+    const auto page = std::find_if(geometry_pages_.begin(), geometry_pages_.end(), [&](const GeometryPage& candidate) {
+        return candidate.vertices.Get() == geometry.vertices.Get();
+    });
+    require(page != geometry_pages_.end() && page->live_slices, "Immutable geometry page ownership was lost.");
+    page->live_bytes -= geometry.immutable.vertex_bytes + geometry.immutable.index_bytes;
+    --page->live_slices;
+}
+
 render_draw::Geometry Cache::geometry(const Upload& upload, const std::shared_ptr<const MeshAsset>& mesh,
                                        const nvrhi::BufferHandle& unit_box) {
     if (!mesh) return {unit_box, nullptr, 36};
@@ -165,22 +241,23 @@ render_draw::Geometry Cache::geometry(const Upload& upload, const std::shared_pt
     index_desc.isVertexBuffer = false;
     index_desc.isIndexBuffer = true;
     index_desc.initialState = nvrhi::ResourceStates::IndexBuffer;
-    const auto allocation_started = preparation_profile_.active ? Clock::now() : Clock::time_point{};
-    result.vertices = upload.device.createBuffer(vertex_desc);
-    result.indices = upload.device.createBuffer(index_desc);
-    if (preparation_profile_.active) {
-        preparation_profile_.geometry_allocate +=
-            std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - allocation_started);
-        preparation_profile_.geometry_buffers += bool(result.vertices) + bool(result.indices);
-    }
-    require(result.vertices && result.indices, "Imported geometry buffer creation failed.");
-
     const auto bytes = vertex_desc.byteSize + index_desc.byteSize;
     make_upload_room(upload, bytes, 2);
-    pending_meshes_.push_back({mesh, result});
+    auto& pending = pending_meshes_.emplace_back();
+    try {
+        // Acquire CPU bookkeeping before advancing a page's write position.
+        auto& cached = geometry_.try_emplace(mesh.get()).first->second;
+        if (!geometry_pages_enabled_ || !fits_geometry_page(*mesh) || !place_geometry(upload, result, vertex_desc, index_desc))
+            allocate_geometry_buffers(upload, vertex_desc, index_desc, result.vertices, result.indices);
+        cached = result;
+        pending = {mesh, result};
+    } catch (...) {
+        geometry_.erase(mesh.get());
+        pending_meshes_.pop_back();
+        throw;
+    }
     pending_bytes_ += bytes;
     pending_copies_ += 2;
-    geometry_.emplace(mesh.get(), result);
     return result;
 }
 
@@ -402,7 +479,20 @@ void Cache::retain_scene(const SceneSnapshot& scene, MaterialBindings* foregroun
     hooks.shadow_materials(masks);
     if (foreground) std::erase_if(*foreground, stale_material);
     std::erase_if(material_keys_, [&](const auto& item) { return !sources.contains(item.first); });
-    std::erase_if(geometry_, [&](const auto& item) { return !meshes.contains(item.first); });
+    std::erase_if(geometry_, [&](const auto& item) {
+        if (meshes.contains(item.first)) return false;
+        release_geometry_slice(item.second);
+        return true;
+    });
+    const auto retired_pages = std::erase_if(geometry_pages_, [](const auto& page) { return !page.live_slices; });
+    if (retired_pages) profiling::counter("renderer.asset_geometry_pages_retired", retired_pages);
+    // Small scenes retain exact-size buffers. Count authored meshes, including
+    // potential LODs, so paging can serve later visibility changes.
+    std::size_t eligible_meshes = 0;
+    for (const auto* mesh : meshes) {
+        if (fits_geometry_page(*mesh) && ++eligible_meshes == min_paged_meshes) break;
+    }
+    geometry_pages_enabled_ = eligible_meshes == min_paged_meshes;
     std::erase_if(bounds_, [&](const auto& item) { return item.first && !meshes.contains(item.first); });
     std::erase_if(shadow_ranges_, [&](const auto& item) { return !meshes.contains(item.first); });
     hooks.skins(meshes, skin_ids);
@@ -420,7 +510,13 @@ void Cache::retain_scene(const SceneSnapshot& scene, MaterialBindings* foregroun
 }
 
 Statistics Cache::statistics() const noexcept {
-    return {geometry_.size(), materials_.size(), textures_.size(), texture_bytes_};
+    Statistics result{geometry_.size(), materials_.size(), textures_.size(), texture_bytes_,
+        geometry_pages_.size(), geometry_pages_.size() * (page_vertex_bytes + page_index_bytes), 0, 0};
+    for (const auto& page : geometry_pages_) {
+        result.geometry_page_written_bytes += page.vertex_end + page.index_end;
+        result.geometry_page_live_bytes += page.live_bytes;
+    }
+    return result;
 }
 
 } // namespace poima::render_scene_assets

@@ -1,0 +1,546 @@
+{
+  "format": "poima.immutable-geometry-page-qualification.v1",
+  "version": "0.0.479",
+  "status": "pass",
+  "scope": "Windows Vulkan immutable indexed geometry pages compared with the 0.0.477 Windows executable. Native Windows schedule validation, small retained dynamic fixtures, and two run orders on each adapter for the existing terrain and foliage traversal.",
+  "sources": {
+    "control": {
+      "version": "0.0.477",
+      "source_revision": "ae1a8b7f9925fd87f07c9f4009b4a31d2cc5e168",
+      "executable_sha256": "d57d02262993dc4f9169851739b53821394edd46204de2584a67fc549c86a364"
+    },
+    "candidate": {
+      "version": "0.0.479",
+      "source_revision": "bdc08452c2ed490b654bcd4945d60679b66452d3",
+      "executable_sha256": "759d45fff83e846a855977d42a681acecdded08eb4da03339cf5bda545ab4c1c",
+      "source_patch_sha256": "eb0295f8f1fb2fa6a27c4915e0351d1d0210284fd62153a67d284822192a403f"
+    }
+  },
+  "source_sha256": {
+    "CMakeLists.txt": "1799364059f9c862260135e7ae1714730036994113962102ee34946d9be9a88b",
+    "include/poima/render_schedule.hpp": "9e1739150be7955aa563b5170bc09f2c3670490b6b79387398b80dccc12d8553",
+    "src/render_scene_assets.cpp": "fc85e122da5694f770d8185245287a0db16ae193e1a109e639300d8c28799498",
+    "src/render_scene_assets.hpp": "f5ff752789e54175e1c20506ddfe14783bd1665f1b2c9310845ca5bc3f6bb558",
+    "src/render_scene_draw.hpp": "edf69218e92197fa30c6167b9c3ab409e0db1771eddf738fea5aee2d27011da0",
+    "src/render_schedule.cpp": "d1be6d2adeddbaa44ac161b883ff2cc4ec4a18c51458b420811d0198ffeae18c",
+    "src/render_shadows.cpp": "ca4fd011468ce31518858e894bb4beb782437c8ccc8c9f3789a3f60f42e79cce",
+    "src/render_shadows.hpp": "e627f48c01f6de56bc8d4032eba499466e3956b29fec8f012f96bb2c36c9ccc9",
+    "src/render_smoke.cpp": "3464ea13945bf7ae700e63952880de4ee7e6b5617612a05503e89c7acc40d75a",
+    "tests/render_schedule.cpp": "5a044f18108b8d02ccf90c30d3de67f03f0b0ac8c1fe032a7d84b2b776776f9f",
+    "tests/geometry_pages_capture.py": "455c618b10ed39526476a6efc68d54dd572f53603d7f41f9988a39d8e5173be6",
+    "tests/terrain_foliage_traversal.py": "abb1ce08fd5707f8ae372a059e47a693175f912074400d3aae342ab82d5eb937",
+    "tests/terrain_foliage_traversal_compare.py": "fa389640d06b52421dfb5c492577d03f39e27163d023eb9dbe6afe8779e5dc06",
+    "tests/terrain_foliage_traversal_costs.py": "b126d1926e2b9d9ac72c927eb7035d648952e46836f4c832a0044c201fd508e4",
+    "tests/gpu_skinning_capture.py": "d1d36aecfd0d7ad7319db1e8c75250568c70fea088a1deafc97fb51acd823609",
+    "tests/shadow_index_culling_capture.py": "4419d81ccafaa8ad3e458f2846598fe3c80c8dc7b45d0866e8c2836f9d73124a",
+    "tests/retained_capture.py": "6d1c605fa2e81ea8387c9e263ff4620fa49584b62f6b32c5c6f673310076c835"
+  },
+  "windows_installed_sha256": {
+    "bin/poima.exe": "759d45fff83e846a855977d42a681acecdded08eb4da03339cf5bda545ab4c1c",
+    "bin/poima_desktop.dll": "5aad5dc6d1e5a64ffd9500ac0e8acd3b46875051e8ec298ab98c88e9400dc7ee",
+    "runtime.json": "542dc77d811fd15c4d295dd772df817cb6f7c3993dc4b62bcd3d8cfa15046426"
+  },
+  "windows_native_schedule": {
+    "valid_variants": 661,
+    "rejected_contract_mutations": 1641,
+    "executable_sha256": "d53d774e46b6163babff487033f9f062cce00d5c178125ca6b87b5f7391dfc69",
+    "log_sha256": "ff12a8e4039974c8ef2f632cac98bbb022c335bde65c0077507a3c159f895e28"
+  },
+  "validation": "Khronos Vulkan validation layer enabled. Ubuntu cross-compiled Windows executables.",
+  "limits": [
+    "Counts refer to successful createBuffer calls. Page capacity is the requested logical size held by the geometry cache. Physical GPU allocations, driver overhead, retained-page lifetime outside the cache, and peak device memory remain unmeasured.",
+    "The small fixture verifies ordinary threshold fallback and last-slice retirement. Its test does not saturate the full 16-page runtime limit.",
+    "Preparation times are sampled 960 by 540 captures at route stops, with retained renderer and active profiling. Wall time includes capture readback and image encoding. Paired preparation observations do not establish continuous frame pacing, shipped-game throughput, or a capture-wall speedup."
+  ],
+  "traversal": {
+    "workload_sha256": "44b965f06aa136da8f29a609571ed6ca18dffdae7b91bed4a4629bfdc2214bd0",
+    "distinct_pose_and_device_pairs": 34,
+    "exact_cross_build_comparisons_including_repeat_pairs": 68,
+    "adapters": [
+      {
+        "gpu": 0,
+        "adapter": "AMD Radeon(TM) Graphics",
+        "lighting_path": "forward",
+        "order": [
+          "control",
+          "candidate",
+          "candidate",
+          "control"
+        ],
+        "distinct_exact_paired_poses": 17,
+        "cross_build_exact_comparisons": 34,
+        "natural_exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "timing_pairs": [
+          {
+            "poses": 7,
+            "candidate_below_control": 7,
+            "per_pose_candidate_minus_control_prepare_ms": [
+              -17.302,
+              -10.8146,
+              -14.4579,
+              -12.4147,
+              -11.796600000000002,
+              -10.6826,
+              -6.735200000000001
+            ],
+            "median_candidate_minus_control_prepare_ms": -11.796600000000002
+          },
+          {
+            "poses": 7,
+            "candidate_below_control": 7,
+            "per_pose_candidate_minus_control_prepare_ms": [
+              -14.889300000000002,
+              -14.020800000000001,
+              -15.379,
+              -13.064799999999998,
+              -16.863,
+              -13.992299999999998,
+              -4.3117
+            ],
+            "median_candidate_minus_control_prepare_ms": -14.020800000000001
+          }
+        ],
+        "takes": [
+          {
+            "mode": "control",
+            "engine_version": "0.0.477",
+            "capture_sha256": "ee7d5b1f5bf42be897a5e42a23bc4f86600dbab64f70711d286e4eb31793a9b4",
+            "wire_sha256": {
+              "stderr.log": "d3a924d51d31803aa251262576d839cfa0b4c8edbff3098bae701fa2be0de6f1",
+              "stdin.ndjson": "91e9a6e0625bbe457b636d14f84c858825e86436ef201b377f36dfb0a6037db3",
+              "stdout.ndjson": "14377d6d6ff626f328a356f3d120735349a0270a8c38d1801185dc967fa76b97"
+            },
+            "cold_prepare_ms": 39.4414,
+            "cold_geometry_allocate_ns": 31094000,
+            "outbound_prepare_ms": {
+              "min": 10.4928,
+              "median": 16.469,
+              "max": 19.3691,
+              "sample_count": 7
+            },
+            "outbound_upload_ms_median": 0.554,
+            "outbound_capture_wall_ms_median": 64.88234900007228,
+            "outbound_geometry_allocate_ns_median": 14298700,
+            "warm_return_prepare_ms_median": 1.5293
+          },
+          {
+            "mode": "candidate",
+            "engine_version": "0.0.479",
+            "capture_sha256": "eb25973396d7b1a28fc7e0a8bc6d64dd0a47020f0d08f0a3163156bead4c2b7e",
+            "wire_sha256": {
+              "stderr.log": "d3a924d51d31803aa251262576d839cfa0b4c8edbff3098bae701fa2be0de6f1",
+              "stdin.ndjson": "1172b563839365e40eef57680e243228aead0f55b842731849de91322e5a98a3",
+              "stdout.ndjson": "154a647f341e3fbc282d1c12bd23d072357c17d96b67fe6f9883ed70626a0089"
+            },
+            "cold_prepare_ms": 40.119,
+            "cold_geometry_allocate_ns": 1590700,
+            "outbound_prepare_ms": {
+              "min": 2.0671,
+              "median": 4.3138,
+              "max": 5.756,
+              "sample_count": 7
+            },
+            "outbound_upload_ms_median": 2.1532,
+            "outbound_capture_wall_ms_median": 61.953303000336746,
+            "outbound_geometry_allocate_ns_median": 0,
+            "warm_return_prepare_ms_median": 1.7172
+          },
+          {
+            "mode": "candidate",
+            "engine_version": "0.0.479",
+            "capture_sha256": "73f7c586078ea64e6389e3832e9043e9572f17b26f9edb0420255a74284cf90b",
+            "wire_sha256": {
+              "stderr.log": "d3a924d51d31803aa251262576d839cfa0b4c8edbff3098bae701fa2be0de6f1",
+              "stdin.ndjson": "1d8bc0cbd05db1f9f27ee5056f063a7bc7c59a93ce900b38b558b0c3fcf59806",
+              "stdout.ndjson": "fd407f3b1bfa47977894ada204ffe96621ca56b4ed22d39f1078dae5a95f3b56"
+            },
+            "cold_prepare_ms": 9.6858,
+            "cold_geometry_allocate_ns": 1510100,
+            "outbound_prepare_ms": {
+              "min": 1.8242,
+              "median": 4.3924,
+              "max": 4.8959,
+              "sample_count": 7
+            },
+            "outbound_upload_ms_median": 1.4254,
+            "outbound_capture_wall_ms_median": 69.35480399988592,
+            "outbound_geometry_allocate_ns_median": 0,
+            "warm_return_prepare_ms_median": 1.9116
+          },
+          {
+            "mode": "control",
+            "engine_version": "0.0.477",
+            "capture_sha256": "e1d8a8ed82d035fea0506e2f345025cc91d290119bf29913ed589a0a8170d87a",
+            "wire_sha256": {
+              "stderr.log": "d3a924d51d31803aa251262576d839cfa0b4c8edbff3098bae701fa2be0de6f1",
+              "stdin.ndjson": "5b61a374547fe72126433a5954e68022fa5d23b219078dd76776042d22955cfe",
+              "stdout.ndjson": "d4e2d0e612f10b0bdea0bfe4a8d0f2082c3fc3ff142153e4f5b7f80b40c28588"
+            },
+            "cold_prepare_ms": 40.9543,
+            "cold_geometry_allocate_ns": 31715000,
+            "outbound_prepare_ms": {
+              "min": 8.9617,
+              "median": 18.2698,
+              "max": 19.4674,
+              "sample_count": 7
+            },
+            "outbound_upload_ms_median": 0.615,
+            "outbound_capture_wall_ms_median": 72.84842500030209,
+            "outbound_geometry_allocate_ns_median": 15421700,
+            "warm_return_prepare_ms_median": 1.7308
+          }
+        ]
+      },
+      {
+        "gpu": 1,
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting_path": "deferred",
+        "order": [
+          "candidate",
+          "control",
+          "control",
+          "candidate"
+        ],
+        "distinct_exact_paired_poses": 17,
+        "cross_build_exact_comparisons": 34,
+        "natural_exit_codes": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "timing_pairs": [
+          {
+            "poses": 7,
+            "candidate_below_control": 7,
+            "per_pose_candidate_minus_control_prepare_ms": [
+              -2.4212999999999996,
+              -3.9467,
+              -1.4943,
+              -2.3952,
+              -2.1677,
+              -2.2870000000000004,
+              -2.1313
+            ],
+            "median_candidate_minus_control_prepare_ms": -2.2870000000000004
+          },
+          {
+            "poses": 7,
+            "candidate_below_control": 7,
+            "per_pose_candidate_minus_control_prepare_ms": [
+              -1.9968,
+              -3.4483999999999995,
+              -2.6422000000000003,
+              -2.5064,
+              -3.3164000000000002,
+              -1.9894000000000003,
+              -1.2778
+            ],
+            "median_candidate_minus_control_prepare_ms": -2.5064
+          }
+        ],
+        "takes": [
+          {
+            "mode": "candidate",
+            "engine_version": "0.0.479",
+            "capture_sha256": "d921f9bcf2620f365a3cb34198282f4382aaccb568ad03f9a5af801890ced9f0",
+            "wire_sha256": {
+              "stderr.log": "cc57d751504912209eda5e916c4c34364d710276b6ecb4d3c67d475c5a8755a4",
+              "stdin.ndjson": "3fee176ea39b5808d9741afd132ad456fd280952c9b19ba5b456eaee16d44844",
+              "stdout.ndjson": "d24c52404ed1b5c325b7c875313ab5f8f21b95aa158d0389cd17556f76e9efd5"
+            },
+            "cold_prepare_ms": 7.8725,
+            "cold_geometry_allocate_ns": 293200,
+            "outbound_prepare_ms": {
+              "min": 1.5819,
+              "median": 2.1457,
+              "max": 3.3023,
+              "sample_count": 7
+            },
+            "outbound_upload_ms_median": 0.7022,
+            "outbound_capture_wall_ms_median": 95.7676870002615,
+            "outbound_geometry_allocate_ns_median": 0,
+            "warm_return_prepare_ms_median": 1.8639
+          },
+          {
+            "mode": "control",
+            "engine_version": "0.0.477",
+            "capture_sha256": "7b5424673367febf36f2e5abd7e6556b026a4e2957edc1a0adc500752ff6e38d",
+            "wire_sha256": {
+              "stderr.log": "cc57d751504912209eda5e916c4c34364d710276b6ecb4d3c67d475c5a8755a4",
+              "stdin.ndjson": "183ffee1d07fd6c409702129513cee9ce9024c35d4cd84ca3ef9c8d545ff901a",
+              "stdout.ndjson": "aa7eaa5ad5edae1058ab245a531338557504da1da3cf37afa94835db6a78ccf8"
+            },
+            "cold_prepare_ms": 12.6498,
+            "cold_geometry_allocate_ns": 3906600,
+            "outbound_prepare_ms": {
+              "min": 3.64,
+              "median": 4.697,
+              "max": 5.6975,
+              "sample_count": 7
+            },
+            "outbound_upload_ms_median": 0.7228,
+            "outbound_capture_wall_ms_median": 102.91017000008651,
+            "outbound_geometry_allocate_ns_median": 2180800,
+            "warm_return_prepare_ms_median": 1.3556
+          },
+          {
+            "mode": "control",
+            "engine_version": "0.0.477",
+            "capture_sha256": "466e53cbf5e2faf74a3cd912df480e6d0024b51e33d35d0317aceea0a8c0e0b8",
+            "wire_sha256": {
+              "stderr.log": "cc57d751504912209eda5e916c4c34364d710276b6ecb4d3c67d475c5a8755a4",
+              "stdin.ndjson": "f5bb035735841b0986ea08f25445c5d822ef0d140822e704b0bd96f72697eee1",
+              "stdout.ndjson": "d4caf9132070d0aefbac77928e4bc29ebd159ea3b2063b4bddf0ea03b41bab35"
+            },
+            "cold_prepare_ms": 13.3197,
+            "cold_geometry_allocate_ns": 3335000,
+            "outbound_prepare_ms": {
+              "min": 3.9958,
+              "median": 5.3893,
+              "max": 5.6436,
+              "sample_count": 7
+            },
+            "outbound_upload_ms_median": 0.7454,
+            "outbound_capture_wall_ms_median": 92.75620100015658,
+            "outbound_geometry_allocate_ns_median": 2447400,
+            "warm_return_prepare_ms_median": 2.0793
+          },
+          {
+            "mode": "candidate",
+            "engine_version": "0.0.479",
+            "capture_sha256": "75e9d626455319f3d3faedf58cea261415072c343648a134b2b04eb6e2447783",
+            "wire_sha256": {
+              "stderr.log": "cc57d751504912209eda5e916c4c34364d710276b6ecb4d3c67d475c5a8755a4",
+              "stdin.ndjson": "a2386940b05a654eda3746197d2728e380e0ec3a8df30f34ef899649a509bd1d",
+              "stdout.ndjson": "28887a769a4697042e2feb336b8bc968292f0baf335694666f171b7920c86ae4"
+            },
+            "cold_prepare_ms": 8.3919,
+            "cold_geometry_allocate_ns": 195700,
+            "outbound_prepare_ms": {
+              "min": 2.0529,
+              "median": 2.7471,
+              "max": 3.3569,
+              "sample_count": 7
+            },
+            "outbound_upload_ms_median": 0.7694,
+            "outbound_capture_wall_ms_median": 142.10620199992263,
+            "outbound_geometry_allocate_ns_median": 0,
+            "warm_return_prepare_ms_median": 1.8268
+          }
+        ]
+      }
+    ],
+    "geometry_each_take_by_version": {
+      "0.0.477": {
+        "cold_geometry": {
+          "meshes": 26,
+          "allocated_buffers": 52,
+          "pages": null,
+          "requested_capacity_bytes": 379776,
+          "written_bytes": 379776,
+          "live_bytes": 379776,
+          "unwritten_capacity_bytes": 0,
+          "written_unused_bytes": 0
+        },
+        "end_geometry": {
+          "meshes": 98,
+          "allocated_buffers": 196,
+          "pages": null,
+          "requested_capacity_bytes": 1496352,
+          "written_bytes": 1496352,
+          "live_bytes": 1496352,
+          "unwritten_capacity_bytes": 0,
+          "written_unused_bytes": 0
+        }
+      },
+      "0.0.479": {
+        "cold_geometry": {
+          "meshes": 26,
+          "allocated_buffers": 2,
+          "pages": 1,
+          "requested_capacity_bytes": 1572864,
+          "written_bytes": 379776,
+          "live_bytes": 379776,
+          "unwritten_capacity_bytes": 1193088,
+          "written_unused_bytes": 0
+        },
+        "end_geometry": {
+          "meshes": 98,
+          "allocated_buffers": 4,
+          "pages": 2,
+          "requested_capacity_bytes": 3145728,
+          "written_bytes": 1496352,
+          "live_bytes": 1496352,
+          "unwritten_capacity_bytes": 1649376,
+          "written_unused_bytes": 0
+        }
+      }
+    }
+  },
+  "focused_geometry_pages": [
+    {
+      "device": "AMD Radeon(TM) Graphics",
+      "lighting_path": "forward",
+      "reports_sha256": {
+        "0.0.477": "d038a708eeeaf943349679a2816946599eb2947ba181a942b5e45f63d428cd53",
+        "0.0.479": "d25ffef1080dd51c4fa2e68af7f5589ed2f34a32ccd6425a54e6169f26af13b2"
+      },
+      "matching_image_sha256": {
+        "direct-cold": "7f12f5b51d77dab3e35da4bd856a1616062b573bb06c7657bd2657d6964dc2e4",
+        "direct-born": "9aea7547739b34d6d66a21e4cbd222887966af482fb4683c5d2c4f8657cac183",
+        "direct-removed": "7f12f5b51d77dab3e35da4bd856a1616062b573bb06c7657bd2657d6964dc2e4",
+        "direct-replaced": "1a0cf4d5025a25f6444f2e04b142c9b395f9090cc98fc9cb03205cb62bc92486",
+        "direct-returned": "9aea7547739b34d6d66a21e4cbd222887966af482fb4683c5d2c4f8657cac183",
+        "direct-no-mask": "4bb90ce10dd9dc019354905f2c6a04964aa5f0c39118655be6f6f7510fd9fe75",
+        "gpu-cold": "7f12f5b51d77dab3e35da4bd856a1616062b573bb06c7657bd2657d6964dc2e4",
+        "gpu-born": "9aea7547739b34d6d66a21e4cbd222887966af482fb4683c5d2c4f8657cac183",
+        "gpu-removed": "7f12f5b51d77dab3e35da4bd856a1616062b573bb06c7657bd2657d6964dc2e4",
+        "gpu-replaced": "1a0cf4d5025a25f6444f2e04b142c9b395f9090cc98fc9cb03205cb62bc92486",
+        "gpu-returned": "9aea7547739b34d6d66a21e4cbd222887966af482fb4683c5d2c4f8657cac183",
+        "gpu-no-mask": "4bb90ce10dd9dc019354905f2c6a04964aa5f0c39118655be6f6f7510fd9fe75",
+        "tiny": "adc1c88568c147a30a54bc3dd1dacbee2ebc76ed67c11605dc07b47410cdfca7",
+        "tiny-filled": "843ce3c8d933f5090ad2896c8ba9eb0ef18c7cb8b4921a0431549ea56acd8c40",
+        "tiny-emptied": "adc1c88568c147a30a54bc3dd1dacbee2ebc76ed67c11605dc07b47410cdfca7",
+        "tiny-refilled": "843ce3c8d933f5090ad2896c8ba9eb0ef18c7cb8b4921a0431549ea56acd8c40"
+      },
+      "masked_caster_removal_brightened_pixels": 3971,
+      "foreground_pixels": 1335,
+      "cold_successful_buffer_creations": {
+        "0.0.477": 20,
+        "0.0.479": 2
+      }
+    },
+    {
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "lighting_path": "deferred",
+      "reports_sha256": {
+        "0.0.477": "175ef07e59e6e8a1676e904a43194598abb42f182b557a42b44798de58e85def",
+        "0.0.479": "833115446f2b3bcdf07b48ef38c2f6df143e8f17817a09b9baa0a84a6576c9db"
+      },
+      "matching_image_sha256": {
+        "direct-cold": "c60b32b1dd1d6b707c09a240ee75cddae77246bba9da7bbac49983a0819e31d3",
+        "direct-born": "d63434ab6f836fd977ea3d291d19c2b47bb4296cef62444692f5dc91ea3c2996",
+        "direct-removed": "c60b32b1dd1d6b707c09a240ee75cddae77246bba9da7bbac49983a0819e31d3",
+        "direct-replaced": "3932106d0338e1dad6037dbd845e76a0000137f16dc77307ee935e1d293e24bb",
+        "direct-returned": "d63434ab6f836fd977ea3d291d19c2b47bb4296cef62444692f5dc91ea3c2996",
+        "direct-no-mask": "d0e0ee55dc90a101c0417af0585a9ac7500afb73d7a6947f806b512de64cd3ab",
+        "gpu-cold": "c60b32b1dd1d6b707c09a240ee75cddae77246bba9da7bbac49983a0819e31d3",
+        "gpu-born": "d63434ab6f836fd977ea3d291d19c2b47bb4296cef62444692f5dc91ea3c2996",
+        "gpu-removed": "c60b32b1dd1d6b707c09a240ee75cddae77246bba9da7bbac49983a0819e31d3",
+        "gpu-replaced": "3932106d0338e1dad6037dbd845e76a0000137f16dc77307ee935e1d293e24bb",
+        "gpu-returned": "d63434ab6f836fd977ea3d291d19c2b47bb4296cef62444692f5dc91ea3c2996",
+        "gpu-no-mask": "d0e0ee55dc90a101c0417af0585a9ac7500afb73d7a6947f806b512de64cd3ab",
+        "tiny": "adc1c88568c147a30a54bc3dd1dacbee2ebc76ed67c11605dc07b47410cdfca7",
+        "tiny-filled": "e7269c1c8a56bfe58d5a40092e1085dae91a1f887b56b44d80056746f8d968b8",
+        "tiny-emptied": "adc1c88568c147a30a54bc3dd1dacbee2ebc76ed67c11605dc07b47410cdfca7",
+        "tiny-refilled": "e7269c1c8a56bfe58d5a40092e1085dae91a1f887b56b44d80056746f8d968b8"
+      },
+      "masked_caster_removal_brightened_pixels": 3971,
+      "foreground_pixels": 1335,
+      "cold_successful_buffer_creations": {
+        "0.0.477": 20,
+        "0.0.479": 2
+      }
+    }
+  ],
+  "retained_failures": [
+    {
+      "stage": "First AMD focused comparison",
+      "reason": "The verifier required exact equality of elapsed upload wait between runtimes. The corrected fixture validates the wait observation independently and still compares upload counters and draw diagnostics exactly.",
+      "report_sha256": "adef1e88fdc5c05c7b2ea19e8aa567a32878ad6c11a7314f913073bb6650f096"
+    }
+  ],
+  "focused_page_counters_each_adapter": {
+    "direct-cold": {
+      "allocate_buffers": 2,
+      "pages": 1,
+      "page_reserved_bytes": 1572864,
+      "page_written_bytes": 2160,
+      "page_live_bytes": 2160
+    },
+    "direct-born": {
+      "allocate_buffers": 0,
+      "pages": 1,
+      "page_reserved_bytes": 1572864,
+      "page_written_bytes": 2376,
+      "page_live_bytes": 2376
+    },
+    "direct-removed": {
+      "allocate_buffers": 0,
+      "pages": 1,
+      "page_reserved_bytes": 1572864,
+      "page_written_bytes": 2376,
+      "page_live_bytes": 2160
+    },
+    "direct-replaced": {
+      "allocate_buffers": 0,
+      "pages": 1,
+      "page_reserved_bytes": 1572864,
+      "page_written_bytes": 2592,
+      "page_live_bytes": 2376
+    },
+    "direct-returned": {
+      "allocate_buffers": 0,
+      "pages": 1,
+      "page_reserved_bytes": 1572864,
+      "page_written_bytes": 2808,
+      "page_live_bytes": 2376
+    },
+    "direct-no-mask": {
+      "allocate_buffers": 0,
+      "pages": 1,
+      "page_reserved_bytes": 1572864,
+      "page_written_bytes": 2808,
+      "page_live_bytes": 2160
+    },
+    "tiny": {
+      "allocate_buffers": 2,
+      "pages": 0,
+      "page_reserved_bytes": 0,
+      "page_written_bytes": 0,
+      "page_live_bytes": 0
+    },
+    "tiny-filled": {
+      "allocate_buffers": 2,
+      "pages": 1,
+      "page_reserved_bytes": 1572864,
+      "page_written_bytes": 1728,
+      "page_live_bytes": 1728
+    },
+    "tiny-emptied": {
+      "pages_retired": 1,
+      "allocate_buffers": 0,
+      "pages": 0,
+      "page_reserved_bytes": 0,
+      "page_written_bytes": 0,
+      "page_live_bytes": 0
+    },
+    "tiny-refilled": {
+      "allocate_buffers": 2,
+      "pages": 1,
+      "page_reserved_bytes": 1572864,
+      "page_written_bytes": 1728,
+      "page_live_bytes": 1728
+    }
+  },
+  "candidate_regression_reports_sha256": {
+    "gpu-skinning": {
+      "AMD forward": "89cee6148fc66d62c2bf29bdba3678e4a8c8aafe953126b7c8af1984bbccb234",
+      "NVIDIA deferred": "14a9ad226bc6b2569ee72260afc4257ac554c732e607b20f44a7c68540182eb1"
+    },
+    "shadow-index-culling": {
+      "AMD forward": "725291f5c907d9a6d2254954f969e2f5820f15bcbb911cc6e9a3aeccfbd67fa0",
+      "NVIDIA deferred": "32217096db8cecdcdb4b6803ae31f2b582bd780b3b6f319940c6384c78215150"
+    },
+    "retained-capture": {
+      "AMD forward": "789e4908f801a6ab9655d527d36c8d51a426f000765ae79ca0c7ea1c41c0de74",
+      "NVIDIA deferred": "eb129ec72f3e6abe570f7543c9f8c49e3da528614ba4f16424bea5bf1a86d074"
+    }
+  }
+}

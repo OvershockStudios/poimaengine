@@ -32,7 +32,8 @@ nvrhi::BindingSetDesc base_bindings(Buffers buffers) {
 bool Cache::Caster::operator==(const Caster& other) const {
     return vertices.Get()==other.vertices.Get() && indices.Get()==other.indices.Get() &&
         mask.Get()==other.mask.Get() && height.Get()==other.height.Get() && streamed_mesh==other.streamed_mesh &&
-        pose==other.pose && displacement==other.displacement && first==other.first && count==other.count;
+        pose==other.pose && displacement==other.displacement && first==other.first && count==other.count &&
+        vertex_offset==other.vertex_offset && index_offset==other.index_offset;
 }
 
 std::uint32_t Cache::prepare(std::string_view source,
@@ -78,6 +79,8 @@ std::uint32_t Cache::prepare(std::string_view source,
                 } else {
                     caster.vertices=draw.geometry.vertices;
                     caster.indices=draw.geometry.indices;
+                    caster.vertex_offset=draw.geometry.vertex_offset();
+                    caster.index_offset=draw.geometry.index_offset();
                 }
                 if(draw.displacement) {
                     const auto push=draw.indices();
@@ -241,12 +244,12 @@ void Pass::record(nvrhi::ICommandList& commands, const std::vector<render_draw::
             else state.pipeline=draw.masked_shadow_bindings ? masked_pipeline_ : pipeline_;
             state.bindings[0]=draw.masked_shadow_bindings ? draw.masked_shadow_bindings : bindings_;
             if(draw.displacement)state.bindings.push_back(draw.displacement_bindings);
-            state.vertexBuffers[0].setBuffer(draw.geometry.vertices).setOffset(draw.geometry.stream.vertex_offset);
+            state.vertexBuffers[0].setBuffer(draw.geometry.vertices).setOffset(draw.geometry.vertex_offset());
             if(scene_products_enabled)state.vertexBuffers[1]
                 .setBuffer(draw.stream_geometry ? draw.geometry.vertices : draw.previous_vertices)
-                .setOffset(draw.geometry.stream.vertex_offset);
+                .setOffset(draw.geometry.vertex_offset());
             state.indexBuffer=draw.geometry.indices ? nvrhi::IndexBufferBinding(draw.geometry.indices,nvrhi::Format::R32_UINT,
-                static_cast<std::uint32_t>(draw.geometry.stream.index_offset)) : nvrhi::IndexBufferBinding();
+                draw.geometry.index_offset()) : nvrhi::IndexBufferBinding();
             commands.setGraphicsState(state);const DrawIndices indices=draw.indices(static_cast<std::uint32_t>(layer));
             commands.setPushConstants(&indices,sizeof(indices));
             if(draw.geometry.indices)commands.drawIndexed(nvrhi::DrawArguments().setVertexCount(range.count)

@@ -68,7 +68,8 @@ private:
         std::shared_ptr<const MeshAsset> streamed_mesh;
         std::array<std::uint32_t,18> pose{};
         std::array<std::uint32_t,2> displacement{};
-        std::uint32_t first=0, count=0;
+        std::uint64_t vertex_offset=0;
+        std::uint32_t index_offset=0, first=0, count=0;
         bool operator==(const Caster& other) const;
     };
     struct View {

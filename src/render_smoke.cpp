@@ -1045,7 +1045,7 @@ struct Context {
                 reinterpret_cast<std::uintptr_t>(draw.geometry.indices.Get()),
                 previous ? reinterpret_cast<std::uintptr_t>(draw.previous_vertices.Get()) : 0,
                 reinterpret_cast<std::uintptr_t>(bindings),draw.geometry.count,pipeline,
-                draw.geometry.stream.vertex_offset,draw.geometry.stream.index_offset,
+                draw.geometry.vertex_offset(),draw.geometry.index_offset(),
                 reinterpret_cast<std::uintptr_t>(draw.displacement_bindings.Get()),
                 indices.reserved[0],indices.reserved[1]};
         };
@@ -1989,8 +1989,10 @@ struct Context {
             const auto& draw=viewmodel_draws.at(batch.first);
             state.pipeline=draw.cull ? viewmodel->culled_pipeline : viewmodel->pipeline;
             state.bindings={};state.bindings.push_back(draw.bindings);state.bindings.push_back(empty_surface_mark_binding);
-            state.vertexBuffers={};state.vertexBuffers.push_back(nvrhi::VertexBufferBinding().setBuffer(draw.geometry.vertices).setSlot(0));
-            state.indexBuffer=draw.geometry.indices ? nvrhi::IndexBufferBinding(draw.geometry.indices,nvrhi::Format::R32_UINT,0) : nvrhi::IndexBufferBinding();
+            state.vertexBuffers={};state.vertexBuffers.push_back(nvrhi::VertexBufferBinding()
+                .setBuffer(draw.geometry.vertices).setSlot(0).setOffset(draw.geometry.vertex_offset()));
+            state.indexBuffer=draw.geometry.indices ? nvrhi::IndexBufferBinding(draw.geometry.indices,nvrhi::Format::R32_UINT,
+                draw.geometry.index_offset()) : nvrhi::IndexBufferBinding();
             commands->setGraphicsState(state);const DrawIndices indices{draw.object_index};commands->setPushConstants(&indices,sizeof(indices));
             if(draw.geometry.indices)commands->drawIndexed(nvrhi::DrawArguments().setVertexCount(draw.geometry.count).setInstanceCount(batch.count).setStartInstanceLocation(0));else commands->draw(nvrhi::DrawArguments().setVertexCount(draw.geometry.count).setInstanceCount(batch.count).setStartInstanceLocation(0));
             ++pending_viewmodel->draws.camera_batches;
@@ -2542,6 +2544,10 @@ struct Context {
         }
         const auto assets = scene_assets.statistics();
         profiling::counter("renderer.geometries", assets.geometries);
+        profiling::counter("renderer.asset_geometry_pages", assets.geometry_pages);
+        profiling::counter("renderer.asset_geometry_page_reserved_bytes", assets.geometry_page_bytes);
+        profiling::counter("renderer.asset_geometry_page_written_bytes", assets.geometry_page_written_bytes);
+        profiling::counter("renderer.asset_geometry_page_live_bytes", assets.geometry_page_live_bytes);
         profiling::counter("renderer.materials", assets.materials);
         profiling::counter("renderer.images", assets.images);
         profiling::counter("renderer.skin_instances",skinning.instance_count());
@@ -3094,6 +3100,7 @@ struct Context {
                 const bool shadow=(draw.shadow_mask&~reused_shadow_layers)!=0;
                 if(!camera && !shadow)continue;
                 rs::DrawInputs input;
+                input.immutable=draw.geometry.immutable;
                 if(draw.displacement)input.height_texture=texture(scene_assets.texture_for(draw.displacement->texture.get()),
                     rs::Lifetime::imported,true);
                 if(draw.stream_geometry) {
@@ -3128,6 +3135,7 @@ struct Context {
             if(settings.viewmodel_clustered) {f.viewmodel_counts=buffer(viewmodel->counts,rs::Lifetime::shared,false);f.viewmodel_indices=buffer(viewmodel->indices,rs::Lifetime::shared,false);f.resources[f.viewmodel_indices].region=rs::Region::cluster_members;f.resources[f.viewmodel_indices].counts=f.viewmodel_counts;f.viewmodel_readback=buffer(viewmodel->readbacks.at(settings.slot),rs::Lifetime::slot,false);}
             for(const auto& draw:viewmodel_draws)if(draw.camera_visible) {
                 rs::DrawInputs input;input.vertices=buffer(draw.geometry.vertices,draw.skin ? rs::Lifetime::shared : rs::Lifetime::imported,!draw.skin);
+                input.immutable=draw.geometry.immutable;
                 if(draw.geometry.indices)input.indices=buffer(draw.geometry.indices,rs::Lifetime::imported,true);
                 for(const auto& binding:draw.bindings->getDesc()->bindings)
                     if(binding.type==nvrhi::ResourceType::Texture_SRV && render_scene_assets::material_texture_slot(binding.slot))
@@ -3308,7 +3316,8 @@ struct Context {
                 }
                 auto geometry=[&](const rs::DrawInputs& input) {
                     identity(input.vertices,draw.geometry.vertices.Get());if(input.indices!=rs::none)identity(input.indices,draw.geometry.indices.Get());if(input.previous_vertices!=rs::none)identity(input.previous_vertices,draw.previous_vertices.Get());
-                    require(input.stream==draw.geometry.stream,"Streamed geometry slice differs from its draw binding.");
+                    require(input.stream==draw.geometry.stream && input.immutable==draw.geometry.immutable,
+                        "Geometry slice differs from its draw binding.");
                     require((input.height_texture!=rs::none)==bool(draw.displacement_bindings),
                         "Height input differs from its draw pipeline.");
                     if(draw.displacement_bindings) {
@@ -3369,6 +3378,7 @@ struct Context {
                     }
                     if(!draw.camera_visible)continue;
                     const auto& input=f.viewmodel_draws.at(foreground_index++);identity(input.vertices,draw.geometry.vertices.Get());if(input.indices!=rs::none)identity(input.indices,draw.geometry.indices.Get());std::size_t texture_index=0;
+                    require(input.immutable==draw.geometry.immutable,"Foreground geometry slice differs from its draw binding.");
                     for(const auto& binding:draw.bindings->getDesc()->bindings) {
                         if(binding.type==nvrhi::ResourceType::Texture_SRV) {
                             if(render_scene_assets::material_texture_slot(binding.slot))
@@ -3474,10 +3484,10 @@ struct Context {
                     state.bindings.push_back(draw.displacement_bindings);
                 } else state.pipeline=draw.cull ? culled_pipeline : pipeline;
                 state.bindings[0]=draw.bindings;
-                state.vertexBuffers[0].setBuffer(draw.geometry.vertices).setOffset(draw.geometry.stream.vertex_offset);
-                if(scene_products_enabled)state.vertexBuffers[1].setBuffer(draw.previous_vertices).setOffset(draw.geometry.stream.prior_vertex_offset());
+                state.vertexBuffers[0].setBuffer(draw.geometry.vertices).setOffset(draw.geometry.vertex_offset());
+                if(scene_products_enabled)state.vertexBuffers[1].setBuffer(draw.previous_vertices).setOffset(draw.geometry.previous_vertex_offset());
                 state.indexBuffer=draw.geometry.indices ? nvrhi::IndexBufferBinding(draw.geometry.indices,nvrhi::Format::R32_UINT,
-                    static_cast<std::uint32_t>(draw.geometry.stream.index_offset)) : nvrhi::IndexBufferBinding();
+                    draw.geometry.index_offset()) : nvrhi::IndexBufferBinding();
                 const auto first=draw.visibility_candidate;
                 const bool indirect=first!=render_gpu_visibility::no_candidate;
                 state.indirectParams=indirect ? slot.visibility.arguments.Get() : nullptr;

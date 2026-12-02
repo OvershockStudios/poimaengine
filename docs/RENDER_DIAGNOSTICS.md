@@ -139,6 +139,63 @@ CPU scope includes the batch recording, submission wait, and cleanup.
 The counters describe the whole imported-asset batch, including resources
 shared across draws.
 
+### Immutable geometry pages
+
+The Vulkan renderer shares buffer pairs across eligible unweighted indexed
+meshes. A snapshot enables page allocation when it refers to at least eight
+distinct meshes that fit, counting authored LOD alternatives and foreground
+meshes. New uploads still follow camera and shadow demand. Each pair
+provides 1 MiB for vertices and 512 KiB for indices, with at most 16 pairs
+and 24 MiB of logical capacity held by the geometry cache. A small snapshot,
+an oversized or weighted mesh, or exhausted page capacity uses dedicated
+buffers for new uploads. Cached buffers keep their original layout.
+
+Uploads append to unused spans. Removing one mesh releases its slice from
+the cache's live-byte count. Its old span remains written until the entire
+pair retires. The cache drops an empty page and Vulkan work can retain its
+buffers until submitted uses complete. Buffer capacity counts exclude
+dedicated geometry, command-list retention, and driver allocation overhead.
+Dynamic streamed draws keep their separate frame-local limits of 128 draws,
+including at most two mutable draws, 4 MiB of vertices, and 1 MiB of indices.
+Native code that includes the
+installed render schedule headers must rebuild for the new
+`DrawInputs` layout.
+
+With the native profiler active, `renderer.asset_geometry_pages` and
+`renderer.asset_geometry_page_reserved_bytes` report current cache-owned
+page pairs and their requested capacity. The `renderer.asset_geometry_page_written_bytes`
+counter tracks append positions and `renderer.asset_geometry_page_live_bytes` counts
+slices still in the cache. `renderer.asset_geometry_pages_retired` is emitted
+when an empty pair leaves the cache. Compare these counters with successful
+buffer creations and imported upload payload to distinguish fewer buffer
+creations from smaller allocations or less data copied.
+[Preparation profiling](PROFILER.md#measure-scene-preparation)
+
+The [focused fixture](../tests/geometry_pages_capture.py) compares
+direct and indirect camera output, masked shadows, foreground, replacement
+and last-owner retirement with a retained renderer. Run each adapter first
+on 0.0.477 and then on 0.0.479, passing the baseline `evidence.json` printed
+by the first invocation to the second. For example, with Windows paths
+supplied from WSL:
+
+```sh
+python3 tests/geometry_pages_capture.py "$BASELINE" --output "$BASELINE_OUTPUT" --windows-interop --gpu 0 --lighting-path forward
+python3 tests/geometry_pages_capture.py "$CANDIDATE" --output "$CANDIDATE_OUTPUT" --windows-interop --gpu 0 --lighting-path forward --baseline "$BASELINE_REPORT"
+```
+
+Use the Khronos validation layer for the fixture. The
+[traversal workload](#terrain-and-foliage-traversal-benchmark) and its
+[analysis script](../tests/terrain_foliage_traversal_costs.py) compare
+the per-take counts, requested capacity, and preparation timings.
+Pass completed take directories from the same adapter and lighting
+path in run order, using the unchanged workload manifest.
+
+```sh
+python3 tests/terrain_foliage_traversal_costs.py "$OUTPUT/workload.json" "$TAKE_1" "$TAKE_2" "$TAKE_3" "$TAKE_4"
+```
+
+[Measured results](evidence/m2-immutable-geometry-pages-479.json)
+
 ## Submission and presentation lifetime
 
 Completed counters and readbacks belong to their original submission. A hosted viewport report polls completion; a capture or final standalone/player report drains pending graphics work. Submitted work is not necessarily presented or scanned out.

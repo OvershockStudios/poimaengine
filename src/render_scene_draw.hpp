@@ -25,7 +25,16 @@ struct DrawConstants {
 static_assert(sizeof(DrawConstants)==144);
 struct DrawIndices {std::uint32_t object=0,shadow=0,reserved[2]{};};
 static_assert(sizeof(DrawIndices)==16);
-struct Geometry { nvrhi::BufferHandle vertices,indices;std::uint32_t count=0;render_schedule::GeometrySlice stream{}; };
+struct Geometry {
+    nvrhi::BufferHandle vertices,indices;
+    std::uint32_t count=0;
+    render_schedule::GeometrySlice stream{};
+    render_schedule::ImmutableGeometrySlice immutable{};
+
+    std::uint64_t vertex_offset() const {return stream.vertex_offset+immutable.vertex_offset;}
+    std::uint64_t previous_vertex_offset() const {return stream.prior_vertex_offset()+immutable.vertex_offset;}
+    std::uint32_t index_offset() const {return static_cast<std::uint32_t>(stream.index_offset)+immutable.index_offset;}
+};
 struct SkinInstance;
 struct DrawItem {
     std::uint32_t object_index=0;std::uint64_t incarnation=0;std::shared_ptr<const MeshAsset> mesh;

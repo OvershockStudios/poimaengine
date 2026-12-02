@@ -49,6 +49,7 @@ struct RetainHooks {
 
 struct Statistics {
     std::size_t geometries, materials, images, texture_bytes;
+    std::size_t geometry_pages, geometry_page_bytes, geometry_page_written_bytes, geometry_page_live_bytes;
 };
 
 class Cache {
@@ -82,6 +83,17 @@ private:
     using MaterialSource = std::pair<const MeshAsset*, const MaterialTextures*>;
     const MaterialKey& material_key(const MeshAsset* mesh, const MaterialTextures* textures);
 
+    struct GeometryPage {
+        nvrhi::BufferHandle vertices, indices;
+        std::size_t vertex_end=0, index_end=0;
+        std::size_t live_slices=0, live_bytes=0;
+    };
+    void allocate_geometry_buffers(const Upload& upload, const nvrhi::BufferDesc& vertices,
+        const nvrhi::BufferDesc& indices, nvrhi::BufferHandle& vertex_buffer, nvrhi::BufferHandle& index_buffer);
+    bool place_geometry(const Upload& upload, render_draw::Geometry& geometry, nvrhi::BufferDesc vertices,
+                        nvrhi::BufferDesc indices);
+    void release_geometry_slice(const render_draw::Geometry& geometry);
+
     struct MeshUpload {
         std::shared_ptr<const MeshAsset> mesh;
         render_draw::Geometry geometry;
@@ -99,6 +111,8 @@ private:
     } preparation_profile_;
 
     std::map<const MeshAsset*, render_draw::Geometry> geometry_;
+    std::vector<GeometryPage> geometry_pages_;
+    bool geometry_pages_enabled_ = false;
     std::map<const MeshAsset*, Bounds> bounds_;
     std::map<const MeshAsset*, render_shadow_index_ranges::Hierarchy> shadow_ranges_;
     std::map<const MeshAsset*, std::shared_ptr<const MeshAsset>> mesh_owners_;

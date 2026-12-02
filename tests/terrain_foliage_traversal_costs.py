@@ -31,7 +31,16 @@ COUNTERS = (
     'renderer.asset_shadow_hierarchy_ns',
     'renderer.asset_upload_wait_ns',
 )
-INSTRUMENTATION_VERSION = '0.0.477'
+PAGE_COUNTERS = (
+    'renderer.asset_geometry_pages',
+    'renderer.asset_geometry_page_reserved_bytes',
+    'renderer.asset_geometry_page_written_bytes',
+    'renderer.asset_geometry_page_live_bytes',
+)
+INSTRUMENTATION_VERSION = (0, 0, 477)
+PAGING_VERSION = (0, 0, 479)
+PAGE_BYTES = 1536 * 1024
+PAGE_LIMIT = 16
 UPLOAD_COUNTERS = ('batches', 'meshes', 'textures', 'payload_bytes')
 PARITY_FIELDS = ('tick', 'camera_world', 'image_sha256', 'upload_counters')
 
@@ -62,13 +71,19 @@ def take_statistics(record, directory):
     scope_presence = {event['name'] for page in events.values() for event in page if event['kind'] == 'cpu'}
     counter_presence = {event['name'] for page in events.values() for event in page if event['kind'] == 'counter'}
     version = record['route'][0]['report']['build_version']
-    instrumented = version == INSTRUMENTATION_VERSION
+    release = tuple(map(int, version.split('-', 1)[0].split('.')))
+    instrumented = release >= INSTRUMENTATION_VERSION
+    paged = release >= PAGING_VERSION
+    measured_counters = COUNTERS + PAGE_COUNTERS if paged else COUNTERS
     if instrumented:
-        assert set(COUNTERS) <= counter_presence and 'renderer.asset_retain' in scope_presence
+        assert set(measured_counters) <= counter_presence and 'renderer.asset_retain' in scope_presence
     else:
         assert not counter_presence.intersection(COUNTERS) and 'renderer.asset_retain' not in scope_presence
+    if not paged:
+        assert not counter_presence.intersection(PAGE_COUNTERS)
     assert 'renderer.prepare' in scope_presence and 'renderer.asset_upload' in scope_presence
     assert set(events) == {frame['profile_id'] for frame in record['route']}
+    geometry_bytes = mesh_count = allocated_buffers = previous_pages = 0
     for frame in record['route']:
         events_for_frame = events[frame['profile_id']]
         scopes = defaultdict(list)
@@ -81,7 +96,7 @@ def take_statistics(record, directory):
             if event['kind'] == 'cpu' and event['name'] in SCOPES:
                 assert not event['failed'] and not event['name_truncated'], event
                 scopes[event['name']].append(event['duration_ns'])
-            if event['name'] in COUNTERS:
+            if event['name'] in measured_counters:
                 assert event['kind'] == 'counter' and not event['failed'], event
                 name, value = event['name'], event['value']
                 assert name not in counters and type(value) is int and value >= 0, event
@@ -93,15 +108,33 @@ def take_statistics(record, directory):
                 assert event['kind'] == 'counter' and type(event['value']) is int and event['value'] >= 0, event
                 uploads[metric] += event['value']
         assert uploads == frame['upload_counters'], (frame['label'], uploads)
+        # The only image upload is the 1x1 RGBA fallback on the first view.
+        assert uploads['textures'] == (1 if frame['label'] == 'a-cold' else 0)
+        geometry_bytes += uploads['payload_bytes'] - 4 * uploads['textures']
+        mesh_count += uploads['meshes']
         assert sum(scopes['renderer.asset_upload']) == frame['upload_cpu_ns']
         assert len(scopes['renderer.prepare']) == 1
-        allocation_share = remaining_ms = None
+        allocation_share = remaining_ms = storage = None
         if instrumented:
-            assert set(counters) == set(COUNTERS) and len(scopes['renderer.asset_retain']) == 1
-            # All uploads in this workload are from the ordinary cache; each
-            # imported mesh has one vertex buffer and one index buffer.
-            assert counters['renderer.asset_geometry_allocate_buffers'] == 2 * frame['upload_counters']['meshes']
-            if not frame['upload_counters']['meshes']:
+            assert set(counters) == set(measured_counters) and len(scopes['renderer.asset_retain']) == 1
+            allocated = counters['renderer.asset_geometry_allocate_buffers']
+            dedicated_bound = 2 * frame['upload_counters']['meshes']
+            if paged:
+                pages, reserved, written, live = (counters[name] for name in PAGE_COUNTERS)
+                assert previous_pages <= pages <= PAGE_LIMIT and reserved == pages * PAGE_BYTES
+                assert 0 < live == written == geometry_bytes <= reserved, (frame['label'], counters, geometry_bytes)
+                # Everything fits and nothing leaves this fixed snapshot, so
+                # only new pages allocate real vertex/index buffers.
+                assert allocated == 2 * (pages - previous_pages) <= dedicated_bound
+                previous_pages = pages
+            else:
+                assert allocated == dedicated_bound
+                pages, reserved, written, live = None, geometry_bytes, geometry_bytes, geometry_bytes
+            allocated_buffers += allocated
+            storage = dict(meshes=mesh_count, allocated_buffers=allocated_buffers, pages=pages,
+                           requested_capacity_bytes=reserved, written_bytes=written, live_bytes=live,
+                           unwritten_capacity_bytes=reserved - written, written_unused_bytes=written - live)
+            if not allocated:
                 assert counters['renderer.asset_geometry_allocate_ns'] == 0
             # All terrain tiers and foliage meshes are below the hierarchy threshold.
             assert counters['renderer.asset_shadow_hierarchies'] == counters['renderer.asset_shadow_hierarchy_ns'] == 0
@@ -121,6 +154,7 @@ def take_statistics(record, directory):
                            scope_calls={name: len(scopes[name]) if name in scope_presence else None
                                         for name in SCOPES},
                            preparation_counters=counters,
+                           rigid_geometry=storage,
                            geometry_allocation_prepare_percent=allocation_share,
                            remaining_prepare_ms=remaining_ms))
     outbound = []
@@ -138,9 +172,10 @@ def take_statistics(record, directory):
         binary_sha256=record['binary_sha256'], capture_sha256=file_hash(directory / 'evidence.json'),
         wire_sha256=artifact_hashes(directory / 'wire'),
         first_view=frames[0],
+        end_of_route_geometry=frames[-1]['rigid_geometry'],
         outbound_reveal=summarize(outbound, metrics),
         outbound_reveal_scopes=summarize([row['scopes_ms'] for row in outbound], SCOPES),
-        outbound_reveal_counters=summarize([row['preparation_counters'] for row in outbound], COUNTERS)
+        outbound_reveal_counters=summarize([row['preparation_counters'] for row in outbound], measured_counters)
         if instrumented else {},
         warm_and_return=summarize(warm_or_return, metrics),
         frames=frames)

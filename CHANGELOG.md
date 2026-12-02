@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.479
+
+- Pack eligible immutable Vulkan mesh data into shared vertex and index
+  buffers to reduce buffer creation when new meshes become visible.
+  [Immutable geometry pages](docs/RENDER_DIAGNOSTICS.md#immutable-geometry-pages)
+
 ## 0.0.478
 
 - Add a repository placement audit tool that measures prop clearance and

@@ -1,8 +1,20 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.478**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.479**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.479 adds [immutable geometry pages](RENDER_DIAGNOSTICS.md#immutable-geometry-pages)
+for eligible Vulkan meshes. In the retained terrain and foliage workload,
+98 uploaded meshes use four buffers instead of 196. Requested buffer
+capacity rises from 1,496,352 to 3,145,728 bytes and upload payload stays
+equal. Two run orders per adapter match all 68 paired images and draw
+counts. For outbound views, median paired preparation times fall by
+11.8–14.0 ms on AMD forward and 2.3–2.5 ms on NVIDIA deferred. The fixture
+samples 17 views per take and leaves continuous frame pacing and physical
+memory use open. The focused fixture also checks live replacement,
+foreground, masked shadows, and page retirement.
+[Qualification results](evidence/m2-immutable-geometry-pages-479.json)
 
 Version 0.0.478 adds a [repository placement audit tool](PLACEMENT_AUDIT.md).
 It checks selected prop-local points against named collision supports at a
