@@ -92,7 +92,7 @@ decide which edits to apply.
 Run the native planner and world contract from a built simulation checkout.
 
 ```sh
-ctest --test-dir build/linux-game -R '^(foliage_scatter_native|foliage_authoring_native|world_foliage_contract)$' --output-on-failure
+ctest --test-dir build/linux-game -R '^(foliage_scatter_native|foliage_authoring_native|world_foliage_contract|world_foliage_footprint)$' --output-on-failure
 ```
 
 From WSL, the same fixture can capture a relocated Windows standalone game
@@ -108,8 +108,8 @@ python3 tests/world_foliage_contract.py "$runtime/bin/poima.exe" \
 
 ## Fit broad props to terrain
 
-Add an optional `footprint` to a rock, log, or other wide mesh variant in
-`world.foliage.plan`. Use actual primitive-local underside points. The
+In Poima 0.0.499 or later, add an optional `footprint` to a rock, log, or
+other wide mesh variant in `world.foliage.plan`. Use actual primitive-local underside points. The
 planner scales and rotates each point with the selected placement.
 
 ```json
