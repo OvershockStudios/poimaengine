@@ -81,8 +81,8 @@ within its own assembly identity. Both builds completed with zero warnings.
 
 This check qualifies trusted source consumption and managed development.
 The creator starter and authoring pack inventories do not contain the
-optional source package. NativeAOT publication and a packaged player export
-were not exercised for this helper.
+optional source package. The source package was added through an explicit
+project reference for these runs.
 
 | Artifact | SHA-256 |
 |---|---|
@@ -106,3 +106,46 @@ six ticks to reach half weight. These results use the segmented hand.
 | Windows executable | `8d1a8d8d175eb27acf000ea43e5a7acf62cad5f7cd41bd285325371a9ffd9b60` |
 | Game assembly | `d0e6b9642c1de85d266523211112f35486fb9345023060221e01bd0a006d8413` |
 | Native fixture report | `ec7f677e0029ade050f197fdbc2fa74bcd632776381fb7fabc428a1eba66717a` |
+
+## Windows NativeAOT export
+
+A separate native Windows run created a fresh Lantern Grip project, copied the
+optional package into the source tree, and built the game's ordinary project
+reference using the installed 0.0.497 format-v2 authoring pack. .NET SDK
+10.0.404 and VS2022 Build Tools published the selected game as win-x64 NativeAOT.
+The guarded adoption selected the published descriptor and the verified
+0.0.497 runtime exported the game.
+
+The publication contains one 1,382,912-byte native gameplay DLL and six
+license and third-party notices. Export retained their exact declared bytes
+and hashes. The DLL imports Windows system libraries and UCRT API sets. The
+gameplay assembly and `Poima.Animation.dll` were compiler inputs and were
+absent from the exported bundle, along with gameplay source and .NET dependency
+manifests.
+
+After relocating the bundle, both the original creator path and the original
+published product path were unavailable throughout two dedicated `game stdio`
+lifetimes. The relocated executable identified its backend as `native_aot`,
+reported dynamic code unavailable, and reported the bundled library hash
+and schema. The run made 140 requests across the two owners. At tick 5,
+the weight was 0.617424 during the reversal. A new process restored the whole
+checkpoint byte-for-byte. Its differently partitioned continuation also
+matched the original final archive byte-for-byte, including repeated retargets
+and the lower-bound reversal. Both processes exited normally.
+
+This validates standalone headless simulation and saves on Windows. It
+does not qualify an interactive window, physical input, or visual cadence.
+Use [the export fixture](../../tests/static_grip_native_export.py) with a fresh
+test-owned creator project, its matching published descriptor and installed
+Windows runtime. The fixture authors the analytic rig, adopts and exports the
+artifact, temporarily withdraws both original input paths, and verifies
+relocated continuation.
+
+| Artifact | SHA-256 |
+|---|---|
+| Windows 0.0.497 executable | `8d1a8d8d175eb27acf000ea43e5a7acf62cad5f7cd41bd285325371a9ffd9b60` |
+| Published NativeAOT library | `39b126c74aebcf49782b463402c050730d8a063c5eb637a1fe2cd4a7105a3863` |
+| Published descriptor | `00147d8402a4475c30167108d57d9faf7f91d430238737e87c93e0e3d49eadff` |
+| Relocated game manifest | `9aba5fdcb2cedf3bec2561145e7440dfba0e77cee21a614d904fc18218de54b6` |
+| Mid-reversal save | `f74974bd2fdecd21d35b44b3ebe2f90ffd7c8ecac14c855d1f63e391f0a86cbe` |
+| Continued save | `1f5348af64a4f32bcf1629e2ab23b3f8223041761983403c84cc5b799c1651a1` |

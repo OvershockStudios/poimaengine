@@ -51,7 +51,7 @@ def rig_source(path):
     path.write_bytes(glb(doc, blob))
 
 
-def configure(session, motion=False):
+def configure(session, motion=False, base_revision=0):
     source = session.directory / 'segmented-ribbon.glb'
     rig_source(source)
     imported = session.rpc('asset.import', dict(source=native.native(source)))['asset']
@@ -131,7 +131,7 @@ def configure(session, motion=False):
     if motion:
         entity(OBLIQUE, 'Oblique motion camera', pose_camera((.62, .23, -.14), (0, .01, -.67)),
                Camera=dict(vertical_fov=38, near=.01, far=10))
-    revision = native.transact(session, ops, 0)['revision']
+    revision = native.transact(session, ops, base_revision)['revision']
     return revision, grip
 
 

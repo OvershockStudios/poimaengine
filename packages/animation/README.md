@@ -40,7 +40,10 @@ alongside the game DLL in its build output. The NativeAOT publisher builds
 the game project with its project references. Export consumes the resulting
 [adopted gameplay artifact](../../docs/PROJECT_GAMEPLAY_ADOPTION.md) and its
 declared runtime payloads. Source files are needed for rebuilding the game
-and are not part of that gameplay artifact.
+and are not part of that gameplay artifact. The
+[Windows NativeAOT check](../../docs/evidence/interruptible-hand-grip.md#windows-nativeaot-export)
+ran the actual relocated bundle and resumed a saved reversal without the
+original source tree.
 
 ## Control a static grip
 
