@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.500
+
+- Play a surface-specific sound when a character plants a foot. Agents can
+  inspect the support, take, and gain for each footfall and trace a silent
+  contact to its cause. [Author footstep audio](docs/FOOT_PLANTING.md#play-audio-from-a-plant-acquisition)
+
 ## 0.0.499
 
 - Fit opt-in rock, log and other broad scatter footprints to triangulated
