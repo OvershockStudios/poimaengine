@@ -26,6 +26,45 @@ float shore_depth(WaterConstants water, float3 surface) {
     return max(0.0, surface.y - lerp(near_bed, far_bed, blend.y));
 }
 
+uint transported_foam_flags(int2 cell, int2 dimensions) {
+    const int2 at = clamp(cell, 0, dimensions - 1);
+    return water_columns[at.y * dimensions.x + at.x].flags;
+}
+
+bool transported_foam_connected(uint flags,uint side) {
+    return (flags & (32u << side)) != 0u;
+}
+
+float transported_foam_column(uint flags) {
+    return float(flags >> 16u) / 65535.0;
+}
+
+float transported_foam_coverage(WaterConstants water, float3 surface) {
+    // Anchor the stencil in the cell that owns the visible interface.
+    // A disconnected tap extends the owner's coverage to the barrier.
+    const int2 dimensions = water_grid_dimensions(water);
+    const float2 local = surface.xz / water.camera_cell_size.w;
+    const int2 owner = clamp(int2(floor(local)), 0, dimensions - 1);
+    const float2 relative = local - float2(owner) - 0.5;
+    const float2 weight = min(abs(relative), 0.5);
+    const int2 east_west = int2(relative.x >= 0 ? 1 : -1, 0);
+    const int2 north_south = int2(0, relative.y >= 0 ? 1 : -1);
+    const uint x_side = relative.x >= 0 ? 1u : 3u;
+    const uint z_side = relative.y >= 0 ? 2u : 0u;
+    const uint anchor = transported_foam_flags(owner, dimensions);
+    const bool x_open = transported_foam_connected(anchor, x_side);
+    const bool z_open = transported_foam_connected(anchor, z_side);
+    const uint x_flags = x_open ? transported_foam_flags(owner + east_west, dimensions) : anchor;
+    const uint z_flags = z_open ? transported_foam_flags(owner + north_south, dimensions) : anchor;
+    // Both two-edge routes must connect to the diagonal. A corner alone
+    // cannot carry coverage around a closed face.
+    const bool corner_open = x_open && z_open && transported_foam_connected(x_flags, z_side) &&
+        transported_foam_connected(z_flags, x_side);
+    const uint corner = corner_open ? transported_foam_flags(owner + east_west + north_south, dimensions) : anchor;
+    return lerp(lerp(transported_foam_column(anchor), transported_foam_column(x_flags), weight.x),
+                lerp(transported_foam_column(z_flags), transported_foam_column(corner), weight.x), weight.y);
+}
+
 float foam_lattice_value(int2 cell) {
     uint key = asuint(cell.x) * 0x9e3779b9u ^ asuint(cell.y) * 0x85ebca6bu;
     key = (key ^ (key >> 16u)) * 0x7feb352du;

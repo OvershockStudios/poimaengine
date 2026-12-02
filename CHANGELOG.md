@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.484
+
+- Generate a passive foam tracer in shallow uphill flow and carry it with
+  committed water transfers. Save the tracer and render it on the local
+  water surface from above and below.
+  [Foam transport](docs/SHALLOW_WATER.md#carry-foam-with-shallow-flow)
+
 ## 0.0.483
 
 - Show authored shoreline foam when looking up through local water, with

@@ -130,6 +130,74 @@ void invalid_definitions_are_rejected() {
     rejects<std::invalid_argument>([&] { const Region region(bad); }, "An invalid exchange was accepted.");
 }
 
+void foam_transport_state_restores_atomically() {
+    auto definition = canal();
+    const Region unfitted(definition);
+    definition.foam_transport = poima::water::FoamTransport{2., .05, 1., 0.};
+    const Region disabled(definition);
+    require(!disabled.grid().foam() && disabled.save() == unfitted.save(),
+        "Zero foam source strength changed the unfitted native region.");
+    definition.foam_transport.reset();
+    definition.optics = poima::WaterOptics{.extinction_per_m={},.scattered_radiance={},.follow_terrain=true};
+    definition.shore_corner_heights_m.assign(15, 0);
+    const auto legacy_definition = definition;
+    definition.foam_transport = poima::water::FoamTransport{2., .05, 1., .5};
+    Region legacy(legacy_definition), original(definition), restored(definition);
+    const auto initial = original.save();
+    require(initial.at("version") == 8 && !legacy.save().contains("foam_transport"),
+        "Foam transport changed legacy snapshot membership.");
+    auto initial_without_foam = initial;
+    initial_without_foam.erase("foam_transport");
+    initial_without_foam["version"] = 1;
+    require(initial_without_foam == legacy.save(), "Foam transport changed the legacy fields at tick zero.");
+    restored.restore(Json::parse(initial.dump()), 0);
+    require(restored.save() == initial, "Cold restore changed the zero foam state.");
+
+    original.step(toggle);
+    legacy.step(toggle);
+    auto checkpoint = original.save();
+    auto& state = checkpoint.at("foam_transport");
+    // Seed a valid checkpoint independently of the production threshold.
+    state["amounts_m"] = Json::array({.25,0.,0.,0.,0.,0.,0.,0.});
+    state["last_report"] = {{"before_m3",.25},{"generated_m3",0.},{"drained_m3",0.},
+        {"decayed_m3",0.},{"discarded_m3",0.},{"after_m3",.25}};
+    original.restore(checkpoint, 1);
+    restored.restore(Json::parse(checkpoint.dump()), 1);
+    require(restored.save() == checkpoint && restored.grid().foam_amount_m({0,0}) == .25,
+        "Cold restore lost the committed foam tracer or its receipt.");
+
+    const auto reject_restore = [&](const Json& incompatible, std::uint64_t tick) {
+        rejects<std::invalid_argument>([&] { restored.restore(incompatible, tick); }, "Malformed foam state was accepted.");
+        require(restored.save() == checkpoint, "Rejected foam restore changed the committed region.");
+    };
+    auto bad = checkpoint;
+    bad.erase("foam_transport");
+    reject_restore(bad, 1);
+    bad = checkpoint;
+    bad["foam_transport"]["amounts_m"][0] = 1'000'001;
+    reject_restore(bad, 1);
+    bad = checkpoint;
+    bad["foam_transport"]["last_report"]["after_m3"] = .5;
+    reject_restore(bad, 1);
+    bad = initial;
+    bad["foam_transport"] = state;
+    reject_restore(bad, 0);
+    rejects<std::invalid_argument>([&] { legacy.restore(checkpoint, 1); }, "Legacy plan accepted a foam snapshot.");
+
+    for (int tick=0; tick<30; ++tick) {
+        original.step();
+        restored.step();
+        legacy.step();
+        auto state_with_foam = restored.save();
+        require(state_with_foam == original.save(), "Restored foam diverged on continuation.");
+        state_with_foam.erase("foam_transport");
+        state_with_foam["version"] = 1;
+        require(state_with_foam == legacy.save(), "Foam transport changed the coupled water flow.");
+    }
+    restored.restore(initial, 0);
+    require(restored.save() == initial, "Restoring tick zero did not clear foam history.");
+}
+
 void surface_ripples_are_frozen_presentation_data() {
     auto definition = canal();
     const SurfaceRipples profile{8, .4, 3600, 180};
@@ -578,6 +646,50 @@ void occupied_body_volume_moves_water_without_adding_it() {
         "Multi-face outflow exceeded the donor or the shallow stage cap.");
 }
 
+void equal_counterflow_ports_withdraw_foam() {
+    using namespace poima::water;
+    RegionDefinition definition{
+        .config={.cells_x=2,.cells_z=1,.relaxation_per_second=7.5},
+        .floor_heights_m={0,.25},.initial_depths_m={.75,.125},
+        .faces={{{0,0},FaceAxis::x,{.openness=1},"use.sluice",0}},
+        .plan_sha256=std::string(64,'8'),
+        .optics=poima::WaterOptics{.extinction_per_m={},.scattered_radiance={},.follow_terrain=true},
+        .shore_corner_heights_m={0,.125,.25,0,.125,.25},
+        .storage=StorageDefinition{
+            {{"high",0,1,1,.546875},{"low",0,1,1,.296875}},
+            {{"in",std::string("high"),Cell{1,0},0,15,2,0,"use.sluice",1},
+             {"out",Cell{1,0},std::string("low"),0,15,2,0,"use.sluice",1}},
+        },
+        .foam_transport=FoamTransport{1,.05,1,1},
+    };
+    const auto near=[](double measured,double expected){return std::abs(measured-expected)<1e-12;};
+    Region region(definition);
+    region.step();
+    constexpr double receiving_depth=.171875, flow_volume=.03125;
+    const auto decay=std::exp2(-step_seconds);
+    const auto before=region.grid().foam_amount_m({1,0});
+    require(near(region.grid().sample({1,0}).depth_m,receiving_depth) && near(before,.046875*decay),
+            "The first hydraulic step did not create the expected foam before port exchange.");
+    const auto water=region.step(toggle);
+    const auto storage=region.storage()->inspect();
+    require(near(storage["ports"][0]["discharge_m3_s"],flow_volume/step_seconds) &&
+            near(storage["ports"][1]["discharge_m3_s"],flow_volume/step_seconds) &&
+            near(storage["reservoirs"][0]["volume_m3"],.546875-flow_volume) &&
+            near(storage["reservoirs"][1]["volume_m3"],.296875+flow_volume),
+            "Independent reservoir ports did not supply and withdraw equal positive accepted volumes.");
+    require(near(region.grid().sample({1,0}).depth_m,receiving_depth) &&
+            near(water.volume_before_m3,water.volume_after_m3) && water.supplied_m3==0 && water.drained_m3==0,
+            "Equal counterflow changed liquid depth or the system volume ledger.");
+    const auto withdrawal=before*flow_volume/receiving_depth;
+    const auto retained=before-withdrawal;
+    const auto& report=region.grid().foam()->report;
+    require(near(report.before_m3,before) && near(report.drained_m3,withdrawal) &&
+            near(report.decayed_m3,retained*(1-decay)) && near(report.after_m3,retained*decay) &&
+            report.generated_m3==0 && report.discarded_m3==0 &&
+            near(region.grid().foam_amount_m({1,0}),retained*decay),
+            "Equal net water exchange concealed the gross withdrawal of foam.");
+}
+
 void finite_storage_ports_reverse_and_survive_restore() {
     using namespace poima::water;
     RegionDefinition def{
@@ -708,6 +820,7 @@ int main() {
     try {
         flood_through_authored_actions();
         invalid_definitions_are_rejected();
+        foam_transport_state_restores_atomically();
         surface_ripples_are_frozen_presentation_data();
         restore_and_step_are_atomic();
         swell_shares_cell_edges_and_restores_phase();
@@ -717,6 +830,7 @@ int main() {
         currents_share_committed_gate_flow_and_restore();
         wake_pulse_propagates_only_across_wet_connected_faces();
         occupied_body_volume_moves_water_without_adding_it();
+        equal_counterflow_ports_withdraw_foam();
         finite_storage_ports_reverse_and_survive_restore();
         placed_reservoirs_share_physics_water_levels();
         overflow_weirs_obey_crest_and_tailwater();

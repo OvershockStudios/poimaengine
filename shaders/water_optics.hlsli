@@ -99,7 +99,7 @@ float3 water_interface_normal(WaterConstants water, float2 point_xz, float dista
 }
 
 int2 water_grid_dimensions(WaterConstants water) {
-    return int2(water.dimensions & 0xffu, (water.dimensions >> 8u) & 0xffu);
+    return int2(water.dimensions & 0x3fu, (water.dimensions >> 8u) & 0x3fu);
 }
 
 struct WaterPath {
@@ -349,11 +349,16 @@ float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,
         }
         const float3 before = water.extinction_per_m * before_m;
         color=lerp(color,water_medium(reflection,scattering,before,bubbles,path.bubble_before_interface)+shafts_before,fresnel);
-        [branch] if (water_shore_foam.y > 0.0 && !path.offshore_interface && !path.reservoir_interface &&
+        const bool transport_foam = water_foam_transported(water);
+        [branch] if ((water_shore_foam.y > 0.0 || transport_foam) && !path.offshore_interface && !path.reservoir_interface &&
             path.sheet_side==0 && (from_air || before_m>0.0)) {
             const float3 offset = interface_at * ray;
             const float3 surface = eye + offset;
-            const float coverage = shore_foam_coverage(water, surface, water_interface_footprint(interface_at, relative_y));
+            float coverage = 0.0;
+            [branch] if (water_shore_foam.y > 0.0)
+                coverage = shore_foam_coverage(water, surface, water_interface_footprint(interface_at, relative_y));
+            [branch] if (transport_foam)
+                coverage += (1.0 - coverage) * transported_foam_coverage(water, surface);
             float seam_fade=1.0;
             if (water_offshore.x!=0.0) {
                 const float inward=water_offshore.w-dot(surface.xz,offshore_outward());

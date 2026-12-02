@@ -16,6 +16,7 @@ using Json = nlohmann::json;
 constexpr auto artifact_format = "poima.water.region";
 
 std::uint32_t artifact_version(const RegionDefinition& definition) noexcept {
+    if (definition.foam_transport) return 26;
     if (definition.optics && definition.optics->sun_shafts>0) return 25;
     if (definition.storage && has_impact_foam(*definition.storage)) return 24;
     if (definition.storage && has_sheet_aeration(*definition.storage)) return 23;
@@ -317,6 +318,18 @@ void parse_rules(const Json& object, RegionDefinition& definition) {
                 number(sea.at("surface_height_m")),number(sea.at("depth_m"))};
         }
     }
+    if (object.contains("foam_transport")) {
+        const auto& value = object.at("foam_transport");
+        fields(value, {"max_depth_m", "min_froude", "half_life_s", "source_strength"});
+        const FoamTransport profile{number(value.at("max_depth_m")), number(value.at("min_froude")),
+            number(value.at("half_life_s")), number(value.at("source_strength"))};
+        require(valid_foam_transport(profile), "Water foam transport profile is out of bounds.");
+        if (profile.source_strength > 0) {
+            require(definition.optics && definition.optics->follow_terrain,
+                "Water foam transport requires optics with follow_terrain enabled.");
+            definition.foam_transport = profile;
+        }
+    }
     std::ranges::sort(definition.rain_cells, {}, [](Cell cell) { return std::pair{cell.z, cell.x}; });
     std::sort(definition.faces.begin(), definition.faces.end(), [](const auto& left, const auto& right) {
         return std::tie(left.cell.z, left.cell.x, left.axis) < std::tie(right.cell.z, right.cell.x, right.axis);
@@ -375,6 +388,9 @@ Json artifact_document(const RegionAsset& asset) {
     if (definition.body_displacement)
         document["body_displacement"] = body_displacement_json(*definition.body_displacement);
     if (definition.storage) document["storage"] = storage_definition_json(*definition.storage);
+    if (const auto& foam = definition.foam_transport)
+        document["foam_transport"] = {{"max_depth_m", foam->max_depth_m}, {"min_froude", foam->min_froude},
+            {"half_life_s", foam->half_life_s}, {"source_strength", foam->source_strength}};
     return document;
 }
 
@@ -437,9 +453,10 @@ RegionAsset decode_region_asset(std::string_view bytes) {
     });
     fields(object, {"format", "version", "terrain_recipe_sha256", "tiles", "grid", "floor_heights_m",
         "initial_depths_m", "faces", "exchanges"}, {"rain_cells", "surface_ripples", "surface_wave_layers", "surface_swell",
-        "swell_variation", "listener_audio", "optics", "shore_corner_heights_m", "currents", "surface_wakes", "body_displacement", "storage"});
+        "swell_variation", "listener_audio", "optics", "shore_corner_heights_m", "currents", "surface_wakes", "body_displacement",
+        "storage", "foam_transport"});
     require(object.at("format") == artifact_format, "Unsupported water asset format.");
-    const auto version=integer(object.at("version"),1,25);
+    const auto version=integer(object.at("version"),1,26);
     RegionAsset asset;
     asset.terrain_recipe_sha256 = hex(object.at("terrain_recipe_sha256"), 64);
     auto& definition = asset.definition;
@@ -590,6 +607,13 @@ Json region_authoring_schemas() {
     auto storage = object({{"reservoirs", array(tank, 1, max_water_reservoirs)},
         {"ports", array(port, 1, max_water_ports)}}, {"reservoirs", "ports"});
     storage["description"] = "Finite reservoirs, bidirectional linear ports and one-way overflow weirs.";
+    auto foam_transport = object({{"max_depth_m", range("number", foam_min_depth_m, foam_max_depth_m)},
+        {"min_froude", range("number", foam_min_froude, foam_max_froude)},
+        {"half_life_s", range("number", foam_min_half_life_s, foam_max_half_life_s)}, {"source_strength", unit}},
+        {"max_depth_m", "min_froude", "half_life_s", "source_strength"});
+    foam_transport["description"] =
+        "Transport passive surface foam with accepted grid flow. Positive source strength requires fitted optics. "
+        "Zero source strength and omission cook the same bytes.";
     auto plan = object({{"revision", tick_schema}, {"terrain", std::move(source)}, {"expected_terrain_recipe_sha256", sha_schema},
         {"tile_entities", array(id_schema, 1, terrain::max_cook_tiles)}, {"grid", grid},
         {"initial_depths_m", array(range("number", 0, 1'000'000), 0, max_region_side * max_region_side)},
@@ -597,10 +621,13 @@ Json region_authoring_schemas() {
         {"rain_cells", array(cell, 0, max_region_side * max_region_side)}, {"surface_ripples", std::move(ripples)},
         {"surface_wave_layers", std::move(layers)}, {"surface_swell",std::move(swell)}, {"swell_variation",std::move(variation)},
         {"listener_audio", std::move(listener_audio)}, {"optics",std::move(optics)},{"currents",currents},
-        {"surface_wakes",wakes},{"body_displacement",displacement},{"storage",std::move(storage)}},
+        {"surface_wakes",wakes},{"body_displacement",displacement},{"storage",std::move(storage)},
+        {"foam_transport", std::move(foam_transport)}},
         {"revision", "terrain", "expected_terrain_recipe_sha256", "tile_entities", "grid"});
     plan["not"] = {{"required", {"surface_ripples", "surface_wave_layers"}}};
-    plan["if"]={{"anyOf",{Json{{"required",{"surface_swell"}}},Json{{"required",{"surface_wakes"}}}}}};
+    const Json positive_foam_strength = {{"properties", {{"source_strength", {{"exclusiveMinimum", 0}}}}}};
+    const Json active_foam = {{"required", {"foam_transport"}}, {"properties", {{"foam_transport", positive_foam_strength}}}};
+    plan["if"]={{"anyOf",{Json{{"required",{"surface_swell"}}},Json{{"required",{"surface_wakes"}}},active_foam}}};
     plan["then"]={{"required",{"optics"}},{"properties",{{"optics",fitted}}}};
     plan["dependentRequired"]={{"swell_variation",{"surface_swell"}}};
     plan["properties"]["rain_cells"]["uniqueItems"] = true;
@@ -637,6 +664,9 @@ Json region_runtime_schema() {
         " Current-enabled regions expose velocity at sampled wet points and buoyant bodies. Use current_faces for signed face discharge."
         " Regions with surface_wakes also report each selected cell's height offset and vertical increment."
         " Regions with body_displacement report saved occupancy and its contribution to the water stage."
+        " When enabled, foam_transport reports the selected profile and last_report in cubic metres"
+        " (before_m3, generated_m3, drained_m3, decayed_m3, discarded_m3, after_m3)."
+        " Selected cells report foam_transport.amount_m and foam_transport.coverage."
         " Storage reports current reservoir volumes, surface elevations, gate openings and signed discharges."
         " The total volume includes both stored and terrain water.";
     return result;

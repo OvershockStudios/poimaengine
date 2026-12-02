@@ -5,6 +5,7 @@
 #include "poima/runtime.hpp"
 #include "poima/water_region.hpp"
 #include "water_region_scene.hpp"
+#include "water_render_packet.hpp"
 
 #include <algorithm>
 #include <array>
@@ -268,6 +269,70 @@ void water_sheet_projection_tracks_committed_discharge() {
     check(capture(region).water_volume->sheets.empty(),"Sealing the port left a falling water sheet behind.");
 }
 
+void foam_transport_projection_uses_committed_coverage() {
+    RegionDefinition profile{};
+    profile.config={.cells_x=4,.cells_z=1,.origin_x_m=137,.origin_z_m=-20};
+    profile.floor_heights_m={0,0,0,2};
+    profile.initial_depths_m={1,1,1,0};
+    profile.shore_corner_heights_m.resize(10);
+    profile.faces.push_back({{0,0},FaceAxis::x,{.openness=0,.sill_height_m=.5},"open",1});
+    profile.plan_sha256=std::string(64,'f');
+    profile.optics=WaterOptics{.extinction_per_m={.8,.4,.15},.follow_terrain=true};
+    const Region omitted(profile);
+    profile.foam_transport=FoamTransport{.max_depth_m=1,.min_froude=.5,.half_life_s=1,.source_strength=0};
+    const Region disabled(profile);
+    const auto omitted_scene=capture(omitted);
+    const auto disabled_scene=capture(disabled);
+    check(!omitted_scene.water_volume->shore_foam_transport && !disabled_scene.water_volume->shore_foam_transport &&
+          omitted_scene.water_volume->columns==disabled_scene.water_volume->columns,
+          "Disabled foam transport changed the legacy water packet.");
+
+    profile.foam_transport->source_strength=1;
+    Region region(profile);
+    const auto initial=capture(region);
+    check(initial.water_volume->shore_foam_transport && initial.water_volume->columns==omitted_scene.water_volume->columns &&
+          foam_transport_columns(*initial.water_volume)==0, "A fresh tracer set a visible coverage flag.");
+    region.step();
+    auto fixture=region.save();
+    constexpr double unorm=SceneWaterColumn::foam_coverage_max;
+    const std::array amounts{.38127,.49/unorm,.51/unorm,0.};
+    const double total=amounts[0]+amounts[1]+amounts[2];
+    auto& foam=fixture.at("foam_transport");
+    foam["amounts_m"]=amounts;
+    foam["last_report"]["before_m3"]=total;
+    foam["last_report"]["after_m3"]=total;
+    region.restore(fixture,1);
+    const auto visible=capture(region);
+    const auto& columns=visible.water_volume->columns;
+    check(foam_transport_columns(*visible.water_volume)==2 && columns[1].foam_coverage_unorm()==0 &&
+          columns[2].foam_coverage_unorm()==1 && columns[3].foam_coverage_unorm()==0,
+          "UNORM coverage threshold or dry cell does not agree with the committed tracer.");
+    for (std::size_t x=0;x<columns.size();++x) {
+        const double observed=columns[x].foam_coverage_unorm()/unorm;
+        check(std::abs(observed-amounts[x])<=.5/unorm &&
+              (columns[x].flags&0x1fu)==initial.water_volume->columns[x].flags,
+              "Quantized concentration was inaccurate or changed terrain flags.");
+    }
+    check(columns[0].foam_neighbors()==0u && columns[1].foam_neighbors()==2u &&
+          columns[2].foam_neighbors()==8u && columns[3].foam_neighbors()==0u,
+          "Cross-filtering must stop at closed wet faces and dry cells, with symmetric open faces.");
+    const std::string_view open="open";
+    region.step(std::span{&open,1});
+    const auto open_scene=capture(region);
+    const auto& open_columns=open_scene.water_volume->columns;
+    check(open_columns[0].foam_neighbors()==2u && open_columns[1].foam_neighbors()==10u &&
+          open_columns[2].foam_neighbors()==8u && open_columns[3].foam_neighbors()==0u &&
+          region.grid().foam_amount_m({1,0})<1./unorm,
+          "Opening a fitted wet gate must enable interpolation independently of measurable tracer transfer.");
+    SceneWaterColumn all_wedges{.flags=columns[0].flags|0x1eu};
+    check(all_wedges.inactive_wedges()==0xfu && all_wedges.foam_coverage_unorm()==columns[0].foam_coverage_unorm(),
+          "A packed tracer interferes with the four active-wedge flags.");
+    const auto packed=water_grid_packet(32,31,foam_transport_columns(*visible.water_volume)>0,true,true);
+    const auto empty=water_grid_packet(32,31,foam_transport_columns(*initial.water_volume)>0,true,true);
+    check((packed&0x3fu)==32u && ((packed>>8u)&0x3fu)==31u && (packed^empty)==(1u<<6u) &&
+          (empty&0x30000u)==0x30000u, "The transport flag changed the packed grid dimensions or optical modes.");
+}
+
 int main() {
     try {
         uneven_bed_and_footprint();
@@ -276,6 +341,7 @@ int main() {
         combined_stream_budget();
         terrain_fit_respects_committed_gates();
         water_sheet_projection_tracks_committed_discharge();
+        foam_transport_projection_uses_committed_coverage();
         RegionDefinition profile{};
         profile.config={.cells_x=2,.cells_z=1,.origin_x_m=137,.origin_z_m=-20};
         profile.floor_heights_m={4,5};

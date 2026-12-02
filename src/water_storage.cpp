@@ -292,9 +292,10 @@ WaterStorage::Step WaterStorage::stage(const Grid& grid, std::span<const std::st
                                       std::span<const double> occupation_m) const {
     struct Node {
         double floor, depth, volume, space, slope;
-        double delta = 0, requested_in = 0, accepted_in = 0;
+        double delta = 0, requested_in = 0, accepted_in = 0, accepted_out = 0;
         std::size_t degree = 0;
     };
+    const bool tracks_foam=grid.foam().has_value();
     std::array<Node, max_water_reservoirs + max_water_ports> nodes;
     for (std::size_t i = 0; i < reservoirs_.size(); ++i) {
         const auto& tank = reservoirs_[i];
@@ -368,14 +369,18 @@ WaterStorage::Step WaterStorage::stage(const Grid& grid, std::span<const std::st
         donor.delta -= moved;
         receiver.delta += moved;
         receiver.accepted_in += moved;
+        if (tracks_foam)donor.accepted_out+=moved;
         next.transfers[i] = flow.donor == ports_[i].from ? moved : -moved;
     }
     for (std::size_t i = 0; i < reservoirs_.size(); ++i)
         next.volumes[i] = std::clamp(volumes_[i] + nodes[i].delta, 0., reservoirs_[i].capacity_m3);
     for (std::size_t i = 0; i < cells_.size(); ++i) {
         const auto& node = nodes[reservoirs_.size() + i];
-        if (node.delta != 0)
-            next.cell_changes[next.cell_change_count++] = {cells_[i], std::clamp(node.delta, -node.volume, node.space)};
+        if (node.delta != 0 || node.accepted_out>0) {
+            auto& change=next.cell_changes[next.cell_change_count++];
+            change={cells_[i],std::clamp(node.delta,-node.volume,node.space)};
+            if (tracks_foam)change.withdrawn_m3=std::min(node.accepted_out,node.volume);
+        }
     }
     return next;
 }

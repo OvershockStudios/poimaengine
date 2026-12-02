@@ -11,6 +11,7 @@
 #include "poima/render_schedule.hpp"
 #include "poima/scene.hpp"
 #include "render_embedded_shader.hpp"
+#include "water_render_packet.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -122,15 +123,18 @@ WaterView project_water_view(const SceneWaterVolume& water,const std::array<doub
     static_assert(sizeof(SceneWaterColumn)==rs::water_column_bytes);
     static_assert(offsetof(SceneWaterColumn,corners)==16 && offsetof(SceneWaterColumn,swell_corners)==48);
     static_assert(max_scene_water_wave_layers==max_offshore_swell_layers);
+    static_assert(rs::max_water_column_side<64);
     if (water.cells_x==0 || water.cells_z==0 || water.cells_x>rs::max_water_column_side ||
         water.cells_z>rs::max_water_column_side || water.columns.size()!=water.cells_x*water.cells_z ||
         !(water.cell_size_m>=.01 && water.cell_size_m<=256) ||
-        (shaped && !water.optics.follow_terrain))
+        ((shaped || water.shore_foam_transport) && !water.optics.follow_terrain))
         throw std::runtime_error("Invalid water optics column grid.");
     if (!std::ranges::all_of(water.columns,[&](const SceneWaterColumn& cell) {
         const auto finite=[](auto lane){return std::isfinite(lane);};
         return std::isfinite(cell.floor_m) && std::isfinite(cell.stage_m) && cell.floor_m<=cell.stage_m &&
             (cell.flags&1u)==static_cast<std::uint32_t>(water.optics.follow_terrain) &&
+            (cell.flags&0xfe00u)==0 && (water.shore_foam_transport ||
+                (cell.foam_coverage_unorm()==0 && cell.foam_neighbors()==0)) &&
             cell.inactive_wedges()<=(water.displaced_surface() ? 0xfu : 0u) &&
             (!water.optics.follow_terrain ||
              (std::ranges::all_of(cell.corners,finite) && std::ranges::all_of(cell.stages,finite))) &&
@@ -142,6 +146,7 @@ WaterView project_water_view(const SceneWaterVolume& water,const std::array<doub
     if (!(scattering_scale>=0 && scattering_scale<=1))
         throw std::runtime_error("Invalid water scattering scale.");
     WaterView result{};
+    result.foam_transport_columns=poima::water::foam_transport_columns(water);
     auto& parameters=result.parameters;
     std::array<double,3> local{};
     for (std::size_t axis=0;axis<local.size();++axis) {
@@ -155,8 +160,8 @@ WaterView project_water_view(const SceneWaterVolume& water,const std::array<doub
         parameters.radiance_wave_mode[axis]=static_cast<float>(scatter*scattering_scale);
     }
     parameters.camera_cell_size[3]=static_cast<float>(water.cell_size_m);
-    parameters.dimensions=water.cells_x|(water.cells_z<<8u)|(water.optics.refraction ? 1u<<16u : 0u)|
-        (shaped ? 1u<<17u : 0u);
+    parameters.dimensions=poima::water::water_grid_packet(water.cells_x,water.cells_z,
+        result.foam_transport_columns>0,water.optics.refraction,shaped);
     parameters.radiance_wave_mode[3]=wave_mode;
     const double x=local[0]/water.cell_size_m,z=local[2]/water.cell_size_m;
     if (sea) {

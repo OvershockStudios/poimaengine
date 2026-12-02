@@ -46,7 +46,11 @@ Grid initial_grid(const RegionDefinition& definition) {
         throw std::invalid_argument("Water expects at most four surface wave layers.");
     if (definition.surface_ripples && !definition.surface_wave_layers.empty())
         throw std::invalid_argument("Choose either surface_ripples or surface_wave_layers.");
-    return Grid(definition.config, definition.floor_heights_m, definition.initial_depths_m, definition.currents.has_value());
+    if (definition.foam_transport && definition.foam_transport->source_strength > 0 &&
+        (!definition.optics || !definition.optics->follow_terrain))
+        throw std::invalid_argument("Water foam transport requires terrain fitting.");
+    return Grid(definition.config, definition.floor_heights_m, definition.initial_depths_m,
+        definition.currents.has_value(), definition.foam_transport);
 }
 
 void validate_surface_ripples(const SurfaceRipples& ripples) {
@@ -109,6 +113,27 @@ double finite_nonnegative(const Json& value) {
             return number;
     }
     throw std::invalid_argument("Water snapshot values must be finite nonnegative numbers.");
+}
+
+Json foam_report_json(const FoamReport& report) {
+    return {{"before_m3", report.before_m3}, {"generated_m3", report.generated_m3},
+        {"drained_m3", report.drained_m3}, {"decayed_m3", report.decayed_m3},
+        {"discarded_m3", report.discarded_m3}, {"after_m3", report.after_m3}};
+}
+
+void read_foam_state(const Json& saved, FoamState& foam) {
+    if (!exact_fields(saved, {"amounts_m", "last_report"}))
+        throw std::invalid_argument("Water snapshot has an incomplete foam transport state.");
+    const auto& amounts = saved.at("amounts_m");
+    if (!amounts.is_array() || amounts.size() != foam.amounts_m.size())
+        throw std::invalid_argument("Water snapshot foam amount count does not match the grid.");
+    std::transform(amounts.begin(), amounts.end(), foam.amounts_m.begin(), finite_nonnegative);
+    const auto& report = saved.at("last_report");
+    if (!exact_fields(report, {"before_m3", "generated_m3", "drained_m3", "decayed_m3", "discarded_m3", "after_m3"}))
+        throw std::invalid_argument("Water snapshot has an incomplete foam transport step receipt.");
+    foam.report = {finite_nonnegative(report.at("before_m3")), finite_nonnegative(report.at("generated_m3")),
+        finite_nonnegative(report.at("drained_m3")), finite_nonnegative(report.at("decayed_m3")),
+        finite_nonnegative(report.at("discarded_m3")), finite_nonnegative(report.at("after_m3"))};
 }
 
 Json report_json(const std::optional<StepReport>& report, bool rain_enabled) {
@@ -640,6 +665,7 @@ StepReport Region::step(std::span<const std::string_view> pressed, std::uint32_t
 }
 
 std::uint32_t Region::snapshot_version() const noexcept {
+    if (grid_.foam()) return 8u;
     if (storage_ && storage_->has_impact_foam()) return 7u;
     return storage_ ? 6u : body_displacement_ ? 5u : wakes_ ? 4u : currents_ ? 3u : !rain_cells_.empty() ? 2u : 1u;
 }
@@ -669,6 +695,8 @@ Json Region::save() const {
     if (body_displacement_)
         result["occupied_depths_m"]=std::move(snapshot.occupied_depths_m);
     if (storage_) result["storage"] = storage_->save();
+    if (snapshot.foam) result["foam_transport"] = {
+        {"amounts_m", std::move(snapshot.foam->amounts_m)}, {"last_report", foam_report_json(snapshot.foam->report)}};
     return result;
 }
 
@@ -677,7 +705,8 @@ void Region::restore(const Json& saved, std::uint64_t expected_tick,
     const bool rain_enabled = !rain_cells_.empty();
     const bool fields_match=exact_fields(saved,{"format","version","plan_sha256","tick","depths_m","action_face_openness","last_report"},
         {rain_enabled ? "rain" : nullptr,currents_ ? "face_transfers" : nullptr,wakes_ ? "wakes" : nullptr,
-            body_displacement_ ? "occupied_depths_m" : nullptr, storage_ ? "storage" : nullptr});
+            body_displacement_ ? "occupied_depths_m" : nullptr, storage_ ? "storage" : nullptr,
+            grid_.foam() ? "foam_transport" : nullptr});
     if (!fields_match || saved.at("format") != snapshot_format ||
         unsigned_integer(saved.at("version")) != snapshot_version() ||
         saved.at("plan_sha256") != plan_sha256_ || unsigned_integer(saved.at("tick")) != expected_tick)
@@ -707,6 +736,7 @@ void Region::restore(const Json& saved, std::uint64_t expected_tick,
         std::ranges::fill(snapshot.last_transfers->x_m,0.);
         std::ranges::fill(snapshot.last_transfers->z_m,0.);
     }
+    if (snapshot.foam) read_foam_state(saved.at("foam_transport"), *snapshot.foam);
     auto candidate = Grid::restore(snapshot);
 
     const auto& openings = saved.at("action_face_openness");

@@ -28,19 +28,18 @@ void integrate_fitted_water(WaterColumn column,float3 eye,float3 ray,float2 star
             stage+column.swell_corners[next]-column.corners[next]);
         if (max(depth.x,max(depth.y,depth.z))<=0.0) continue;
         const float2 p=water_bed_wedge_point(start,side),d=water_bed_orient(motion,side);
-        float lower=entry,upper=exit;
-        if (!clip_above_water_plane(p.x-p.y,d.x-d.y,side==0u,lower,upper) ||
-            !clip_above_water_plane(1.0-p.x-p.y,-d.x-d.y,side<3u,lower,upper)) continue;
         const float floor=bed.x+dot(bed.yz,p);
         const float floor_direction=dot(bed.yz,d);
-        if (!clip_above_water_plane(eye.y-floor,ray.y-floor_direction,true,lower,upper)) continue;
         const float3 swell=water_swell_plane(column,side);
         const float surface=stage+(swell.x+dot(swell.yz,p));
         const float surface_direction=dot(swell.yz,d);
         const float relative_direction=ray.y-surface_direction;
         if (seek && abs(relative_direction)>=1e-8) {
             const float top=(surface-eye.y)/relative_direction;
-            if (top>=lower && top<=upper && top<max_distance &&
+            // Classify the interface point once. Clipping the ray against
+            // each wedge also divides by the diagonal slope, and that root
+            // can round to the opposite side of the same interface point.
+            if (top>=entry && top<=exit && top<max_distance &&
                 surface+surface_direction*top>floor+floor_direction*top &&
                 (interface_m<0.0 || top<interface_m) &&
                 water_bed_side(saturate(start+motion*top))==side) {
@@ -49,6 +48,10 @@ void integrate_fitted_water(WaterColumn column,float3 eye,float3 ray,float2 star
                 enters=relative_direction<0.0;
             }
         }
+        float lower=entry,upper=exit;
+        if (!clip_above_water_plane(p.x-p.y,d.x-d.y,side==0u,lower,upper) ||
+            !clip_above_water_plane(1.0-p.x-p.y,-d.x-d.y,side<3u,lower,upper) ||
+            !clip_above_water_plane(eye.y-floor,ray.y-floor_direction,true,lower,upper)) continue;
         if (!clip_above_water_plane(surface-eye.y,-relative_direction,false,lower,upper)) continue;
         wet_intervals[side]=float2(lower,upper);
         include_water_sun_span(path,lower,upper);

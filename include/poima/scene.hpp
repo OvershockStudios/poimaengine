@@ -357,11 +357,17 @@ struct SceneWaterRipples {
 };
 inline constexpr std::size_t max_scene_water_wave_layers=4;
 struct SceneWaterColumn {
+    static constexpr std::uint32_t foam_neighbors_shift=5,foam_neighbors_mask=0xf;
+    static constexpr std::uint32_t foam_coverage_shift=16,foam_coverage_max=65535;
     float floor_m=0,stage_m=0;
-    std::uint32_t flags=0; // Bit 0 selects the bed fan; bits 1..4 disable individual swell wedges.
+    // Bit 0 selects the bed fan. Bits 1..4 disable swell wedges. Bits 5..8 mark
+    // foam connections in the same near-Z, +X, +Z, -X order. Bits 16..31 carry coverage.
+    std::uint32_t flags=0;
     float swell_center_m=0;
     std::array<float,4> corners{},stages{},swell_corners{};
-    std::uint32_t inactive_wedges() const noexcept { return flags>>1; }
+    std::uint32_t inactive_wedges() const noexcept { return (flags>>1u)&0xfu; }
+    std::uint32_t foam_neighbors() const noexcept { return (flags>>foam_neighbors_shift)&foam_neighbors_mask; }
+    std::uint32_t foam_coverage_unorm() const noexcept { return flags>>foam_coverage_shift; }
     friend bool operator==(const SceneWaterColumn&,const SceneWaterColumn&)=default;
 };
 struct SceneWaterBox {
@@ -383,6 +389,7 @@ struct SceneWaterVolume {
     std::uint32_t cells_x,cells_z;
     WaterOptics optics{};
     float shore_foam_phase=0;
+    bool shore_foam_transport=false;
     bool surface_swell=false;
     bool surface_wakes=false;
     bool displaced_surface() const noexcept { return surface_swell || surface_wakes; }

@@ -66,7 +66,7 @@ struct WaterView {
         std::array<float,4> foam_center_radius_phase,foam_heading_levels,foam_bounds;
     };
     std::vector<Sheet> sheets;
-    std::uint32_t sheet_count=0,foam_count=0;
+    std::uint32_t sheet_count=0,foam_count=0,foam_transport_columns=0;
 };
 
 WaterView project_water_view(const SceneWaterVolume& water,const std::array<double,3>& eye,float wave_mode,

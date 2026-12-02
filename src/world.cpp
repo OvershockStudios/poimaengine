@@ -649,6 +649,7 @@ public:
             if(content.needs_water_refraction)result["needs_water_refraction"]=true;
             if(content.needs_water_caustics)result["needs_water_caustics"]=true;
             if(content.needs_water_shore_foam)result["needs_water_shore_foam"]=true;
+            if(content.needs_water_foam_transport)result["needs_water_foam_transport"]=true;
             if(content.needs_water_terrain_fit)result["needs_water_terrain_fit"]=true;
             if(content.needs_water_surface_swell)result["needs_water_surface_swell"]=true;
             if(content.needs_water_swell_variation)result["needs_water_swell_variation"]=true;

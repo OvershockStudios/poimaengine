@@ -1,0 +1,585 @@
+{
+  "format": "poima.water-foam-transport-qualification.v1",
+  "version": "0.0.484",
+  "status": "pass",
+  "scope": "Opt-in shallow-water foam transport. Native numeric grid tests, headless authored and saved-state checks, and Windows Vulkan rendered checks.",
+  "linux_headless": {
+    "version": {
+      "version": "0.0.484",
+      "compiler": "Clang",
+      "compiler_version": "21.1.8",
+      "target_os": "Linux",
+      "target_arch": "x86_64"
+    },
+    "source_manifest_sha256": "d3dac386dba52004d7f19a24fc3121234b065defc75ffccb2c7dc5b39276696a",
+    "binaries_sha256": {
+      "poima": "916ebd080c8c99924886ce5bb1be59d4b93f4991c5f3dc9a9f030ef397f2d1f7",
+      "poima-shallow-water-test": "803999e9783958205307a16488d669adcb07e4dc68fbd3ef2b9282ece392b025",
+      "poima-water-region-test": "c88ecdf73778321585a70a9ae4c9889ef6cd13eba2ff05d64a951a79bf6fd55e",
+      "poima-water-region_scene-test": "ffe9b2d893eeaed54962c1670e2f425800b118321e1bde5b21441a0ea8fde932",
+      "poima-foam-transport-test": "08816ad22398da414be7732b98c35b93f98426898c2be246bede49145a4b5e13"
+    },
+    "tests": [
+      "shallow_water_native",
+      "foam_transport_native",
+      "water_region_native",
+      "water_region_scene_native",
+      "world_water_contract",
+      "water_foam_transport_authoring",
+      "world_water_rain_contract",
+      "water_listener_audio_contract"
+    ],
+    "ctest_report_sha256": "059e4c82d713fa01bc77d8a8c4165b21f1159146ef7d419448bf5fd360eb326f",
+    "authoring_report_sha256": "891a8562b3c4156cce987f5b234112b27a283eea12040e0b276fc9983c361ebb",
+    "authoring_report": {
+      "legacy_cohorts": [
+        {
+          "version": 1,
+          "pin": "4f3d7a92d42ddfeccdccf9936651846f7e07098dc161002333eb36d45ba356f2"
+        },
+        {
+          "version": 10,
+          "pin": "bebb4d7d91984ff0c89d0d06db7c5f0ebe1c488df2c5b471b3fb4345e727fe2f"
+        },
+        {
+          "version": 25,
+          "pin": "53ca3cdb5734bc017a9a791d9971f678b5d4358de5a69798c5a0b7b36b35948f"
+        }
+      ],
+      "matched_prior_engine": true,
+      "version": 26,
+      "profile": {
+        "half_life_s": 2.0,
+        "max_depth_m": 0.75,
+        "min_froude": 0.25,
+        "source_strength": 0.8
+      },
+      "asset": "abce6b7cf9476acff19f8bf909794bf28f852798ce93088471d1b009f232b189"
+    },
+    "legacy_authoring_executable": {
+      "version": "0.0.474",
+      "compiler": "GNU",
+      "compiler_version": "15.2.0",
+      "target_os": "Linux",
+      "target_arch": "x86_64",
+      "sha256": "555ad0ecb5720bce13fbb214db7e0ae5f68f5eeef6f033aedb4116d0b56a6e8a"
+    },
+    "continuation_report_sha256": "364023717b5d244e9a82b01a853f15cb3be01e3b77ba4f6dec5f4ea7174f62b6",
+    "continuation": {
+      "checkpoint_sha256": "85f01ea4a69236ffcd57f04cb0665fa73db38f33eaabfeaa62a2ecf0fea0fec9",
+      "continuation_sha256": "98312dcd688fdbe1508971664c1d127cf3a2d96ecf8cba7bef929203a4b79c24",
+      "checkpoint_foam": {
+        "amounts_m": [
+          0.0,
+          0.0,
+          0.15216184669973112,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.1923556980466252
+        ],
+        "last_report": {
+          "after_m3": 0.3445175447463563,
+          "before_m3": 0.2701720166047071,
+          "decayed_m3": 0.001995769833557204,
+          "discarded_m3": 0.0,
+          "drained_m3": 0.003963702024793542,
+          "generated_m3": 0.08030499999999999
+        }
+      },
+      "checkpoint_bytes": 6267,
+      "continuation_bytes": 6319,
+      "checkpoint_tick": 3,
+      "final_tick": 12,
+      "closed_owners": 2
+    },
+    "rollback_report_sha256": "0cd889ada968bcf30276075cc0d880e516bbdf77cd8e2cdf67163b74c45ebd6f",
+    "rollback": {
+      "plan_sha256": "9e8d2c8fefb0d562da3d14eb292bc797ef5d8bb316951b05ecc817647e905bce",
+      "before_tick": 3,
+      "after_control_tick": 4,
+      "failing_tick": 5,
+      "before_foam": {
+        "amounts_m": [
+          0.0,
+          0.0,
+          0.15216184669973112,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.1923556980466252
+        ],
+        "last_report": {
+          "after_m3": 0.3445175447463563,
+          "before_m3": 0.2701720166047071,
+          "decayed_m3": 0.001995769833557204,
+          "discarded_m3": 0.0,
+          "drained_m3": 0.003963702024793542,
+          "generated_m3": 0.08030499999999999
+        }
+      },
+      "after_control_foam": {
+        "amounts_m": [
+          0.0,
+          0.0,
+          0.1690458117149491,
+          0.0,
+          0.0,
+          0.0,
+          0.002497531944629679,
+          0.22338265548780376
+        ],
+        "last_report": {
+          "after_m3": 0.3949259991473825,
+          "before_m3": 0.3445175447463563,
+          "decayed_m3": 0.0022877830392239295,
+          "discarded_m3": 0.0,
+          "drained_m3": 0.003949178476504833,
+          "generated_m3": 0.05664541591675497
+        }
+      },
+      "before_sha256": "8ba02bcdce0440ccc8f614e764ed3d1d7efd985eef0443678bcd31def273ff5e",
+      "after_control_sha256": "d5cfe067e0f9409157ff42815fa0ccf8874bad763326b3444323ceff071a988a",
+      "before_bytes": 6320,
+      "after_control_bytes": 6358,
+      "batch_error": {
+        "code": -32040,
+        "message": "Shallow-water exchange exceeds the supported depth."
+      },
+      "single_error": {
+        "code": -32040,
+        "message": "Shallow-water exchange exceeds the supported depth."
+      }
+    },
+    "retained_receipts_archive_sha256": "f455c04aad19b72f5344dffc6a62338804c293e1db40f0bb3ff611ed1090df3e",
+    "live_cell_inspection_at_tick_1": {
+      "receiver": {
+        "cell": [
+          0,
+          0
+        ],
+        "depth_m": 0.1625,
+        "floor_height_m": 4.9375,
+        "foam_transport": {
+          "amount_m": 0.029827212714526423,
+          "coverage": 0.18355207824323952
+        },
+        "surface_height_m": 5.1,
+        "volume_m3": 0.1625
+      },
+      "foam": {
+        "half_life_s": 2.0,
+        "last_report": {
+          "after_m3": 0.029827212714526423,
+          "before_m3": 0.0,
+          "decayed_m3": 0.0001727872854735829,
+          "discarded_m3": 0.0,
+          "drained_m3": 0.0,
+          "generated_m3": 0.030000000000000006
+        },
+        "max_depth_m": 0.75,
+        "min_froude": 0.25,
+        "source_strength": 0.8
+      }
+    },
+    "source_scope": "The headless recheck precedes the Vulkan-only fitted triangle interface fix. Compiled native implementation inputs for this feature otherwise match the Windows source freeze."
+  },
+  "limits": [
+    "Concentration is a passive surface coverage tracer. It does not couple to hydraulic depth or face flow and it does not represent physical foam volume, breaking waves, open-sea dynamics, or exported particle foam.",
+    "Committed-cell samples, finite source/sink budget checks and complete continuation-save equality apply to the documented fixtures."
+  ],
+  "retained_initial_linux_cohort": {
+    "initial_source_manifest_sha256": "87db8fb93bb77e3eed7187af18f008cc0dd4e575ca055ca0242ad66be794c1de",
+    "initial_executable_sha256": "3244d214f06975c5a8e6b800d03fd594ef098905a4c5f51d4d229e4329232ac9",
+    "initial_continuation_report_sha256": "8febff94d2fe2f63c90cd96db8f5bb8f5a24d3ef160aab382d69b9f46cbb1508",
+    "scope": "Earlier headless pass before the gross-withdrawal, barrier and inspection refinements. Final Linux evidence is recorded above."
+  },
+  "source_sha256": {
+    "CMakeLists.txt": "b80b778caba8e6989df67cbb9ceed7d2c8d93e62ad41a6fdcd3256ff5207a5d8",
+    "cmake/runtime.json.in": "c0eae3f126e7ec5866d272d1d38812f5dccf5883ec1270a9fd08f2c9abbb3451",
+    "include/poima/core.hpp": "2204b99933f19e3431f4006864ccf0d05292a4157ac35d81ba156834671b925e",
+    "include/poima/scene.hpp": "26b9ef47ba7d4d4c338f62c1101bb9ce3810eac4e847fcb5390085574cf174d0",
+    "include/poima/shallow_water.hpp": "911c502af7a202b0147819c4c00a399fca22f5331e4a13752b63be42f3bd21ea",
+    "include/poima/water_foam_transport.hpp": "1e30a9cef79344c19664e8a51822ea2effdce9a8a49021f41b62a9506b4036e3",
+    "include/poima/water_region_definition.hpp": "bb5637706e0e0877dff20abdfc298a74856318374fa7baa13b71591c4c236db1",
+    "include/poima/world.hpp": "c9ebfe631b73d80b10a8cd6eee44d8fa1625c1b4a5854f42f5e3a4cf78ee83ef",
+    "shaders/water_constants.hlsli": "186b232642771cf80a8ce33505621282cc7503d6384f112722c74a1dc5e4d559",
+    "shaders/water_optics.hlsli": "239ccf47dc98a25f332f0fee0af8941f02f5737524e16eb528f4868fa4517f7d",
+    "shaders/water_shore_foam.hlsli": "a026d07920f60410ee509f51b8519f10978d3111ce4de7218cfb3430a4fe95cc",
+    "shaders/water_shore_trace.hlsli": "1c789aa652d7feb1af19e2f15630fff9c3396a04cbfb434ad86664e1157c38f7",
+    "src/core.cpp": "94887f86c565de78cd83888a0c3923688d25d4c2bec63e937726d076c8de874b",
+    "src/project.cpp": "3e321da49b8ea8d1270b711d46530da16c2901d3a47fbb779f695f8679e7d72d",
+    "src/render_height_fog.cpp": "45d26715d47687ddc4ee0ca158689ad3e068b8cca8dafa79177dc76829f0a16e",
+    "src/render_height_fog.hpp": "6c45b7e8814fb16aec4c2a71a65ed0561df6ea6dc92da948142df81b907b97f1",
+    "src/render_smoke.cpp": "1457c49c49aae9a749764f7354235dab7cca46b46fbd0d214ef8ac84c13eab73",
+    "src/shallow_water.cpp": "9860a89514fa0df1ac8add4768fa79c23e1fccea0c6ce2197677337d4ed3d297",
+    "src/water_asset.cpp": "e5d036cd38a541fbf41279e98799853f464ef7fc8665334cb38156226cd461a8",
+    "src/water_region.cpp": "0e56d6defceee3c3f8c3ec64ce19a82f4ad6c60a72be5988352a84fdcdd899fb",
+    "src/water_region_scene.cpp": "d5b5ca01d07d284bb667d5e1b601e5a87a28b0baa460b5dea347c73e1b3589ac",
+    "src/water_render_packet.hpp": "b44200f60496b9de29b94a24003c05a5ae2c70a5366cd7cbc69c9fd9f1805374",
+    "src/water_storage.cpp": "479693dc776f1198ef67fd62ba3d58087c4081073027375afd3f33c57a2adcfe",
+    "src/world.cpp": "b9360d5a3fe7054a9b1370e3fda8ddd24a86e61ebb6ad2a1aae8dd85cfb3a988",
+    "src/world_content.cpp": "6cdc6a038ed84c5bdc86982d5cb6e8d62402109b60187334e9fa5a9f1244004d",
+    "src/world_presentation_json.cpp": "311cba94c25aa6edf9b978f90f9e1ddfaaf917de0a6c1d5983170bf7684ef38f",
+    "src/world_schema.cpp": "00b4e816ddb32a2a72632e53704b328cc5d2b64a3464592ce202c559633bb702",
+    "src/world_water_service.inc": "d38bee9a7058375121d64b921c928efacb5edde3f208175eb019637089aaa762",
+    "tests/foam_transport_native.cpp": "94088b5bf92c1a8d7793e8222706ce3dd858c0cdfd52662917ba97acb203f899",
+    "tests/water_region_native.cpp": "87ce90a2b52263c43137a9feabc18b51a1801c2ea5671c72f40522222bc8c95f",
+    "tests/water_region_scene_native.cpp": "dfd4a4bf73c273b9549fea85205b0bfc728f0e5938161db384e45ef9fafff976",
+    "tests/water_foam_transport_capture.py": "bb7384e8e3decc661c75f03b97c308e7a6834da5cbdb616b1312593e899eb58e",
+    "tests/water_foam_transport_rollback.py": "7570558790800d32ef186d2258f1ce6cab58bbde3ab0441aeda06cec1da7e9c4"
+  },
+  "candidate_source_base": "63a5d472e4bee13748b7282cf9cb5c258e9ff50a",
+  "windows_patch_sha256": "445e9a185707af1564cf586b9e2292b7b2ff4bb711dd94d491449345ab824400",
+  "windows_installed_sha256": {
+    "bin/poima.exe": "a0cee8600b2ed3753ecbfea650981ea81d4cc6f1aef4bf7fbefef3b78dd064cf",
+    "bin/poima_desktop.dll": "6a2c23287bc15b87a75290dd438270ff1d21ebef079b5052ae88ab18d703ff34",
+    "runtime.json": "90aa2e45695828002d45647b6e6e5e48d84f2d275a65b722949b3baa97658365"
+  },
+  "verified_spirv_modules": 108,
+  "changed_spirv_sha256": {
+    "height_fog_water_aerial_cs.spv": {
+      "before": "c0979b47f1c7c8f9de8dcd754472dbc8af135fe1859c66eded6eb85d8be46e6b",
+      "after": "19dab9de94f7b2581e1d229b6a4e0606c2a5b38ee08e24595f9f445d1679ff16"
+    },
+    "height_fog_water_cs.spv": {
+      "before": "93ec0af5f476dab03e1a9fd103862a5e25cf7588bfb2624d621f4184f9da52dc",
+      "after": "514070bca2a457f3e226e0056efbcbc0749f73a81e57540ee5cb8772682017ee"
+    },
+    "particle_sprite_temporal_water_ps.spv": {
+      "before": "138167dc30290fbbf2e244d5c208a41e0a651a9627c2715902c33bd675033ac5",
+      "after": "6bae8290d706512183d89da740e613b4620ddadcca595ac36db8be4db1f5d01e"
+    },
+    "particle_sprite_water_ps.spv": {
+      "before": "557f60b304337c9671bd281a80fad5b708af9397601668192fcdcdd5d7a961c6",
+      "after": "36431b408342d0c0b9daa0191206c8162a9c6c0c0a4984caba6990b0c0a5cbf9"
+    }
+  },
+  "windows_native_test_executables_sha256": {
+    "poima-foam-transport-test.exe": "a945c943fd155b7197f84cd9a0d6cff7aebd3c12e5091f484dd3f6af8a03e519",
+    "poima-water-region-test.exe": "973fcd43abb49aec398cbeca532a6872c53777637179e99e2cd6c82aca8f20f3",
+    "poima-water-region_scene-test.exe": "677277d731005bd9a297bec3be77eca3ab7b45f164b70ddc9d4597634850cc8a"
+  },
+  "retained_failures": [
+    {
+      "stage": "Initial stock Vulkan fixture input",
+      "reason": "The first fixture sent unsorted action names. The native step rejected the request. Sorted action input subsequently passed on both adapters.",
+      "report_sha256": "138aaced196a5c02d6011aad05532bd479f9a9179e6ea14eb7d04e879f040f7c"
+    },
+    {
+      "stage": "Initial pre-fix closed face diagnostic",
+      "reason": "The original comparison expected an RGB norm above 0.02 and failed that assertion. A separate calculation against the retained raw data confirmed 10 affected probes despite zero face flux and equal raw HDR and opaque depth. Final coverage uses connected wet cell centers.",
+      "raw_report_sha256": "88f41a8806fc678c77a58229d364f2dc81a56e66ea8f01a28f57a6365244ac47",
+      "reanalysis_sha256": "4d459e2d63574cffad0f053c1634a2d7c611035a9bdf70e39beb925ce1d799a6",
+      "stock_bmp_sha256": "515973a42e83da9a40e297597ac8aa26241246fcd46407045d506114bf88a733",
+      "initial_bmp_sha256": "ffa803439d07215eefd79f29d6898ca56d52aa67792969426d6bbea81f2e66e6",
+      "initial_executable_sha256": "12dd09c0877a1ad68dda2ec615359acda075990a0c28361ec26fb0174d2fb8ec",
+      "original_guard_threshold": 0.02,
+      "observed_max_rgb_norm_change": 0.006587274200796895,
+      "mismatched_probe_count": 10,
+      "maximum_model_residual": 0.00044383905398137635
+    },
+    {
+      "stage": "Gated Windows candidate fitted-diagonal interface",
+      "reason": "One upward ray in both adapters hit an internal fitted triangle diagonal and missed the interface. The final shader classifies the interface point once before clipping the in-water segments. The final fixture retains the original probe and adds adjacent probes.",
+      "prior_windows_executable_sha256": "ad5042b860426792970f1fc7675bb3b63753f727bccddc63d0968b5b4e533cbe",
+      "reports_sha256": {
+        "AMD forward": "1636382a3a507ba04251c887adb1a24dd5aaa91f9ebfafe09b5fa77b4b104545",
+        "NVIDIA deferred": "c1366fd18b905adb683ac396eb844dab80ee7b1e4ce7266e7618ec28f037ff50"
+      }
+    }
+  ],
+  "windows_native_checks": {
+    "cpu_tests": [
+      "foam_transport_native",
+      "water_region_native",
+      "water_region_scene_native"
+    ],
+    "log_sha256": "7c12a7586fbc8741e7471923f594af79955591f891b0db8ae16720383338e82e",
+    "authoring_report_sha256": "06c4120a039a6fbd39b680ab8e22eba7890f26fb26ff74c5ea804860bb0e6f8d",
+    "authoring": {
+      "legacy_cohorts": [
+        {
+          "version": 1,
+          "pin": "4f3d7a92d42ddfeccdccf9936651846f7e07098dc161002333eb36d45ba356f2"
+        },
+        {
+          "version": 10,
+          "pin": "bebb4d7d91984ff0c89d0d06db7c5f0ebe1c488df2c5b471b3fb4345e727fe2f"
+        },
+        {
+          "version": 25,
+          "pin": "53ca3cdb5734bc017a9a791d9971f678b5d4358de5a69798c5a0b7b36b35948f"
+        }
+      ],
+      "matched_prior_engine": true,
+      "version": 26,
+      "profile": {
+        "half_life_s": 2.0,
+        "max_depth_m": 0.75,
+        "min_froude": 0.25,
+        "source_strength": 0.8
+      },
+      "asset": "abce6b7cf9476acff19f8bf909794bf28f852798ce93088471d1b009f232b189",
+      "export": {
+        "files": 61,
+        "incompatible_refused": true,
+        "relocated_inspected": true
+      }
+    }
+  },
+  "windows_vulkan": [
+    {
+      "device": "AMD Radeon(TM) Graphics",
+      "lighting_path": "forward",
+      "stock_executable_sha256": "6ea3d98d931f0c2ef76124329dac6715c97e31ec4733de31f177515f0ebb4d7d",
+      "reports_sha256": {
+        "0.0.483": "9013cd342d851c3995b5da6ca04d99e937d2f80eb7049df7211ccfb7071ec020",
+        "0.0.484": "e462061c132b52e0a61b6cee91245ff3f7c5b6c817d013d934deb08ec44d4088"
+      },
+      "compared_locations": 243,
+      "max_linear_hdr_component_error": 0.0016931592101766535,
+      "max_clear_interface_component_error": 0.00021817014505159937,
+      "below_opaque_blocked_probes": 6,
+      "closed_wet_trail_equal_bmp_sha256": "7516fc9b29d6cd1c69241b5e512f04f4ce22c74c5cc235b7a424eed20fa35029",
+      "trail_coverage": {
+        "2-trail": {
+          "min": 0.04303044174868391,
+          "max": 0.08750846266924092
+        },
+        "20-trail": {
+          "min": 0.042298008697642483,
+          "max": 0.05817910234580023
+        }
+      },
+      "center_probe": {
+        "pixel": [
+          160,
+          90
+        ],
+        "baseline": [
+          0.05389404296875,
+          0.1273193359375,
+          0.25
+        ],
+        "clear_expected": [
+          0.05390402156789237,
+          0.12737485927687625,
+          0.25
+        ],
+        "actual": [
+          0.1611328125,
+          0.2398681640625,
+          0.33935546875
+        ],
+        "expected": [
+          0.16113883949715818,
+          0.2399144184683425,
+          0.33938062023390003
+        ]
+      },
+      "legacy_changes_only_on_fitted_fan_diagonals": {
+        "omitted-0-above": {
+          "bmp_pixels": 80,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-1-above": {
+          "bmp_pixels": 88,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-1-below": {
+          "bmp_pixels": 27,
+          "resolved_hdr_probes": 1
+        },
+        "omitted-1-trail": {
+          "bmp_pixels": 78,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-2-above": {
+          "bmp_pixels": 75,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-2-trail": {
+          "bmp_pixels": 75,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-2-dry": {
+          "bmp_pixels": 0,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-20-above": {
+          "bmp_pixels": 73,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-20-trail": {
+          "bmp_pixels": 72,
+          "resolved_hdr_probes": 0
+        },
+        "analytic-0-above": {
+          "bmp_pixels": 80,
+          "resolved_hdr_probes": 0
+        },
+        "analytic-1-above": {
+          "bmp_pixels": 88,
+          "resolved_hdr_probes": 0
+        },
+        "analytic-2-above": {
+          "bmp_pixels": 75,
+          "resolved_hdr_probes": 0
+        },
+        "analytic-20-above": {
+          "bmp_pixels": 74,
+          "resolved_hdr_probes": 0
+        }
+      },
+      "generated_and_remaining_tracer_m3": {
+        "tick_1_generated": 0.07600000000000001,
+        "tick_2_remaining": 0.07036647813383409,
+        "tick_20_remaining": 0.035183239066917046
+      },
+      "relocated_matching_bmp_sha256": {
+        "2-trail": "8217f1fad07d30789eb70f2a8a62129b2fd5d653a7332419e7ac45c1d0850735",
+        "20-trail": "0a94416b36b2870319a6bd2a13f4c97067fd94211d08bebe036f7f94e48fb112"
+      },
+      "relocated_exact_decoded_water_snapshot": true,
+      "ordinary_window_smoke": {
+        "scope": "Supplementary local interactive player check using the authored optical fixture, with no timing qualification.",
+        "report_sha256": "96fe86fdb17da25f4c970cb851977ff1a5e9c6d998952728eafc7e0d765c0ec8",
+        "extent": [
+          640,
+          480
+        ],
+        "foreground": true,
+        "tick": 4,
+        "presented_frames": 12
+      }
+    },
+    {
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "lighting_path": "deferred",
+      "stock_executable_sha256": "6ea3d98d931f0c2ef76124329dac6715c97e31ec4733de31f177515f0ebb4d7d",
+      "reports_sha256": {
+        "0.0.483": "225bfddc1772a4ade8189eae37f27558e5c0f091ea89f4c14c0e9d3f4e8f9c0b",
+        "0.0.484": "8f9621921d67b6237c23a94d22a07455c30a24b4dad079fe71c75fbf62e88792"
+      },
+      "compared_locations": 243,
+      "max_linear_hdr_component_error": 0.0016931592101766535,
+      "max_clear_interface_component_error": 0.00021817014505159937,
+      "below_opaque_blocked_probes": 6,
+      "closed_wet_trail_equal_bmp_sha256": "efd4fd517b2689cbaabe47be565eb3c6eaf4ef9c58244e94bf2ecb41e292f83d",
+      "trail_coverage": {
+        "2-trail": {
+          "min": 0.04303044174868391,
+          "max": 0.08750846266924092
+        },
+        "20-trail": {
+          "min": 0.042298008697642483,
+          "max": 0.05817910234580023
+        }
+      },
+      "center_probe": {
+        "pixel": [
+          160,
+          90
+        ],
+        "baseline": [
+          0.05389404296875,
+          0.1273193359375,
+          0.25
+        ],
+        "clear_expected": [
+          0.05390402156789237,
+          0.12737485927687625,
+          0.25
+        ],
+        "actual": [
+          0.1611328125,
+          0.2398681640625,
+          0.33935546875
+        ],
+        "expected": [
+          0.16113883949715818,
+          0.2399144184683425,
+          0.33938062023390003
+        ]
+      },
+      "legacy_changes_only_on_fitted_fan_diagonals": {
+        "omitted-0-above": {
+          "bmp_pixels": 53,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-1-above": {
+          "bmp_pixels": 63,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-1-below": {
+          "bmp_pixels": 15,
+          "resolved_hdr_probes": 1
+        },
+        "omitted-1-trail": {
+          "bmp_pixels": 39,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-2-above": {
+          "bmp_pixels": 53,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-2-trail": {
+          "bmp_pixels": 46,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-2-dry": {
+          "bmp_pixels": 0,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-20-above": {
+          "bmp_pixels": 56,
+          "resolved_hdr_probes": 0
+        },
+        "omitted-20-trail": {
+          "bmp_pixels": 46,
+          "resolved_hdr_probes": 0
+        },
+        "analytic-0-above": {
+          "bmp_pixels": 53,
+          "resolved_hdr_probes": 0
+        },
+        "analytic-1-above": {
+          "bmp_pixels": 63,
+          "resolved_hdr_probes": 0
+        },
+        "analytic-2-above": {
+          "bmp_pixels": 52,
+          "resolved_hdr_probes": 0
+        },
+        "analytic-20-above": {
+          "bmp_pixels": 56,
+          "resolved_hdr_probes": 0
+        }
+      },
+      "generated_and_remaining_tracer_m3": {
+        "tick_1_generated": 0.07600000000000001,
+        "tick_2_remaining": 0.07036647813383409,
+        "tick_20_remaining": 0.035183239066917046
+      },
+      "relocated_matching_bmp_sha256": {
+        "2-trail": "541fb8cca030f8baed44afddf9d942579fe9fda2c85052821f223c0f529167b5",
+        "20-trail": "925b7437180ee182d4a37977440ef4b61dac1fc623e03cfeef148d04d0cfea9a"
+      },
+      "relocated_exact_decoded_water_snapshot": true,
+      "ordinary_window_smoke": {
+        "scope": "Supplementary local interactive player check using the authored optical fixture, with no timing qualification.",
+        "report_sha256": "4d890d1900f1b4a45cdd3462cff28f3c1fb2f1ec5fa1d527daa88e3d1b9f96cc",
+        "extent": [
+          640,
+          480
+        ],
+        "foreground": true,
+        "tick": 5,
+        "presented_frames": 13
+      }
+    }
+  ]
+}

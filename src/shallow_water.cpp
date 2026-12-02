@@ -14,6 +14,7 @@ constexpr double max_exchange_rate = 1'000'000;
 // With four neighbors and at most 0.2 of the depth sent to each, a donor
 // retains at least 20% before receiving any flow. No dry-cell clamp is needed.
 constexpr double max_relaxation_rate = 12;
+constexpr double gravity_m_s2 = 9.80665;
 constexpr std::size_t no_exchange = std::numeric_limits<std::size_t>::max();
 
 bool bounded(double value, double minimum, double maximum) {
@@ -89,7 +90,7 @@ private:
 }
 
 Grid::Grid(const GridConfig& config, std::span<const double> floor_heights_m,
-           std::span<const double> initial_depths_m,bool track_transfers)
+           std::span<const double> initial_depths_m,bool track_transfers,std::optional<FoamTransport> foam_transport)
     : config_(config), cell_area_m2_(config.cell_size_m * config.cell_size_m) {
     const auto cells = checked_cell_count(config);
     if (floor_heights_m.size() != cells || (!initial_depths_m.empty() && initial_depths_m.size() != cells))
@@ -115,6 +116,17 @@ Grid::Grid(const GridConfig& config, std::span<const double> floor_heights_m,
     staged_depths_.resize(cells);
     transfer_deltas_.resize(cells);
     exchange_indices_.resize(cells);
+    if (foam_transport) {
+        if (!valid_foam_transport(*foam_transport))
+            throw std::invalid_argument("Invalid shallow-water foam transport profile.");
+        if (foam_transport->source_strength>0) {
+            foam_.emplace(FoamState{*foam_transport,std::vector<double>(cells),{}});
+            staged_foam_.resize(cells);
+            foam_deltas_.resize(cells);
+            foam_sources_.resize(cells);
+            foam_decay_=std::exp2(-step_seconds/foam_transport->half_life_s);
+        }
+    }
 }
 
 std::size_t Grid::cell_index(Cell cell) const {
@@ -196,6 +208,11 @@ double Grid::occupied_depth_m(Cell cell) const {
     return occupied_depths_.empty() ? 0. : occupied_depths_[index];
 }
 
+double Grid::foam_amount_m(Cell cell) const {
+    const auto index=cell_index(cell);
+    return foam_ ? foam_->amounts_m[index] : 0.;
+}
+
 StepReport Grid::step(std::span<const CellExchange> exchanges,
                       std::span<const Cell> rain_cells, double rain_depth_m,std::span<const double> occupied_depths_m,
                       std::span<const CellVolumeChange> storage_transfers) {
@@ -218,9 +235,9 @@ StepReport Grid::step(std::span<const CellExchange> exchanges,
         previous_rain = index;
     }
     std::size_t previous_transfer = no_exchange;
-    for (const auto& [cell, volume] : storage_transfers) {
-        const auto index = cell_index(cell);
-        if (!std::isfinite(volume) || (previous_transfer != no_exchange && previous_transfer >= index))
+    for (const auto& transfer : storage_transfers) {
+        const auto index = cell_index(transfer.cell);
+        if (!std::isfinite(transfer.volume_m3) || (previous_transfer != no_exchange && previous_transfer >= index))
             throw std::invalid_argument("Storage transfer cells must be unique, ordered and finite.");
         previous_transfer = index;
     }
@@ -239,18 +256,46 @@ StepReport Grid::step(std::span<const CellExchange> exchanges,
     Sum before;
     Sum supplied;
     Sum drained;
+    Sum foam_before,foam_drained;
+    const auto withdraw_foam=[&](std::size_t i,double remaining_fraction) {
+        const double remaining=staged_foam_[i]*remaining_fraction;
+        foam_drained.add(staged_foam_[i]-remaining);
+        staged_foam_[i]=remaining;
+    };
     const double depth_per_rate = step_seconds / cell_area_m2_;
     auto rain = rain_cells.begin();
     auto storage = storage_transfers.begin();
     for (std::size_t i = 0; i < depths_.size(); ++i) {
         double depth = depths_[i];
         before.add(depth);
+        if (foam_) {
+            staged_foam_[i]=foam_->amounts_m[i];
+            foam_before.add(staged_foam_[i]);
+        }
         if (storage != storage_transfers.end() &&
                 i == static_cast<std::size_t>(storage->cell.z) * config_.cells_x + storage->cell.x) {
             const auto volume = storage->volume_m3;
-            if (!bounded(volume, -depth * cell_area_m2_, (max_height_m - depth) * cell_area_m2_))
+            const double available=depth*cell_area_m2_;
+            const double space=(max_height_m-depth)*cell_area_m2_;
+            if (!bounded(volume,-available,space))
                 throw std::overflow_error("Storage transfer exceeds the shallow-water depth bounds.");
-            depth = std::clamp(depth + volume / cell_area_m2_, 0., max_height_m);
+            if (storage->withdrawn_m3) {
+                const double withdrawal=*storage->withdrawn_m3;
+                if (!bounded(withdrawal,0.,available))
+                    throw std::invalid_argument("Gross storage withdrawal exceeds the participating liquid.");
+                const double supply=volume+withdrawal;
+                // The net and gross sums came from separate accumulations
+                // of bounded ports. Allow cancellation roundoff only.
+                const double tolerance=128*std::numeric_limits<double>::epsilon()*(std::abs(volume)+withdrawal);
+                if (!bounded(supply,-tolerance,space+tolerance))
+                    throw std::invalid_argument("Gross storage withdrawal is inconsistent with the net transfer.");
+                if (foam_ && withdrawal>0)
+                    withdraw_foam(i,(available-withdrawal)/available);
+            }
+            const double after_storage=std::clamp(depth + volume / cell_area_m2_, 0., max_height_m);
+            if (foam_ && !storage->withdrawn_m3 && after_storage<depth)
+                withdraw_foam(i,after_storage/depth);
+            depth=after_storage;
             ++storage;
         }
         if (rain != rain_cells.end() && i == static_cast<std::size_t>(rain->z) * config_.cells_x + rain->x) {
@@ -276,10 +321,15 @@ StepReport Grid::step(std::span<const CellExchange> exchanges,
         supplied.add(after_exchange - after_drain);
         drained.add(pass_through_depth);
         drained.add(depth - after_drain);
+        if (foam_ && after_drain<depth)withdraw_foam(i,after_drain/depth);
         staged_depths_[i] = after_exchange;
     }
 
     std::fill(transfer_deltas_.begin(), transfer_deltas_.end(), 0);
+    if (foam_) {
+        std::fill(foam_deltas_.begin(),foam_deltas_.end(),0);
+        std::fill(foam_sources_.begin(),foam_sources_.end(),0);
+    }
     const double fraction = config_.relaxation_per_second * step_seconds;
     for_each_face(config_,[&](std::size_t lower,std::size_t upper,FaceAxis axis,std::size_t index) {
         const auto& control=(axis==FaceAxis::x ? x_faces_ : z_faces_)[index];
@@ -289,30 +339,71 @@ StepReport Grid::step(std::span<const CellExchange> exchanges,
             (axis==FaceAxis::x ? staged_transfers_->x_m : staged_transfers_->z_m)[index]=flow;
         transfer_deltas_[lower] -= flow;
         transfer_deltas_[upper] += flow;
+        if (foam_ && flow!=0) {
+            const auto donor=flow>0 ? lower : upper;
+            const auto receiver=flow>0 ? upper : lower;
+            const double donor_depth=staged_depths_[donor];
+            const double transfer=std::abs(flow);
+            // Every face uses the same pre-face donor concentration. The
+            // hydraulic stability bound leaves at least 20% with the donor.
+            const double moved=staged_foam_[donor]*(transfer/donor_depth);
+            foam_deltas_[donor]-=moved;
+            foam_deltas_[receiver]+=moved;
+            if (donor_depth>=min_foam_depth_m && floor_heights_[receiver]>floor_heights_[donor]) {
+                // A bulk speed proxy from the accepted flow over a whole
+                // face, compared with sqrt(g*h). This detects uphill
+                // shallow flow without using the visual swell as discharge.
+                const double froude=transfer*config_.cell_size_m/
+                    (step_seconds*donor_depth*std::sqrt(gravity_m_s2*donor_depth));
+                const auto& profile=foam_->transport;
+                foam_sources_[receiver]+=transfer*profile.source_strength*
+                    std::clamp(froude/profile.min_froude-1.,0.,1.);
+            }
+        }
     });
 
     Sum after;
+    Sum foam_generated,foam_decayed,foam_discarded,foam_after;
     for (std::size_t i = 0; i < depths_.size(); ++i) {
         const double depth = staged_depths_[i] + transfer_deltas_[i];
         if (!bounded(depth, 0, max_height_m))
             throw std::overflow_error("Shallow-water transfer exceeds the supported depth.");
         staged_depths_[i] = depth;
         after.add(depth);
+        if (foam_) {
+            const double advected=staged_foam_[i]+foam_deltas_[i];
+            const double retained=depth>=min_foam_depth_m ? std::clamp(advected,0.,depth) : 0.;
+            const double generated=depth>=min_foam_depth_m && depth<=foam_->transport.max_depth_m ?
+                std::min(foam_sources_[i],depth-retained) : 0.;
+            const double before_decay=retained+generated;
+            staged_foam_[i]=before_decay*foam_decay_;
+            foam_generated.add(generated);
+            foam_discarded.add(std::max(0.,advected-retained));
+            foam_decayed.add(before_decay-staged_foam_[i]);
+            foam_after.add(staged_foam_[i]);
+        }
     }
     depths_.swap(staged_depths_);
     occupied_depths_.swap(staged_occupied_depths_);
     last_transfers_.swap(staged_transfers_);
+    if (foam_) {
+        foam_->amounts_m.swap(staged_foam_);
+        foam_->report={foam_before.value()*cell_area_m2_,foam_generated.value()*cell_area_m2_,
+            foam_drained.value()*cell_area_m2_,foam_decayed.value()*cell_area_m2_,
+            foam_discarded.value()*cell_area_m2_,foam_after.value()*cell_area_m2_};
+    }
     return {++tick_, before.value() * cell_area_m2_, supplied.value() * cell_area_m2_,
             drained.value() * cell_area_m2_, after.value() * cell_area_m2_,
             rain_depth_m * static_cast<double>(rain_cells.size()) * cell_area_m2_};
 }
 
 Snapshot Grid::snapshot() const {
-    return {config_, tick_, floor_heights_, depths_, x_faces_, z_faces_, last_transfers_, occupied_depths_};
+    return {config_, tick_, floor_heights_, depths_, x_faces_, z_faces_, last_transfers_, occupied_depths_, foam_};
 }
 
 Grid Grid::restore(const Snapshot& snapshot) {
-    Grid grid(snapshot.config, snapshot.floor_heights_m, snapshot.depths_m, snapshot.last_transfers.has_value());
+    Grid grid(snapshot.config, snapshot.floor_heights_m, snapshot.depths_m, snapshot.last_transfers.has_value(),
+        snapshot.foam ? std::optional{snapshot.foam->transport} : std::nullopt);
     if (snapshot.depths_m.size() != grid.depths_.size() ||
         snapshot.x_faces.size() != grid.x_faces_.size() ||
         snapshot.z_faces.size() != grid.z_faces_.size())
@@ -343,6 +434,32 @@ Grid Grid::restore(const Snapshot& snapshot) {
             !std::ranges::all_of(transfers.x_m,valid) || !std::ranges::all_of(transfers.z_m,valid))
             throw std::invalid_argument("Shallow-water transfer state is incomplete or out of bounds.");
         grid.last_transfers_=transfers;
+    }
+    if (snapshot.foam) {
+        const auto& foam=*snapshot.foam;
+        if (!grid.foam_ || foam.amounts_m.size()!=grid.depths_.size())
+            throw std::invalid_argument("Shallow-water foam state is incomplete.");
+        Sum total;
+        for (std::size_t i=0;i<foam.amounts_m.size();++i) {
+            const double depth=grid.depths_[i];
+            const double bound=grid.tick_ && depth>=min_foam_depth_m ? depth : 0.;
+            if (!bounded(foam.amounts_m[i],0,bound))
+                throw std::invalid_argument("Shallow-water foam exceeds its participating water depth.");
+            total.add(foam.amounts_m[i]);
+        }
+        const auto& report=foam.report;
+        const double volume_bound=grid.tick_ ? static_cast<double>(grid.depths_.size())*max_height_m*grid.cell_area_m2_ : 0.;
+        for (const double value : {report.before_m3,report.generated_m3,report.drained_m3,report.decayed_m3,
+                                   report.discarded_m3,report.after_m3}) {
+            if (!bounded(value,0,volume_bound))
+                throw std::invalid_argument("Shallow-water foam ledger is out of bounds.");
+        }
+        const double sources=report.before_m3+report.generated_m3;
+        const double sinks=report.drained_m3+report.decayed_m3+report.discarded_m3+report.after_m3;
+        const double tolerance=64*std::numeric_limits<double>::epsilon()*std::max({1.,sources,sinks});
+        if (std::abs(sources-sinks)>tolerance || std::abs(total.value()*grid.cell_area_m2_-report.after_m3)>tolerance)
+            throw std::invalid_argument("Shallow-water foam ledger does not match its committed field.");
+        grid.foam_=foam;
     }
     return grid;
 }

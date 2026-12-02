@@ -1501,9 +1501,9 @@ struct Context {
             static_cast<std::uint32_t>(wave_mode)|(water.displaced_surface() ? 8u : 0u)};
         return "active";
     }
-    void prepare_water_foam_light(const SceneWaterVolume& water, const SceneLighting& lighting,bool aeration) {
+    void prepare_water_foam_light(const SceneWaterVolume& water, const SceneLighting& lighting,bool other_foam) {
         const auto& foam=water.optics.shore_foam;
-        if (!aeration && (!foam || foam->opacity==0)) return;
+        if (!other_foam && (!foam || foam->opacity==0)) return;
         const auto sun=std::ranges::find(lighting.lights,lighting.environment.sky.sun,&SceneLight::entity_id);
         const bool sun_above_surface=sun!=lighting.lights.end() && sun->light.kind==LightKind::directional &&
             sun->light.intensity>0 && sun->direction[1]<0;
@@ -1575,7 +1575,7 @@ struct Context {
                     frame_constants.water_reflection={static_cast<float>(*roughness),1,0,0};
                 aeration=static_cast<std::uint32_t>(std::ranges::count_if(optical_sheets,
                     [](const auto& sheet){ return sheet.heading_width[3]>0; }));
-                prepare_water_foam_light(*water,lighting,aeration>0 || foam_count>0);
+                prepare_water_foam_light(*water,lighting,aeration>0 || foam_count>0 || view.foam_transport_columns>0);
             }
             pending_water_optics=WaterOpticsDiagnostics{color_reason=="active",color_reason,
                 water->cells_x*water->cells_z,view.submersion_m,water->optics.refraction && color_reason=="active",
@@ -1599,6 +1599,11 @@ struct Context {
             pending_water_optics->aerated_sheets=aeration;
             pending_water_optics->aerated_sheets_sun=aeration>0 && frame_constants.water_shore_foam[3]>0;
             pending_water_optics->impact_foam_patches=foam_count;
+            if (water->shore_foam_transport) {
+                const bool active=color_reason=="active" && view.foam_transport_columns>0;
+                pending_water_optics->foam_transport=WaterFoamTransportDiagnostics{
+                    active,view.foam_transport_columns,active && frame_constants.water_shore_foam[3]>0};
+            }
         }
         if(wants_aerial) {
             const auto reason=color_reason=="active" && !sky_pass.atmosphere_enabled() ?

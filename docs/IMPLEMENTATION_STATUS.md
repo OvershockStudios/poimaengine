@@ -1,8 +1,25 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.483**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.484**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.484 adds [transported shoreline foam](SHALLOW_WATER.md#carry-foam-with-shallow-flow)
+to terrain-fitted local water. A tracer follows accepted shallow-water
+transfers and records generation, drainage, decay and discard. The Linux
+headless fixture checks live cell observations, preserves complete save
+bytes across uninterrupted and restored continuation, and verifies atomic
+rollback after a late tick failure. AMD forward and NVIDIA deferred match
+243 optical probe locations per adapter within 0.0017 linear HDR per
+channel. The closed wet trail matches the omitted-foam image byte for byte.
+The opened trail shows transported coverage. The relocated save reproduces
+the decoded water snapshot, selected probes, and images. The fitted
+interface fix also corrects the original missed probe at a triangle
+diagonal. Its stock comparison changes only pixels on fitted diagonals in
+this fixture. In a larger coastal scene, high coverage appeared as a broad
+pale band with visible polygon edges along the bank. The optical treatment
+needs more work for close shoreline shots.
+[Qualification results](evidence/m2-water-foam-transport-484.json)
 
 Version 0.0.483 shows [shoreline foam](SHALLOW_WATER.md#add-shoreline-foam)
 from below the local terrain-backed water surface. The Windows AMD forward and

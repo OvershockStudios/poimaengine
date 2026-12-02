@@ -259,6 +259,9 @@ Json render_diagnostics(const RenderDiagnostics& d) {
         if(const auto& foam=water.shore_foam)
             result["water_optics"]["shore_foam"]={{"active",water.active && foam->opacity>0},
                 {"depth_m",foam->depth_m},{"opacity",foam->opacity},{"sun_lighting",water.shore_foam_sun}};
+        if(const auto& transport=water.foam_transport)
+            result["water_optics"]["foam_transport"]={{"active",transport->active},
+                {"covered_columns",transport->covered_columns},{"sun_lighting",transport->sun_lighting}};
     }
     if(d.atmosphere_sky) {
         const auto& atmosphere=*d.atmosphere_sky;

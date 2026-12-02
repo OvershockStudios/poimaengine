@@ -33,7 +33,8 @@
         require(cook || method == "world.water.plan", "Unknown water authoring method.", -32601);
         fields(params, {"revision", "terrain", "expected_terrain_recipe_sha256", "expected_plan_sha256", "tile_entities",
             "grid", "initial_depths_m", "faces", "exchanges", "rain_cells", "surface_ripples", "surface_wave_layers",
-            "surface_swell", "swell_variation", "listener_audio", "optics", "currents", "surface_wakes", "body_displacement", "storage"},
+            "surface_swell", "swell_variation", "listener_audio", "optics", "currents", "surface_wakes", "body_displacement",
+            "storage", "foam_transport"},
             {"revision", "terrain", "expected_terrain_recipe_sha256", "tile_entities", "grid"});
         require(cook == params.contains("expected_plan_sha256"), "Water cooking requires a reviewed plan SHA-256.");
         current_revision(params);
@@ -85,6 +86,8 @@
             if (params.contains("currents")) result["currents"] = params.at("currents");
             if (params.contains("surface_wakes")) result["surface_wakes"] = params.at("surface_wakes");
             if (params.contains("storage")) result["storage"] = params.at("storage");
+            if (params.contains("foam_transport") && params.at("foam_transport").at("source_strength").get<double>() > 0)
+                result["foam_transport"] = params.at("foam_transport");
             if (params.contains("body_displacement")) result["body_displacement"] = params.at("body_displacement");
             if (params.contains("optics")) {
                 auto optics=params.at("optics");
@@ -247,6 +250,18 @@
             result["surface_wakes"] = water::surface_wakes_json(wakes->profile());
         if (const auto& displacement=region->body_displacement())
             result["body_displacement"] = water::body_displacement_json(*displacement);
+        const auto& foam = grid.foam();
+        if (foam) {
+            const auto& profile = foam->transport;
+            const auto& report = foam->report;
+            result["foam_transport"] = {
+                {"max_depth_m", profile.max_depth_m}, {"min_froude", profile.min_froude},
+                {"half_life_s", profile.half_life_s}, {"source_strength", profile.source_strength},
+                {"last_report", {{"before_m3", report.before_m3}, {"generated_m3", report.generated_m3},
+                    {"drained_m3", report.drained_m3}, {"decayed_m3", report.decayed_m3},
+                    {"discarded_m3", report.discarded_m3}, {"after_m3", report.after_m3}}},
+            };
+        }
         if (params.contains("cells")) for (const auto& request : params.at("cells")) {
             require(request.is_array() && request.size() == 2, "Water observation cells use [x, z] indices.");
             const auto x = revision(request[0]), z = revision(request[1]);
@@ -254,6 +269,12 @@
             const auto cell = grid.sample({static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(z)});
             result["cells"].push_back({{"cell", request}, {"floor_height_m", cell.floor_height_m}, {"depth_m", cell.depth_m},
                 {"surface_height_m", cell.surface_height_m}, {"volume_m3", cell.volume_m3}});
+            if (foam) {
+                const double amount = grid.foam_amount_m(cell.cell);
+                result["cells"].back()["foam_transport"] = {
+                    {"amount_m", amount}, {"coverage", cell.depth_m > 0 ? amount / cell.depth_m : 0.0},
+                };
+            }
             if (const auto& wakes=region->wakes()) {
                 auto& row=result["cells"].back();
                 row["wake_height_m"]=wakes->height(cell.cell);

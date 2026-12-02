@@ -302,6 +302,11 @@ struct WaterSolarScatteringDiagnostics {
     float sky_gain;
     double radiance_scale;
 };
+struct WaterFoamTransportDiagnostics {
+    bool active=false;
+    std::uint32_t covered_columns=0;
+    bool sun_lighting=false;
+};
 struct WaterOpticsDiagnostics {
     bool active=false;
     std::string_view reason;
@@ -329,6 +334,7 @@ struct WaterOpticsDiagnostics {
     std::optional<WaterSolarScatteringDiagnostics> solar_scattering{};
     double sun_shafts_strength=0;
     std::string_view sun_shafts_reason{};
+    std::optional<WaterFoamTransportDiagnostics> foam_transport{};
 };
 struct AerialPerspectiveDiagnostics {
     bool active=false;

@@ -1052,6 +1052,83 @@ foam phase stays fixed. The [sprite profile fixture](../tests/water_sprite_foam_
 checks omitted, zero-opacity, and enabled foam at that tick.
 [Underside qualification](evidence/m2-shore-foam-underside-483.json)
 
+### Carry foam with shallow flow
+
+Add a top-level `foam_transport` profile to the region plan and set
+`optics.follow_terrain` to true. Keep the other required optics and terrain
+fields. Review the result of `world.water.plan`, pass its SHA-256 to
+`world.water.cook`, then bind the cooked asset with `water.set`.
+
+```json
+{"foam_transport":{"max_depth_m":0.75,"min_froude":0.25,"half_life_s":2,"source_strength":0.8}}
+```
+
+| Required field | Range | Behavior |
+| --- | --- | --- |
+| `max_depth_m` | 0.02–3 m | Deepest receiving cell that can generate foam. Existing foam can move into deeper cells. |
+| `min_froude` | 0.05–4 | Minimum estimated ratio of flow speed to shallow-water wave speed. Generation ramps from zero at this threshold to full strength at twice the threshold. |
+| `half_life_s` | 0.1–60 s | Time for half the remaining amount to decay. |
+| `source_strength` | 0–1 | Maximum fraction of an eligible face transfer converted into the foam tracer. Zero cooks the same asset as omission. |
+
+Each committed 60 Hz step moves foam at the donor cell's pre-transfer
+concentration using the accepted hydraulic face transfer. New foam comes
+from flow to a higher bed where the receiving cell stays wet and shallow.
+The flow-speed estimate uses the transferred depth, cell width, step
+duration and donor depth. For accepted transfer depth `d`, donor depth
+`h` and cell width `w`, the Froude estimate is
+`abs(d) * w / (step_seconds * h * sqrt(9.80665 * h))`. Generation fills
+at most the receiving depth still free of tracer. The step then multiplies
+the remaining amount by
+`2^(-step_seconds / half_life_s)`. Drains and withdrawals to storage
+remove a proportional share, including actual reservoir withdrawals that
+coincide with incoming water at the same cell. Rain and supplied water
+dilute the tracer.
+The concentration stays between zero and one, and depths below
+one micrometre clear the tracer. Water volume and face flow continue
+to follow the hydraulic solver independently.
+
+A positive profile cooks `.pwater` version 26. The nested water snapshot
+uses version 8 and pins the plan hash and committed tick. It stores the
+row-major foam amount field and the last step's ledger. Amount is water
+depth times tracer concentration. Multiplying by cell area gives the
+ledger's equivalent cubic metres. The ledger closes as prior plus
+generated, minus drained, decayed and discarded, to give the remaining
+amount. Export requires an installed runtime with
+`features.water_foam_transport`. Dependency, project and exported game
+inspection report `needs_water_foam_transport`.
+
+Terrain-fit color views sample the committed coverage on both sides
+of the visible local water surface. The renderer encodes concentration
+as a 16-bit normalized value per cell and interpolates between connected
+wet cell centers. A sealed face or a sill above either cell's water level
+blocks interpolation across that face. A diagonal sample requires both
+two-edge routes to be connected.
+If the region also uses [authored shoreline foam](#add-shoreline-foam),
+transported coverage fills the uncovered share. The combined coverage is
+`shore + (1 - shore) * transported`. Both use the same foam lighting and
+extinction through the water toward the camera. Reservoir,
+offshore and falling-sheet interfaces use their separate optical paths.
+The transport is a bounded tracer for surface coverage. Breaking-wave
+physics and physical foam volume are outside this model.
+
+Read `runtime.water.inspect` at the committed tick for the authored
+`foam_transport` profile, its `last_report` ledger and each requested cell's
+`amount_m` and `coverage`. Check `render_diagnostics.water_optics.foam_transport`
+for activation, covered column count and sun lighting. Match the committed
+tick when comparing the render to the tracer.
+The [authoring fixture](../tests/water_foam_transport_authoring.py) checks
+schema bounds, cooked compatibility and the export feature gate. The
+[rollback fixture](../tests/water_foam_transport_rollback.py) checks that a
+rejected tick batch preserves the prior tracer and ledger. The
+[Vulkan fixture](../tests/water_foam_transport_capture.py) compares motion,
+barrier coverage, and the rendered continuation after restoring the save.
+Run the 0.0.483 control with `--stock`, then run the 0.0.484 candidate
+with `--baseline` pointing to the control's evidence and `--runtime-root`
+pointing to the installed candidate runtime. Use the same adapter and
+lighting path in both runs. The fixture moves the bundle, hides the
+authoring source and compares its restored tick with the authoring run.
+[Foam transport qualification](evidence/m2-water-foam-transport-484.json)
+
 ### Fit the shoreline to the terrain
 
 Set `"follow_terrain":true` inside `optics` to cook `.pwater` version 10.
@@ -1059,7 +1136,10 @@ The cooker samples the reviewed heightfield at the grid corners as well as
 the cell centres. Four triangles connect each centre to its edges. Water
 ends where the committed level meets the fitted bed. Choose a cell size
 that resolves the important changes in slope. The optical bed approximates
-terrain detail between those samples.
+terrain detail between those samples. From 0.0.484, the optical trace finds
+the interface point before clipping the in-water segment to individual
+triangles. The point selects one triangle at a diagonal boundary even
+when the interval clips round differently.
 
 At a wet cell the surface stays at its committed level. On a dry cell an
 adjacent wet cell can extend the surface only into the triangle facing their

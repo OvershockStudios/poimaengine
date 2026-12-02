@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include "poima/water_foam_transport.hpp"
+
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -44,6 +46,9 @@ struct CellExchange {
 struct CellVolumeChange {
     Cell cell;
     double volume_m3;
+    // Gross withdrawal from the pre-storage liquid. A missing value denotes
+    // the one-way transfer implied by the signed net volume.
+    std::optional<double> withdrawn_m3{};
 };
 
 inline double body_stage_rise(double depth_m, double occupation_m) noexcept {
@@ -79,6 +84,17 @@ struct FaceTransfers {
     std::vector<double> x_m, z_m;
 };
 
+struct FoamReport {
+    double before_m3=0, generated_m3=0, drained_m3=0, decayed_m3=0, discarded_m3=0, after_m3=0;
+};
+
+struct FoamState {
+    FoamTransport transport;
+    // Water depth times the dimensionless foam concentration, in metres.
+    std::vector<double> amounts_m;
+    FoamReport report;
+};
+
 struct Snapshot {
     GridConfig config;
     std::uint64_t tick = 0;
@@ -88,6 +104,7 @@ struct Snapshot {
     std::vector<FaceControl> z_faces;
     std::optional<FaceTransfers> last_transfers{};
     std::vector<double> occupied_depths_m{};
+    std::optional<FoamState> foam{};
 };
 
 // One owner advances this localized, closed grid. Cells are row-major in X
@@ -95,7 +112,8 @@ struct Snapshot {
 class Grid {
 public:
     Grid(const GridConfig& config, std::span<const double> floor_heights_m,
-         std::span<const double> initial_depths_m = {}, bool track_transfers = false);
+         std::span<const double> initial_depths_m = {}, bool track_transfers = false,
+         std::optional<FoamTransport> foam_transport = {});
 
     const GridConfig& config() const noexcept { return config_; }
     std::uint64_t tick() const noexcept { return tick_; }
@@ -108,6 +126,8 @@ public:
     void set_face(Cell lower_cell, FaceAxis axis, FaceControl control);
     double face_discharge_m3_s(Cell lower_cell, FaceAxis axis) const;
     double occupied_depth_m(Cell cell) const;
+    const std::optional<FoamState>& foam() const noexcept { return foam_; }
+    double foam_amount_m(Cell cell) const;
 
     // Apply storage transfers first, then rain and external exchanges, then
     // interior face flow. Both cell lists are unique and in row-major order.
@@ -138,6 +158,9 @@ private:
     std::vector<double> staged_depths_;
     std::vector<double> transfer_deltas_;
     std::vector<std::size_t> exchange_indices_;
+    std::optional<FoamState> foam_;
+    std::vector<double> staged_foam_, foam_deltas_, foam_sources_;
+    double foam_decay_ = 1;
 };
 
 }

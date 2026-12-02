@@ -205,10 +205,12 @@ void append_region_scene(const Region& region, SceneSnapshot& scene) {
         throw std::invalid_argument("Water region exceeds the scene projection bounds.");
 
     const auto origin_y = grid.sample({0, 0}).floor_height_m;
+    const auto& foam_transport=grid.foam();
     SceneWaterVolume volume;
     if (const auto& optics = region.optics()) {
         volume={.origin_m={config.origin_x_m,origin_y,config.origin_z_m},.cell_size_m=config.cell_size_m,
             .cells_x=config.cells_x,.cells_z=config.cells_z,.optics=*optics,
+            .shore_foam_transport=foam_transport.has_value(),
             .surface_swell=!region.surface_swell().empty(),.surface_wakes=region.wakes().has_value(),
             .swell_variation=region.swell_variation(),.columns={}};
         if (optics->offshore) {
@@ -225,6 +227,7 @@ void append_region_scene(const Region& region, SceneSnapshot& scene) {
     }
     std::array<SurfaceCell, max_region_side * max_region_side> wet;
     std::size_t count = 0;
+    bool has_foam_coverage=false;
     for (std::uint32_t z = 0; z < config.cells_z; ++z) {
         for (std::uint32_t x = 0; x < config.cells_x; ++x) {
             const auto sample = grid.sample({x, z});
@@ -242,11 +245,36 @@ void append_region_scene(const Region& region, SceneSnapshot& scene) {
                         column.swell_corners[side]=static_cast<float>(fitted.swell_corners_m[side]);
                     }
                 }
+                if (foam_transport && sample.depth_m>0) {
+                    const auto amount=grid.foam_amount_m({x,z});
+                    const auto fraction=std::clamp(amount/sample.depth_m,0.,1.);
+                    const auto coverage=static_cast<std::uint32_t>(std::lround(fraction*SceneWaterColumn::foam_coverage_max));
+                    column.flags|=coverage<<SceneWaterColumn::foam_coverage_shift;
+                    has_foam_coverage|=coverage!=0;
+                }
             }
             if (sample.depth_m == 0) continue;
             // Normalize depth over one meter between the color texel centers.
             const auto palette_u = static_cast<float>(0.25 + 0.5 * std::min(sample.depth_m, 1.0));
             wet[count++] = {x, z, static_cast<float>(sample.surface_height_m - origin_y), palette_u};
+        }
+    }
+    if (has_foam_coverage) {
+        const auto connect=[&](Cell lower,Cell upper,FaceAxis axis,std::uint32_t side) {
+            const auto a=grid.sample(lower),b=grid.sample(upper);
+            if (a.depth_m<min_foam_depth_m || b.depth_m<min_foam_depth_m) return;
+            const auto face=grid.face(lower,axis);
+            const double sill=std::max({a.floor_height_m,b.floor_height_m,
+                                        face.sill_height_m.value_or(a.floor_height_m)});
+            if (face.openness==0 || std::min(a.floor_height_m+a.depth_m,b.floor_height_m+b.depth_m)<=sill) return;
+            volume.columns[lower.z*config.cells_x+lower.x].flags|=1u<<(SceneWaterColumn::foam_neighbors_shift+side);
+            volume.columns[upper.z*config.cells_x+upper.x].flags|=1u<<(SceneWaterColumn::foam_neighbors_shift+(side+2u)%4u);
+        };
+        for (std::uint32_t z=0;z<config.cells_z;++z) {
+            for (std::uint32_t x=0;x<config.cells_x;++x) {
+                if (x+1<config.cells_x) connect({x,z},{x+1,z},FaceAxis::x,1u);
+                if (z+1<config.cells_z) connect({x,z},{x,z+1},FaceAxis::z,2u);
+            }
         }
     }
     if (const auto& storage=region.storage()) for (const auto i : storage->placed()) {

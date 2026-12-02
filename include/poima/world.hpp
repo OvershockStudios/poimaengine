@@ -62,6 +62,7 @@ struct WorldPackageContent {
     bool needs_water_refraction=false;
     bool needs_water_caustics=false;
     bool needs_water_shore_foam=false;
+    bool needs_water_foam_transport=false;
     bool needs_water_terrain_fit=false;
     bool needs_water_surface_swell=false;
     bool needs_water_swell_variation=false;
