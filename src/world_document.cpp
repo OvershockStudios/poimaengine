@@ -113,12 +113,38 @@ static CloudSettings cloud_value(const Json& value) {
 LightingEnvironment environment_value(const Json& value) {
     fields(value,{"ambient","exposure","shadow_resolution","shadow_filter","sky","ibl","bloom","post_effect","output_grade",
         "tone_mapper","screen_reflections","screen_contact_shadows","screen_diffuse_bounce","height_fog","depth_of_field",
-        "auto_exposure","atmosphere","geometric_specular_aa"},{"ambient","exposure"});
+        "auto_exposure","atmosphere","geometric_specular_aa","irradiance_volumes"},{"ambient","exposure"});
     require(value.at("ambient").is_array() && value.at("ambient").size()==3,"Ambient fill needs three values.");
     for(const auto& x:value.at("ambient"))require(x.is_number() && std::isfinite(x.get<double>()) && x>=0 && x<=1e6,"Ambient fill must be in [0,1e6].");
     require(value.at("exposure").is_number() && std::isfinite(value.at("exposure").get<double>()) && value.at("exposure")>=0 && value.at("exposure")<=1e6,"Exposure must be in [0,1e6].");
     if(value.contains("shadow_resolution"))require(value.at("shadow_resolution").is_number_integer() && (value.at("shadow_resolution")==256 || value.at("shadow_resolution")==512 || value.at("shadow_resolution")==1024 || value.at("shadow_resolution")==2048),"Shadow resolution must be 256, 512, 1024 or 2048.");
     LightingEnvironment result;result.ambient=value.at("ambient").get<std::array<float,3>>();result.exposure=value.at("exposure").get<float>();result.shadow_resolution=value.value("shadow_resolution",1024u);
+    if(value.contains("irradiance_volumes")) {
+        const auto& volumes=value.at("irradiance_volumes");
+        require(volumes.is_array() && !volumes.empty() && volumes.size()<=max_irradiance_volumes,
+            "Irradiance volumes require one to four rooms.");
+        const auto number=[](const Json& item,float minimum,float maximum) {
+            require(item.is_number() && std::isfinite(item.get<double>()) && item>=minimum && item<=maximum,
+                "Irradiance volume value is outside its finite range.");
+            return item.get<float>();
+        };
+        const auto triple=[&](const Json& item,float minimum,float maximum) {
+            require(item.is_array() && item.size()==3,"Irradiance volume vector requires three numbers.");
+            return std::array{number(item[0],minimum,maximum),number(item[1],minimum,maximum),number(item[2],minimum,maximum)};
+        };
+        for(const auto& room:volumes) {
+            fields(room,{"minimum_m","maximum_m","irradiance","strength","fade_m"},
+                {"minimum_m","maximum_m","irradiance","strength","fade_m"});
+            auto& result_room=result.irradiance_volumes.emplace_back();
+            result_room.minimum_m=triple(room.at("minimum_m"),-1e5f,1e5f);
+            result_room.maximum_m=triple(room.at("maximum_m"),-1e5f,1e5f);
+            result_room.strength=number(room.at("strength"),0,1);
+            result_room.fade_m=number(room.at("fade_m"),0,32);
+            const auto& irradiance=room.at("irradiance");
+            require(irradiance.is_array() && irradiance.size()==6,"Irradiance volume requires six RGB directions.");
+            for(std::size_t face=0;face<6;++face)result_room.irradiance[face]=triple(irradiance[face],0,64);
+        }
+    }
     if(value.contains("geometric_specular_aa")) {
         const auto& strength=value.at("geometric_specular_aa");
         require(strength.is_number() && std::isfinite(strength.get<double>()) && strength>=0 && strength<=1,

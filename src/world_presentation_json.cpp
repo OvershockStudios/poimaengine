@@ -334,6 +334,12 @@ Json lighting_json(const SceneLighting& lighting) {
     }
     Json result={{"preview_fallback",lighting.preview},{"lights",lights},{"ambient",lighting.environment.ambient},{"exposure",lighting.environment.exposure},{"shadow_resolution",lighting.environment.shadow_resolution},{"shadow_filter",shadow_filter_name(lighting.environment.shadow_filter)},{"shadow_views",shadow_count},{"shadow_bytes",shadow_count*lighting.environment.shadow_resolution*lighting.environment.shadow_resolution*4},
         {"sky",sky_json(sky)},{"sky_sun",sun}};
+    if(!lighting.environment.irradiance_volumes.empty()) {
+        auto& rooms=result["irradiance_volumes"]=Json::array();
+        for(const auto& room:lighting.environment.irradiance_volumes)
+            rooms.push_back({{"minimum_m",room.minimum_m},{"maximum_m",room.maximum_m},
+                {"irradiance",room.irradiance},{"strength",room.strength},{"fade_m",room.fade_m}});
+    }
     if(lighting.environment.geometric_specular_aa>0)
         result["geometric_specular_aa"]=lighting.environment.geometric_specular_aa;
     if(lighting.solar_lighting)result["solar_lighting"]=solar_lighting_json(*lighting.solar_lighting);

@@ -43,6 +43,28 @@ std::string_view tone_mapper_name(ToneMapper mapper) noexcept {
 }
 
 void validate_environment(const LightingEnvironment& e) {
+    require(e.irradiance_volumes.size()<=max_irradiance_volumes,"Too many irradiance volumes.");
+    const auto valid=[](float value,float low,float high) {
+        return std::isfinite(value) && value>=low && value<=high;
+    };
+    for(std::size_t index=0;index<e.irradiance_volumes.size();++index) {
+        const auto& room=e.irradiance_volumes[index];
+        require(valid(room.strength,0,1) && valid(room.fade_m,0,32),"Invalid irradiance strength or fade.");
+        for(std::size_t axis=0;axis<3;++axis) {
+            const float lo=room.minimum_m[axis],hi=room.maximum_m[axis];
+            require(valid(lo,-1e5f,1e5f) && valid(hi,-1e5f,1e5f) && hi-lo>=.01f && room.fade_m<=(hi-lo)*.5f,
+                "Irradiance volume bounds need at least 0.01 m extent and space for both fade edges.");
+        }
+        for(const auto& face:room.irradiance)for(float channel:face)
+            require(valid(channel,0,64),"Irradiance coefficients must be finite and in [0,64].");
+        for(std::size_t previous=0;previous<index;++previous) {
+            const auto& other=e.irradiance_volumes[previous];
+            bool overlap=true;
+            for(std::size_t axis=0;axis<3;++axis)
+                overlap&=room.minimum_m[axis]<other.maximum_m[axis] && other.minimum_m[axis]<room.maximum_m[axis];
+            require(!overlap,"Irradiance volumes must have disjoint interiors.");
+        }
+    }
     for(auto x:e.ambient)require(std::isfinite(x) && x>=0 && x<=1e6f,"Ambient fill must be in [0,1e6].");
     require(std::isfinite(e.exposure) && e.exposure>=0 && e.exposure<=1e6f,"Exposure multiplier must be in [0,1e6].");
     require(!e.tone_mapper || !tone_mapper_name(*e.tone_mapper).empty(),"Invalid tone mapper.");

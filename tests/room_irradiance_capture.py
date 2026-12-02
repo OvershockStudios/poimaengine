@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Author a real static room, bake its donor, and compare native captures."""
+import argparse
+import json
+import math
+from pathlib import Path
+import sys
+import traceback
+import uuid
+
+from project_post_effect_capture import Qualification, WIDTH, HEIGHT, sha256
+from screen_contact_shadow_capture import transform, uid
+from world_particles_contract import component
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'examples/room-irradiance'))
+from bake import bake
+
+CAMERA, AWAY, ENV, POINT, DONOR, SEALED, A, ROTATED, B, FLOOR, FRONT, BACK = map(uid, range(9800,9812))
+LENS = dict(vertical_fov=60, near=.1, far=50)
+ROOMS = (((-4.,.01,-7.),(-.1,3.,-.7),(-1.8,1.4,-3.3)),
+         ((.1,.01,-7.),(4.,3.,-.7),(1.8,1.4,-3.3)))
+EYE = (0, 1.35, .5)
+AWAY_EYE = (-2.35, 1.35, -1.5)
+BASE = [.6,.6,.6]
+RED = [.8,.025,.015]
+BLUE = [.015,.035,.85]
+BLACK = [0.,0.,0.]
+GEO = (DONOR, SEALED, FLOOR, FRONT, BACK)
+ROOM_IDS = (A, ROTATED, B)
+PROBE_POINTS = ((-2.35,1.65,-5.035),(-1.15,.63,-5.1),(2.25,1.65,-5.035))
+NORMALS = ((0,0,1), (math.sin(math.radians(55)),0,math.cos(math.radians(55))), (0,0,1))
+SCALAR = .96 / math.pi
+
+
+def material(color):
+    return dict(base_color=color, emissive=BLACK, metallic=0, roughness=.8, double_sided=False)
+
+
+def box(identifier, center, size, color, angle=0):
+    rotation=(0, math.sin(math.radians(angle)/2), 0, math.cos(math.radians(angle)/2))
+    return [component(identifier,'Transform',transform(center,rotation,size)),
+        component(identifier,'MeshRenderer',dict(primitive='box',visible=True,albedo=color)),
+        component(identifier,'PbrMaterial',material(color))]
+
+
+def pixel(point, eye):
+    x,y,z=(p-e for p,e in zip(point,eye,strict=True))
+    focal=HEIGHT/(2*math.tan(math.radians(LENS['vertical_fov'])/2))
+    return dict(x=round(WIDTH/2+focal*x/(-z)-.5),y=round(HEIGHT/2-focal*y/(-z)-.5))
+
+
+def axis_irradiance(room, normal):
+    rows=room['irradiance']
+    return [sum(n*n*rows[2*axis+(n<0)][channel] for axis,n in enumerate(normal)) for channel in range(3)]
+
+
+class Room(Qualification):
+    def environment(self, rooms=None):
+        env=dict(ambient=[.015,.015,.015],exposure=1,shadow_resolution=256)
+        if rooms is not None:
+            env['irradiance_volumes']=rooms
+        return component(ENV,'LightingEnvironment',env)
+
+    def author(self):
+        names={CAMERA:'View both receivers',AWAY:'Look away from donor',ENV:'Interior lighting',
+            POINT:'Donor point light',DONOR:'Off-camera colored panel',SEALED:'Closed doorway',
+            A:'Flat left receiver',ROTATED:'Rotated left receiver',B:'Sealed neighbor receiver',
+            FLOOR:'Floor',FRONT:'Front partition',BACK:'Back partition'}
+        operations=[dict(op='entity.create',id=identifier,name=name) for identifier,name in names.items()]
+        for camera,eye in ((CAMERA,EYE),(AWAY,AWAY_EYE)):
+            operations += [component(camera,'Transform',transform(eye)), component(camera,'Camera',LENS)]
+        operations += [self.environment(),component(POINT,'Transform',transform((-3.,1.45,-1.9))),
+            component(POINT,'Light',dict(kind='point',color=[1,1,1],intensity=12.,enabled=True,range=3.))]
+        operations += box(DONOR,(-3.,1.45,-.97),(1.65,2.2,.12),RED)
+        operations += box(SEALED,(0.,1.5,-3.),(.2,3.,2.),BLACK)
+        operations += box(FRONT,(0.,1.5,-1.),(.2,3.,2.),BLACK)
+        operations += box(BACK,(0.,1.5,-6.),(.2,3.,4.),BLACK)
+        operations += box(FLOOR,(0.,-.1,-3.5),(8.,.2,7.),BLACK)
+        operations += box(A,(-2.35,1.65,-5.1),(1.45,.85,.13),BASE)
+        operations += box(B,(2.25,1.65,-5.1),(1.45,.85,.13),BASE)
+        operations += box(ROTATED,(-1.15,.63,-5.1),(1.15,.6,.13),BASE,angle=55)
+        self.edit(operations)
+
+    def rooms(self, geometry=GEO):
+        world=json.loads(self.world.read_text())
+        return [bake(world,geometry,[POINT],probe,low,high) for low,high,probe in ROOMS]
+
+    def frame(self,label, camera=CAMERA, probes=None, binary=None):
+        if self.options.gpu is None:
+            return None
+        if probes is None:
+            probes=[pixel(p,EYE) for p in PROBE_POINTS]
+        output=self.run/f'{label}.bmp'
+        params=dict(revision=self.revision,camera=camera,path=self.native(output),
+            width=WIDTH,height=HEIGHT,samples=1,gpu=self.options.gpu,lighting_path=self.options.lighting_path,
+            reconstruction='none',capture_frames=2,profile=True,scene_product_probes=probes)
+        if binary is None:
+            answer,=self.rpc(('world.capture',params))
+        else:
+            request=dict(jsonrpc='2.0',id=1,method='world.capture',params=params)
+            result=self.invoke([binary,'world',self.native(self.world)],stdin=json.dumps(request)+'\n')
+            answer=json.loads(result)['result']
+        assert answer['hardware'] and answer['capture_written'] and answer['frames_presented']==2 and not answer['nvrhi_errors']
+        product=answer['render_diagnostics']['scene_products']['probes']
+        assert len(product)==len(probes) and all(row['surface_valid'] for row in product),product
+        witness=dict(bmp=sha256(output.read_bytes()), probes=product)
+        self.report['images'][label]=dict(witness=witness, report=answer)
+        return witness
+
+    def check_effect(self, clean, active, rooms):
+        if clean is None:
+            return
+        for i,(before,after,normal) in enumerate(zip(clean['probes'],active['probes'],NORMALS,strict=True)):
+            for field in ('depth','shading_normal','surface_valid'):
+                assert before[field]==after[field], (i,field)
+            actual=[x-y for x,y in zip(after['raw_hdr'],before['raw_hdr'],strict=True)]
+            row=rooms[0 if i<2 else 1]
+            target=[a*BASE[c]*SCALAR*row['strength'] for c,a in enumerate(axis_irradiance(row,normal))]
+            assert all(abs(a-b)<=.0015 for a,b in zip(actual,target,strict=True)),(i,actual,target)
+            if i==2 and not any(target):
+                assert before==after, (before,after)
+
+    def rejects_overlap(self, rooms):
+        before=self.world.read_bytes()
+        request=dict(jsonrpc='2.0',id=1,method='world.transact',params=dict(request_id=uuid.uuid4().hex,
+            base_revision=self.revision,ops=[self.environment([rooms[0],rooms[0]])]))
+        answer=self.invoke([self.binary,'world',self.native(self.world)],stdin=json.dumps(request)+'\n')
+        error=json.loads(answer)['error']
+        assert error['code']==-32602 and 'disjoint' in error['message'],error
+        assert self.world.read_bytes()==before
+
+    def qualify(self):
+        self.author()
+        red=self.rooms()
+        assert sum(red[0]['irradiance'][4])>.03
+        assert sum(map(sum,red[1]['irradiance']))==0,red
+        self.rejects_overlap(red)
+        clean=self.frame('omitted')
+        if self.options.retained:
+            assert self.frame('retained',binary=self.options.retained)==clean
+        away_probe=[pixel(PROBE_POINTS[0],AWAY_EYE)]
+        away_clean=self.frame('away-omitted',AWAY,away_probe)
+        self.edit([self.environment([room | dict(strength=0) for room in red])])
+        assert self.frame('zero-strength')==clean
+        dependencies,=self.rpc(('world.dependencies',{}))
+        assert dependencies['needs_irradiance_volumes']
+        self.edit([self.environment(red)])
+        (self.run/'sealed-room.json').write_bytes(self.world.read_bytes())
+        active=self.frame('sealed-red')
+        self.check_effect(clean,active,red)
+        dimmed=[room | dict(strength=.5) for room in red]
+        self.edit([self.environment(dimmed)])
+        self.check_effect(clean,self.frame('sealed-half-strength'),dimmed)
+        self.edit([self.environment(red)])
+        away=self.frame('away-red',AWAY,away_probe)
+        if away:
+            away_delta=[x-y for x,y in zip(away['probes'][0]['raw_hdr'],away_clean['probes'][0]['raw_hdr'],strict=True)]
+            expected=[x*BASE[i]*SCALAR for i,x in enumerate(red[0]['irradiance'][4])]
+            assert all(abs(a-b)<.0015 for a,b in zip(away_delta,expected,strict=True)),(away_delta,expected)
+        self.edit([component(DONOR,'PbrMaterial',material(BLUE))])
+        blue=self.rooms()
+        assert blue[0]['irradiance'][4][2]>blue[0]['irradiance'][4][0]*10
+        self.edit([self.environment(blue)])
+        self.check_effect(clean,self.frame('sealed-blue'),blue)
+        self.edit([component(DONOR,'PbrMaterial',material(BLACK))])
+        dark=self.rooms()
+        assert all(sum(map(sum,item['irradiance']))==0 for item in dark)
+        self.edit([self.environment(dark)])
+        assert self.frame('dark-donor')==clean
+        self.edit([component(DONOR,'PbrMaterial',material(RED)),dict(op='component.remove',id=SEALED,type='MeshRenderer'),
+            dict(op='component.remove',id=SEALED,type='PbrMaterial'),self.environment()])
+        opened=self.rooms(tuple(identifier for identifier in GEO if identifier!=SEALED))
+        assert sum(map(sum,opened[1]['irradiance']))>.001,opened
+        opened_clean=self.frame('doorway-omitted')
+        self.edit([self.environment(opened)])
+        self.check_effect(opened_clean,self.frame('doorway-red'),opened)
+        self.report['checks']['bakes']=dict(red=red,blue=blue,dark=dark,doorway=opened)
+
+    def run_checks(self):
+        try:
+            self.qualify()
+            self.report['passed']=True
+        except BaseException:
+            self.report['failure']=traceback.format_exc()
+            raise
+        finally:
+            output=self.run/'evidence.json'
+            output.write_text(json.dumps(self.report,indent=2,allow_nan=False)+'\n')
+            print(output)
+
+
+if __name__=='__main__':
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('binary',type=Path)
+    p.add_argument('--output',type=Path,required=True)
+    p.add_argument('--gpu',type=int)
+    p.add_argument('--retained',type=Path)
+    p.add_argument('--windows-interop',action='store_true')
+    p.add_argument('--lighting-path',choices=('forward','deferred'),default='forward')
+    Room(p.parse_args()).run_checks()
