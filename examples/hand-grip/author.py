@@ -7,12 +7,28 @@ from pathlib import Path
 import sys
 
 
-def section(rpc, asset, name):
+def inspect_section(rpc, asset, name, **selectors):
     offset = 0
     while offset is not None:
-        page = rpc('asset.inspect', dict(asset=asset, section=name, offset=offset, limit=64))
+        page = rpc('asset.inspect', dict(asset=asset, section=name, offset=offset, limit=64, **selectors))
         yield from page['items']
         offset = page['next_offset']
+
+
+def grip_channels(rpc, asset, selected_clips, supports_channel_pages):
+    if supports_channel_pages:
+        for clip in selected_clips:
+            for row in inspect_section(rpc, asset, 'animation_channels', clip=clip):
+                yield clip, row
+        return
+
+    clips = {row['index']: row for row in inspect_section(rpc, asset, 'animations')}
+    for clip in selected_clips:
+        if clip not in clips:
+            raise ValueError(f'base clip {clip} does not exist')
+        for channel in range(clips[clip]['channels']):
+            row = rpc('asset.animation.channel', dict(asset=asset, clip=clip, channel=channel, limit=1))
+            yield clip, row
 
 
 def stage_grip(rpc, *, asset, wrist, joints, compatible_clips, slot=1, name='Static hand grip'):
@@ -28,7 +44,7 @@ def stage_grip(rpc, *, asset, wrist, joints, compatible_clips, slot=1, name='Sta
     if any(type(clip) is not int or clip < 0 for clip in compatible_clips):
         raise ValueError('compatible_clips must contain model clip indices')
 
-    nodes = {row['index']: row for row in section(rpc, asset, 'nodes')}
+    nodes = {row['index']: row for row in inspect_section(rpc, asset, 'nodes')}
     if wrist not in nodes:
         raise ValueError(f'wrist node {wrist} does not exist')
 
@@ -52,20 +68,18 @@ def stage_grip(rpc, *, asset, wrist, joints, compatible_clips, slot=1, name='Sta
         else:
             raise ValueError(f'finger node {node} requires rotation or hinge and degrees')
 
-    clips = {row['index']: row for row in section(rpc, asset, 'animations')}
-    for clip in sorted(set(compatible_clips)):
-        if clip not in clips:
-            raise ValueError(f'base clip {clip} does not exist')
-        for channel in range(clips[clip]['channels']):
-            row = rpc('asset.animation.channel', dict(asset=asset, clip=clip, channel=channel, limit=1))
-            if row['node'] in tracks and row['path'] in ('translation', 'scale'):
-                raise ValueError(f"base clip {clip} keys {row['path']} on finger node {row['node']}")
+    method = rpc('world.describe', dict(view='method', name='asset.inspect'))['methods']['asset.inspect']
+    supports_channel_pages = 'animation_channels' in method['properties']['section']['enum']
+    checked_clips = sorted(set(compatible_clips))
+    for clip, row in grip_channels(rpc, asset, checked_clips, supports_channel_pages):
+        if row['node'] in tracks and row['path'] in ('translation', 'scale'):
+            raise ValueError(f"base clip {clip} keys {row['path']} on finger node {row['node']}")
 
     ordered_nodes = sorted(tracks)
     cooked = rpc('asset.animation.author', dict(asset=asset,
         clips=[dict(name=name, tracks=[tracks[node] for node in ordered_nodes])]))
     clip = cooked['clips'][0]['index']
-    return dict(asset=cooked['asset'], base_asset=asset, compatible_clips=sorted(set(compatible_clips)),
+    return dict(asset=cooked['asset'], base_asset=asset, compatible_clips=checked_clips,
                 layer=dict(slot=slot, mode='override', clip=clip, time=0, speed=1,
                            loop=False, playing=False, weight=0,
                            mask=[dict(node=node, weight=1) for node in ordered_nodes]))
