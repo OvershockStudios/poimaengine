@@ -9,7 +9,7 @@ a dedicated camera between authored poses and seek to any tick. Each segment
 eases to a stop at its destination. In a Windows headless Tidebreak run,
 269 consecutive camera poses matched an independent reference within
 1.8 × 10⁻¹⁵ per matrix component. This measures camera motion in simulation.
-[Author a camera path](../packages/camera/README.md) · [Tidebreak measurements](evidence/m2-cinematic-camera.json)
+[Author a camera path](../packages/camera/README.md) · [Tidebreak measurements](evidence/m2-cinematic-camera.json) · [Windows creator project qualification](evidence/m2-cinematic-camera-creator-501.md)
 
 Version 0.0.500 lets a character’s planted foot trigger one sound from the
 surface it touches. Agents can inspect the acquisition tick, support,
