@@ -4,9 +4,11 @@
 import argparse
 import hashlib
 import json
+import math
 import os
 from pathlib import Path
 import subprocess
+import uuid
 
 
 def sha(path):
@@ -40,6 +42,36 @@ def main():
     manifest = Path(created['manifest'])
     source = run('source', engine, 'project', 'inspect', manifest)['result']
     controller = source['entry']['controller']
+    # Give the fixture a declared 2.5 m, straight-ahead collider rule.
+    # Keep the probe lanes away from the starter's independent walk test.
+    reach = 2.5
+    clear, far, blocked, blocker = (f'{i:032x}' for i in range(112, 116))
+    colliders = [
+        (clear, 'Clear target', [20, 1.5, -1.5]),
+        (far, 'Far target', [24, 1.5, -4]),
+        (blocked, 'Blocked target', [28, 1.5, -1.5]),
+        (blocker, 'Blocking collider', [28, 1.5, -.75]),
+    ]
+    operations = []
+    for entity, name, position in colliders:
+        operations.extend([
+            {'op': 'entity.create', 'id': entity, 'name': name, 'parent': None},
+            {'op': 'component.set', 'id': entity, 'type': 'Transform',
+             'value': {'position': position, 'rotation': [0, 0, 0, 1], 'scale': [1, 1, 1]}},
+            {'op': 'component.set', 'id': entity, 'type': 'BoxCollider',
+             'value': {'half_extents': [.2, .2, .2], 'motion': 'static',
+                       'mass': 1, 'friction': .5, 'restitution': 0}},
+        ])
+    request = {'jsonrpc': '2.0', 'id': 1, 'method': 'world.transact',
+               'params': {'request_id': uuid.uuid4().hex, 'base_revision': source['revision'], 'ops': operations}}
+    ray_fixture_request = json.dumps(request) + '\n'
+    (out / 'interaction-fixture.request.json').write_text(ray_fixture_request, encoding='utf-8')
+    arranged = subprocess.run([engine, 'world', project / source['entry']['world']],
+                              input=ray_fixture_request, capture_output=True, text=True, timeout=30)
+    (out / 'interaction-fixture.stdout.json').write_text(arranged.stdout, encoding='utf-8')
+    (out / 'interaction-fixture.stderr.log').write_text(arranged.stderr, encoding='utf-8')
+    require(arranged.returncode == 0 and json.loads(arranged.stdout)['result']['committed'],
+            'Could not arrange the collider fixture')
     bundle = out / 'Bundle'
     run('export', engine, 'project', 'build', manifest, '--output', bundle, '--runtime', root)
     project.rename(out / 'Original unavailable')
@@ -109,6 +141,42 @@ def main():
             'A failed group was ignored or prevented independent verification')
     require(failure['groups'][0]['checks'][0]['actual'] == 2 and not failure['groups'][0]['checks'][1]['observed'],
             'Failure observations are incomplete')
+    def reach_checks(x, target):
+        def probe(label, distance, path, comparison, value):
+            return {'expect': {'label': label, 'method': 'runtime.raycast',
+                               'params': {'origin': [x, 1.5, 0], 'direction': [0, 0, -1],
+                                          'distance': distance, 'ignore': [controller]},
+                               'path': path, comparison: value}}
+
+        return [
+            probe('Use ray first hits target', reach, '/hit/entity', 'equals', target),
+            probe('Longer ray first hits target', 5, '/hit/entity', 'equals', target),
+            probe('First collider is within Use range', 5, '/hit/distance', 'between', [0, reach]),
+        ]
+
+    interaction = out / 'interaction.json'
+    interaction_report = out / 'interaction.checks.json'
+    suite(interaction, [
+        {'name': 'Clear approach', 'sequence': reach_checks(20, clear)},
+        {'name': 'Out of range', 'sequence': reach_checks(24, far)},
+        {'name': 'Occluded approach', 'sequence': reach_checks(28, blocked)},
+    ])
+    verdict = run('interaction', packaged, 'game', 'verify', game, '--suite', interaction,
+                  '--report', interaction_report, code=4)['result']
+    require(verdict == json.loads(interaction_report.read_text(encoding='utf-8')) and
+            verdict['groups_passed'] == 1 and verdict['groups_total'] == 3,
+            'Interaction report lost expected passing and failing groups')
+    clear_checks, far_checks, blocked_checks = (group['checks'] for group in verdict['groups'])
+    require([check['passed'] for check in clear_checks] == [True, True, True] and
+            clear_checks[0]['actual'] == clear, 'Clear ray did not hit the intended collider within reach')
+    require([check['passed'] for check in far_checks] == [False, True, False] and
+            not far_checks[0]['observed'] and far_checks[1]['actual'] == far and
+            math.isclose(far_checks[2]['actual'], 3.8, abs_tol=1e-6), 'Far target did not produce distinct range evidence')
+    require([check['passed'] for check in blocked_checks] == [False, False, True] and
+            blocked_checks[0]['actual'] == blocked_checks[1]['actual'] == blocker and
+            math.isclose(blocked_checks[2]['actual'], .55, abs_tol=1e-6), 'Blocked approach did not identify the nearer collider')
+    require(all(check['tick'] == 0 for group in verdict['groups'] for check in group['checks']),
+            'Companion probes did not observe the same committed tick')
     completed = out / 'completed-failure.json'
     guards = ('--expected-bundle-sha256', inventory['game.json'], '--expected-suite-sha256', sha(fail_spec))
     outcome = run('completed-failure', packaged, 'game', 'verify', game, '--suite', fail_spec,

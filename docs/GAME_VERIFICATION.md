@@ -70,6 +70,38 @@ The verifier uses headless simulation with saving disabled. Use the [game
 session service](GAME_SERVICE.md) for save continuation, interactive
 presentation and checks beyond the suite format.
 
+## Diagnose a failed Use check
+
+For games that use a forward collider ray, add named expectations immediately
+before the input at the failing tick. Supply the game's world-space aim origin,
+direction, declared range, and ignore list. Follow the range-limited ray with
+a longer ray from the same origin and direction. Both reads use the same
+committed tick. This example uses a fixture whose game rule is 2.5 metres.
+
+| Check label | Ray distance | Result path | Expected result |
+| --- | --- | --- | --- |
+| The Use ray first hits the target | 2.5 | `/hit/entity` | Target collider ID |
+| The longer ray first hits the target | 5 | `/hit/entity` | Target collider ID |
+| The first collider is within Use range | 5 | `/hit/distance` | Between 0 and 2.5 |
+
+Use `runtime.raycast` and pass `origin`, `direction`, `distance` and any
+`ignore` IDs in each expectation's `params`. If the short ray misses and the
+longer ray first hits the target beyond the declared range, check the approach
+distance. A different first collider identifies a potential blocker under
+that game's ray rule. If both rays miss, review the aim, target collider,
+and ignore list. A ray miss has `hit: null`, so `/hit/entity` is absent.
+Use `/hit` with `equals: null` when the miss is the intended outcome.
+
+Use **View playtest results** to read the named checks and observations. In
+the agent flow, inspect `development.inspect` to find the failed expectations
+and the full report. The full report also records the passing companion
+checks and their values. If the expected collider is first within reach,
+run the actual Use input and check the outcome the game defines, such as
+a pickup flag or a changed prompt. If the outcome still fails, check the
+input binding, press edge and the game's eligibility rule before moving
+the target. Other interaction rules need their own queries and checks. Renderer visibility, camera framing and the appearance
+of prompts require their own observations. [Spawn affordance check](../examples/spawn-affordance/README.md)
+
 ## Run and inspect
 
 An agent can build a recoverable candidate from the saved project through the

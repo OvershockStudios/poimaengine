@@ -178,5 +178,32 @@ choose an earlier retained version. The workspace shows the restored
 revision before you open the editable copy.
 [Windows recovery and build identity results](evidence/m2-windows-creator-recovery-build-identity.md)
 
+For a failed Use check, see [Diagnose a failed first interaction](#diagnose-a-failed-first-interaction).
+
+## Diagnose a failed first interaction
+
+Start with the game's intended Use rule and the tick from **View playtest
+results**. Ask whether the target should work from spawn or after moving and
+aiming. Read the actual reach, aim origin and ignored colliders from the game
+or its approved brief. Keep the failed verdict and its input sequence.
+
+For a camera-centred collider interaction, inspect the committed aim pose
+and run two named checks with the same origin and direction at the failing
+tick. Use the game's declared range for the first ray and a longer diagnostic
+ray that reaches the target. If the long ray finds the intended collider
+beyond the declared range, check whether the route requires approaching it.
+If a different collider is first, inspect that entity before changing the
+range or moving the target. If the longer ray also misses, check the aim,
+target's collider and ignore list. The
+[verification recipe](GAME_VERIFICATION.md#diagnose-a-failed-use-check)
+shows the exact ray observations to record.
+
+For an intended immediate Use at spawn, use the
+[spawn affordance check](../examples/spawn-affordance/README.md) as a second
+read of the authored view and first collider before acting. Then replay the
+game's Use input and check the intended state change or feedback. Physics
+queries report collider hits. The game decides what can be used, what counts
+as success, and what the player sees or hears.
+
 For the full authoring and runtime reference, see the engine documentation.
 [Poima documentation](https://github.com/OvershockStudios/poimaengine/tree/main/docs)
