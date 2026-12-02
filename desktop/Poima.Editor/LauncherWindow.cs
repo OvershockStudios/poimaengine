@@ -13,16 +13,17 @@ internal sealed class LauncherWindow : Window
 {
     private readonly Func<ProjectLocation, bool, WindowsBuildToolchain?, bool, Task> openProject;
     private readonly string projectsDirectory;
+    internal static string DefaultProjectsDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Poima Projects");
     private readonly TextBox projectName = new() { PlaceholderText = "Project name", MaxLength = 96, MinHeight = 34 };
     private readonly StackPanel actions = new() { Spacing = 10 };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly CheckBox advanced = new() { Content = "Open in the full editor" };
 
-    public LauncherWindow(Func<ProjectLocation, bool, WindowsBuildToolchain?, bool, Task> openProject, string? projectsDirectory = null)
+    public LauncherWindow(Func<ProjectLocation, bool, WindowsBuildToolchain?, bool, Task> openProject, string projectsDirectory, CreatorRecentProjects recentProjects)
     {
         this.openProject = openProject;
-        this.projectsDirectory = projectsDirectory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Poima Projects");
+        this.projectsDirectory = projectsDirectory;
         Title = "Poima";
         Width = 510;
         MinWidth = 420;
@@ -50,15 +51,26 @@ internal sealed class LauncherWindow : Window
         actions.Children.Add(row);
         actions.Children.Add(new TextBlock { Text = this.projectsDirectory, TextWrapping = TextWrapping.Wrap,
             FontSize = 12, Foreground = EditorTheme.Brush("#B4ACB2") });
-        var projects = LocalProjects();
+        var projects = recentProjects.Available()
+            .Select(project => new LocalProject(project.Name, project.Manifest, project.ProjectId))
+            .Concat(LocalProjects()).DistinctBy(project => project.Manifest, CreatorRecentProjects.PathComparer)
+            .Take(30).ToArray();
         if (projects.Length != 0)
         {
             var recent = new ComboBox { ItemsSource = projects, SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch };
-            AutomationProperties.SetName(recent, "Local projects");
+            AutomationProperties.SetName(recent, "Recent and local projects");
+            AutomationProperties.SetAutomationId(recent, "creator-recent-projects");
+            var selectedPath = new TextBlock { TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 2, FontSize = 12 };
+            AutomationProperties.SetAutomationId(selectedPath, "creator-selected-project-location");
+            void UpdatePath() => selectedPath.Text = (recent.SelectedItem as LocalProject)?.Manifest;
+            recent.SelectionChanged += (_, _) => UpdatePath();
+            UpdatePath();
+            actions.Children.Add(new TextBlock { Text = "Recent and local projects" });
             actions.Children.Add(recent);
+            actions.Children.Add(selectedPath);
             actions.Children.Add(ActionButton("Open selected project", async () =>
             {
-                if (recent.SelectedItem is LocalProject item) await Open(item.Manifest);
+                if (recent.SelectedItem is LocalProject item) await Open(item.Manifest, expectedProjectId: item.ProjectId);
             }));
         }
         actions.Children.Add(ActionButton("Open project from disk…", PickProject));
@@ -79,7 +91,7 @@ internal sealed class LauncherWindow : Window
         Closed += (_, _) => { backdrop.Dispose(); logo.Dispose(); };
     }
 
-    private sealed record LocalProject(string Name, string Manifest)
+    private sealed record LocalProject(string Name, string Manifest, string? ProjectId = null)
     {
         public override string ToString() => Name;
     }
@@ -149,9 +161,11 @@ internal sealed class LauncherWindow : Window
     private static bool CanSetUpBuilds => OperatingSystem.IsWindows() && WindowsGameplayTools.HasAuthoringPack &&
         Program.LauncherDevelopmentProfiles is null;
 
-    private async Task Open(string manifest, WindowsBuildToolchain? tools = null, bool created = false)
+    private async Task Open(string manifest, WindowsBuildToolchain? tools = null, bool created = false, string? expectedProjectId = null)
     {
         var selected = await ProjectFiles.Open(manifest);
+        if (expectedProjectId is not null && selected.ProjectId != expectedProjectId)
+            throw new InvalidOperationException("This location now contains a different project. Use Open project from disk to open it.");
         if (IsVisible) await openProject(selected, advanced.IsChecked == true, tools, created);
     }
 

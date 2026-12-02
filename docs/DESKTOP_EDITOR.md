@@ -35,6 +35,14 @@ launcher. Pass a `.poimaproject` or legacy `project.json` path to open the
 full editor directly. Both routes use the endpoint `poima-<project_id>`.
 The [Windows preview](WINDOWS_PREVIEW.md) adds a playable sample to the launcher.
 
+On Home, **Recent and local projects** shows projects last opened from that
+Home location before the other projects found in its folder. The selected
+manifest path distinguishes projects with the same name. Use **Open selected
+project** to return to the project, including one outside the Home folder.
+When a project moves, use **Open project from disk** once to find its new
+location. The default Home also remembers projects opened directly in
+Creator.
+
 ```powershell
 .\Poima.Editor.exe "D:\My Projects\MyRoom\project.poimaproject"
 ```

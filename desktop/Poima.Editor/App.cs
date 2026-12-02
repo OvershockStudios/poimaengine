@@ -27,10 +27,17 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            if (Program.CreatorProject is { } project) desktop.MainWindow = new CreatorWindow(project, Program.Options!);
+            if (Program.CreatorProject is { } project)
+            {
+                var creator = new CreatorWindow(project, Program.Options!);
+                creator.Opened += (_, _) => new CreatorRecentProjects(LauncherWindow.DefaultProjectsDirectory).Remember(project);
+                desktop.MainWindow = creator;
+            }
             else if (Program.Options is { } options) OpenEditor(desktop, options);
             else
             {
+                var projectsDirectory = Program.ProjectsDirectory ?? LauncherWindow.DefaultProjectsDirectory;
+                var recentProjects = new CreatorRecentProjects(projectsDirectory);
                 var launcher = new LauncherWindow(async (selected, advanced, tools, created) =>
                 {
                     var previous = desktop.MainWindow!;
@@ -44,8 +51,9 @@ public sealed class App : Application
                     if (advanced) OpenEditor(desktop, launch);
                     else desktop.MainWindow = new CreatorWindow(selected, launch, beginInterview: created);
                     desktop.MainWindow!.Show();
+                    recentProjects.Remember(selected);
                     previous.Close();
-                }, Program.ProjectsDirectory);
+                }, projectsDirectory, recentProjects);
                 desktop.MainWindow = launcher;
             }
         }
