@@ -10,6 +10,9 @@ import unittest
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'scripts'))
+import build_windows_release as release
+from package_windows_preview import verify_runtime_selection
 spec = importlib.util.spec_from_file_location('desktop_payload_under_test', ROOT/'scripts/build_desktop.py')
 desktop = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(desktop)
@@ -134,6 +137,111 @@ class InstalledPayloadTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'changed after preflight'):
             desktop.copy_installed_native(self.install, self.stage, VERSION, expected)
         self.assertEqual(list(self.stage.iterdir()), [])
+
+    def pins(self):
+        path = self.root/'runtime-hashes.json'
+        path.write_text(json.dumps(desktop.inventory(self.install)))
+        return path
+
+    def reported_version(self, **overrides):
+        version = {'version': VERSION, 'target_os': 'Windows', 'target_arch': 'x86_64'} | overrides
+        return mock.Mock(stdout=json.dumps({'command': 'version', 'status': 'ok', 'result': version}).encode())
+
+    def test_prebuilt_requires_expected_inventory_and_queries_installed_cli(self):
+        pins = self.pins()
+        with mock.patch.object(desktop.subprocess, 'run', return_value=self.reported_version()) as run:
+            selected = desktop.verify_prebuilt_runtime(self.install, pins, VERSION)
+            self.assertEqual(run.call_args.args[0], [str(self.install/'bin/poima.exe'), '--version'])
+            self.assertEqual(selected.hashes, desktop.inventory(self.install))
+            (self.install/'bin/poima_desktop.dll').write_bytes(b'stale bridge')
+            with self.assertRaisesRegex(ValueError, 'expected installed inventory: bin/poima_desktop.dll'):
+                desktop.verify_prebuilt_runtime(self.install, pins, VERSION)
+            self.assertEqual(run.call_count, 1)
+
+    def test_prebuilt_rejects_unpinned_or_missing_files(self):
+        pins = self.pins()
+        catalog = json.loads(pins.read_bytes())
+        del catalog['bin/phonon.dll']
+        pins.write_text(json.dumps(catalog))
+        with self.assertRaisesRegex(ValueError, 'expected installed inventory: bin/phonon.dll'):
+            desktop.verify_prebuilt_runtime(self.install, pins, VERSION)
+        (self.install/'bin/phonon.dll').unlink()
+        with self.assertRaisesRegex(RuntimeError, 'Missing installed native payload'):
+            desktop.verify_prebuilt_runtime(self.install, pins, VERSION)
+
+    def test_prebuilt_rejects_incompatible_actual_cli_version(self):
+        pins = self.pins()
+        stale = self.reported_version(version='0.0.190')
+        with mock.patch.object(desktop.subprocess, 'run', return_value=stale):
+            with self.assertRaisesRegex(ValueError, 'installed CLI version or target differs'):
+                desktop.verify_prebuilt_runtime(self.install, pins, VERSION)
+
+    def test_prebuilt_identity_guards_desktop_and_complete_export(self):
+        with mock.patch.object(desktop.subprocess, 'run', return_value=self.reported_version()):
+            prebuilt = desktop.verify_prebuilt_runtime(self.install, self.pins(), VERSION)
+        selected = {name: props['sha256'] for name, props in prebuilt.native_payload['files'].items()}
+        selected.update({name.replace('share/poima/', 'licenses/engine/', 1): value
+                         for name, value in prebuilt.hashes.items() if name.startswith('share/poima/')})
+        exported = {'runtime/'+name: value for name, value in prebuilt.hashes.items()}
+        verify_runtime_selection(selected, exported, prebuilt)
+        with self.assertRaisesRegex(ValueError, 'Desktop payload differs'):
+            verify_runtime_selection(selected | {'poima_desktop.dll': 'other'}, exported, prebuilt)
+        with self.assertRaisesRegex(ValueError, 'Exported sample runtime differs'):
+            verify_runtime_selection(selected, exported | {'runtime/runtime.json': 'other'}, prebuilt)
+
+    def test_sample_uses_same_prebuilt_cli_and_export_root_without_cmake(self):
+        work = self.root/'release'
+        work.mkdir()
+        collection = self.root/'collection'
+        collection.mkdir()
+        (collection/'world.jsonl').write_text(json.dumps({'id': 1}))
+        requests = []
+
+        def run(argv, work_path, label, *, data=None):
+            requests.append((label, argv))
+            if label == 'collection-world':
+                Path(argv[-1]).write_text('{}')
+                reply = work_path/'world-response'
+                reply.write_text(json.dumps({'id': 1, 'result': {}}))
+                return reply
+
+        with mock.patch.object(desktop.subprocess, 'run', return_value=self.reported_version()):
+            prebuilt = desktop.verify_prebuilt_runtime(self.install, self.pins(), VERSION)
+        with mock.patch.object(release, 'win', side_effect=str), \
+                mock.patch.object(release, 'COLLECTION', collection), \
+                mock.patch.object(release, 'embedded_python_files', return_value={'python.exe':b'python'}), \
+                mock.patch.object(release, 'run', side_effect=run):
+            release.build_sample(work, self.root/'python.zip', self.root/'dotnet.exe', prebuilt)
+        calls = dict(requests)
+        self.assertNotIn('runtime', calls)
+        self.assertEqual(calls['collection-world'][0], self.install/'bin/poima.exe')
+        export = calls['collection-export']
+        self.assertEqual(export[0], self.install/'bin/poima.exe')
+        self.assertEqual(export[export.index('--runtime')+1], str(self.install))
+
+    def test_prebuilt_release_stages_on_destination_volume(self):
+        work = self.root/'work'
+        work.mkdir()
+        destination = self.root/'elsewhere'/'release'
+        runtime = mock.Mock()
+        staged_paths = []
+
+        def assembly(work_path, staged, python, version, prebuilt):
+            self.assertEqual(work_path, work)
+            self.assertEqual(staged.parent.parent, destination.parent)
+            self.assertIs(prebuilt, runtime)
+            product = staged/'engine.zip'
+            product.write_bytes(b'package evidence')
+            staged_paths.append(staged.parent)
+            return {'assets': [{'name': product.name, 'sha256': desktop.digest(product)}]}
+
+        with mock.patch.object(release, 'assemble_release', side_effect=assembly):
+            receipt = release.publish_release(work, destination, self.root/'python.zip', VERSION, runtime)
+        self.assertEqual((destination/'engine.zip').read_bytes(), b'package evidence')
+        self.assertEqual(json.loads((destination/'release.json').read_bytes()), receipt)
+        self.assertEqual(len(staged_paths), 1)
+        self.assertFalse(staged_paths[0].exists())
+        self.assertEqual(list(work.iterdir()), [])
 
     def test_main_rejects_bad_install_before_managed_publish_or_activation(self):
         checkout = self.root/'checkout'

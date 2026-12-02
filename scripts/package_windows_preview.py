@@ -48,7 +48,22 @@ def add_zip_member(archive, name, source):
         archive.writestr(info, source)
 
 
-def package_preview(desktop, sample, output, authoring=None, python_embed=None):
+def verify_runtime_selection(desktop_files, sample_files, prebuilt):
+    # A sample export includes all installed runtime files, while the desktop
+    # host consumes the declared executable, bridge, audio DLL and notices.
+    expected_desktop = {name: row['sha256'] for name, row in prebuilt.native_payload['files'].items()}
+    expected_desktop.update({name.replace('share/poima/', 'licenses/engine/', 1): value
+                             for name, value in prebuilt.hashes.items() if name.startswith('share/poima/')})
+    for name, value in expected_desktop.items():
+        if desktop_files.get(name) != value:
+            raise ValueError('Desktop payload differs from the prebuilt runtime: '+name)
+    runtime_files = {name.removeprefix('runtime/'): value for name, value in sample_files.items()
+                     if name.startswith('runtime/')}
+    if runtime_files != prebuilt.hashes:
+        raise ValueError('Exported sample runtime differs from the prebuilt runtime inventory.')
+
+
+def package_preview(desktop, sample, output, authoring=None, python_embed=None, *, prebuilt=None):
     desktop, sample, output = desktop.resolve(), sample.resolve(), output.absolute()
     version = source_engine_version()
     files = prior_output(desktop)
@@ -67,6 +82,8 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None):
     sample_files = inventory(sample)
     if 'runtime/bin/poima.exe' not in sample_files or 'content/world.json' not in sample_files:
         raise ValueError('The sample must include its runtime and world.')
+    if prebuilt is not None:
+        verify_runtime_selection(files, sample_files, prebuilt)
     if output.suffix.lower() != '.zip' or output.is_symlink() or output.exists():
         raise ValueError('Choose a new .zip file.')
     if bool(authoring) != bool(python_embed):

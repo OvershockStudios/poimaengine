@@ -3,6 +3,7 @@
 """Build a complete local Windows release set from a configured WSL checkout."""
 
 import argparse
+from contextlib import nullcontext
 import errno
 from hashlib import file_digest
 import json
@@ -10,9 +11,10 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
-from build_desktop import ROOT, digest, source_engine_version
+from build_desktop import ROOT, add_native_selection_arguments, digest, select_prebuilt_runtime, source_engine_version
 from package_windows_preview import PYTHON_EMBED_SHA256, add_zip_member, embedded_python_files, package_preview
 from windows_release_inventory import build_inventory
 
@@ -63,13 +65,16 @@ def run(command, work, label, *, data=None):
     return response
 
 
-def build_sample(work, python_embed, dotnet):
+def build_sample(work, python_embed, dotnet, prebuilt=None):
     python_dir = work / 'python'
     python_dir.mkdir()
     for name, data in embedded_python_files(python_embed).items():
         (python_dir / name).write_bytes(data)
-    runtime = work / 'runtime'
-    run(['cmake', '--install', ROOT/'build/windows-runtime', '--strip', '--prefix', runtime], work, 'runtime')
+    if prebuilt is None:
+        runtime = work / 'runtime'
+        run(['cmake', '--install', ROOT/'build/windows-runtime', '--strip', '--prefix', runtime], work, 'runtime')
+    else:
+        runtime = prebuilt.root
     cli = runtime / 'bin/poima.exe'
     project = work / 'collection-source'
     project.mkdir()
@@ -128,9 +133,9 @@ def launcher_notices(work):
     return files
 
 
-def assemble_release(work, destination, python_embed, version):
+def assemble_release(work, destination, python_embed, version, prebuilt=None):
     engine = destination / f'Poima-{version}-Windows-x64.zip'
-    preview = package_preview(work/'desktop', work/'Collection Room', engine, work/'authoring', python_embed)
+    preview = package_preview(work/'desktop', work/'Collection Room', engine, work/'authoring', python_embed, prebuilt=prebuilt)
     inventory = build_inventory(engine)
     require(inventory['archive']['sha256'] == preview['sha256'], 'Engine archive changed during inventory creation.')
     manifest = engine.with_suffix('.manifest.json')
@@ -149,12 +154,43 @@ def assemble_release(work, destination, python_embed, version):
                     require(file_digest(member,'sha256').hexdigest() == digest(source), f'Launcher payload changed: {name}')
             else:
                 require(output.read(name) == source, f'Launcher guide changed: {name}')
-    return {
+    result = {
         'version': version, 'tag': 'v'+version, 'engine_files': len(inventory['files']),
         'sample_manifest_sha256': digest(work/'Collection Room/game.json'),
         'assets': [{'name': path.name, 'bytes': path.stat().st_size, 'sha256': digest(path)}
                    for path in (engine, manifest, launcher)],
     }
+    if prebuilt is not None:
+        result['prebuilt_runtime_sha256'] = prebuilt.hashes
+    return result
+
+
+def publish_release(work, destination, python_embed, version, prebuilt):
+    # Keep the large prebuilt release archives on the destination filesystem.
+    if prebuilt is None:
+        staging_root = nullcontext(work)
+    else:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        staging_root = TemporaryDirectory(prefix='.poima-release-', dir=destination.parent)
+    with staging_root as stage:
+        staged = Path(stage)/'release'
+        staged.mkdir()
+        receipt = assemble_release(work, staged, python_embed, version, prebuilt)
+        # Publish a receipt only after every asset has arrived and been checked.
+        destination.mkdir(parents=True, exist_ok=False)
+        for record in receipt['assets']:
+            source = staged/record['name']
+            final = destination/source.name
+            try:
+                final.hardlink_to(source)
+            except OSError as error:
+                if error.errno != errno.EXDEV:
+                    raise
+                with final.open('xb') as output, source.open('rb') as input_file:
+                    shutil.copyfileobj(input_file, output, length=1024*1024)
+            require(digest(final) == record['sha256'], f'Published asset differed: {final.name}.')
+        (destination/'release.json').write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf-8')
+    return receipt
 
 
 def main():
@@ -163,7 +199,7 @@ def main():
     parser.add_argument('--python-embed', type=Path, required=True, help='The pinned official embedded Windows Python ZIP.')
     parser.add_argument('--work', type=Path, required=True, help='A new directory for temporary build products.')
     parser.add_argument('--output', type=Path, required=True, help='A new directory for the finished release assets.')
-    parser.add_argument('--skip-native', action='store_true', help='Use an already-current configured native Windows build.')
+    add_native_selection_arguments(parser)
     args = parser.parse_args()
     work, destination = (path.absolute() for path in (args.work, args.output))
     require(all(not p.exists() and not p.is_symlink() for p in (work, destination)),
@@ -174,32 +210,22 @@ def main():
     require(args.python_embed.is_file() and digest(args.python_embed) == PYTHON_EMBED_SHA256,
             'Supply the pinned official embedded Python ZIP.')
     version = source_engine_version()
+    prebuilt = select_prebuilt_runtime(parser, args, version)
+    native_args = ['--skip-native'] if args.skip_native else []
+    if prebuilt is not None:
+        require(not any(path.resolve().is_relative_to(prebuilt.root) for path in (work, destination)),
+                'Work and output must be separate from the prebuilt runtime.')
+        native_args = ['--prebuilt-runtime', prebuilt.root, '--runtime-hashes', args.runtime_hashes.resolve()]
     work.mkdir(parents=True, exist_ok=False)
     script = ROOT/'scripts'
     run([sys.executable, script/'build_desktop.py', '--output', work/'desktop', '--no-activate',
-         *(['--skip-native'] if args.skip_native else [])], work, 'desktop')
+         *native_args], work, 'desktop')
     run([sys.executable, script/'package_authoring.py', '--dotnet', SDK, '--coreclr',
          '--output', work/'authoring', '--work', work/'authoring-build'], work, 'authoring')
-    build_sample(work, args.python_embed, args.windows_dotnet.resolve())
+    build_sample(work, args.python_embed.resolve(), args.windows_dotnet.resolve(), prebuilt)
     build_launcher(work, args.windows_dotnet.resolve(), version)
 
-    staged = work/'release'
-    staged.mkdir()
-    receipt = assemble_release(work, staged, args.python_embed, version)
-    # The receipt is visible only after every asset has been published and checked.
-    destination.mkdir(parents=True, exist_ok=False)
-    for record in receipt['assets']:
-        source = staged/record['name']
-        final = destination/source.name
-        try:
-            final.hardlink_to(source)
-        except OSError as error:
-            if error.errno != errno.EXDEV:
-                raise
-            with final.open('xb') as output, source.open('rb') as input_file:
-                shutil.copyfileobj(input_file, output, length=1024*1024)
-        require(digest(final) == record['sha256'], f'Published asset differed: {final.name}.')
-    (destination/'release.json').write_text(json.dumps(receipt, indent=2)+'\n', encoding='utf-8')
+    receipt = publish_release(work, destination, args.python_embed.resolve(), version, prebuilt)
     print(json.dumps(receipt))
 
 

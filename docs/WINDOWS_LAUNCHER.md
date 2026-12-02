@@ -65,6 +65,46 @@ During an incremental build, `--skip-native` uses the current native targets
 from the configured Windows build. ZIP assembly gives the same bytes for the
 same inputs and ZIP tooling, independent of file timestamps.
 
+If the native Windows build was already qualified in a separate checkout, use
+its complete CMake install and the expected file hashes retained during that
+qualification. The hash file is a JSON object mapping install-relative paths
+to lowercase SHA-256 digests. Capture it from the verified installation and
+keep it with the build identity and source revision. Keep the file outside
+the install directory.
+
+```sh
+PYTHONPATH=scripts python3 - /path/to/qualified-runtime > qualified-runtime-sha256.json <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+from build_desktop import inventory
+
+print(json.dumps(inventory(Path(sys.argv[1])), indent=2))
+PYTHON
+
+python3 scripts/build_windows_release.py \
+  --windows-dotnet '/mnt/c/Program Files/dotnet/dotnet.exe' \
+  --python-embed /path/to/python-3.13.17-embed-amd64.zip \
+  --prebuilt-runtime /path/to/qualified-runtime \
+  --runtime-hashes qualified-runtime-sha256.json \
+  --work /mnt/c/PoimaReleaseWork --output build/windows-release-assets
+```
+
+Run from the matching source checkout. The prebuilt route checks the complete
+install inventory, required native files and features, and the installed
+CLI's actual version and architecture. The expected hashes bind the selected
+bridge and dependencies to the qualification record. Keep the runtime
+unchanged while assembling the release. The desktop and Collection Room must
+both match the selected runtime before the release archives are published.
+Native compilation and installation are skipped. Managed desktop, authoring,
+Collection Room and launcher publication still run from the selected source.
+The large ZIPs stage on the destination filesystem so moving them from
+the assembly area can use hard links. The same pair of options
+works with `scripts/build_desktop.py` for a desktop-only publication.
+
+Run `python3 tests/desktop_native_payload.py` to check payload selection,
+hash and version rejection, and release staging without invoking CMake.
+
 Attach the three named assets to the same GitHub release under the tag in
 `release.json`. Mark preview releases as prereleases. The launcher reads
 the public release list for `OvershockStudios/poimaengine` and uses the

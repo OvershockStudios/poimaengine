@@ -2,6 +2,7 @@
 """Publish the Windows desktop into a verified, replaceable build directory."""
 # SPDX-License-Identifier: Apache-2.0
 import argparse
+from dataclasses import dataclass
 import hashlib
 import json
 import os
@@ -112,6 +113,66 @@ def installed_native_payload(installed, expected_version):
         ordinary(installed/'share/poima'/name)
     return {'engine_version': runtime['engine_version'], 'features': features,
             'descriptor_sha256': digest(descriptor), 'files': files}
+
+
+@dataclass(frozen=True)
+class PrebuiltRuntime:
+    root: Path
+    hashes: dict
+    native_payload: dict
+
+
+def add_native_selection_arguments(parser):
+    native = parser.add_mutually_exclusive_group()
+    native.add_argument('--skip-native', action='store_true',
+                        help='Use the already-current configured native Windows build.')
+    native.add_argument('--prebuilt-runtime', type=Path,
+                        help='Use a verified installed Windows runtime instead of invoking CMake.')
+    parser.add_argument('--runtime-hashes', type=Path,
+                        help='Complete expected install file hashes (JSON); requires --prebuilt-runtime.')
+
+
+def verify_prebuilt_runtime(installed, hash_file, expected_version):
+    """Check a previously qualified install against an externally retained inventory."""
+    if installed.is_symlink() or not installed.is_dir():
+        raise ValueError('Prebuilt runtime must be an installed directory.')
+    installed = installed.resolve(strict=True)
+    hashes = json.loads(hash_file.read_text(encoding='utf-8'))
+    if (not isinstance(hashes, dict) or not hashes or
+            any(not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{64}', value)
+                for value in hashes.values())):
+        raise ValueError('Runtime hashes must be a nonempty JSON object of path-to-SHA-256 pairs.')
+    payload = installed_native_payload(installed, expected_version)
+    actual = inventory(installed)
+    if hashes != actual:
+        mismatches = sorted(name for name in hashes.keys() | actual.keys() if hashes.get(name) != actual.get(name))
+        raise ValueError('Prebuilt runtime differs from the expected installed inventory: '+', '.join(mismatches[:8]))
+    if (actual['runtime.json'] != payload['descriptor_sha256'] or
+            any(actual['bin/'+name] != row['sha256'] for name, row in payload['files'].items())):
+        raise ValueError('Prebuilt runtime changed during verification.')
+    try:
+        run = subprocess.run([str(installed/'bin/poima.exe'), '--version'], check=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+        reply = json.loads(run.stdout)
+    except (subprocess.SubprocessError, OSError, ValueError) as error:
+        raise ValueError('Could not query the installed Windows CLI version over WSL interop.') from error
+    result = reply.get('result') if isinstance(reply, dict) else None
+    if (not isinstance(result, dict) or reply.get('command') != 'version' or reply.get('status') != 'ok'
+            or result.get('version') != expected_version or result.get('target_os') != 'Windows'
+            or result.get('target_arch') != 'x86_64'):
+        raise ValueError('The installed CLI version or target differs from the selected Windows x64 source.')
+    return PrebuiltRuntime(installed, hashes, payload)
+
+
+def select_prebuilt_runtime(parser, args, expected_version):
+    if (args.prebuilt_runtime is None) != (args.runtime_hashes is None):
+        parser.error('--prebuilt-runtime and --runtime-hashes must be supplied together.')
+    if args.prebuilt_runtime is None:
+        return None
+    try:
+        return verify_prebuilt_runtime(args.prebuilt_runtime, args.runtime_hashes, expected_version)
+    except (RuntimeError, OSError, ValueError) as error:
+        parser.error(str(error))
 
 
 def copy_installed_native(installed, stage, expected_version, expected=None):
@@ -230,7 +291,7 @@ def package_notice(package, notices, identity, sha512, fallback):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--skip-native', action='store_true', help='Use an already built native bridge.')
+    add_native_selection_arguments(parser)
     parser.add_argument('--no-activate', action='store_true', help='Publish a candidate without changing the editor launcher pointer.')
     parser.add_argument('--output', type=Path, default=ROOT/'build/desktop-win-x64')
     args = parser.parse_args()
@@ -240,6 +301,10 @@ def main():
     output = output.resolve()
     if not args.no_activate and ROOT/'build' not in output.parents:
         parser.error('Use --no-activate to publish outside this checkout build directory.')
+    expected_version = source_engine_version()
+    prebuilt = select_prebuilt_runtime(parser, args, expected_version)
+    if prebuilt and (output.is_relative_to(prebuilt.root) or prebuilt.root.is_relative_to(output)):
+        parser.error('Desktop output must be separate from the prebuilt runtime.')
     previous = prior_output(output)
     sdk = ROOT/'.cache/toolchains/dotnet-10.0.404/dotnet'
     if not sdk.is_file():
@@ -252,7 +317,7 @@ def main():
     def run(command):
         subprocess.run(list(map(str, command)), cwd=ROOT, env=environment, check=True)
 
-    if not args.skip_native:
+    if not args.skip_native and prebuilt is None:
         host_headers = sdk.parent/'packs/Microsoft.NETCore.App.Host.linux-x64/10.0.15/runtimes/linux-x64/native'
         if not all((host_headers/name).is_file() for name in ('hostfxr.h', 'coreclr_delegates.h')):
             parser.error('The pinned SDK host headers are missing; rerun the .NET bootstrap.')
@@ -260,16 +325,17 @@ def main():
              '-DPOIMA_ENABLE_MANAGED_GAMEPLAY=ON', '-DPOIMA_DOTNET_HOST_HEADERS='+str(host_headers)])
         run(['cmake', '--build', '--preset', 'windows-runtime', '--target', 'poima_desktop', 'poima'])
     native = ROOT/'build/windows-runtime'
-    expected_version = source_engine_version()
     project = ROOT/'desktop/Poima.Editor/Poima.Editor.csproj'
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='.desktop-publish-', dir=output.parent) as temporary:
         stage = Path(temporary)/'payload'
-        installed = Path(temporary)/'native-install'
-        # CMake knows the actual target output paths, including an explicitly
-        # configured bin directory. Validate before any managed publication.
-        run(['cmake', '--install', native, '--prefix', installed, '--strip'])
-        native_payload = installed_native_payload(installed, expected_version)
+        if prebuilt is None:
+            installed = Path(temporary)/'native-install'
+            # CMake selects the actual target output paths.
+            run(['cmake', '--install', native, '--prefix', installed, '--strip'])
+            native_payload = installed_native_payload(installed, expected_version)
+        else:
+            installed, native_payload = prebuilt.root, prebuilt.native_payload
         run([sdk, 'restore', project, '-r', 'win-x64', '-p:SelfContained=true', '--locked-mode'])
         run([sdk, 'publish', project, '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '--no-restore', '-o', stage])
         # The reloadable game bridge is a framework-dependent component hosted
@@ -289,6 +355,11 @@ def main():
         copy_installed_native(installed, stage, expected_version, native_payload)
         # A fresh install tree also prevents obsolete native notices persisting.
         shutil.copytree(installed/'share/poima', stage/'licenses/engine')
+        if prebuilt is not None:
+            notices = {name.removeprefix('share/poima/'): value for name, value in prebuilt.hashes.items()
+                       if name.startswith('share/poima/')}
+            if inventory(stage/'licenses/engine') != notices:
+                raise RuntimeError('Copied engine license inventory differs from the prebuilt runtime.')
         shutil.copy2(ROOT/'desktop/Branding/Landscape-NOTICE.md', stage/'licenses/Landscape-NOTICE.md')
         shutil.copy2(ROOT/'docs/branding/Playball-OFL.txt', stage/'licenses/Playball-OFL.txt')
         # Inter is embedded in the desktop resources; Source Sans remains in
