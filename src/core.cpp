@@ -185,6 +185,7 @@ Reply capabilities() {
         ",\"draw_instancing\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"gpu_visibility\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"mesh_lod\":" + boolean(POIMA_RENDER_SMOKE != 0) +
+        ",\"model_vertex_colors\":true"
         ",\"mesh_lod_anchor\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"surface_layer\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"surface_layer_triplanar\":" + boolean(POIMA_RENDER_SMOKE != 0) +

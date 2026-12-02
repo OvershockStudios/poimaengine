@@ -71,6 +71,7 @@ void add_asset_method_schemas(Json& result, const Json& id, const Json& rev,
         {"expected_model_sha256",asset_id},
         {"fbx_normal_map",{{"enum",{"opengl","directx"}}}},
         {"fbx_geometry_only",{{"type","boolean"},{"default",false},{"description","Use neutral materials for the FBX base source without resolving its textures. Geometry, material face slots, rigs and takes are retained. Animation donors keep their standard import policy."}}},
+        {"vertex_colors",{{"enum",{"preserve"}},{"description","Preserve one rigid vertex-color stream as linear RGBA. glTF COLOR_0 uses its base-color multiplier convention. FBX channels retain authored data without choosing a shading or wind interpretation."}}},
         {"fbx_profile_diagnostics",{{"type","boolean"},{"default",false}}},
         {"animations",{{"type","array"},{"minItems",1},{"maxItems",32},{"items",{{"anyOf",Json::array({Json{{"type","string"},{"minLength",1}},animation_source})}}}}}}, {"source"});
     methods["asset.import"]["description"]="Cook glTF/GLB/FBX into an immutable model. Optional expected_model_sha256 guards the original parsed base model against asset.source.inspect.model_sha256 before composition. Animation paths append all named takes; objects select a take by index and optionally rename it. A donor object's optional expected_model_sha256 guards its entire original parsed model before selection or conversion. Fingerprints are not raw-file or composed-package hashes. Exact hierarchy/rest-frame matching by default; mutually exclusive frame_transfer and retarget policies provide explicit reference-frame or quaternion-chain conversion. FBX normal maps default to OpenGL; select DirectX explicitly. Imports do not mutate the authored world.";
@@ -126,8 +127,9 @@ void add_asset_method_schemas(Json& result, const Json& id, const Json& rev,
     auto source_inspect=object_schema({{"source",{{"type","string"},{"minLength",1},{"maxLength",4096}}},
         {"fbx_normal_map",{{"enum",{"opengl","directx"}}}},
         {"fbx_geometry_only",{{"type","boolean"},{"default",false},{"description","Inspect the FBX with neutral materials. Use the same setting when guarding import with the returned fingerprint."}}},
+        {"vertex_colors",{{"enum",{"preserve"}},{"description","Preserve one rigid vertex-color stream as linear RGBA. glTF COLOR_0 uses its base-color multiplier convention. FBX channels retain authored data without choosing a shading or wind interpretation."}}},
         {"fbx_profile_diagnostics",{{"type","boolean"},{"default",false}}},
-        {"section",{{"enum",{"summary","nodes","skins","animations","skin_joints","animation_channels"}},{"default","summary"}}},
+        {"section",{{"enum",{"summary","nodes","primitives","skins","animations","skin_joints","animation_channels"}},{"default","summary"}}},
         {"offset",rev},{"limit",{{"type","integer"},{"minimum",1},{"maximum",64},{"default",64}}},
         {"pose",reference_pose},{"expected_model_sha256",asset_id},{"skin",rev},{"clip",rev}},{"source"});
     source_inspect["allOf"]=Json::array({Json{{"if",{{"required",Json::array({"pose"})}}},

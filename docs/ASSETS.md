@@ -268,7 +268,28 @@ An entity cannot combine `StaticMesh` and the older `MeshRenderer`. `PbrMaterial
 - Repeat, clamp and mirrored-repeat addressing, nearest/linear magnification, all six glTF minification modes. Missing samplers default to repeat and linear/trilinear filtering. Non-mip samplers restrict the texture view to level zero.
 - Complete RGBA8 mip chains, area-box filtered during cooking. sRGB RGB channels are decoded before filtering and re-encoded afterward; alpha stays linear. Odd image edges are included. No vertical image flip: glTF UV (0,0) addresses the upper-left texel.
 
-16-bit PNG, HDR images, KTX/Basis/WebP, texture transforms, morph targets, compression, required extensions, extended material models, alpha blending, vertex colors, additional UV sets, sparse indices, non-triangle-list modes, unsupported matrix forms and mirrored/zero TRS scales are rejected explicitly. Cameras/lights retain their transform nodes but are not converted to engine camera/light components; this produces a diagnostic. Sparse attribute unpacking is delegated to cgltf but has not yet received a dedicated Poima fixture. Do not infer general glTF conformance from the current fixture set.
+16-bit PNG, HDR images, KTX/Basis/WebP, texture transforms, morph targets, compression, required extensions, extended material models, alpha blending, additional UV sets, sparse indices, non-triangle-list modes, unsupported matrix forms and mirrored/zero TRS scales are rejected explicitly. Cameras/lights retain their transform nodes but are not converted to engine camera/light components; this produces a diagnostic. Sparse attribute unpacking is delegated to cgltf but has not yet received a dedicated Poima fixture. Do not infer general glTF conformance from the current fixture set.
+
+### Preserve rigid vertex colors
+
+Pass `"vertex_colors": "preserve"` to `asset.source.inspect` and
+`asset.import` to preserve one rigid glTF `COLOR_0` stream. Poima accepts
+linear RGB or RGBA float and normalized unsigned 8- or 16-bit channels in
+[0, 1]. RGB supplies alpha 1. RGB multiplies the material base color and
+base texture in linear space. With a masked material, alpha multiplies the
+opacity factor and base texture alpha before the cutoff in the camera and
+shadow passes. Opaque materials ignore vertex alpha.
+
+A colored primitive cooks as part of an immutable `poima.model.v6` package,
+with a linear RGBA entry for each final vertex. Per-corner differences survive
+normal and tangent generation. Model inspection reports the stream role,
+format and vertex count. Exports carry the cooked model and require the
+`model_vertex_colors` runtime capability. The Vulkan renderer uploads 16
+bytes per tinted vertex within a 128 MiB logical residency budget and reports
+the retained payload as `renderer.asset_vertex_color_resident_bytes` in
+the preparation profile. Weighted meshes and color sets beyond `COLOR_0`
+remain outside this import profile. FBX preservation uses the separate
+[authored-data convention](FBX_IMPORT.md#supported-import-profile).
 
 This strict profile is intended to grow. Broader transforms/materials, compressed GPU formats and streaming remain required work. [Material authoring](MATERIAL_AUTHORING.md) adds independent image imports, texture-slot overrides, sampler/strength editing and effective inspection. Asset workflows target Poima’s own authoring model and standard interchange formats. Users must have appropriate rights to imported source assets.
 

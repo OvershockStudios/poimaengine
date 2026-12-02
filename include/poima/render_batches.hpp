@@ -14,6 +14,7 @@ struct Key {
     std::uint64_t vertex_offset=0,index_offset=0;
     std::uintptr_t displacement_binding=0;
     std::uint32_t height_bits=0,displacement_profile=0;
+    std::uintptr_t vertex_colors=0;
     friend bool operator==(const Key&,const Key&)=default;
 };
 struct Candidate {std::uint32_t object_index=0;bool visible=true;Key key;};

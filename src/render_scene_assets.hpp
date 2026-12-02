@@ -127,6 +127,7 @@ private:
     std::map<SamplerKey, nvrhi::SamplerHandle> samplers_;
     std::shared_ptr<const TextureImage> white_image_;
     std::size_t texture_bytes_ = 0;
+    std::size_t vertex_color_bytes_ = 0;
     // Staging owns both ends of every copy until the batch has completed.
     std::vector<MeshUpload> pending_meshes_;
     std::vector<ImageUpload> pending_images_;

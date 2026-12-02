@@ -5,6 +5,7 @@
 import argparse
 import json
 import math
+import struct
 from pathlib import Path
 import tempfile
 import traceback
@@ -16,6 +17,8 @@ from scene_capture import pixels
 from solar_lighting_contract import VALIDATION_FAILURES, VALIDATION_LAYER
 from texture_fixture import png, quad
 
+
+TINT = (.25, .65, .9, 0.)
 
 WIDTH, HEIGHT, FOV = 384, 256, 55
 TEXTURE_WIDTH, TEXTURE_HEIGHT = 67, 39
@@ -65,6 +68,20 @@ class Bc7Fixture(Fixture):
                component(CAMERA, 'Camera', dict(near=.1, far=30, vertical_fov=FOV)),
                dict(op='entity.create', id=ENVIRONMENT, name='Constant illumination'),
                component(ENVIRONMENT, 'LightingEnvironment', dict(ambient=[.45] * 3, exposure=1))]
+        tinted_mesh = None
+        if self.args.vertex_colors:
+            doc, blob = quad([], material=dict(doubleSided=True))
+            doc['meshes'][0]['primitives'][0]['attributes']['COLOR_0'] = len(doc['accessors'])
+            doc['accessors'].append(dict(bufferView=len(doc['bufferViews']), componentType=5126,
+                                         count=4, type='VEC4'))
+            doc['bufferViews'].append(dict(buffer=0, byteOffset=len(blob), byteLength=64))
+            blob += struct.pack('<16f', *(TINT * 4))
+            doc['buffers'][0]['byteLength'] = len(blob)
+            mesh_source = self.root/'Original tinted quad.glb'
+            mesh_source.write_bytes(glb(doc, blob))
+            tinted = self.call(client, 'asset.import', source=self.native(mesh_source), vertex_colors='preserve')
+            assert tinted['format']=='poima.model.v6', tinted
+            tinted_mesh = tinted['asset']
         focal = HEIGHT / (2 * math.tan(math.radians(FOV) / 2))
         for identity, px, py, size in CARD_LAYOUT:
             point = [(px + .5 - WIDTH / 2) * 3 / focal, (HEIGHT / 2 - py - .5) * 3 / focal, -3]
@@ -77,7 +94,7 @@ class Bc7Fixture(Fixture):
                                                          metallic=0, double_sided=True)),
             ])
         revision = self.transaction(client, 0, ops + self.texture_ops(rgba['asset']))['revision']
-        return revision, rgba, bc7
+        return revision, rgba, bc7, tinted_mesh
 
     @staticmethod
     def texture_ops(asset):
@@ -108,9 +125,13 @@ class Bc7Fixture(Fixture):
                 if event['kind'] == 'counter' and event['name'] in (
                     'renderer.texture_payload_bytes', 'renderer.asset_upload_payload_bytes',
                     'renderer.asset_upload_textures', 'renderer.asset_upload_meshes',
+                    'renderer.asset_vertex_color_resident_bytes',
                 ):
                     field = event['name'].removeprefix('renderer.')
-                    counters[field] = counters.get(field, 0) + event['value']
+                    if field == 'asset_vertex_color_resident_bytes':
+                        counters.setdefault(field, []).append(event['value'])
+                    else:
+                        counters[field] = counters.get(field, 0) + event['value']
             offset = page['next_offset']
         assert counters['texture_payload_bytes'] == 4 + sum(level['bytes'] for level in image['mips']), counters
         assert counters['asset_upload_textures'] == 2 and counters['asset_upload_meshes'] == 1, counters
@@ -119,11 +140,25 @@ class Bc7Fixture(Fixture):
 
     def run(self):
         with WorldClient.open(self.args.binary.resolve(), self.native(self.world), trace_directory=self.root/'wire') as owner:
-            revision, rgba, bc7 = self.author(owner)
+            revision, rgba, bc7, tinted = self.author(owner)
             self.evidence['assets'] = dict(rgba=rgba, bc7=bc7)
-            baseline, profile = self.capture(owner, revision, 'rgba', rgba)
+            profile = None
+            if tinted:
+                _, profile = self.capture(owner, revision, 'untinted-rgba', rgba)
+                revision = self.transaction(owner, revision, [
+                    component(entity, 'StaticMesh', dict(asset=tinted, primitive=0, visible=True, cast_shadows=False))
+                    for entity, *_ in CARD_LAYOUT
+                ])['revision']
+            baseline, profile = self.capture(owner, revision, 'rgba', rgba, profile)
             revision = self.transaction(owner, revision, self.texture_ops(bc7['asset']))['revision']
             compressed, profile = self.capture(owner, revision, 'bc7', bc7, profile)
+            if tinted:
+                entity = CARD_LAYOUT[0][0]
+                rejected = self.transaction(owner, revision, [component(entity, 'PbrMaterial', dict(
+                    base_color=[1]*3, emissive=[0]*3, roughness=.7, metallic=0, double_sided=True,
+                    alpha_mode='mask', alpha_cutoff=.5))], error=-32050)
+                assert 'requires an opaque PBR material' in rejected['message'], rejected
+                assert self.call(owner, 'world.inspect')['revision']==revision
             revision = self.transaction(owner, revision, self.texture_ops(rgba['asset']))['revision']
             returned, _ = self.capture(owner, revision, 'rgba-return', rgba, profile)
             assert owner.call('session.close')['closed']
@@ -152,6 +187,18 @@ class Bc7Fixture(Fixture):
             assert p['depth'] == q['depth'] and p['shading_normal'] == q['shading_normal']
             assert max(abs(a-b) for a,b in zip(p['raw_hdr'], q['raw_hdr'], strict=True)) <= .025, (p, q)
         self.evidence['comparison'] = dict(texture_payload_saving_bytes=incurred, samples=comparisons)
+        if self.args.vertex_colors:
+            plain = self.evidence['captures']['untinted-rgba']
+            assert 'asset_vertex_color_resident_bytes' not in plain['counters'], plain
+            for capture in (left, right, replay):
+                assert set(capture['counters']['asset_vertex_color_resident_bytes'])=={64}, capture
+            assert left['counters']['asset_upload_payload_bytes']-plain['counters']['asset_upload_payload_bytes']==64
+            def probes(capture):
+                return capture['report']['render_diagnostics']['scene_products']['probes']
+            for untinted, tinted in zip(probes(plain), probes(left), strict=True):
+                assert tinted['depth']==untinted['depth']
+                assert all(abs(a - b * c) < .003 for a, b, c in
+                           zip(tinted['raw_hdr'], untinted['raw_hdr'], TINT[:3], strict=True)), (untinted,tinted)
         stderr = (self.root/'wire'/'stderr.log').read_text(encoding='utf-8')
         assert VALIDATION_LAYER in stderr and all(marker not in stderr for marker in VALIDATION_FAILURES), stderr
 
@@ -163,13 +210,16 @@ def main():
     parser.add_argument('--gpu', type=int, required=True)
     parser.add_argument('--lighting-path', choices=('forward', 'deferred'), required=True)
     parser.add_argument('--windows-interop', action='store_true')
+    parser.add_argument('--vertex-colors', action='store_true',
+                        help='Also qualify linear vertex tint with both texture formats and BC7 mask refusal.')
     args = parser.parse_args()
     if not __debug__:
         parser.error('Run with assertions enabled.')
     args.output.mkdir(parents=True, exist_ok=True)
     root = Path(tempfile.mkdtemp(prefix='bc7-material-', dir=args.output))
     evidence = dict(passed=False, requests=[], captures={}, gpu=args.gpu, lighting_path=args.lighting_path,
-                    executable_sha256=digest(args.binary), fixture_sha256=digest(Path(__file__)))
+                    executable_sha256=digest(args.binary), fixture_sha256=digest(Path(__file__)),
+                    vertex_colors=args.vertex_colors)
     try:
         Bc7Fixture(args, root, evidence).run()
         evidence['passed'] = True

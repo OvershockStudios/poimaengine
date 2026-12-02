@@ -103,6 +103,7 @@ struct DrawInputs {
     GeometrySlice stream{};
     ResourceId height_texture=none;
     ImmutableGeometrySlice immutable{};
+    ResourceId vertex_colors=none;
 };
 struct ProbePoint {std::uint32_t x=0,y=0;};
 struct ProbeCopy {ResourceId source=none,destination=none;};

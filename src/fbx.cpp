@@ -333,9 +333,9 @@ struct Converter {
     std::size_t vertices=0,indices=0,joints=0,color_values=0,color_indices=0;
     std::set<const ufbx_mesh*> neutral_color_meshes,primary_uv_meshes;
     std::map<const ufbx_node*,std::uint32_t> nodes;
-    bool geometry_only;
+    bool geometry_only,preserve_vertex_colors;
     explicit Converter(const ufbx_scene& s,ModelAsset& m,const std::filesystem::path& root,std::size_t bytes,
-        FbxNormalConvention normals,bool geometry):scene(s),model(m),images{root,m,normals,bytes,0,{},{},{}},geometry_only(geometry) {}
+        FbxNormalConvention normals,bool geometry,bool preserve_colors):scene(s),model(m),images{root,m,normals,bytes,0,{},{},{}},geometry_only(geometry),preserve_vertex_colors(preserve_colors) {}
     void hierarchy() {
         require(scene.nodes.count>0 && scene.nodes.count<=10000,"FBX exceeds 10,000 hierarchy nodes.");
         for(std::size_t i=0;i<scene.nodes.count;++i)nodes.emplace(scene.nodes.data[i],static_cast<std::uint32_t>(i));
@@ -364,11 +364,13 @@ struct Converter {
         // RGBA multiplication identity can be omitted without changing appearance.
         for(const auto& color:colors.values) {
             const double rgba[]{color.x,color.y,color.z,color.w};
-            for(double component:rgba)require(std::isfinite(component) && component==1,
-                "FBX nonwhite/nonfinite vertex colors or nonidentity alpha are unsupported.");
+            for(double component:rgba)require(std::isfinite(component) && (preserve_vertex_colors ? component>=0 && component<=1 : component==1),
+                preserve_vertex_colors ? "FBX vertex colors must be finite and in [0,1]." :
+                    "FBX nonwhite/nonfinite vertex colors or nonidentity alpha are unsupported.");
         }
         for(auto index:colors.indices)require(index<colors.values.count,"FBX vertex-color corner index is invalid.");
         color_values+=colors.values.count;color_indices+=colors.indices.count;neutral_color_meshes.insert(&source);
+        if(preserve_vertex_colors)return;
         const std::string diagnostic="Exact identity-white FBX vertex colors omitted; nonwhite colors and nonidentity alpha are unsupported.";
         if(std::find(model.diagnostics.begin(),model.diagnostics.end(),diagnostic)==model.diagnostics.end())model.diagnostics.push_back(diagnostic);
     }
@@ -406,6 +408,8 @@ struct Converter {
             require(!source.blend_deformers.count && !source.cache_deformers.count && source.skin_deformers.count<=1,"FBX morph/cache/multiple skin deformers are unsupported.");
             require(!source.subdivision_render_levels && !source.subdivision_preview_levels,"FBX subdivision surfaces are unsupported.");
             const ufbx_skin_deformer* skin=source.skin_deformers.count ? source.skin_deformers.data[0] : nullptr;
+            const bool colors=preserve_vertex_colors && source.vertex_color.exists;
+            require(!colors || !skin,"Preserved FBX vertex colors require rigid geometry.");
             if(skin) {
                 require(skin->skinning_method==UFBX_SKINNING_METHOD_LINEAR || skin->skinning_method==UFBX_SKINNING_METHOD_RIGID,"FBX dual-quaternion skinning is unsupported.");
                 require(skin->clusters.count>0 && skin->clusters.count<=max_skin_joints && model.skins.size()<max_model_skins,"FBX skin/joint count exceeds budget.");
@@ -428,6 +432,11 @@ struct Converter {
                     require(index<source.vertex_position.indices.count && source.vertex_position.indices.data[index]<source.vertex_position.values.count && index<source.vertex_normal.indices.count && source.vertex_normal.indices.data[index]<source.vertex_normal.values.count,"FBX position/normal attribute range is invalid.");
                     MeshVertex vertex;const auto p=ufbx_get_vertex_vec3(&source.vertex_position,index);vertex.position={scalar(p.x),scalar(p.y),scalar(p.z)};vertex.normal=normal(ufbx_get_vertex_vec3(&source.vertex_normal,index));
                     if(mesh->has_uv) {require(index<source.vertex_uv.indices.count && source.vertex_uv.indices.data[index]<source.vertex_uv.values.count,"FBX UV attribute range is invalid.");const auto uv=ufbx_get_vertex_vec2(&source.vertex_uv,index);vertex.uv={scalar(uv.x),scalar(1-uv.y)};}else vertex.tangent[3]=0;
+                    if(colors) {
+                        const auto color=ufbx_get_vertex_vec4(&source.vertex_color,index);
+                        mesh->colors.push_back({scalar(color.x),scalar(color.y),scalar(color.z),scalar(color.w)});
+                        mesh->vertex_color_role=VertexColorRole::authored_data;
+                    }
                     if(skin)mesh->influences.push_back(weights(*skin,source.vertex_indices.data[index]));
                     mesh->indices.push_back(static_cast<std::uint32_t>(mesh->vertices.size()));mesh->vertices.push_back(vertex);
                 }
@@ -487,7 +496,7 @@ struct Converter {
     }
 };
 }
-std::shared_ptr<const ModelAsset> import_fbx(const std::filesystem::path& source,FbxNormalConvention normals,bool geometry_only,bool* used_static_primary_uv_policy) {
+std::shared_ptr<const ModelAsset> import_fbx(const std::filesystem::path& source,FbxNormalConvention normals,bool geometry_only,bool* used_static_primary_uv_policy,bool preserve_vertex_colors) {
     require(normals==FbxNormalConvention::opengl || normals==FbxNormalConvention::directx,"Unknown FBX normal-map convention.");
     std::error_code error;const auto path=std::filesystem::weakly_canonical(source,error);require(!error,"FBX source path is unavailable.");const auto bytes=read_file(path,source_budget);
     ufbx_load_opts options{};options.temp_allocator=allocator();options.result_allocator=allocator();options.file_format=UFBX_FILE_FORMAT_FBX;options.strict=true;options.force_single_thread_ascii_parsing=true;
@@ -510,7 +519,7 @@ std::shared_ptr<const ModelAsset> import_fbx(const std::filesystem::path& source
     require(!scene->metadata.has_warning[UFBX_WARNING_INDEX_CLAMPED],"FBX repaired out-of-range indices are unsupported.");
     require(!scene->constraints.count && !scene->nurbs_curves.count && !scene->nurbs_surfaces.count,"FBX constraints/NURBS are unsupported.");
     auto result=std::make_shared<ModelAsset>();
-    Converter converter(*scene,*result,path.parent_path(),bytes.size(),normals,geometry_only);
+    Converter converter(*scene,*result,path.parent_path(),bytes.size(),normals,geometry_only,preserve_vertex_colors);
     converter.hierarchy();converter.geometry();converter.animations();
     if(geometry_only)result->diagnostics.push_back("FBX geometry-only import uses neutral materials and leaves source textures unbound.");
     if(converter.tangent_fallback_count)result->diagnostics.push_back("FBX collapsed UVs: generated orthogonal fallback for "+
@@ -518,6 +527,7 @@ std::shared_ptr<const ModelAsset> import_fbx(const std::filesystem::path& source
     if(scene->lights.count || scene->cameras.count)result->diagnostics.push_back("FBX cameras/lights are not imported; their hierarchy nodes are retained.");
     if(std::any_of(result->primitives.begin(),result->primitives.end(),[](const auto& mesh){return mesh->has_uv;}))result->diagnostics.push_back("FBX UV coordinates converted from bottom-left to top-left image origin before tangent generation.");
     if(!result->skins.empty() || !result->animations.empty())result->package_version=4;
+    if(std::any_of(result->primitives.begin(),result->primitives.end(),[](const auto& mesh) { return !mesh->colors.empty(); }))result->package_version=6;
     validate_animation_data(*result);
     if(used_static_primary_uv_policy)*used_static_primary_uv_policy=!converter.primary_uv_meshes.empty();
     return result;

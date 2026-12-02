@@ -271,7 +271,7 @@ PbrMaterial material(const cgltf_material* source) {
     return result;
 }
 }
-std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& source) {
+std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& source,bool preserve_vertex_colors) {
     const auto path=std::filesystem::weakly_canonical(source);
     const auto size=std::filesystem::file_size(path);require(size>0 && size<=max_bytes,"glTF source exceeds the 128 MiB limit.");
     std::string bytes(static_cast<std::size_t>(size),'\0');std::ifstream stream(path,std::ios::binary);
@@ -299,7 +299,7 @@ std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& sourc
             require(result->primitives.size()<10000,"glTF primitive limit exceeded.");
             require(primitive.type==cgltf_primitive_type_triangles,"Only triangle-list glTF primitives are implemented.");
             require(!primitive.targets_count && !primitive.has_draco_mesh_compression,"Morph targets/compressed geometry are not implemented.");
-            const cgltf_accessor *positions=nullptr,*normals=nullptr,*uv=nullptr,*tangents=nullptr,*joints=nullptr,*weights=nullptr;
+            const cgltf_accessor *positions=nullptr,*normals=nullptr,*uv=nullptr,*tangents=nullptr,*joints=nullptr,*weights=nullptr,*colors=nullptr;
             for(std::size_t a=0;a<primitive.attributes_count;++a) {
                 const auto& attribute=primitive.attributes[a];
                 if(attribute.type==cgltf_attribute_type_position) positions=attribute.data;
@@ -308,7 +308,9 @@ std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& sourc
                 else if(attribute.type==cgltf_attribute_type_tangent)tangents=attribute.data;
                 else if(attribute.type==cgltf_attribute_type_joints && attribute.index==0)joints=attribute.data;
                 else if(attribute.type==cgltf_attribute_type_weights && attribute.index==0)weights=attribute.data;
-                else require(false,"Unsupported vertex attribute (including colors/additional joint or UV sets).");
+                else if(preserve_vertex_colors && attribute.type==cgltf_attribute_type_color && attribute.index==0) {
+                    require(!colors,"Duplicate glTF COLOR_0 attribute.");colors=attribute.data;
+                } else require(false,"Unsupported vertex attribute (including colors/additional joint or UV sets).");
             }
             require(positions && positions->count>0 && positions->count<=max_vertices-total_vertices,"glTF vertex budget exceeded or POSITION missing.");
             const auto count=positions->count;
@@ -318,6 +320,25 @@ std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& sourc
             require(!tangents || (normals && uv),"Authored tangents require NORMAL and TEXCOORD_0.");
             const auto tangent_values=tangents ? values(tangents,cgltf_type_vec4,count) : std::vector<float>{};
             auto cooked=std::make_shared<MeshAsset>();cooked->material=material(primitive.material);cooked->vertices.resize(count);cooked->has_uv=uv!=nullptr;
+            if(colors) {
+                require(!joints && !weights,"Preserved glTF vertex colors require rigid geometry.");
+                const bool integer=colors->component_type==cgltf_component_type_r_8u ||
+                    colors->component_type==cgltf_component_type_r_16u;
+                require((integer && colors->normalized) ||
+                    (colors->component_type==cgltf_component_type_r_32f && !colors->normalized),
+                    "glTF COLOR_0 requires floats or normalized unsigned bytes/shorts.");
+                require(colors->type==cgltf_type_vec3 || colors->type==cgltf_type_vec4,
+                    "glTF COLOR_0 requires VEC3 or VEC4.");
+                const auto lanes=colors->type==cgltf_type_vec3 ? 3u : 4u;
+                const auto channels=values(colors,colors->type,count);
+                cooked->colors.resize(count,{1,1,1,1});
+                cooked->vertex_color_role=VertexColorRole::base_color;
+                for(std::size_t v=0;v<count;++v) for(std::size_t lane=0;lane<lanes;++lane) {
+                    const auto value=channels[v*lanes+lane];
+                    require(value>=0 && value<=1,"glTF COLOR_0 is outside [0,1].");
+                    cooked->colors[v][lane]=value;
+                }
+            }
             require(bool(joints)==bool(weights),"JOINTS_0 and WEIGHTS_0 must be supplied together.");
             if(joints) {
                 require(!joints->normalized && (joints->component_type==cgltf_component_type_r_8u || joints->component_type==cgltf_component_type_r_16u),"JOINTS_0 must use unsigned byte/short integers.");
@@ -363,6 +384,11 @@ std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& sourc
                     for(auto vertex:{a,b,c}) { vertex.normal=face;flat.push_back(vertex); }
                 }
                 if(!cooked->influences.empty()) { std::vector<SkinWeight> expanded;expanded.reserve(index_count);for(auto index:cooked->indices)expanded.push_back(cooked->influences[index]);cooked->influences=std::move(expanded); }
+                if(!cooked->colors.empty()) {
+                    std::vector<VertexColor> expanded;expanded.reserve(index_count);
+                    for(auto index:cooked->indices)expanded.push_back(cooked->colors[index]);
+                    cooked->colors=std::move(expanded);
+                }
                 cooked->vertices=std::move(flat);std::iota(cooked->indices.begin(),cooked->indices.end(),0u);
                 result->diagnostics.push_back("Generated flat normals for primitive "+std::to_string(result->primitives.size())+".");
             }
@@ -445,6 +471,7 @@ std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& sourc
     if(std::any_of(result->primitives.begin(),result->primitives.end(),[](const auto& p) {
         return p->material.alpha_mode!=MaterialAlphaMode::opaque || p->material.opacity!=1 || p->material.alpha_cutoff!=.5f;
     }))result->package_version=5;
+    if(std::any_of(result->primitives.begin(),result->primitives.end(),[](const auto& mesh) { return !mesh->colors.empty(); }))result->package_version=6;
     validate_animation_data(*result);
 
     return result;

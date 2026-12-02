@@ -30,6 +30,7 @@ struct Geometry {
     std::uint32_t count=0;
     render_schedule::GeometrySlice stream{};
     render_schedule::ImmutableGeometrySlice immutable{};
+    nvrhi::BufferHandle colors{};
 
     std::uint64_t vertex_offset() const {return stream.vertex_offset+immutable.vertex_offset;}
     std::uint64_t previous_vertex_offset() const {return stream.prior_vertex_offset()+immutable.vertex_offset;}

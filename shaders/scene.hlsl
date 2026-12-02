@@ -55,6 +55,13 @@ struct VertexInput { [[vk::location(0)]] float3 position : POSITION; [[vk::locat
 #if POIMA_SCENE_PRODUCTS
     [[vk::location(4)]] float3 previous_position : PREVIOUS_POSITION;
 #endif
+#if POIMA_VERTEX_COLOR
+#if POIMA_SCENE_PRODUCTS
+    [[vk::location(5)]] float4 color : COLOR;
+#else
+    [[vk::location(4)]] float4 color : COLOR;
+#endif
+#endif
 };
 struct VertexOutput {
     float4 position : SV_Position;
@@ -63,6 +70,9 @@ struct VertexOutput {
     float2 uv : TEXCOORD2;
     float4 tangent : TEXCOORD3;
     nointerpolation uint object_index : TEXCOORD7;
+#if POIMA_VERTEX_COLOR
+    float4 color : TEXCOORD8;
+#endif
 #if POIMA_SCENE_PRODUCTS
     float4 previous_clip : TEXCOORD4;
     nointerpolation uint history_flags : TEXCOORD5;
@@ -88,18 +98,29 @@ VertexOutput scene_vertex(VertexInput input,uint object_index) {
 #endif
     output.position.xy+=float2(2,-2)*temporal_jitter.xy/cluster_viewport.zw*output.position.w;
     output.uv=input.uv;
+#if POIMA_VERTEX_COLOR
+    output.color=input.color;
+#endif
     output.tangent=float4(dot(draw.model_row0.xyz,tangent),dot(draw.model_row1.xyz,tangent),dot(draw.model_row2.xyz,tangent),input.tangent.w);
     return output;
 }
 VertexOutput vertex_main(VertexInput input,uint instance_id : SV_InstanceID) {
     return scene_vertex(input,draw_indices.object_index+instance_id);
 }
-struct ShadowVertexOutput {float4 position : SV_Position;float2 uv : TEXCOORD0;nointerpolation uint object_index : TEXCOORD1;};
+struct ShadowVertexOutput {float4 position : SV_Position;float2 uv : TEXCOORD0;nointerpolation uint object_index : TEXCOORD1;
+#if POIMA_VERTEX_COLOR
+    float alpha : TEXCOORD2;
+#endif
+};
 ShadowVertexOutput shadow_vertex(VertexInput input,uint object_index) {
     const ObjectData draw=objects[object_index];
     const float4 p=float4(foliage_bend_position(input.position,draw.foliage_current),1);
     const float3 world=float3(dot(draw.model_row0,p),dot(draw.model_row1,p),dot(draw.model_row2,p));
-    ShadowVertexOutput output;output.object_index=object_index;output.position=mul(shadows[draw_indices.shadow_layer].view_projection,float4(world,1));output.uv=input.uv;return output;
+    ShadowVertexOutput output;output.object_index=object_index;output.position=mul(shadows[draw_indices.shadow_layer].view_projection,float4(world,1));output.uv=input.uv;
+#if POIMA_VERTEX_COLOR
+    output.alpha=input.color.a;
+#endif
+    return output;
 }
 ShadowVertexOutput shadow_vertex_main(VertexInput input,uint instance_id : SV_InstanceID) {
     return shadow_vertex(input,draw_indices.object_index+instance_id);
@@ -107,13 +128,27 @@ ShadowVertexOutput shadow_vertex_main(VertexInput input,uint instance_id : SV_In
 #if POIMA_DISPLACEMENT
 #include "material_displacement.hlsli"
 #endif
+#if POIMA_VERTEX_COLOR
+void test_material_alpha(float2 uv,uint object_index,float vertex_alpha) {
+#else
 void test_material_alpha(float2 uv,uint object_index) {
+#endif
     const ObjectData draw=objects[object_index];
     // Alpha stays linear even when base RGB uses the sRGB texture format.
     // Equality survives; opaque materials deliberately ignore image/factor alpha.
+#if POIMA_VERTEX_COLOR
+    if(draw.alpha.z>.5)clip(base_map.Sample(base_sampler,uv).a*draw.alpha.x*vertex_alpha-draw.alpha.y);
+#else
     if(draw.alpha.z>.5)clip(base_map.Sample(base_sampler,uv).a*draw.alpha.x-draw.alpha.y);
+#endif
 }
-void shadow_pixel_main(ShadowVertexOutput input) {test_material_alpha(input.uv,input.object_index);}
+void shadow_pixel_main(ShadowVertexOutput input) {
+#if POIMA_VERTEX_COLOR
+    test_material_alpha(input.uv,input.object_index,input.alpha);
+#else
+    test_material_alpha(input.uv,input.object_index);
+#endif
+}
 float3 surface_mark_height_mask(uint mask,float2 sample_position,float2 sample_dx,float2 sample_dy) {
     const uint layer=(mask & 31u)-1u;
     const uint2 extent=uint2(((mask>>5u) & 255u)+1u,((mask>>13u) & 255u)+1u);
@@ -220,6 +255,9 @@ SceneSurface evaluate_material(VertexOutput input,bool front) {
     SceneSurface material;
     material.normal=n;material.geometric_normal=geometric_normal;
     material.base=draw.base_metallic.rgb;material.metallic=0;material.roughness=1;material.emission=0;material.occlusion=1;
+#if POIMA_VERTEX_COLOR
+    material.base*=input.color.rgb;
+#endif
     material.diffuse_transmission=max(0,-draw.alpha.w);
     material.legacy=draw.base_metallic.w<0;material.receive_shadows=(draw.history.y&1u)==0u;
     if(draw.base_metallic.w<0) {
@@ -263,7 +301,11 @@ SceneSurface evaluate_material(VertexOutput input,bool front) {
                 input.world_position.xz-origin,position_dx.xz,position_dy.xz);
         }
         if(!front)n=-n;
+#if POIMA_VERTEX_COLOR
+        const float3 base=material.base*sample_base_surface(base_map,base_sampler,input.uv,projection,base_repeat,triplanar).rgb;
+#else
         const float3 base=draw.base_metallic.rgb*sample_base_surface(base_map,base_sampler,input.uv,projection,base_repeat,triplanar).rgb;
+#endif
         const float4 mr=sample_base_surface(mr_map,mr_sampler,input.uv,projection,base_repeat,triplanar);
         const float metallic=draw.base_metallic.w*mr.b;
         float roughness=max(draw.emissive_roughness.w*mr.g,0.045);
@@ -312,7 +354,11 @@ float4 pixel_main(VertexOutput input, bool front : SV_IsFrontFace) : SV_Target0 
     const SceneSurface material=evaluate_material(input,front);
     // Evaluate geometric derivatives before discard, then reject before any
     // color, depth, normal, correspondence or G-buffer value is written.
+#if POIMA_VERTEX_COLOR
+    test_material_alpha(input.uv,input.object_index,input.color.a);
+#else
     test_material_alpha(input.uv,input.object_index);
+#endif
     const float3 n=material.normal;
 #if POIMA_SCENE_PRODUCTS || POIMA_SCENE_DEFERRED
     const bool normal_valid=all(isfinite(n)) && dot(n,n)>1e-20;

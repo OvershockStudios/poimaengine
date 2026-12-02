@@ -94,6 +94,7 @@ void Cache::release_gpu() noexcept {
     image_owners_.clear();
     white_image_.reset();
     texture_bytes_ = 0;
+    vertex_color_bytes_ = 0;
 }
 
 void Cache::invalidate_materials() noexcept {
@@ -112,6 +113,7 @@ void Cache::report_preparation_profile() noexcept {
     profiling::counter("renderer.asset_shadow_hierarchies", profile.shadow_hierarchies);
     profiling::counter("renderer.asset_shadow_hierarchy_ns", static_cast<std::uint64_t>(profile.shadow_hierarchy.count()));
     profiling::counter("renderer.asset_upload_wait_ns", static_cast<std::uint64_t>(profile.upload_wait.count()));
+    if (vertex_color_bytes_) profiling::counter("renderer.asset_vertex_color_resident_bytes", vertex_color_bytes_);
     profile.active = false;
 }
 
@@ -147,6 +149,8 @@ void Cache::flush_uploads(const Upload& upload) {
                 geometry.vertex_offset());
             commands->writeBuffer(geometry.indices, mesh->indices.data(), mesh->indices.size() * sizeof(std::uint32_t),
                 geometry.index_offset());
+            if (geometry.colors) commands->writeBuffer(geometry.colors, mesh->colors.data(),
+                mesh->colors.size() * sizeof(VertexColor));
         }
         for (const auto& [image, texture] : pending_images_) {
             const auto& format = nvrhi::getFormatInfo(texture->getDesc().format);
@@ -237,6 +241,7 @@ bool Cache::place_geometry(const Upload& upload, render_draw::Geometry& geometry
 }
 
 void Cache::release_geometry_slice(const render_draw::Geometry& geometry) {
+    if (geometry.colors) vertex_color_bytes_ -= geometry.colors->getDesc().byteSize;
     if (!geometry.immutable.vertex_bytes) return;
     const auto page = std::find_if(geometry_pages_.begin(), geometry_pages_.end(), [&](const GeometryPage& candidate) {
         return candidate.vertices.Get() == geometry.vertices.Get();
@@ -265,12 +270,27 @@ render_draw::Geometry Cache::geometry(const Upload& upload, const std::shared_pt
     index_desc.isVertexBuffer = false;
     index_desc.isIndexBuffer = true;
     index_desc.initialState = nvrhi::ResourceStates::IndexBuffer;
-    const auto bytes = vertex_desc.byteSize + index_desc.byteSize;
-    make_upload_room(upload, bytes, 2);
+    const bool tinted = mesh->vertex_color_role == VertexColorRole::base_color;
+    if (tinted) require(mesh->colors.size() == mesh->vertices.size(),
+        "Base vertex colors must match the mesh vertex count.");
+    constexpr std::size_t color_budget = 128u * 1024u * 1024u;
+    const auto color_bytes = tinted ? mesh->colors.size() * sizeof(VertexColor) : 0u;
+    require(color_bytes <= color_budget - vertex_color_bytes_, "GPU vertex color data exceeds the 128 MiB budget.");
+    const auto bytes = vertex_desc.byteSize + index_desc.byteSize + color_bytes;
+    const auto copies = tinted ? 3u : 2u;
+    make_upload_room(upload, bytes, copies);
     auto& pending = pending_meshes_.emplace_back();
     try {
         // Acquire CPU bookkeeping before advancing a page's write position.
         auto& cached = geometry_.try_emplace(mesh.get()).first->second;
+        if (tinted) {
+            auto color_desc = vertex_desc;
+            color_desc.byteSize = color_bytes;
+            color_desc.structStride = 0;
+            color_desc.debugName = "Imported vertex colors";
+            result.colors = upload.device.createBuffer(color_desc);
+            require(bool(result.colors), "GPU vertex color buffer creation failed.");
+        }
         if (!geometry_pages_enabled_ || !fits_geometry_page(*mesh) || !place_geometry(upload, result, vertex_desc, index_desc))
             allocate_geometry_buffers(upload, vertex_desc, index_desc, result.vertices, result.indices);
         cached = result;
@@ -281,7 +301,8 @@ render_draw::Geometry Cache::geometry(const Upload& upload, const std::shared_pt
         throw;
     }
     pending_bytes_ += bytes;
-    pending_copies_ += 2;
+    pending_copies_ += copies;
+    vertex_color_bytes_ += color_bytes;
     return result;
 }
 

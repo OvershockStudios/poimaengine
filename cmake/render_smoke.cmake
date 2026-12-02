@@ -43,7 +43,7 @@ find_program(POIMA_DXC NAMES dxc
     HINTS "${CMAKE_SOURCE_DIR}/.cache/toolchains/dxc-v1.8.2505.1/bin"
     DOC "Host DXC executable with SPIR-V support" REQUIRED NO_CMAKE_FIND_ROOT_PATH)
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated/poima")
-foreach(shader smoke scene scene_products scene_deferred scene_deferred_color deferred_lighting deferred_lighting_ao deferred_lighting_color deferred_lighting_color_ao
+foreach(shader_target smoke scene scene_products scene_deferred scene_deferred_color deferred_lighting deferred_lighting_ao deferred_lighting_color deferred_lighting_color_ao
         deferred_lighting_reflection deferred_lighting_ao_reflection
         deferred_lighting_color_reflection deferred_lighting_color_ao_reflection
         deferred_lighting_donor deferred_lighting_ao_donor deferred_lighting_color_donor deferred_lighting_color_ao_donor
@@ -58,7 +58,11 @@ foreach(shader smoke scene scene_products scene_deferred scene_deferred_color de
         displacement_control displacement_control_products displacement_camera displacement_camera_products displacement_shadow
         spatial_aa bloom viewmodel_composite viewmodel_resolve sky sky_atmosphere sky_orbital sky_clouds atmosphere_density atmosphere_sky_view cloud_noise cloud_view cloud_shadow
         shadow skinning gpu_visibility cluster_lights temporal_inputs temporal_composed_inputs temporal_sprite_inputs temporal_composed_sprite_inputs editor_overlay game_ui particle_sprite particle_sprite_temporal
-        particle_sprite_water particle_sprite_temporal_water particle_sprite_spot particle_sprite_temporal_spot)
+        particle_sprite_water particle_sprite_temporal_water particle_sprite_spot particle_sprite_temporal_spot
+        scene_colors scene_products_colors scene_deferred_colors scene_deferred_color_colors shadow_colors
+        displacement_control_colors displacement_control_products_colors displacement_camera_colors
+        displacement_camera_products_colors displacement_shadow_colors)
+string(REGEX REPLACE "_colors$" "" shader "${shader_target}")
 if(shader MATCHES "^displacement_control(_products)?$")
     set(shader_stages vs hs)
 elseif(shader MATCHES "^particle_sprite.*_spot$")
@@ -89,6 +93,9 @@ foreach(stage IN LISTS shader_stages)
     endif()
     set(shader_source "${CMAKE_SOURCE_DIR}/shaders/${shader}.hlsl")
     set(shader_defines)
+    if(shader_target MATCHES "_colors$")
+        list(APPEND shader_defines -DPOIMA_VERTEX_COLOR=1)
+    endif()
     if(shader MATCHES "^displacement_")
         set(shader_source "${CMAKE_SOURCE_DIR}/shaders/scene.hlsl")
         list(APPEND shader_defines -DPOIMA_DISPLACEMENT=1)
@@ -256,14 +263,14 @@ foreach(stage IN LISTS shader_stages)
     if(shader STREQUAL "screen_reflections")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/environment_ibl.hlsli")
     endif()
-    set(header "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader}_${stage}.hpp")
+    set(header "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader_target}_${stage}.hpp")
     add_custom_command(OUTPUT "${header}"
-        BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader}_${stage}.spv"
+        BYPRODUCTS "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader_target}_${stage}.spv"
         COMMAND "${POIMA_DXC}" ${shader_defines} -spirv -T "${stage}_6_0" -E "${entry}"
             -fspv-target-env=vulkan1.3 -fvk-use-dx-layout
             -fvk-b-shift 256 0 -fvk-t-shift 0 0 -fvk-s-shift 128 0 -fvk-u-shift 384 0
-            -Fo "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader}_${stage}.spv"
-            -Fh "${header}" -Vn "poima_${shader}_${stage}"
+            -Fo "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/${shader_target}_${stage}.spv"
+            -Fh "${header}" -Vn "poima_${shader_target}_${stage}"
             "${shader_source}"
         DEPENDS ${shader_dependencies}
         VERBATIM)

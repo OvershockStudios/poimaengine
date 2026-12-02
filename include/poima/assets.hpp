@@ -43,6 +43,8 @@ struct MaterialTextures {
     std::optional<SurfaceLayer> surface_layer;
 };
 struct SkinWeight { std::array<std::uint16_t,4> joints{};std::array<float,4> weights{}; };
+enum class VertexColorRole { none, base_color, authored_data };
+using VertexColor = std::array<float,4>;
 struct MeshAsset {
     std::vector<SkinWeight> influences; // Empty for static geometry; one per vertex otherwise.
     std::vector<MeshVertex> vertices;
@@ -51,6 +53,8 @@ struct MeshAsset {
     std::array<TextureMap,5> textures;
     bool has_uv=false;
     float occlusion_strength=1,normal_scale=1;
+    std::vector<VertexColor> colors; // Linear RGBA, aligned with vertices when present.
+    VertexColorRole vertex_color_role=VertexColorRole::none;
 };
 struct ModelNode {
     std::string name;
@@ -93,7 +97,7 @@ bool valid_tangent(const MeshVertex& vertex);
 std::string encode_image(const TextureImage& image);
 std::shared_ptr<const TextureImage> decode_image(const std::string& bytes);
 std::string sha256(std::span<const std::byte> bytes);
-std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& source);
+std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& source,bool preserve_vertex_colors=false);
 std::string encode_model(const ModelAsset& model);
 std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes);
 }

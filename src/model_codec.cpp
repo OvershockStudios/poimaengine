@@ -147,10 +147,18 @@ std::shared_ptr<const TextureImage> decode_image(const std::string& bytes) {
 std::string encode_model(const ModelAsset& model) { return encode_model_with_importer(model,{}); }
 std::string encode_model_with_importer(const ModelAsset& model,const std::string& importer) {
     validate_animation_data(model);const bool animated=!model.skins.empty() || !model.animations.empty() || std::any_of(model.primitives.begin(),model.primitives.end(),[](const auto& mesh) { return !mesh->influences.empty(); });
+    const bool colored=std::any_of(model.primitives.begin(),model.primitives.end(),[](const auto& mesh) {
+        return !mesh->colors.empty();
+    });
     bool alpha=false;for(const auto& mesh:model.primitives) { validate_pbr_material(mesh->material);alpha=alpha || alpha_material(mesh->material); }
     Json metadata={{"version",3},{"importer","cgltf-1.15/poima-static-3"},{"primitives",Json::array()},{"nodes",Json::array()},{"roots",model.roots},{"diagnostics",model.diagnostics}};
     if(animated) { metadata["version"]=4;metadata["importer"]="cgltf-1.15/poima-animation-reference-1"; }
     if(alpha) { metadata["version"]=5;metadata["importer"]="cgltf-1.15/poima-alpha-1";metadata["animated"]=animated; }
+    if(colored) {
+        metadata["version"]=6;
+        metadata["importer"]="cgltf-1.15/poima-vertex-color-1";
+        metadata["animated"]=animated;
+    }
     require(importer.size()<=256 && importer.find('\0')==std::string::npos,"Invalid model importer identity.");
     if(!importer.empty())metadata["importer"]=importer;
     std::string binary;
@@ -159,7 +167,7 @@ std::string encode_model_with_importer(const ModelAsset& model,const std::string
         metadata["primitives"].push_back({{"vertices",p->vertices.size()},{"indices",p->indices.size()},
             {"material",{{"base_color",m.base_color},{"emissive",m.emissive},{"metallic",m.metallic},{"roughness",m.roughness},{"double_sided",m.double_sided}}}});
         auto& description=metadata["primitives"].back();description["textures"]=Json::array();description["occlusion_strength"]=p->occlusion_strength;description["normal_scale"]=p->normal_scale;description["has_uv"]=p->has_uv;
-        if(alpha) {
+        if(alpha || colored) {
             auto& material=description["material"];material["alpha_mode"]=material_alpha_mode_name(m.alpha_mode);
             material["opacity"]=m.opacity;material["alpha_cutoff"]=m.alpha_cutoff;
         }
@@ -170,6 +178,18 @@ std::string encode_model_with_importer(const ModelAsset& model,const std::string
             description["textures"].push_back({{"image",std::size_t(found-model.images.begin())},{"wrap_s",map.wrap_s},{"wrap_t",map.wrap_t},{"min_filter",map.min_filter},{"mag_filter",map.mag_filter}});
         }
         for(const auto& v:p->vertices) { for(auto x:v.position)u32(binary,std::bit_cast<std::uint32_t>(x));for(auto x:v.normal)u32(binary,std::bit_cast<std::uint32_t>(x));for(auto x:v.uv)u32(binary,std::bit_cast<std::uint32_t>(x));for(auto x:v.tangent)u32(binary,std::bit_cast<std::uint32_t>(x)); }
+        const auto has_color=!p->colors.empty();
+        require(has_color == (p->vertex_color_role!=VertexColorRole::none),"Inconsistent model vertex color role.");
+        if(has_color) {
+            require(p->influences.empty() && p->colors.size()==p->vertices.size() &&
+                (p->vertex_color_role==VertexColorRole::base_color || p->vertex_color_role==VertexColorRole::authored_data),
+                "Invalid model vertex color stream.");
+            description["vertex_color"]=p->vertex_color_role==VertexColorRole::base_color ? "base_color" : "authored_data";
+            for(const auto& color:p->colors)for(auto channel:color) {
+                require(channel>=0 && channel<=1,"Invalid model vertex color channel.");
+                u32(binary,std::bit_cast<std::uint32_t>(channel));
+            }
+        }
         for(const auto& influence:p->influences) { for(auto joint:influence.joints)u32(binary,joint);for(auto weight:influence.weights)u32(binary,std::bit_cast<std::uint32_t>(weight)); }
         for(auto index:p->indices)u32(binary,index);
     }
@@ -193,11 +213,11 @@ std::string encode_model_with_importer(const ModelAsset& model,const std::string
     }
     for(const auto& n:model.nodes) { metadata["nodes"].push_back({{"name",n.name},{"parent",n.parent},{"position",n.position},{"rotation",n.rotation},{"scale",n.scale},{"primitives",n.primitives}});if(animated)metadata["nodes"].back()["skin"]=n.skin; }
     const auto header=metadata.dump();require(header.size()<=8*1024*1024 && binary.size()<=64*1024*1024-16-header.size(),"Model package exceeds size limits.");
-    std::string result=alpha ? "POIMAM05" : animated ? "POIMAM04" : "POIMAM03";u32(result,static_cast<std::uint32_t>(header.size()));u32(result,static_cast<std::uint32_t>(binary.size()));
+    std::string result=colored ? "POIMAM06" : alpha ? "POIMAM05" : animated ? "POIMAM04" : "POIMAM03";u32(result,static_cast<std::uint32_t>(header.size()));u32(result,static_cast<std::uint32_t>(binary.size()));
     result+=header;result+=binary;return result;
 }
 std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
-    require(bytes.size()>=16 && bytes.size()<=64*1024*1024 && (bytes.substr(0,8)=="POIMAM01" || bytes.substr(0,8)=="POIMAM02" || bytes.substr(0,8)=="POIMAM03" || bytes.substr(0,8)=="POIMAM04" || bytes.substr(0,8)=="POIMAM05"),"Invalid model package header/size.");
+    require(bytes.size()>=16 && bytes.size()<=64*1024*1024 && (bytes.substr(0,8)=="POIMAM01" || bytes.substr(0,8)=="POIMAM02" || bytes.substr(0,8)=="POIMAM03" || bytes.substr(0,8)=="POIMAM04" || bytes.substr(0,8)=="POIMAM05" || bytes.substr(0,8)=="POIMAM06"),"Invalid model package header/size.");
     Reader reader{bytes,8};const auto json_size=reader.integer(),binary_size=reader.integer();
     require(json_size<=8*1024*1024 && std::size_t(json_size)+binary_size==bytes.size()-16,"Invalid model package lengths.");
     std::vector<std::set<std::string>> object_keys;
@@ -208,17 +228,18 @@ std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
         else if(event==Json::parse_event_t::object_end)object_keys.pop_back();
         return true;
     });
-    const bool alpha=bytes.substr(0,8)=="POIMAM05";
-    if(alpha)require(metadata.contains("animated") && metadata.at("animated").is_boolean(),"Model v5 requires an explicit animated boolean.");
+    const bool colored=bytes.substr(0,8)=="POIMAM06";
+    const bool alpha=colored || bytes.substr(0,8)=="POIMAM05";
+    if(alpha)require(metadata.contains("animated") && metadata.at("animated").is_boolean(),colored ? "Model v6 requires an explicit animated boolean." : "Model v5 requires an explicit animated boolean.");
     else require(!metadata.contains("animated"),"Legacy model cannot carry a v5 animated flag.");
     const bool animated=alpha ? metadata.at("animated").get<bool>() : bytes.substr(0,8)=="POIMAM04";
-    if(alpha && !animated)require(!metadata.contains("skins") && !metadata.contains("animations") && !metadata.contains("animation_bytes"),"Static model v5 cannot carry animation sections.");
+    if(alpha && !animated)require(!metadata.contains("skins") && !metadata.contains("animations") && !metadata.contains("animation_bytes"),colored ? "Static v6 model cannot carry animation sections." : "Static model v5 cannot carry animation sections.");
     const bool tangent_format=alpha || animated || bytes.substr(0,8)=="POIMAM03";
     const bool textured=bytes.substr(0,8)!="POIMAM01";
-    require(metadata.at("version").is_number_unsigned() && metadata.at("version")== (alpha ? 5 : animated ? 4 : tangent_format ? 3 : textured ? 2 : 1),"Unsupported model package version.");
+    require(metadata.at("version").is_number_unsigned() && metadata.at("version")== (colored ? 6 : alpha ? 5 : animated ? 4 : tangent_format ? 3 : textured ? 2 : 1),"Unsupported model package version.");
     const auto& primitives=metadata.at("primitives");const auto& nodes=metadata.at("nodes");
     require(primitives.is_array() && !primitives.empty() && primitives.size()<=10000 && nodes.is_array() && !nodes.empty() && nodes.size()<=10000,"Invalid model object counts.");
-    reader.offset=16+json_size;auto result=std::make_shared<ModelAsset>();std::size_t vertices=0,indices=0;result->package_version=alpha ? 5u : animated ? 4u : tangent_format ? 3u : textured ? 2u : 1u;
+    reader.offset=16+json_size;auto result=std::make_shared<ModelAsset>();std::size_t vertices=0,indices=0;result->package_version=colored ? 6u : alpha ? 5u : animated ? 4u : tangent_format ? 3u : textured ? 2u : 1u;
     std::size_t geometry_end=bytes.size(),animation_end=bytes.size();
     if(textured) {
         geometry_end=reader.offset+count(metadata.at("geometry_bytes"),binary_size);
@@ -230,10 +251,15 @@ std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
         }
         require(images_reader.offset==bytes.size(),"Trailing model texture bytes.");
     }
+    bool found_colors=false;
     for(const auto& p:primitives) {
         const auto nv=count(p.at("vertices"),1000000-vertices),ni=count(p.at("indices"),3000000-indices);vertices+=nv;indices+=ni;
         const bool skinned=animated && p.at("skinned").get<bool>();
-        require(nv && ni && ni%3==0 && reader.offset<=geometry_end && nv*(skinned ? 80u : tangent_format ? 48u : 32u)+ni*4<=geometry_end-reader.offset,"Invalid model geometry lengths.");
+        const bool has_color=p.contains("vertex_color");
+        require(!has_color || (colored && !skinned),"Preserved vertex colors require an unskinned v6 primitive.");
+        const auto vertex_bytes=(skinned ? 80u : tangent_format ? 48u : 32u)+(has_color ? 16u : 0u);
+        require(nv && ni && ni%3==0 && reader.offset<=geometry_end && nv*vertex_bytes+ni*4<=geometry_end-reader.offset,
+            "Invalid model geometry lengths.");
         auto mesh=std::make_shared<MeshAsset>();mesh->material=parse_material(p.at("material"),alpha);mesh->vertices.resize(nv);mesh->indices.resize(ni);
         if(tangent_format) {
             mesh->has_uv=p.at("has_uv");mesh->normal_scale=p.at("normal_scale");require(std::isfinite(mesh->normal_scale) && mesh->normal_scale>=0 && mesh->normal_scale<=16,"Invalid normal scale.");
@@ -259,6 +285,17 @@ std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
             const double length=double(v.normal[0])*v.normal[0]+double(v.normal[1])*v.normal[1]+double(v.normal[2])*v.normal[2];
             require(std::abs(length-1)<1e-4,"Model normal is not normalized.");
         }
+        if(has_color) {
+            const auto& role=p.at("vertex_color");
+            require(role=="base_color" || role=="authored_data","Unknown model vertex color role.");
+            mesh->vertex_color_role=role=="base_color" ? VertexColorRole::base_color : VertexColorRole::authored_data;
+            mesh->colors.resize(nv);
+            for(auto& color:mesh->colors)for(auto& channel:color) {
+                channel=reader.number();
+                require(channel>=0 && channel<=1,"Invalid model vertex color channel.");
+            }
+            found_colors=true;
+        }
         if(skinned) { mesh->influences.resize(nv);for(auto& influence:mesh->influences) { for(auto& joint:influence.joints) { const auto value=reader.integer();require(value<max_skin_joints,"Invalid joint index in package.");joint=static_cast<std::uint16_t>(value); }for(auto& weight:influence.weights)weight=reader.number(); } }
         for(auto& index:mesh->indices) { index=reader.integer();require(index<nv,"Model index is out of range."); }
         if(tangent_format) {
@@ -271,6 +308,7 @@ std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
         }
         result->primitives.push_back(mesh);
     }
+    require(found_colors==colored,"Model v6 requires a preserved vertex color stream.");
     require(reader.offset==geometry_end,"Trailing model geometry bytes.");
     for(const auto& n:nodes) {
         ModelNode node;if(animated) { require(n.at("skin").is_number_integer() && n.at("skin")>=-1 && n.at("skin")<max_model_skins,"Invalid skin index.");node.skin=n.at("skin"); }node.name=n.at("name");require(!node.name.empty() && node.name.size()<=256,"Invalid model node name.");
@@ -312,9 +350,10 @@ std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
         require(reader.offset==animation_end,"Trailing animation data.");
     }
     validate_animation_data(*result);
-    if(alpha) {
+    if(alpha && !colored)
         require(std::any_of(result->primitives.begin(),result->primitives.end(),[](const auto& p){return alpha_material(p->material);}),"Model v5 requires retained nondefault alpha semantics.");
-        require(animated==(!result->skins.empty() || !result->animations.empty() || std::any_of(result->primitives.begin(),result->primitives.end(),[](const auto& p){return !p->influences.empty();})),"Model v5 animated flag does not match its content.");
+    if(alpha) {
+        require(animated==(!result->skins.empty() || !result->animations.empty() || std::any_of(result->primitives.begin(),result->primitives.end(),[](const auto& p){return !p->influences.empty();})),colored ? "Model v6 animated flag does not match its content." : "Model v5 animated flag does not match its content.");
     }
     const auto& diagnostics=metadata.at("diagnostics");require(diagnostics.is_array() && diagnostics.size()<=10001,"Invalid model diagnostics.");
     for(const auto& value:diagnostics) { auto text=value.get<std::string>();require(text.size()<=1024,"Model diagnostic too long.");result->diagnostics.push_back(std::move(text)); }
