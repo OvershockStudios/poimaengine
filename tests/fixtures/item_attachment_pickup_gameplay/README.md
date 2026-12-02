@@ -66,6 +66,17 @@ python tests/item_attachment_pickup_export.py --world build/pickup-aot-check/aut
 
 Use `--windows-interop` for the same workflow from WSL.
 
+Before adopting the fixture, the driver creates a blank project and opens a
+revision-pinned review connection to the shared owner. It checks that rejected
+edit attempts leave the project inputs unchanged, then records scripted assent
+to a hashed brief that names the prop and holder. The adopted module receives
+those identities from the brief. In the relocated game, the fixture scores
+native bindings after a miss and a successful pickup, and checks that the same
+successful binding fails a brief naming a different destination. The receipt
+identifies the brief and bundled game manifest. Scripted assent is a fixture
+handoff through the scoped service. The Creator chat and its normal authoring
+permissions require separate evaluation.
+
 A passing run keeps the release collider after a missed grip, retires it with
 the accepted grip and replays the same complete archives after restart.
 [Pickup API](../../../docs/ITEM_ATTACHMENTS.md#pick-up-a-released-item)
