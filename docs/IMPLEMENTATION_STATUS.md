@@ -4,9 +4,14 @@ Updated 2026-12-02 for **0.0.495**. Capability discovery reports what is availab
 
 ## Current limits
 
-The 0.0.495 candidate adds [clear-atmosphere water reflection](SHALLOW_WATER.md#reflect-the-changing-clear-sky)
-as an opt-in source for reflection at above-water interfaces. Device capture
-and performance qualification are pending.
+Version 0.0.495 adds [clear-atmosphere water reflection](SHALLOW_WATER.md#reflect-the-changing-clear-sky)
+at above-water optical interfaces. Ubuntu headless verified strict opt-in
+authoring and dependency discovery. A calm offshore fixture on Windows
+AMD forward and NVIDIA deferred matched sharp reflection to mirrored sky
+rays, measured the response to sun azimuth and roughness, and isolated
+bulk water scattering. Both routes preserved the bitmap when the option
+was omitted or false.
+[Water atmosphere reflection qualification](evidence/m2-water-atmosphere-reflection-495.json)
 
 Version 0.0.494 adds [world-space ribbon trails](PARTICLES.md#draw-a-moving-beacons-ribbon)
 to scene particle emitters. Ribbons sample the entity's committed pose,

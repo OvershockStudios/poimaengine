@@ -1,0 +1,337 @@
+{
+  "version": "0.0.495",
+  "scope": "Authoring, optical capture and a bounded GPU pass timing fixture for clear-atmosphere reflection at air-side water interfaces.",
+  "ubuntu_headless": {
+    "source_commit": "23219759f6c9501f757a201cc34a3cd1bea5b9ab",
+    "source_tree": "8fad0f5f377905d47be9663d38ac85f8c024d86c",
+    "compiler": "Clang 21.1.8",
+    "build_seconds": 51.8,
+    "native_test_cases": [
+      "world_particles_contract",
+      "render_schedule_native",
+      "project_contract",
+      "contact_shadow_contract",
+      "asset_references_contract"
+    ],
+    "ctest_junit_sha256": "e2cc60aefbab1dc062d3a3e2d6958cff467fa7a76a61014ce3a51f3276ff4a4f",
+    "outputs_sha256": {
+      "poima": "7f198be7368663c37b4dfbba086a51559fcad8085047733714953a03dd51209b",
+      "poima-render-schedule-test": "e9f39ddbdfcb95694450666a2c359fb2e2f5e8accd0aaa6d9c4ce87e8c3b2f27"
+    },
+    "authoring_cli_calls": 50,
+    "authoring_report_sha256": "7a7c2cb77ce51fea01241a8da5b33ac79576767fe01fe1b0ae3d14b335426261",
+    "checks": "Malformed boolean refused atomically. Omission and explicit false do not require the reflection feature. Both world dependencies and project inspection identify the opt-in. The headless fixture exercises authoring without requesting rendering or packaging."
+  },
+  "before_sampling_basis_correction": {
+    "windows_packages_sha256": {
+      "poima.exe": "a303e32da8fceaccf89e4289ce057953a9fe697a6c152c0de0e791710a12cdee",
+      "runtime.json": "73b9124f66c5c714b6b29121d9e9ee3a57183efdc8b6037d50117c3c491f3d7c",
+      "shaders.sha256": "b82520285d2697faa689fe8667988b7d1724dd19d63e126c1480c8e59760a249"
+    },
+    "optical_routes": [
+      {
+        "adapter": "AMD Radeon(TM) Graphics",
+        "lighting_path": "forward",
+        "natural_capture_owner_closures": 12,
+        "captured_bitmaps": 12,
+        "reported_presented_frames": 24,
+        "nvrhi_errors": 0,
+        "dimensions": [
+          640,
+          360
+        ],
+        "raw_report_sha256": "816965ba7b8334f17dd061d6ba66e61f4c6e8b784d58d5c771047d3bb232dccc",
+        "omitted_false_and_retained_494_bitmap_sha256": "8a5ccfe917e2a18ce40c2e9a4e5cceb04a6203af263f8c513abb564bf260c300",
+        "omitted_false_and_retained_494_probe_rows_equal": 18,
+        "max_absolute_mirrored_direction_sharp_hdr_component_error": 6.66302407067651e-06,
+        "max_incident_lobe_rgb_sum_change_after_brdf_normalization": 0.026314972683810323,
+        "min_absolute_bulk_only_hdr_gain_per_component": 0.09625244140625,
+        "reflection_signals": [
+          {
+            "roughness": 0,
+            "sun_azimuth_degrees": 180,
+            "center_reflected_hdr_rgb_sum": 0.013561248779296875,
+            "nine_probe_reflected_hdr_rgb_sum": 0.13762474060058594
+          },
+          {
+            "roughness": 0,
+            "sun_azimuth_degrees": 0,
+            "center_reflected_hdr_rgb_sum": 0.0006974935531616211,
+            "nine_probe_reflected_hdr_rgb_sum": 0.005589127540588379
+          },
+          {
+            "roughness": 0.48,
+            "sun_azimuth_degrees": 180,
+            "center_reflected_hdr_rgb_sum": 0.0013592243194580078,
+            "nine_probe_reflected_hdr_rgb_sum": 0.01409149169921875
+          },
+          {
+            "roughness": 0.48,
+            "sun_azimuth_degrees": 0,
+            "center_reflected_hdr_rgb_sum": 0.00035566091537475586,
+            "nine_probe_reflected_hdr_rgb_sum": 0.0031279325485229492
+          }
+        ],
+        "active_optics_checks_shading_normals": true,
+        "retained_493_494_report_sha256": "2af4c4dd6a707db20f9b5246526cd11af6d543737addda13dc25df1f4516aec8"
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting_path": "deferred",
+        "natural_capture_owner_closures": 12,
+        "captured_bitmaps": 12,
+        "reported_presented_frames": 24,
+        "nvrhi_errors": 0,
+        "dimensions": [
+          640,
+          360
+        ],
+        "raw_report_sha256": "f0861406c5c73371cbe052b909563bb7679f2aaf2789bb9d2b3fa4121cab0aa3",
+        "omitted_false_and_retained_494_bitmap_sha256": "5577d8c49a28824fdb61de77868be0bc3cc6bf7958114eae93e27d25d052d3df",
+        "omitted_false_and_retained_494_probe_rows_equal": 18,
+        "max_absolute_mirrored_direction_sharp_hdr_component_error": 1.470205093999366e-05,
+        "max_incident_lobe_rgb_sum_change_after_brdf_normalization": 0.026289754988325826,
+        "min_absolute_bulk_only_hdr_gain_per_component": 0.09625244140625,
+        "reflection_signals": [
+          {
+            "roughness": 0,
+            "sun_azimuth_degrees": 180,
+            "center_reflected_hdr_rgb_sum": 0.013561248779296875,
+            "nine_probe_reflected_hdr_rgb_sum": 0.1376047134399414
+          },
+          {
+            "roughness": 0,
+            "sun_azimuth_degrees": 0,
+            "center_reflected_hdr_rgb_sum": 0.0006975531578063965,
+            "nine_probe_reflected_hdr_rgb_sum": 0.005588948726654053
+          },
+          {
+            "roughness": 0.48,
+            "sun_azimuth_degrees": 180,
+            "center_reflected_hdr_rgb_sum": 0.0013592243194580078,
+            "nine_probe_reflected_hdr_rgb_sum": 0.014092445373535156
+          },
+          {
+            "roughness": 0.48,
+            "sun_azimuth_degrees": 0,
+            "center_reflected_hdr_rgb_sum": 0.00035572052001953125,
+            "nine_probe_reflected_hdr_rgb_sum": 0.0031279921531677246
+          }
+        ],
+        "active_optics_checks_shading_normals": true,
+        "retained_493_494_report_sha256": "6e778f0c1eac68a4c3f8f8cf00aeb2e3ca86aa10b07e60c12575854d41e33859"
+      }
+    ],
+    "earlier_timing_attempt": {
+      "raw_report_sha256": "246f77ea1af6dc6b2fbc54f071cf836307c3603dbd42949639ce876e413b7483",
+      "result": "The timer reused an existing BMP output path and the native capture refused publication. No complete timing blocks were produced."
+    }
+  },
+  "sampling_basis_correction": {
+    "source_commit": "013a3c3e132bf6a408518dc85d09cd7867fcdbee",
+    "source_tree": "6e3fc5fae147bd98beb4b2e3dfe6c5d038b644b8",
+    "change": "Use a tangent continuous around the upward direction. Guard the small singular region at the downward pole.",
+    "analytic_scope": "CPU evaluation of the finite rough lobe on the two sides of the old y=0.99 transition at y=0.99 \u00b1 1e-7. This is a direction-space numerical check.",
+    "analytic_report_sha256": "a0cf754c524881967646d337c9ced1b3b44752a2756bef185446f2850166d1ea",
+    "upward_transition_cases": [
+      {
+        "roughness": 0.48,
+        "sun_elevation_degrees": -3.0,
+        "previous_relative_rgb_sum_change": 0.00137475013328592,
+        "corrected_relative_rgb_sum_change": 1.1255626211729302e-07
+      },
+      {
+        "roughness": 0.48,
+        "sun_elevation_degrees": 10.0,
+        "previous_relative_rgb_sum_change": 0.0009319497887248715,
+        "corrected_relative_rgb_sum_change": 1.499956947481315e-07
+      },
+      {
+        "roughness": 1.0,
+        "sun_elevation_degrees": -3.0,
+        "previous_relative_rgb_sum_change": 0.012499623527795333,
+        "corrected_relative_rgb_sum_change": 5.424243133321612e-07
+      },
+      {
+        "roughness": 1.0,
+        "sun_elevation_degrees": 10.0,
+        "previous_relative_rgb_sum_change": 0.011897846616924682,
+        "corrected_relative_rgb_sum_change": 1.0107662900842974e-07
+      }
+    ]
+  },
+  "windows_after_sampling_basis_correction": {
+    "packages_sha256": {
+      "poima.exe": "a62c5d0413651aa8270f9f12d51f2a2a7d2a9fbbceeebc4150e8a3fb15d7646d",
+      "runtime.json": "73b9124f66c5c714b6b29121d9e9ee3a57183efdc8b6037d50117c3c491f3d7c",
+      "shaders.sha256": "d6f9f75d97658bc54f6fc6e35ab0c93aaa7a17bb920f7ebf0bdeaa05e6ce18d2"
+    },
+    "fixture_source_sha256": "4296e71b2b660845f19284a8d713905b69277ce9f4b9f51c126fb4d55f7a3f23",
+    "changed_spirv_modules_from_initial_build": 4,
+    "optical_routes": [
+      {
+        "adapter": "AMD Radeon(TM) Graphics",
+        "lighting_path": "forward",
+        "natural_capture_owner_closures": 12,
+        "captured_bitmaps": 12,
+        "reported_presented_frames": 24,
+        "nvrhi_errors": 0,
+        "dimensions": [
+          640,
+          360
+        ],
+        "raw_report_sha256": "99a2d389ec85b613f0968bb5acd45b6fc1bb17b9c3a32bd39aad878ae76dcc89",
+        "omitted_false_and_retained_494_bitmap_sha256": "8a5ccfe917e2a18ce40c2e9a4e5cceb04a6203af263f8c513abb564bf260c300",
+        "omitted_false_and_retained_494_probe_rows_equal": 18,
+        "max_absolute_mirrored_direction_sharp_hdr_component_error": 6.66302407067651e-06,
+        "max_incident_lobe_rgb_sum_change_after_brdf_normalization": 0.026313763436730194,
+        "min_absolute_bulk_only_hdr_gain_per_component": 0.09625244140625,
+        "reflection_signals": [
+          {
+            "roughness": 0,
+            "sun_azimuth_degrees": 180,
+            "center_reflected_hdr_rgb_sum": 0.013561248779296875,
+            "nine_probe_reflected_hdr_rgb_sum": 0.13762474060058594
+          },
+          {
+            "roughness": 0,
+            "sun_azimuth_degrees": 0,
+            "center_reflected_hdr_rgb_sum": 0.0006974935531616211,
+            "nine_probe_reflected_hdr_rgb_sum": 0.005589127540588379
+          },
+          {
+            "roughness": 0.48,
+            "sun_azimuth_degrees": 180,
+            "center_reflected_hdr_rgb_sum": 0.0013592243194580078,
+            "nine_probe_reflected_hdr_rgb_sum": 0.014339923858642578
+          },
+          {
+            "roughness": 0.48,
+            "sun_azimuth_degrees": 0,
+            "center_reflected_hdr_rgb_sum": 0.00035572052001953125,
+            "nine_probe_reflected_hdr_rgb_sum": 0.0031201839447021484
+          }
+        ],
+        "active_optics_checks_shading_normals": true
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting_path": "deferred",
+        "natural_capture_owner_closures": 12,
+        "captured_bitmaps": 12,
+        "reported_presented_frames": 24,
+        "nvrhi_errors": 0,
+        "dimensions": [
+          640,
+          360
+        ],
+        "raw_report_sha256": "6dd77116782f12e414782e8d599bdbcd7aa49721fd938ca9d1f5bfc97d073ebd",
+        "omitted_false_and_retained_494_bitmap_sha256": "5577d8c49a28824fdb61de77868be0bc3cc6bf7958114eae93e27d25d052d3df",
+        "omitted_false_and_retained_494_probe_rows_equal": 18,
+        "max_absolute_mirrored_direction_sharp_hdr_component_error": 1.470205093999366e-05,
+        "max_incident_lobe_rgb_sum_change_after_brdf_normalization": 0.026289754988325826,
+        "min_absolute_bulk_only_hdr_gain_per_component": 0.09625244140625,
+        "reflection_signals": [
+          {
+            "roughness": 0,
+            "sun_azimuth_degrees": 180,
+            "center_reflected_hdr_rgb_sum": 0.013561248779296875,
+            "nine_probe_reflected_hdr_rgb_sum": 0.1376047134399414
+          },
+          {
+            "roughness": 0,
+            "sun_azimuth_degrees": 0,
+            "center_reflected_hdr_rgb_sum": 0.0006975531578063965,
+            "nine_probe_reflected_hdr_rgb_sum": 0.005588948726654053
+          },
+          {
+            "roughness": 0.48,
+            "sun_azimuth_degrees": 180,
+            "center_reflected_hdr_rgb_sum": 0.0013592243194580078,
+            "nine_probe_reflected_hdr_rgb_sum": 0.014339923858642578
+          },
+          {
+            "roughness": 0.48,
+            "sun_azimuth_degrees": 0,
+            "center_reflected_hdr_rgb_sum": 0.00035572052001953125,
+            "nine_probe_reflected_hdr_rgb_sum": 0.003119945526123047
+          }
+        ],
+        "active_optics_checks_shading_normals": true
+      }
+    ],
+    "retained_494_descriptor_rejection": {
+      "exit_code": 4,
+      "diagnostic": "Runtime engine version does not match the expected engine version.",
+      "produced_bundle": false,
+      "raw_report_sha256": "cf8ec0084906de6c1b42dbcdfa15989ae4dd6edb79cee5c046bb0b699db158b6"
+    },
+    "same_version_missing_feature_rejection": {
+      "exit_code": 4,
+      "diagnostic": "Atmospheric water reflection requires a compatible Vulkan runtime.",
+      "produced_bundle": false,
+      "raw_report_sha256": "f4779de5182e1aee66fbf4d3391596f7d8fa9ddeccd74a4f20d4b5b31a8cbf3a"
+    },
+    "timing": {
+      "scope": "Timed the combined world media compositor over four warm renderer blocks. The eligible offshore ray count is a geometric projection estimate. Results cover the selected 720p scene on two adapters and the GPU pass interval.",
+      "routes": [
+        {
+          "adapter": "AMD Radeon(TM) Graphics",
+          "dimensions": [
+            1280,
+            720
+          ],
+          "geometrically_eligible_offshore_rays": 719880,
+          "warm_frames_per_block": 12,
+          "measured_frames_per_block": 48,
+          "feature_enabled_by_block": [
+            false,
+            true,
+            true,
+            false
+          ],
+          "mean_world_media_composite_ms_by_block": [
+            1.2303324999999998,
+            2.6654866666666672,
+            2.6720166666666674,
+            1.2224249999999997
+          ],
+          "off_mean_ms": 1.2263787499999999,
+          "on_mean_ms": 2.668751666666667,
+          "paired_mean_increase_ms": 1.4423729166666677,
+          "raw_geometry_probes_and_draws_equal": true,
+          "raw_report_sha256": "a204dc13dafa4809ee1e571535a5d8393529ffaf0f1a0f04ca6fdd82f4ce0554"
+        },
+        {
+          "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "dimensions": [
+            1280,
+            720
+          ],
+          "geometrically_eligible_offshore_rays": 719880,
+          "warm_frames_per_block": 12,
+          "measured_frames_per_block": 48,
+          "feature_enabled_by_block": [
+            false,
+            true,
+            true,
+            false
+          ],
+          "mean_world_media_composite_ms_by_block": [
+            0.09305599999999993,
+            0.19925333333333337,
+            0.199296,
+            0.09303466666666659
+          ],
+          "off_mean_ms": 0.09304533333333326,
+          "on_mean_ms": 0.19927466666666668,
+          "paired_mean_increase_ms": 0.10622933333333343,
+          "raw_geometry_probes_and_draws_equal": true,
+          "raw_report_sha256": "fba9d668a36672ec06c07e378ec0d384cb3089fec7a7d11660d20ae6679cc999"
+        }
+      ]
+    }
+  },
+  "capture_controls": "Capture pairs vary IBL specular gain between one and zero at two sun azimuths. The visible sky, pre-composite HDR, depth and shading normal probes remain equal within each pair. The with-gain minus zero-gain resolved HDR measures the reflection signal. A separate zero-gain probe pair varies only water scattering.",
+  "limits": "The optical captures are frozen tick-zero observations of clear atmosphere and calm offshore water. They cover two adapters on one development laptop. The export checks exercise pre-publication rejection."
+}

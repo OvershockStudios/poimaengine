@@ -883,18 +883,20 @@ the drawn solar disk and halo. View clouds, geometry, and light behind
 the interface have their existing paths. Water scattering, foam lighting
 and submerged reflection continue to use their own inputs.
 
-Use one world sample and an active optical water profile. Inspect
+Use one sample per pixel and an active optical water profile. Inspect
 `render_diagnostics.water_optics.atmosphere_reflection` for the active
 state or fallback reason. Omit the setting or set it to false to
-use the cached environment reflection. Project inspection reports
+use the cached environment reflection. The world dependency report,
+project inspection and cooked game inspection expose
 `needs_water_atmosphere_reflection` for the opt-in. Export requires
 `features.water_atmosphere_reflection`.
 
-The [capture fixture](../tests/water_atmosphere_reflection_capture.py)
-compares mirrored camera rays in clear atmosphere and calm water. It
-also compares opposite sun azimuths at the same gain, isolates bulk
-water from environment reflection, and accepts `--retained` for
-a legacy comparison. [Atmosphere view table](https://doi.org/10.1111/cgf.14050),
+The capture fixture checks mirrored camera rays in clear atmosphere and
+calm offshore water, opposite sun azimuths at the same gain, and bulk
+water in isolation. It accepts `--retained` for a legacy comparison.
+[Fixture](../tests/water_atmosphere_reflection_capture.py) ·
+[Qualification record](evidence/m2-water-atmosphere-reflection-495.json) ·
+[Atmosphere view table](https://doi.org/10.1111/cgf.14050) ·
 [Dynamic sky capture reference](https://dev.epicgames.com/documentation/unreal-engine/sky-lights-in-unreal-engine)
 
 ### Let scattered water light follow the sky
