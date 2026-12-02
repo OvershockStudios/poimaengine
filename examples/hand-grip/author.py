@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Stage a calibrated hand pose using Poima's cooked clips and masked layers."""
+import argparse
+import json
+from pathlib import Path
+import sys
+
+
+def section(rpc, asset, name):
+    offset = 0
+    while offset is not None:
+        page = rpc('asset.inspect', dict(asset=asset, section=name, offset=offset, limit=64))
+        yield from page['items']
+        offset = page['next_offset']
+
+
+def stage_grip(rpc, *, asset, wrist, joints, compatible_clips, slot=1, name='Static hand grip'):
+    """Cook a single frame and return a zero-weight override layer for a compatible rig."""
+    if type(slot) is not int or not 1 <= slot <= 4:
+        raise ValueError('slot must be an integer from 1 to 4')
+    if type(wrist) is not int or wrist < 0:
+        raise ValueError('wrist must be a model node index')
+    if not isinstance(joints, list) or not 1 <= len(joints) <= 64:
+        raise ValueError('select between 1 and 64 finger joints')
+    if not isinstance(compatible_clips, list) or not 1 <= len(compatible_clips) <= 32:
+        raise ValueError('select between 1 and 32 base clips to check')
+    if any(type(clip) is not int or clip < 0 for clip in compatible_clips):
+        raise ValueError('compatible_clips must contain model clip indices')
+
+    nodes = {row['index']: row for row in section(rpc, asset, 'nodes')}
+    if wrist not in nodes:
+        raise ValueError(f'wrist node {wrist} does not exist')
+
+    tracks = {}
+    for joint in joints:
+        if not isinstance(joint, dict):
+            raise ValueError('each finger joint must be an object')
+        node = joint.get('node')
+        if type(node) is not int or node not in nodes or node in tracks:
+            raise ValueError(f'expected a distinct model node for each finger joint, got {node!r}')
+        parent = nodes[node]['parent']
+        while parent in nodes and parent != wrist:
+            parent = nodes[parent]['parent']
+        if parent != wrist:
+            raise ValueError(f'finger node {node} must be a strict descendant of wrist {wrist}')
+        if set(joint) == {'node', 'rotation'}:
+            tracks[node] = dict(node=node, keys=[dict(time=0, rotation=joint['rotation'])])
+        elif set(joint) == {'node', 'hinge', 'degrees'}:
+            tracks[node] = dict(node=node, hinge=joint['hinge'],
+                                keys=[dict(time=0, degrees=joint['degrees'])])
+        else:
+            raise ValueError(f'finger node {node} requires rotation or hinge and degrees')
+
+    clips = {row['index']: row for row in section(rpc, asset, 'animations')}
+    for clip in sorted(set(compatible_clips)):
+        if clip not in clips:
+            raise ValueError(f'base clip {clip} does not exist')
+        for channel in range(clips[clip]['channels']):
+            row = rpc('asset.animation.channel', dict(asset=asset, clip=clip, channel=channel, limit=1))
+            if row['node'] in tracks and row['path'] in ('translation', 'scale'):
+                raise ValueError(f"base clip {clip} keys {row['path']} on finger node {row['node']}")
+
+    ordered_nodes = sorted(tracks)
+    cooked = rpc('asset.animation.author', dict(asset=asset,
+        clips=[dict(name=name, tracks=[tracks[node] for node in ordered_nodes])]))
+    clip = cooked['clips'][0]['index']
+    return dict(asset=cooked['asset'], base_asset=asset, compatible_clips=sorted(set(compatible_clips)),
+                layer=dict(slot=slot, mode='override', clip=clip, time=0, speed=1,
+                           loop=False, playing=False, weight=0,
+                           mask=[dict(node=node, weight=1) for node in ordered_nodes]))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', required=True, help='Poima authoring executable')
+    parser.add_argument('--world', required=True, help="world containing the source model's cooked asset")
+    parser.add_argument('--profile', type=Path, required=True, help='calibrated grip profile JSON')
+    args = parser.parse_args()
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/python'))
+    from poima_client import RpcError, WorldClient
+    try:
+        profile = json.loads(args.profile.read_text(encoding='utf-8'))
+        with WorldClient.open(args.binary, args.world) as client:
+            result = stage_grip(client.call, **profile)
+    except (OSError, RpcError, TypeError, ValueError) as error:
+        parser.exit(1, f'{error}\n')
+    print(json.dumps(result, indent=2, allow_nan=False))
+
+
+if __name__ == '__main__':
+    main()

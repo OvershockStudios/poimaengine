@@ -1,0 +1,106 @@
+# Author a static grip
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+Use a static grip layer to close individual finger segments around a lantern
+handle, mug or another held prop while a base clip moves the arm. The recipe
+cooks one parent-local rotation per selected joint and derives the layer mask
+from those same joints. The native animation layer owns the resulting pose,
+weight ramp and save state.
+
+## Stage the pose
+
+Inspect the imported model with `asset.inspect` using `section: "nodes"`. Find
+the wrist and the fingers' model node indices. Sample time zero without a clip
+using `asset.animation.sample` to see the rest-local transforms. Calibrate the
+prop's attachment offset and each finger against that prop. Record the cooked
+source model hash, since indices and axes are specific to that model.
+
+Save a profile as JSON. This example specifies two joints. List every segment
+you intend to control.
+
+```json
+{
+  "asset": "<cooked model hash>",
+  "name": "Lantern handle",
+  "wrist": 1,
+  "slot": 1,
+  "compatible_clips": [0, 1],
+  "joints": [
+    {"node": 4, "rotation": [-0.2588190451, 0, 0, 0.9659258263]},
+    {
+      "node": 5,
+      "hinge": {"axis": [1, 0, 0], "minimum_degrees": -75, "maximum_degrees": 10},
+      "degrees": -46
+    }
+  ]
+}
+```
+
+Use an absolute parent-local XYZW quaternion for a multi-axis pose. A hinge
+uses a normalized rest-local axis and an offset in degrees from the model's
+rest rotation. Each selected node must be a strict wrist descendant. Select
+finger joints explicitly so sockets and other descendants stay outside the
+mask.
+
+```sh
+python3 examples/hand-grip/author.py --binary /path/to/poima \
+  --world /path/to/world.json --profile grip.json > staged-grip.json
+```
+
+The recipe accepts up to 64 joints and checks up to 32 base clips. It checks
+the original rotation, translation and scale channel declarations before
+cooking. A base clip with translation or scale keys on a selected finger is
+incompatible because a standard override layer blends the full local
+transform toward the authored baseline for unkeyed properties. Use this layer
+only over the checked clips, with unmodified finger baselines and without
+other layers or procedural controls changing the same joints. Excluded
+descendants retain their local pose and can inherit movement from an affected
+ancestor.
+
+## Use the staged grip
+
+The command returns an immutable derived `asset` and a complete zero-weight
+`layer`. It leaves the authored world unchanged. Instantiate that asset and
+add the layer to the new wrapper's `AnimationRig.layers` in a guarded
+[world transaction](../../docs/RUNTIME_ANIMATION.md#masked-animation-layers).
+Use an unused layer slot. Start the rig with one of the checked clips.
+
+Bind the item to the wrist or a dedicated grip socket using the calibrated
+offset. Set the grip layer's `weight` and `weight_blend_ticks` through
+`runtime.step.animations`. Keep the staged clip paused at time zero. Use the
+same layer and target weight zero to open, including when another ramp is
+still running. For compiled gameplay, use `GameContext.SetAnimationLayer` with
+the ordinary [masked layer controls](../../docs/RUNTIME_ANIMATION.md#compiled-layer-controls).
+
+Read joint-local rotations with
+[`runtime.pose.joints`](../../docs/JOINT_POSE_CHECKS.md). Compare the wrist
+and prop socket with [`runtime.pose.compare`](../../docs/POSE_FRAME_COMPARISON.md).
+For a skinned hand, sample the pads against actual handle triangles using
+[`runtime.surface.measure`](../../docs/SURFACE_MEASUREMENTS.md). Coordinate
+layer weight and attachment ownership independently. Opening the pose leaves
+the existing attachment in place until gameplay transfers or releases the
+prop.
+
+## Reproduce the first-person fixture
+
+```sh
+python3 tests/static_hand_grip.py --binary /path/to/poima \
+  --output build/static-hand-grip
+```
+
+This check reuses the original analytic ribbon rig with 15 articulated
+segments and native box markers for a hand and a lantern. It uses an ordinary
+scene draw so the same committed pose is available to a player-position camera
+and to front, side and top cameras. It compares local transforms against a
+second rig on the same moving base take, tests anchor alignment across a
+release and regrip, and checks full save archives after cold restore and
+continuation. The output retains the profile, cooked assets, requests, replies
+and a report. It checks the authored transforms and anchor alignment of the
+segmented fixture. A skinned human grip requires its own contact calibration
+and motion review on the intended rig. See the
+[first-person review playbook](../../docs/playbooks/character-motion.md).
+
+Add `--gpu` with the adapter index on a Windows Vulkan build to capture both
+static poses in all four cameras and the selected action phases in the player
+camera. Add `--windows-interop` when invoking the Windows executable from WSL.
