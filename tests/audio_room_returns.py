@@ -158,11 +158,74 @@ class RoomReturnFixture(PortalFixture):
         assert all(row['first_different_frame']>=row['boundary_frame'] for row in rows),rows
         assert all(row['first_different_frame']-row['boundary_frame']<512 for row in rows),rows
 
+    def verify_source_membership(self, client):
+        # Keep the listener and aperture fixed. Only the emitter crosses the
+        # x face of a small source room. A matching dry run removes the
+        # moving emitter's direct and portal sound from the observation.
+        position = [.6,2.6,-2]
+        entered = [.4,2.6,-2]
+        room = PROFILE | dict(half_extents=[.5,2,1.5])
+        source, = self.inspect_return(client)['sources']
+        self.camera = uid(921)
+        self.edit(client, component(GATE,'Transform',transform(OPEN)),
+            component(ROOM,'AudioRoom',room),
+            dict(op='entity.create',id=self.camera,name='Fixed listening camera'),
+            component(self.camera,'Transform',transform([0,2.6,2])),
+            component(self.camera,'Camera',dict(vertical_fov=60,near=.1,far=100)),
+            component(SOURCE,'Transform',transform(position)),
+            component(SOURCE,'BoxCollider',dict(half_extents=[.05,.05,.05],motion='kinematic',
+                                                mass=1,friction=.5,restitution=0)),
+            component(SOURCE,'AudioEmitter',dict(asset=source['asset'],gain=.3,loop=True,enabled=True)))
+        initial = self.inspect_return(client)
+        assert 'sending_room' not in initial['sources'][0]
+        route = initial['room_returns'][0]['portal_path']
+        assert route and route['visible_samples']==9 and 'listener_room' not in initial
+        closed_ticks, self.total_ticks = 7,24
+        self.sequence = [dict(ticks=closed_ticks,sounds=[dict(op='play',emitter=SOURCE)]),
+            dict(ticks=1,motions=[dict(entity=SOURCE,position=entered,rotation=[0,0,0,1],duration_ticks=1)]),
+            dict(ticks=self.total_ticks-closed_ticks-1)]
+        session = self.mount(client)
+        wet = self.record_crossing(client,session,'emitter enters sending room')
+        final = self.inspect_return(client,(session,self.total_ticks))
+        assert final['sources'][0]['sending_room']==ROOM
+        assert final['room_returns'][0]['portal_path']==route
+        assert final['listener_world']==initial['listener_world']
+        client.call('runtime.stop',dict(session_id=session))
+
+        self.edit(client,component(ROOM,'AudioRoom',room | dict(portal_send=0)))
+        session = self.mount(client)
+        dry = self.record_crossing(client,session,'emitter enters dry control', sending=False)
+        client.call('runtime.stop',dict(session_id=session))
+        assert any(dry)
+        first = next((i//2 for i,(a,b) in enumerate(zip(wet,dry,strict=True)) if a!=b),None)
+        # The shortest existing FDN line is 743 frames. The already-open,
+        # unchanged route adds its declared propagation delay.
+        expected = closed_ticks*FRAMES_PER_TICK + 743 + route['propagation_delay_samples']
+        energy = sum((a-b)**2 for a,b in zip(wet,dry,strict=True))
+        self.data['committed_source_membership'] = dict(first_difference=first,
+            expected_first_frame=expected,room_return_energy=energy,source_start=position,source_end=entered)
+        assert first==expected and energy>1e-7,(first,expected,energy)
+
+    def record_crossing(self, client, session, label, *, sending=True):
+        file = self.root/(label+'.wav')
+        params = dict(session_id=session,expected_tick=0,request_id=new_id(),listener=self.camera,
+                      path=self.native(file),sequence=self.sequence)
+        report = client.call('runtime.audio.replay',params)
+        self.data['replays'][label]=report
+        assert report['success'] and report['tick']==self.total_ticks,report
+        assert report['capture']['sha256']==file_hash(file) and report['stream']['voices_started']==1
+        if sending:
+            assert report['stream']['room_return_route_changes']==0
+        else:
+            assert 'room_return_route_changes' not in report['stream']
+        return pcm(file)
+
     def run(self):
         super().run()
         caps = json.loads(subprocess.check_output([self.args.binary,'capabilities'],text=True))['result']['features']
         with self.owner('committed doorway boundary') as client:
             self.verify_committed_boundary(client)
+            self.verify_source_membership(client)
         assert caps.get('audio_room_return_committed_samples_v1') is True
 
     def player(self, game, expected):

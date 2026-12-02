@@ -37,3 +37,19 @@ The first fixture attempt used a door motion above the existing 100 m/s
 limit and was refused before opening. The measured fixture uses a partial
 opening that stays within that limit. The control refusal and the original
 eight-phase PCM check are retained.
+
+## Emitter crossing the room face
+
+The same native fixture moves a looping emitter across the sending room's
+face while the listener and open door stay fixed. A matched dry replay
+uses the same moving source and turns off its room send. The first sample
+that differs from the dry replay should arrive at frame 7,106, after the
+committed motion plus the known 743-frame first room arrival and 763-frame
+aperture delay. The old build differed at 6,626. The corrected build
+matched through frame 7,105 and differed at 7,106. The aperture route and
+its delay stayed constant. Audible room-return energy remained above the
+fixture threshold.
+
+The old and corrected replay receipts are
+`c772ada72c8ec6efcebcd96cc998054ef57fe0433f38fbfd7b27f46fab0c3f8c` and
+`a7e16c166a8e17f4ac358826405936a255f071738507403e6f0457a3d2620a78`.
