@@ -8,12 +8,16 @@ import json
 import math
 import struct
 from pathlib import Path
+import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/python"))
+from poima_client import WorldClient
 
 from gltf_fixture import glb
 from texture_fixture import quad
 from world_foliage_contract import FoliageContract, PATCH, component
-from world_terrain_contract import encode, error, read_inventory, rpc, success, uid
+from world_terrain_contract import encode, error, file_hash, read_inventory, rpc, success, uid
 
 
 CONTACTS = [[-.6, 0, -.32], [.6, .018, -.32], [.6, 0, .32], [-.6, .012, .32]]
@@ -167,6 +171,33 @@ def run(test):
     assert all(math.isclose(row['footprint_fit']['minimum_gap_m'], -.034, abs_tol=1e-10) for row in witnesses)
     assert all(row['transform']['scale'][0]>1 and abs(row['transform']['rotation'][1])>.01 for row in witnesses)
 
+    witness = witnesses[0]
+    x, _, z = world_point(witness['transform'], CONTACTS[0])
+    rectangle = [x - .003, z - .003, x + .003, z + .003]
+    def inside(position):
+        px, _, pz = position
+        return rectangle[0] <= px < rectangle[2] and rectangle[1] <= pz < rectangle[3]
+    assert not any(inside(row['transform']['position']) for row in legacy_rows)
+    # Exclude one contact without excluding any candidate pivot.
+    excluded_recipe = recipe | dict(exclude_rectangles_m=[rectangle])
+    page = success(test.world_calls(plan_case(params, excluded_recipe, limit=64))[0])
+    excluded_rows = list(page['placements'])
+    excluded_counts = page['counts']
+    while page['next_offset'] is not None:
+        page = success(test.world_calls(plan_case(params, excluded_recipe, limit=64,
+            offset=page['next_offset'], expected_plan_sha256=page['plan_sha256']))[0])
+        assert page['counts'] == excluded_counts
+        excluded_rows += page['placements']
+    assert excluded_counts['rectangle_excluded'] == whole['counts']['rectangle_excluded']
+    assert excluded_counts['footprint_unsupported'] == whole['counts']['footprint_unsupported'] + 1
+    assert excluded_counts['placed'] == whole['counts']['placed'] - 1
+    assert witness['key'] not in {row['key'] for row in excluded_rows}
+    assert all(row == without_spacing[row['key']] for row in excluded_rows)
+    test.measurements['contact_exclusion'] = dict(rectangle_m=rectangle, contact=[x,z],
+        pivot=witness['transform']['position'], key=witness['key'], before=whole['counts'],
+        after=excluded_counts, baseline_plan_sha256=whole['plan_sha256'],
+        excluded_plan_sha256=page['plan_sha256'])
+
     tiles = []
     for index, tile in enumerate(terrain['tiles']):
         entity = uid(100+index)
@@ -243,6 +274,28 @@ def run(test):
         for index,row in enumerate(witnesses):
             assert entities[uid(200+index)]['components']['Transform']==row['transform']
         assert not list(relocated.rglob(terrain_source.name))
+        if test.args.runtime:
+            with WorldClient.open_game(str(executable), test.native(manifest), cwd=relocated,
+                                       trace_directory=(test.args.output or test.root)/'relocated-runtime-trace') as owner:
+                status = owner.call('runtime.status')
+                assert status['tick'] == 0
+                restored_gaps = {key: [] for key in by_entity}
+                for entity, (x, y, z) in checks:
+                    hit = owner.call('runtime.raycast', dict(session_id=status['session_id'],
+                        tick=0, origin=[x,y+6,z], direction=[0,-1,0], distance=8))
+                    stored = hit['hit']
+                    assert stored and uid(100) <= stored["entity"] < uid(100+len(terrain["tiles"]))
+                    assert isinstance(stored["triangle"], int)
+                    px, py, pz = stored['position']
+                    assert math.isclose(px,x,abs_tol=2e-5) and math.isclose(pz,z,abs_tol=2e-5)
+                    gap = y-py
+                    assert math.isclose(gap, by_entity[entity][len(restored_gaps[entity])], abs_tol=2e-5)
+                    restored_gaps[entity].append(gap)
+            assert owner.transport.returncode == 0
+            test.measurements['relocated_signed_raycast_gaps_m'] = restored_gaps
+        test.measurements['relocated_export_inventory'] = {
+            p.relative_to(relocated).as_posix(): [p.stat().st_size, file_hash(p)]
+            for p in sorted(relocated.rglob('*')) if p.is_file()}
         test.measurements['relocated_export']=True
     test.measurements.update(counts=whole['counts'], witness_rows=witnesses, plan_sha256=whole['plan_sha256'])
 
