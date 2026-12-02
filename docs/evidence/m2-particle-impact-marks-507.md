@@ -7,6 +7,9 @@ owns its contact identity, and the rigid receiver owns the placed mark in
 its local frame. This candidate did not change the version. See
 [particle authoring](../PARTICLES.md#place-a-timed-mark-from-the-same-impact).
 
+The [Windows rendered comparison](m2-particle-impact-marks-rendered-507.md)
+shows the mark following a translated and rotated receiver and expiring.
+
 ## Ubuntu headless qualification
 
 - The exact candidate installed an ELF with SHA-256
