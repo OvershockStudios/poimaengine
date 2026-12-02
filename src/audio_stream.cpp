@@ -166,6 +166,7 @@ struct AudioStream::Impl {
     };
     std::map<std::string,FlowEnvelope> flow_envelopes;
     struct DuckEnvelope {
+        double applied_multiplier=1;
         std::array<float,audio_block> targets, gains;
     };
     std::map<std::string,DuckEnvelope> duck_envelopes;
@@ -195,15 +196,15 @@ struct AudioStream::Impl {
         }
         for(auto& [name,envelope]:duck_envelopes) {
             auto& observation=stats.ducking.at(name);
-            float gain=observation.applied_multiplier;
+            double& gain=envelope.applied_multiplier;
             for(std::size_t i=0;i<frames;++i) {
-                const auto target=envelope.targets[i];
-                if(gain>target)gain=std::max(target,gain-1.f/audio_duck_attack_samples);
-                else if(gain<target)gain=std::min(target,gain+1.f/audio_duck_release_samples);
-                envelope.gains[i]=gain;
+                const double target=envelope.targets[i];
+                if(gain>target)gain=std::max(target,gain-1.0/audio_duck_attack_samples);
+                else if(gain<target)gain=std::min(target,gain+1.0/audio_duck_release_samples);
+                envelope.gains[i]=static_cast<float>(gain);
             }
-            std::fill(envelope.gains.begin()+frames,envelope.gains.end(),gain);
-            observation.applied_multiplier=gain;
+            std::fill(envelope.gains.begin()+frames,envelope.gains.end(),static_cast<float>(gain));
+            observation.applied_multiplier=static_cast<float>(gain);
             observation.target_multiplier=envelope.targets[frames-1];
         }
     }
