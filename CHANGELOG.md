@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.510
+
+- The Vulkan renderer can reuse a device-specific pipeline cache between runs. An optional trace records the time spent creating each graphics or compute pipeline and the cache feedback reported by the driver. [Renderer diagnostics](docs/RENDER_DIAGNOSTICS.md#opt-in-vulkan-pipeline-cache)
+
 ## 0.0.509
 
 - A pickup or handoff can now require a finger pad to approach the intended side of a handle. Direct attachment requests can also check the angle between the two surfaces. [Contact controls](docs/ITEM_ATTACHMENTS.md#require-contact-at-sampled-points)

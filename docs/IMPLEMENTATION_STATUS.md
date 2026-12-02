@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.509**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.510**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The [Vulkan pipeline cache](RENDER_DIAGNOSTICS.md#opt-in-vulkan-pipeline-cache) is opt-in. Windows tests on AMD and NVIDIA confirmed driver cache reuse with identical captures. Timings vary by device and by the state of the driver’s own cache.
 
 Direct attachment requests can enforce the separation and relative orientation of sampled grip surfaces. A headless test distinguished two poses at the same distance on opposite sides of a handle and replayed the accepted handoff. [Grip contact results](evidence/m2-oriented-grip-contact.md)
 
