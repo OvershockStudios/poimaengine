@@ -115,13 +115,13 @@ std::shared_ptr<const ModelAsset> transfer_rotations(const ModelAsset& base,cons
     const ModelPose& source_reference,const ModelPose& target_reference,
     const AnimationRotationRetarget& policy,const std::vector<std::string>& provenance);
 }
-ImportedModel import_model(const std::filesystem::path& source,FbxNormalConvention convention,bool fbx_geometry_only) {
+ImportedModel import_model(const std::filesystem::path& source,FbxNormalConvention convention,bool fbx_geometry_only,bool preserve_vertex_colors) {
     auto extension=source.extension().string();
     for(auto& c:extension)if(c>='A' && c<='Z')c=static_cast<char>(c-'A'+'a');
     if(extension==".fbx") {
         const auto profile=fbx_geometry_only ? "geometry-only" : (convention==FbxNormalConvention::opengl ? "normal-opengl" : "normal-directx");
         bool selected_primary_uv=false;
-        auto model=import_fbx(source,convention,fbx_geometry_only,&selected_primary_uv);
+        auto model=import_fbx(source,convention,fbx_geometry_only,&selected_primary_uv,preserve_vertex_colors);
         auto importer=std::string("ufbx-0.23.1/poima-fbx-1/")+profile;
         if(selected_primary_uv)importer+="/static-primary-uv-1";
         return {std::move(model),std::move(importer)};
@@ -129,7 +129,7 @@ ImportedModel import_model(const std::filesystem::path& source,FbxNormalConventi
     if(fbx_geometry_only)throw std::invalid_argument("fbx_geometry_only requires an FBX source.");
     // Preserve the original content-based glTF parser, including files whose
     // user-chosen name has no standard extension. FBX dispatch is explicit.
-    return {import_gltf(source),{}};
+    return {import_gltf(source,preserve_vertex_colors),{}};
 }
 void validate_model_source_fingerprint(const std::optional<std::string>& expected) {
     if(!expected)return;
@@ -213,6 +213,7 @@ std::size_t retained_model_import_bytes(const ModelAsset& model) {
     for(const auto& mesh:model.primitives) {
         require(bool(mesh),"Null model mesh.");add(sizeof(MeshAsset));add(mesh->vertices.capacity(),sizeof(MeshVertex));
         add(mesh->indices.capacity(),sizeof(std::uint32_t));add(mesh->influences.capacity(),sizeof(SkinWeight));
+        add(mesh->colors.capacity(),sizeof(VertexColor));
     }
     for(const auto& image:model.images) {
         require(bool(image),"Null model image.");add(sizeof(TextureImage));add(image->mips.capacity(),sizeof(TextureMip));

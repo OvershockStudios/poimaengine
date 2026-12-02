@@ -294,16 +294,27 @@ static Error fbx_material_profile_error(const FbxMaterialProfileError& error,boo
         {"source_role",inspection ? "inspection" : diagnostic.donor_index ? "animation_donor" : "base"},
         {"donor_index",!inspection && diagnostic.donor_index ? Json(*diagnostic.donor_index) : Json(nullptr)}});
 }
+static void add_vertex_color_inspection(Json& row,const MeshAsset& mesh) {
+    if(mesh.colors.empty())return;
+    auto minimum=mesh.colors.front(),maximum=minimum;
+    for(const auto& color:mesh.colors)for(std::size_t lane=0;lane<color.size();++lane) {
+        minimum[lane]=std::min(minimum[lane],color[lane]);
+        maximum[lane]=std::max(maximum[lane],color[lane]);
+    }
+    row["vertex_color"]={{"role",mesh.vertex_color_role==VertexColorRole::base_color ? "base_color" : "authored_data"},
+        {"count",mesh.colors.size()},{"minimum",minimum},{"maximum",maximum}};
+}
 Json source_model_inspection(const Json& params,const fs::path& world_path) {
-    fields(params,{"source","fbx_normal_map","fbx_geometry_only","fbx_profile_diagnostics","section","offset","limit","pose","expected_model_sha256","skin","clip"},{"source"});
+    fields(params,{"source","fbx_normal_map","fbx_geometry_only","vertex_colors","fbx_profile_diagnostics","section","offset","limit","pose","expected_model_sha256","skin","clip"},{"source"});
     require(!params.contains("fbx_profile_diagnostics") || params.at("fbx_profile_diagnostics").is_boolean(),"fbx_profile_diagnostics must be Boolean.");
     require(!params.contains("fbx_geometry_only") || params.at("fbx_geometry_only").is_boolean(),"fbx_geometry_only must be Boolean.");
+    require(!params.contains("vertex_colors") || params.at("vertex_colors")=="preserve","vertex_colors must be preserve.");
     const auto& path=params.at("source");
     require(path.is_string(),"Source inspection requires a path.");const auto text=path.get<std::string>();
     require(!text.empty() && text.size()<=4096 && text.find('\0')==std::string::npos,"Invalid source inspection path.");
     require(!params.contains("section") || params.at("section").is_string(),"Source inspection section must be a string.");
     const auto section=params.value("section",std::string("summary"));
-    require(section=="summary" || section=="nodes" || section=="skins" || section=="animations" || section=="skin_joints" || section=="animation_channels","Invalid source inspection section.");
+    require(section=="summary" || section=="nodes" || section=="primitives" || section=="skins" || section=="animations" || section=="skin_joints" || section=="animation_channels","Invalid source inspection section.");
     require(!params.contains("pose") || section=="nodes","Source pose sampling requires the nodes section.");
     require(!params.contains("skin") || section=="skin_joints","Source skin selector requires the skin_joints section.");
     require(!params.contains("clip") || section=="animation_channels","Source clip selector requires the animation_channels section.");
@@ -336,7 +347,7 @@ Json source_model_inspection(const Json& params,const fs::path& world_path) {
     try {
         auto source=fs::path(std::u8string(text.begin(),text.end()));if(source.is_relative())source=world_path.parent_path()/source;
         if(fs::file_size(source)>128*1024*1024)throw std::runtime_error("Source inspection exceeds the 128 MiB source budget.");
-        const auto imported=import_model(source,convention,params.value("fbx_geometry_only",false));const auto& model=*imported.model;
+        const auto imported=import_model(source,convention,params.value("fbx_geometry_only",false),params.contains("vertex_colors"));const auto& model=*imported.model;
         if(params.contains("fbx_normal_map") && imported.importer.empty())throw std::runtime_error("fbx_normal_map applies only to FBX sources.");
         validate_animation_data(model);const auto retained=retained_model_import_bytes(model);
         const auto fingerprint=content_hash(encode_model(model));
@@ -361,7 +372,7 @@ Json source_model_inspection(const Json& params,const fs::path& world_path) {
         if(pose)out["pose"]=params.at("pose");
         if(section!="summary") {
             const auto total=selected_skin ? model.skins[*selected_skin].joints.size() : selected_clip ? model.animations[*selected_clip].channels.size() :
-                section=="nodes" ? model.nodes.size() : section=="skins" ? model.skins.size() : model.animations.size();
+                section=="nodes" ? model.nodes.size() : section=="primitives" ? model.primitives.size() : section=="skins" ? model.skins.size() : model.animations.size();
             const auto end=offset>=total ? total:offset+std::min<std::uint64_t>(limit,total-offset);
             out["items"]=Json::array();out["section"]=section;out["total"]=total;
             if(selected_skin)out["skin"]=*selected_skin;
@@ -373,6 +384,11 @@ Json source_model_inspection(const Json& params,const fs::path& world_path) {
                     if(pose) {
                         const auto& local=pose->local[i];row["position"]=local.position;row["rotation"]=local.rotation;row["scale"]=local.scale;row["world"]=pose->world[i];
                     }else {row["position"]=node.position;row["rotation"]=node.rotation;row["scale"]=node.scale;}
+                    out["items"].push_back(std::move(row));
+                }else if(section=="primitives") {
+                    const auto& mesh=*model.primitives[i];
+                    Json row={{"index",i},{"vertices",mesh.vertices.size()},{"triangles",mesh.indices.size()/3}};
+                    add_vertex_color_inspection(row,mesh);
                     out["items"].push_back(std::move(row));
                 }else if(section=="skins") {
                     const auto& skin=model.skins[i];out["items"].push_back({{"index",i},{"name",skin.name},{"skeleton",skin.skeleton},{"joints",skin.joints.size()}});
@@ -422,9 +438,10 @@ Json model_asset_dispatch(const std::string& method,const Json& params,const fs:
     try {
         LoadedModel loaded;
         if(method=="asset.import") {
-            fields(params,{"source","animations","fbx_normal_map","fbx_geometry_only","fbx_profile_diagnostics","expected_model_sha256"},{"source"});require(params.at("source").is_string(),"Source path must be a string.");
+            fields(params,{"source","animations","fbx_normal_map","fbx_geometry_only","vertex_colors","fbx_profile_diagnostics","expected_model_sha256"},{"source"});require(params.at("source").is_string(),"Source path must be a string.");
             require(!params.contains("fbx_profile_diagnostics") || params.at("fbx_profile_diagnostics").is_boolean(),"fbx_profile_diagnostics must be Boolean.");
             require(!params.contains("fbx_geometry_only") || params.at("fbx_geometry_only").is_boolean(),"fbx_geometry_only must be Boolean.");
+            require(!params.contains("vertex_colors") || params.at("vertex_colors")=="preserve","vertex_colors must be preserve.");
             std::optional<std::string> expected_model;
             if(params.contains("expected_model_sha256")) {
                 const auto& value=params.at("expected_model_sha256");
@@ -465,7 +482,7 @@ Json model_asset_dispatch(const std::string& method,const Json& params,const fs:
                     selected.source=std::move(path);animations.push_back(std::move(selected));
                 }
             }
-            loaded=store_model_asset(assets,source,animations,normal_map,expected_model,params.value("fbx_geometry_only",false));
+            loaded=store_model_asset(assets,source,animations,normal_map,expected_model,params.value("fbx_geometry_only",false),params.contains("vertex_colors"));
         } else if(method=="asset.inspect") {
             fields(params,{"asset","section","offset","limit"},{"asset"});
             require(params.at("asset").is_string() && valid_asset_id(params.at("asset").get<std::string>()),"Invalid asset ID.");
@@ -497,6 +514,7 @@ Json model_asset_dispatch(const std::string& method,const Json& params,const fs:
                                 {"wrap_s",map.wrap_s},{"wrap_t",map.wrap_t},{"min_filter",map.min_filter},{"mag_filter",map.mag_filter}};
                         }
                         result["items"].push_back({{"index",i},{"vertices",mesh.vertices.size()},{"triangles",mesh.indices.size()/3},{"material",material_json(mesh.material)},{"textures",maps},{"occlusion_strength",mesh.occlusion_strength},{"normal_scale",mesh.normal_scale},{"has_uv",mesh.has_uv},{"skinned",!mesh.influences.empty()},{"tangent_frames",std::all_of(mesh.vertices.begin(),mesh.vertices.end(),valid_tangent)}});
+                        add_vertex_color_inspection(result["items"].back(),mesh);
                     }
                 }
                 result["next_offset"]=end<total ? Json(end) : Json(nullptr);
