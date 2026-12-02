@@ -1,8 +1,20 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.496**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.497**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.497 adds a compiled C# controller for interrupting a static
+grasp or release. On a 15-joint segmented rig, carrying velocity across
+a reversal halved the largest change between successive angular steps.
+With the same eight-tick opening, peak rotation rose from 7.0° to 9.33°
+per tick. Extending the opening by two ticks restored the 7.0° peak.
+[Grip motion and save checks](evidence/interruptible-hand-grip.md)
+
+The creator guide also shows how to diagnose a failed Use action. A short
+ray tests the game's declared reach, a longer ray identifies the first
+collider along the aim direction, and a separate assertion checks what
+the game actually did. [Interaction verification](GAME_VERIFICATION.md#diagnose-a-failed-use-check)
 
 Version 0.0.496 adds [paged cooked animation channel metadata](ANIMATION_ASSETS.md#read-cooked-channel-membership).
 The source-free native contract passed on Ubuntu and Windows. The larger
