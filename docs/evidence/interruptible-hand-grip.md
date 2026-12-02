@@ -91,3 +91,18 @@ were not exercised for this helper.
 | Format-v2 authoring pack manifest | `7c2e3308bec6cb1bdf9a8359f303faa12588fc443d5824bf6f21cb55365ee439` |
 | Installed-pack creator game assembly | `d6cb6663a270652a8cbcda1d2bba074c3499471d53c3b6312cea3341f33bde39` |
 | Creator build animation dependency | `6257cb7dbc72079650830f01ffb5f36db3e34d2fb58cb0cef7e82666481ce733` |
+
+## Windows CoreCLR
+
+Poima 0.0.497 loaded the game and its separate animation dependency on
+Windows x64 with hostfxr 10.0.15. Both native owners exited normally.
+The run passed 299 requests, seven rapid retargets and two byte-identical
+save comparisons. The peak changes between angular steps were 9.333°
+with the linear ramp and 4.667° with the interruptible ramp. Both took
+six ticks to reach half weight. These results use the segmented hand.
+
+| Artifact | SHA-256 |
+|---|---|
+| Windows executable | `8d1a8d8d175eb27acf000ea43e5a7acf62cad5f7cd41bd285325371a9ffd9b60` |
+| Game assembly | `d0e6b9642c1de85d266523211112f35486fb9345023060221e01bd0a006d8413` |
+| Native fixture report | `ec7f677e0029ade050f197fdbc2fa74bcd632776381fb7fabc428a1eba66717a` |
