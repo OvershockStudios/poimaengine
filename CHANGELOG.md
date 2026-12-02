@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.486
+
+- Record each profiled CoreCLR Tick's current-thread allocation delta in the
+  native profiler timeline, with matching aggregate bytes and the attempted
+  tick's owner and scope.
+  [Callback allocation timeline](docs/MANAGED_CALLBACK_METRICS.md#view-per-tick-callback-allocations)
+
 ## 0.0.485
 
 - Add optional bus and master peak, RMS and over-range measurements to native

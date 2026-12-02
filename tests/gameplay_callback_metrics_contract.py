@@ -126,6 +126,47 @@ class Probe(NativeOwner):
         state,game=self.inspect(),self.game();p=dict(session_id=self.session,request_id=fresh(),expected_tick=self.tick,expected_ui_revision=state['ui_revision'],expected_control_sequence=state['control_sequence'],expected_gameplay_revision=game['revision'],expected_structure_revision=state['structure_revision'],id=THROW)
         result=self.call('runtime.ui.activate',p,error=-32040);need('CallbackProbe actual Control throw.'in result['message'],'Expected actual Control callback exception');return dict(request=p,error=result)
 
+def start_timeline(owner):
+    capture=fresh()
+    previous=owner.call('profiler.status').get('capture_id')
+    owner.call('profiler.start',dict(capture_id=capture,expected_capture_id=previous,capacity=4096))
+    return capture
+
+def check_timeline(owner,capture,expected_attempts,*,allocated=None,throw_attempt=None):
+    status=owner.call('profiler.stop',dict(capture_id=capture))
+    need(status['dropped']==0,'Callback timeline must be complete')
+    events=[]
+    for offset in range(0,status['count'],1024):
+        events+=owner.call('profiler.events',dict(capture_id=capture,offset=offset,limit=1024))['events']
+    attempts=[event for event in events if event['name']=='runtime.gameplay.tick']
+    samples=[event for event in events if event['name']=='runtime.gameplay.tick.managed_allocated_bytes']
+    need(len(attempts)==expected_attempts,'Missing or duplicate native gameplay attempt scopes')
+    need(not any(event['name']=='runtime.gameplay.tick.managed_allocation_invalid' for event in events),
+         'Actual CoreCLR allocation bracket invalid')
+    exported=owner.call('profiler.export',dict(capture_id=capture))['trace']['traceEvents']
+    trace_samples=[row for row in exported if row['name']=='runtime.gameplay.tick.managed_allocated_bytes']
+    need(len(trace_samples)==len(samples),'Trace export lost or added allocation samples')
+    for row,sample in zip(trace_samples,samples,strict=True):
+        args=row['args']
+        need(row['ph']=='C' and row['cat']=='counter' and row['tid']==sample['thread'] and
+             row['ts']==sample['start_ns']/1000 and args['event_id']==sample['id'] and
+             args['value']==sample['value'] and args['parent_id']==sample['parent'] and
+             args['session']==sample['session'] and args['tick']==sample['tick'],
+             'Trace export changed raw allocation attribution')
+    if allocated is None:
+        need(not samples,'Unavailable/disabled callback measurement emitted values')
+        return []
+    need(len(samples)==len(attempts),'Expected one allocation sample per actual callback attempt')
+    need(sum(sample['value'] for sample in samples)==allocated,'Timeline bytes differ from the existing aggregate bracket')
+    for attempt,sample in zip(attempts,samples,strict=True):
+        need(sample['kind']=='counter' and type(sample['value']) is int and sample['value']>=4096 and
+             sample['parent']==attempt['id'] and sample['thread']==attempt['thread'] and
+             sample['session']==attempt['session']==owner.session and sample['tick']==attempt['tick'] and
+             attempt['start_ns']<=sample['start_ns']<=attempt['start_ns']+attempt['duration_ns'],
+             'Allocation sample lacks its exact native attempt attribution')
+    need(throw_attempt is None or attempts[throw_attempt]['failed'],'Thrown callback lost native failure scope')
+    return samples
+
 def tiny_world(owner):
     def ui(identity,kind,text,action=None,parent=PANEL):return dict(op='ui.element.set',id=identity,element=dict(parent=parent,name='Callback probe '+kind,kind=kind,text=text,action=action,visible=True,enabled=True))
     camera=f'{1680:032x}'
@@ -150,7 +191,10 @@ def copy_closure(source,dest,inventory):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for name in('engine','assembly','bridge','hostfxr','old-pack','aot-world','legacy-authority','output'):p.add_argument('--'+name,type=Path,required=True)
-    p.add_argument('--seconds',type=int,default=300);a=p.parse_args()
+    p.add_argument('--seconds',type=int,default=300)
+    p.add_argument('--timeline',choices=('off','required','absent'),default='off',
+        help='Require trace samples on a matching host/bridge or verify absence on a mixed-version pair.')
+    a=p.parse_args()
     need(os.name=='nt'and not sys.flags.optimize,'Native Windows nonoptimized Python required');assigned_job();need(60<=a.seconds<=600,'Bounded fixture60..600s')
     for key in('engine','assembly','bridge','hostfxr','old_pack','aot_world','legacy_authority'):setattr(a,key,getattr(a,key).resolve(strict=True))
     output=a.output.absolute();need(not output.exists(),'Fresh output only')
@@ -179,7 +223,9 @@ def main():
         need(owner.call('runtime.gameplay.metrics',dict(session_id=owner.session))['module']is None,'No module must report null')
         default_request,_=owner.load();owner.metrics(False)
         owner.call('runtime.gameplay.load',dict(default_request,profile_callbacks=False),error=-32010)
+        capture=start_timeline(owner) if a.timeline!='off' else None
         owner.step();owner.control(ALLOCATE,'allocate');owner.metrics(False)
+        if capture is not None:check_timeline(owner,capture,1)
         before=owner.checkpoint('reads-before',report);owner.metrics(False);owner.metrics(False);after=owner.checkpoint('reads-after',report);same(before,after,report,'default reads do not change native state')
         owner.load(False);owner.metrics(False)
         for invalid in(0,1,'true',[],{}):owner.load(invalid,error=-32602)
@@ -187,6 +233,7 @@ def main():
         owner.call('runtime.gameplay.load',dict(null_request,request_id=fresh(),profile_callbacks=None),error=-32602)
         before=owner.checkpoint('enable-before',report);owner.load(True);after=owner.checkpoint('enable-after',report);reload_state(before,after)
         m,d=owner.metrics(True);bucket(d,'initialize',calls=1,returned=1,threw=0,minimum_bytes=32768);bucket(d,'tick',calls=0,returned=0,threw=0,minimum_bytes=0);bucket(d,'control',calls=0,returned=0,threw=0,minimum_bytes=0)
+        capture=start_timeline(owner) if a.timeline!='off' else None
         first_handle=d['module_handle'];owner.step(2);owner.control(ALLOCATE,'allocate');m,d=owner.metrics(True);bucket(d,'tick',calls=2,returned=2,threw=0,minimum_bytes=8192);bucket(d,'control',calls=1,returned=1,threw=0,minimum_bytes=8192)
         before=owner.checkpoint('enabled-reads-before',report);prior=owner.metrics(True)[0];need(exact(owner.metrics(True)[0],prior),'Read mutated cached counters');after=owner.checkpoint('enabled-reads-after',report);same(before,after,report,'enabled reads do not change full native state')
         owner.edit(Mode=1);report['observations']['throwing_tick']=unchanged_failure(owner,report,'throwing-tick',lambda:owner.fail_step('CallbackProbe actual Tick throw.'))
@@ -196,6 +243,9 @@ def main():
         owner.edit(Mode=2)
         report['observations']['returned_native_rejection']=unchanged_failure(owner,report,'returned-native-rejection',lambda:owner.fail_step('reference'))
         d=owner.metrics(True)[1];bucket(d,'tick',calls=4,returned=3,threw=1,minimum_bytes=16384)
+        if capture is not None:
+            report['observations']['allocation_timeline']=check_timeline(owner,capture,4,
+                allocated=uint(d['tick']['allocated_bytes']) if a.timeline=='required' else None,throw_attempt=2)
         owner.edit(Mode=0)
         prior=owner.metrics(True)[0];report['observations']['throwing_initialize']=unchanged_failure(owner,report,'throwing-initialize',lambda:owner.load(True,game=BAD_INIT,error=-32060));need(exact(owner.metrics(True)[0],prior),'Failed candidate replaced old metrics')
         before=owner.checkpoint('reset-before',report);owner.load(True);after=owner.checkpoint('reset-after',report);reload_state(before,after);m,d=owner.metrics(True)

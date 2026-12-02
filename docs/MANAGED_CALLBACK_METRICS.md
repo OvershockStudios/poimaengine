@@ -99,10 +99,37 @@ join counters across hosts, module handles or assembly changes.
 
 Measurement uses fixed numeric buckets and value-type brackets; no per-callback
 JSON records or diagnostic delegates are created. Cached reads serialize a new
-bounded response outside measured callbacks. Profiling still adds work and may
-affect timing. Measure overhead with matched workloads before treating it as
-negligible. Native profiler captures and desktop profiler UI remain separate;
-this API does not add a managed allocation timeline or call-stack viewer.
+bounded response outside measured callbacks. Profiling adds work and may affect timing. Measure overhead with matched
+workloads before treating it as negligible.
+
+## View per-tick callback allocations
+
+With both callback profiling and a native profiler capture active, the
+matching CoreCLR host and bridge record
+`runtime.gameplay.tick.managed_allocated_bytes` under each observed
+`runtime.gameplay.tick` span. The value is the same current-thread allocation
+delta used by the cumulative tick bucket. The counter inherits the native
+attempt's session, tick and thread. Its timestamp marks the native observation
+after the callback and does not measure where inside the callback memory was
+allocated. Use the parent span's event ID to distinguish attempts that reuse
+a tick after rollback.
+
+Throwing callbacks can have valid allocation samples. A rejected bracket
+emits `runtime.gameplay.tick.managed_allocation_invalid` in place of an
+allocation value. Validation failures before the callback produce no sample.
+Later native transaction rejection preserves the observed allocation and can
+leave the callback span successful. The authoritative save and gameplay
+receipts still establish whether the tick committed.
+
+A bridge that supports only aggregate metrics keeps its original behavior.
+A new bridge accepts the existing 80-byte call from an older host. The optional
+versioned trace operation sends its fixed-size result separately from error
+text, with no change to the gameplay service table or NativeAOT entry. The
+timeline records only Tick. Other callbacks retain their aggregate buckets.
+Disabled profiling, NativeAOT, an inactive recorder and a full recorder do
+not synthesize allocation samples. The existing bounded profiler buffer also
+limits trace storage. This adds no allocation stack view or other-thread
+allocation attribution.
 
 ## Check the implementation
 
@@ -117,6 +144,19 @@ Those checks cover counter boundaries, invalid brackets, saturation, actual
 held allocations and thrown attempts. They also check that the warmed helper
 path allocates no owner-thread heap bytes. This does not measure game-workload
 recording overhead or qualify native hosting.
+
+Use the [hosted trace fixture](../tests/gameplay_callback_trace_capture.py)
+with a selected engine, bridge, hostfxr, and compiled
+[`ManagedCallbackTrace` assembly](../tests/managed_callback_trace/ManagedCallbackTrace.csproj).
+
+```sh
+python tests/gameplay_callback_trace_capture.py --engine "$POIMA" --bridge "$BRIDGE" --hostfxr "$HOSTFXR" --assembly "$TRACE_GAME" --output "$OUTPUT" --expect traced
+```
+
+On Windows, run the fixture inside a supervising Job. Use a fresh output
+directory outside the selected artifact directories. Run each old-host or
+old-bridge pairing with `--expect aggregate-only` to check fallback.
+[Trace qualification](evidence/m2-managed-tick-allocation-486.json)
 
 The native hosted test is
 [gameplay_callback_metrics_contract.py](../tests/gameplay_callback_metrics_contract.py).

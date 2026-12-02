@@ -2,6 +2,7 @@
 #include "poima/gameplay.hpp"
 #include "poima/gameplay_compatibility.hpp"
 #include "poima/assets.hpp"
+#include "poima/profiler.hpp"
 #include "managed_memory_json.hpp"
 #include <nlohmann/json.hpp>
 #include <array>
@@ -921,11 +922,35 @@ struct NativeHost {
 };
 NativeHost& native_host() { static NativeHost value;return value; }
 #endif
-std::string invoke(Entry entry,PoimaGameCall& call,bool large=false) {
+constexpr std::uint32_t callback_trace_operation=9, callback_trace_version=1;
+struct CallbackTraceResult {
+    std::uint32_t version=callback_trace_version,bytes=24,status=0,reserved=0;
+    std::uint64_t allocated_bytes=0;
+};
+struct CallbackTraceCall {
+    PoimaGameCall call;
+    CallbackTraceResult trace;
+};
+static_assert(sizeof(PoimaGameCall)==80 && sizeof(CallbackTraceResult)==24 &&
+    sizeof(CallbackTraceCall)==104 && offsetof(CallbackTraceCall,trace)==80 &&
+    offsetof(CallbackTraceResult,allocated_bytes)==16);
+
+void record_callback_trace(const CallbackTraceResult& trace) noexcept {
+    // Status zero is an invocation rejected before the actual callback.
+    if(trace.status==0)return;
+    if(trace.version==callback_trace_version && trace.bytes==sizeof(trace) && trace.reserved==0 &&
+        trace.status==1 && trace.allocated_bytes<=static_cast<std::uint64_t>(INT64_MAX))
+        profiling::counter("runtime.gameplay.tick.managed_allocated_bytes",trace.allocated_bytes);
+    else profiling::counter("runtime.gameplay.tick.managed_allocation_invalid",1);
+}
+
+std::string invoke(Entry entry,PoimaGameCall& call,bool large=false,CallbackTraceCall* trace=nullptr) {
     check(entry!=nullptr,"Requested gameplay backend has not been initialized or built.");
     std::array<char,2048> small{};std::vector<char> big;if(large)big.resize(1024*1024);
     const std::span<char> buffer=large ? std::span<char>(big) : std::span<char>(small);call.version=1;call.output=buffer.data();call.output_capacity=static_cast<std::uint32_t>(buffer.size());
-    const auto code=entry(&call,sizeof(call));buffer.back()=0;
+    const auto code=trace ? entry(trace,sizeof(*trace)) : entry(&call,sizeof(call));
+    buffer.back()=0;
+    if(trace)record_callback_trace(trace->trace);
     if(code!=0)throw std::runtime_error(std::string("C# gameplay: ")+buffer.data());
     return buffer.data();
 }
@@ -1040,7 +1065,7 @@ void validate_gameplay_schema(const std::string& schema) {
 }
 struct Gameplay::Impl {
     Entry entry=nullptr;Json diagnostics=Json::object();
-    bool callback_metrics_negotiated=false;
+    bool callback_metrics_negotiated=false,callback_trace_negotiated=false;
     bool memory_snapshot_negotiated=false;
     std::vector<components::Schema> component_schemas;
     std::uint64_t handle=0;std::uint32_t bytes=0;std::string assembly_hash;Json manifest,migration;GameplayConfig config;std::vector<std::uint64_t> storage;std::vector<std::pair<std::size_t,bool>> floating_fields;
@@ -1090,7 +1115,10 @@ Gameplay::Gameplay(const GameplayConfig& config,const Gameplay* previous,Gamepla
     impl_->config=config;PoimaGameCall call{};call.operation=1;
     const auto offered=config.native_aot ? config.native_requirements.value_or(gameplay_abi::Contract{}) : host_available;
     Json load={{"assembly",config.assembly},{"type",config.type},{"host_contract",service_contract_json(offered)}};
-    if(config.profile_callbacks)load["profile_callbacks"]=true;
+    if(config.profile_callbacks) {
+        load["profile_callbacks"]=true;
+        load["callback_trace_version"]=callback_trace_version;
+    }
     if(!config.native_aot)load["memory_snapshot_version"]=1;
     const auto text=load.dump();call.text=text.c_str();
     impl_->manifest=parse_control_manifest(invoke(impl_->entry,call,true));impl_->handle=impl_->manifest.at("handle");impl_->manifest.erase("handle");
@@ -1102,6 +1130,13 @@ Gameplay::Gameplay(const GameplayConfig& config,const Gameplay* previous,Gamepla
         impl_->callback_metrics_negotiated=true;impl_->manifest.erase("callback_metrics_version");
     }
     check(!config.profile_callbacks || impl_->callback_metrics_negotiated,"Managed bridge does not support requested callback metrics; use a matching bridge.");
+    if(impl_->manifest.contains("callback_trace_version")) {
+        const auto& version=impl_->manifest.at("callback_trace_version");
+        check(impl_->callback_metrics_negotiated && version.is_number_integer() && version==callback_trace_version,
+            "Unexpected or unsupported gameplay callback trace negotiation.");
+        impl_->callback_trace_negotiated=true;
+        impl_->manifest.erase("callback_trace_version");
+    }
     if(impl_->manifest.contains("requirements")) {
         impl_->requirements=parse_gameplay_service_contract(impl_->manifest.at("requirements").dump());impl_->manifest.erase("requirements");
     }
@@ -1254,7 +1289,13 @@ void Gameplay::tick(const PoimaGameServices& services,std::span<const PoimaGameI
     with_service_view(impl_->prefix_requirements,impl_->has_attachments,impl_->has_particle_bursts,
         impl_->has_surface_marks,impl_->has_directional_marks,impl_->has_textured_marks,impl_->has_timed_marks,impl_->has_wetness,
         impl_->has_solar_lighting,services,[&](const PoimaGameServices* view) {
-        PoimaGameCall call{};call.operation=3;call.handle=impl_->handle;call.state=impl_->storage.data();call.state_bytes=impl_->bytes;call.services=view;call.inputs=inputs.data();call.input_count=static_cast<std::uint32_t>(inputs.size());call.tick=tick;(void)invoke(impl_->entry,call);impl_->validate();
+        PoimaGameCall call{};call.operation=3;call.handle=impl_->handle;call.state=impl_->storage.data();call.state_bytes=impl_->bytes;call.services=view;call.inputs=inputs.data();call.input_count=static_cast<std::uint32_t>(inputs.size());call.tick=tick;
+        if(impl_->callback_trace_negotiated && profiling::active()) {
+            call.operation=callback_trace_operation;
+            CallbackTraceCall traced{call,{}};
+            (void)invoke(impl_->entry,traced.call,false,&traced);
+        } else (void)invoke(impl_->entry,call);
+        impl_->validate();
     });
 }
 std::string Gameplay::collect() {

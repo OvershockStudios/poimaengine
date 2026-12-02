@@ -1,8 +1,20 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.485**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.486**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.486 adds [CoreCLR Tick allocation samples](MANAGED_CALLBACK_METRICS.md#view-per-tick-callback-allocations)
+to the native profiler when callback profiling and capture are both active.
+On Ubuntu and Windows, the four host and bridge pairings verify success,
+managed exceptions, native rejection and complete saved-state equality
+after rollback. On each platform the matching host and bridge report
+four samples totaling 17,288 current-thread bytes, equal to the existing
+aggregate delta. Older hosts and bridges retain aggregate observations.
+The timeline measures the actual callback attempt. Retained heap, other
+threads, allocation stacks and NativeAOT execution are outside this
+qualification.
+[Qualification results](evidence/m2-managed-tick-allocation-486.json)
 
 Version 0.0.485 adds [opt-in replay meters](AUDIO_EVENTS.md#meter-a-replay)
 for named buses, unassigned voices, and the final master. The

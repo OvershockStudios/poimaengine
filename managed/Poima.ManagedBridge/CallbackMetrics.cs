@@ -19,6 +19,8 @@ internal readonly record struct CallbackBracket(int Thread,long Allocated,int Ge
         GC.GetAllocatedBytesForCurrentThread(),GC.CollectionCount(0),GC.CollectionCount(1),GC.CollectionCount(2));
 }
 
+internal readonly record struct CallbackSample(bool Valid,ulong Allocated);
+
 internal struct CallbackCounters
 {
     internal ulong Calls,Returned,Threw,Samples,InvalidSamples,AllocatedBytes,MaxAllocatedBytes;
@@ -51,14 +53,14 @@ internal sealed class CallbackMetrics
 
     internal CallbackBracket Begin() => CallbackBracket.Capture();
 
-    internal void Complete(CallbackKind kind,in CallbackBracket begin,bool returned)
+    internal CallbackSample Complete(CallbackKind kind,in CallbackBracket begin,bool returned)
     {
-        var end=CallbackBracket.Capture();CompleteObserved(kind,in begin,in end,returned);
+        var end=CallbackBracket.Capture();return CompleteObserved(kind,in begin,in end,returned);
     }
 
     // Shared value-level implementation permits independent synthetic edge
     // tests without altering CLR counters or forcing collection in a game.
-    internal void CompleteObserved(CallbackKind kind,in CallbackBracket begin,in CallbackBracket end,bool returned)
+    internal CallbackSample CompleteObserved(CallbackKind kind,in CallbackBracket begin,in CallbackBracket end,bool returned)
     {
         ref var bucket=ref Counters(kind);
         Add(ref bucket.Calls,1);
@@ -70,7 +72,7 @@ internal sealed class CallbackMetrics
             end.Gen0<begin.Gen0 || end.Gen1<begin.Gen1 || end.Gen2<begin.Gen2 ? CallbackIssue.CollectionCounterRegressed : CallbackIssue.None;
         if(issue!=CallbackIssue.None)
         {
-            lastIssue=issue;Add(ref bucket.InvalidSamples,1);return;
+            lastIssue=issue;Add(ref bucket.InvalidSamples,1);return default;
         }
         Add(ref bucket.Samples,1);
         var allocated=(ulong)(end.Allocated-begin.Allocated);
@@ -79,6 +81,7 @@ internal sealed class CallbackMetrics
         Add(ref bucket.Gen0Collections,(ulong)(end.Gen0-begin.Gen0));
         Add(ref bucket.Gen1Collections,(ulong)(end.Gen1-begin.Gen1));
         Add(ref bucket.Gen2Collections,(ulong)(end.Gen2-begin.Gen2));
+        return new(true,allocated);
     }
 
     internal ref CallbackCounters Counters(CallbackKind kind)

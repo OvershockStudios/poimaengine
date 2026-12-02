@@ -1,0 +1,617 @@
+{
+  "checkpoint": "0.0.486",
+  "scope": "Ubuntu x86-64 and Windows x86-64 headless CoreCLR callbacks and native allocation timelines. Renderer and NativeAOT execution and overhead timing are outside this qualification.",
+  "source_inputs": {
+    "linux_native_candidate_manifest_sha256": "ae4b796e2af054db0858256e355366328a0bb68fcda578b0a47560af9d4d5d9f",
+    "hosted_fixture_sha256": "7aeca8e14696827df1716af6623d182fca7612fdb45c1ebfcdf0b6876a699754",
+    "hosted_metrics_helper_sha256": "c631a5218a111ff33858ed03a2d8218a3fb8acc2be77b370c8951176900a74b4"
+  },
+  "managed_fixture": {
+    "dotnet_sdk": "10.0.404",
+    "coreclr": "10.0.15",
+    "arithmetic_helper_checks": 171,
+    "new_bridge_direct_checks": 36,
+    "prior_bridge_direct_checks": 23,
+    "direct_returned_bytes": 8216,
+    "direct_thrown_bytes": 8720
+  },
+  "native_checks": {
+    "selected_ctests_passed": 3
+  },
+  "hosted_receipts_archive_sha256": "7e34cc493e5d259690d0b0ec5a133ca58f4a6b21d70ead355ffee57cd46351e7",
+  "host_bridge_pairs": [
+    {
+      "host": "0.0.485",
+      "bridge": "aggregate-only",
+      "selected_artifacts": {
+        "engine": {
+          "bytes": 75942384,
+          "sha256": "9667e7d1fa92d8ae43407c828f5a136185d3eb5f53e645be7796aa76b92415b9"
+        },
+        "bridge": {
+          "bytes": 66560,
+          "sha256": "478d8e7b5fdd1e110298472457a976cb3750625014013b9e6588784ad9b02f39"
+        },
+        "hostfxr": {
+          "bytes": 326888,
+          "sha256": "342ccc53ed77b71fb097f548098ea5b4190069099dfd8dfef31976d308edf32b"
+        },
+        "assembly": {
+          "bytes": 7680,
+          "sha256": "b7f884d4bc9d09a4987dd1657ddd2ba7485882741ad9edc75919d3e817de6f19"
+        }
+      },
+      "rpc_pairs": 126,
+      "native_exit_code": 0,
+      "cached_tick_byte_delta": 17288,
+      "callback_allocation_samples": [],
+      "exact_save_pairs": [
+        {
+          "label": "throw",
+          "left": {
+            "bytes": 4845,
+            "sha256": "5bfef173939a2c7938b45454e9b0e0136c6e25b3666f6a32613de72504836941"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "5bfef173939a2c7938b45454e9b0e0136c6e25b3666f6a32613de72504836941"
+          },
+          "exclusions": []
+        },
+        {
+          "label": "native-reject",
+          "left": {
+            "bytes": 4845,
+            "sha256": "c0fe8c9cdd1dd75834f1a0b2a168fd2361df4558a940517ca8bf05dc7999dd38"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "c0fe8c9cdd1dd75834f1a0b2a168fd2361df4558a940517ca8bf05dc7999dd38"
+          },
+          "exclusions": []
+        },
+        {
+          "label": "diagnostic read isolation",
+          "left": {
+            "bytes": 4845,
+            "sha256": "c0fe8c9cdd1dd75834f1a0b2a168fd2361df4558a940517ca8bf05dc7999dd38"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "c0fe8c9cdd1dd75834f1a0b2a168fd2361df4558a940517ca8bf05dc7999dd38"
+          },
+          "exclusions": []
+        }
+      ],
+      "raw_requests_sha256": "35b009c2a06ddf709d59083c5b3830e88921a1ea543fc8f638300b966e42724b",
+      "raw_replies_sha256": "c6a7072c0bafe633470541e051cf326c02c5979f2ef715c772c084d5ee66c37e"
+    },
+    {
+      "host": "0.0.485",
+      "bridge": "trace-capable",
+      "selected_artifacts": {
+        "engine": {
+          "bytes": 75942384,
+          "sha256": "9667e7d1fa92d8ae43407c828f5a136185d3eb5f53e645be7796aa76b92415b9"
+        },
+        "bridge": {
+          "bytes": 69632,
+          "sha256": "4856d304e33b0d4b023991241017d5d84814118ecb3a50af107fdd2d5c99bd60"
+        },
+        "hostfxr": {
+          "bytes": 326888,
+          "sha256": "342ccc53ed77b71fb097f548098ea5b4190069099dfd8dfef31976d308edf32b"
+        },
+        "assembly": {
+          "bytes": 7680,
+          "sha256": "b7f884d4bc9d09a4987dd1657ddd2ba7485882741ad9edc75919d3e817de6f19"
+        }
+      },
+      "rpc_pairs": 126,
+      "native_exit_code": 0,
+      "cached_tick_byte_delta": 17288,
+      "callback_allocation_samples": [],
+      "exact_save_pairs": [
+        {
+          "label": "throw",
+          "left": {
+            "bytes": 4845,
+            "sha256": "f33d0a58c4cd52f068487cb1132e39200f68d13628a8807510d7589c48352ff3"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "f33d0a58c4cd52f068487cb1132e39200f68d13628a8807510d7589c48352ff3"
+          },
+          "exclusions": []
+        },
+        {
+          "label": "native-reject",
+          "left": {
+            "bytes": 4845,
+            "sha256": "9c76c0be61563db7eef7f04c1b8b215e78e88ee86f5c65d08c7039fc673e03ab"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "9c76c0be61563db7eef7f04c1b8b215e78e88ee86f5c65d08c7039fc673e03ab"
+          },
+          "exclusions": []
+        },
+        {
+          "label": "diagnostic read isolation",
+          "left": {
+            "bytes": 4845,
+            "sha256": "9c76c0be61563db7eef7f04c1b8b215e78e88ee86f5c65d08c7039fc673e03ab"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "9c76c0be61563db7eef7f04c1b8b215e78e88ee86f5c65d08c7039fc673e03ab"
+          },
+          "exclusions": []
+        }
+      ],
+      "raw_requests_sha256": "55e1cb81107f76788b043929ae8a3f29a756bdf333159282621c8dc6f5da80fa",
+      "raw_replies_sha256": "951171ea627e92ed1e9046847ee004167f05f5a68c2ec153e7788f60fa7f682d"
+    },
+    {
+      "host": "0.0.486",
+      "bridge": "aggregate-only",
+      "selected_artifacts": {
+        "engine": {
+          "bytes": 75943128,
+          "sha256": "4c55a28b630d6e7f1bce83aa6c47587e2b13c96ac4de66d6ed1ffaea8a45d09c"
+        },
+        "bridge": {
+          "bytes": 66560,
+          "sha256": "478d8e7b5fdd1e110298472457a976cb3750625014013b9e6588784ad9b02f39"
+        },
+        "hostfxr": {
+          "bytes": 326888,
+          "sha256": "342ccc53ed77b71fb097f548098ea5b4190069099dfd8dfef31976d308edf32b"
+        },
+        "assembly": {
+          "bytes": 7680,
+          "sha256": "b7f884d4bc9d09a4987dd1657ddd2ba7485882741ad9edc75919d3e817de6f19"
+        }
+      },
+      "rpc_pairs": 126,
+      "native_exit_code": 0,
+      "cached_tick_byte_delta": 17288,
+      "callback_allocation_samples": [],
+      "exact_save_pairs": [
+        {
+          "label": "throw",
+          "left": {
+            "bytes": 4845,
+            "sha256": "35ec6b0b8ecc57814abf0da6c666b7fe3092aaba3fdd130c7f5edb0cd46cec1a"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "35ec6b0b8ecc57814abf0da6c666b7fe3092aaba3fdd130c7f5edb0cd46cec1a"
+          },
+          "exclusions": []
+        },
+        {
+          "label": "native-reject",
+          "left": {
+            "bytes": 4845,
+            "sha256": "fff18c9db1d2af6900c07a6d7c097bfa351340079d82e123d0927ebddcdc0ba3"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "fff18c9db1d2af6900c07a6d7c097bfa351340079d82e123d0927ebddcdc0ba3"
+          },
+          "exclusions": []
+        },
+        {
+          "label": "diagnostic read isolation",
+          "left": {
+            "bytes": 4845,
+            "sha256": "fff18c9db1d2af6900c07a6d7c097bfa351340079d82e123d0927ebddcdc0ba3"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "fff18c9db1d2af6900c07a6d7c097bfa351340079d82e123d0927ebddcdc0ba3"
+          },
+          "exclusions": []
+        }
+      ],
+      "raw_requests_sha256": "d5a01269446c92e4763ad7d36d8d4c45de9ec7b9554cf8bef52f8ad5d831d7e8",
+      "raw_replies_sha256": "875e56d78c224c78ab73b9d48aaa6e6cb96244d4e8483f0a319c4fd98a7364f7"
+    },
+    {
+      "host": "0.0.486",
+      "bridge": "trace-capable",
+      "selected_artifacts": {
+        "engine": {
+          "bytes": 75943128,
+          "sha256": "4c55a28b630d6e7f1bce83aa6c47587e2b13c96ac4de66d6ed1ffaea8a45d09c"
+        },
+        "bridge": {
+          "bytes": 69632,
+          "sha256": "4856d304e33b0d4b023991241017d5d84814118ecb3a50af107fdd2d5c99bd60"
+        },
+        "hostfxr": {
+          "bytes": 326888,
+          "sha256": "342ccc53ed77b71fb097f548098ea5b4190069099dfd8dfef31976d308edf32b"
+        },
+        "assembly": {
+          "bytes": 7680,
+          "sha256": "b7f884d4bc9d09a4987dd1657ddd2ba7485882741ad9edc75919d3e817de6f19"
+        }
+      },
+      "rpc_pairs": 126,
+      "native_exit_code": 0,
+      "cached_tick_byte_delta": 17288,
+      "callback_allocation_samples": [
+        {
+          "tick": 2,
+          "parent": 11,
+          "bytes": 4160
+        },
+        {
+          "tick": 3,
+          "parent": 30,
+          "bytes": 4160
+        },
+        {
+          "tick": 4,
+          "parent": 76,
+          "bytes": 4808
+        },
+        {
+          "tick": 4,
+          "parent": 120,
+          "bytes": 4160
+        }
+      ],
+      "exact_save_pairs": [
+        {
+          "label": "throw",
+          "left": {
+            "bytes": 4845,
+            "sha256": "de7656fd4a1e0275d4252a20ce807489826574ec248b65facf0a231a7394b59a"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "de7656fd4a1e0275d4252a20ce807489826574ec248b65facf0a231a7394b59a"
+          },
+          "exclusions": []
+        },
+        {
+          "label": "native-reject",
+          "left": {
+            "bytes": 4845,
+            "sha256": "66285b1d4768b34cc6b30488752e71194d304986019ed579f14b12118ce460bc"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "66285b1d4768b34cc6b30488752e71194d304986019ed579f14b12118ce460bc"
+          },
+          "exclusions": []
+        },
+        {
+          "label": "diagnostic read isolation",
+          "left": {
+            "bytes": 4845,
+            "sha256": "66285b1d4768b34cc6b30488752e71194d304986019ed579f14b12118ce460bc"
+          },
+          "right": {
+            "bytes": 4845,
+            "sha256": "66285b1d4768b34cc6b30488752e71194d304986019ed579f14b12118ce460bc"
+          },
+          "exclusions": []
+        }
+      ],
+      "raw_requests_sha256": "49d1ae1bd0244cf94f227ce11e0e0530755820456c03bb2b641d1758d790a63b",
+      "raw_replies_sha256": "2fbc3534f4021138511fd5f9615e6d801df432c2d0778e7610eac90f43c352f9"
+    }
+  ],
+  "retained_attempts": [
+    "Initial transport staging omitted scripts and the referenced examples. The complete fixture closure was restored before the measured runs.",
+    "Initial native fixture admission lacked its own save directory. The corrected fixture creates that directory before configuring the save store. Native inputs were unchanged."
+  ],
+  "windows_qualification": {
+    "version": {
+      "version": "0.0.486",
+      "compiler": "Clang",
+      "compiler_version": "23.1.2",
+      "target_os": "Windows",
+      "target_arch": "x86_64"
+    },
+    "source_base": "9dc6d0232517777b14c065d81e673df58f75019f",
+    "candidate_patch_sha256": "efa50e7d208f91c0124e7877efaa71d956d347c93a1305eb17989b1fafb11661",
+    "installed_sha256": {
+      "bin/poima.exe": "ff275dfbfd6071e39ac8a436d95a60fa7b3695e328a7659ae675c269f57e6a6a",
+      "bin/poima_desktop.dll": "7fa12772864e28abc417d20e70791e80f1dec700a8ecb7f409a9edebe203091b",
+      "runtime.json": "3b32e61cadbd6d1a15c25b0563e190ed4996bdeb710e0904514c757f19219513"
+    },
+    "unchanged_spirv_modules": 108,
+    "native_checks": {
+      "poima-profiler-test.exe": {
+        "executable_sha256": "86e52d188669d5d7d0fcd3bede1a86a89dfd97251802b93abb375ebc33cc931e",
+        "stdout_sha256": "b7b557367c148b4feba3bd010cd32b8a16eb375e0cba26965ec313321a9d70b4",
+        "exit_code": 0
+      },
+      "poima-profiler-service-test.exe": {
+        "executable_sha256": "9716300b7e1d1406c304e08b7744ad1f2cda911b396a34c22759a6c02083f223",
+        "stdout_sha256": "d89ad3e5c7cbd5300afebec81c071debe3a66110490e28c4c0335df9fe05ac8f",
+        "exit_code": 0
+      },
+      "poima-gameplay-compatibility-test.exe": {
+        "executable_sha256": "81018018470acc3fbfec1a61b3e5c894c76321bb2d46aad76fa5f06bf80d0914",
+        "stdout_sha256": "25b643e36f8a546be9a0d887a1a832436a97a6330d516aa0acdfb20a3bf4321c",
+        "exit_code": 0
+      }
+    },
+    "compatibility_native_check_scope": "Compatibility policy and bounded legacy view.",
+    "native_receipt_sha256": "4821b2fcd00638015dba974636573f64b431c8f9ccf55944ea7cff51c4209d0b",
+    "hosted_summary_sha256": "3c1d9ee6af6047e7360869fda4f417cf787faeda596570ad842835853ed4a503",
+    "dotnet_sdk": "10.0.404",
+    "coreclr": "10.0.15",
+    "direct_bridge_checks": {
+      "trace_capable": {
+        "passed": true,
+        "checks": 36,
+        "bridge": "current",
+        "returnedBytes": 8216,
+        "thrownBytes": 8720,
+        "report_sha256": "aaee7b9b1cc58dc1d8c2d6cba9e46238297b29cd4fd399bdf48f55a4dcaf8d3b"
+      },
+      "aggregate_only": {
+        "passed": true,
+        "checks": 23,
+        "bridge": "aggregate-only",
+        "returnedBytes": 8216,
+        "thrownBytes": 8720,
+        "report_sha256": "c839b91e5f05c870e90f301899ba56e9f3d7efcc281be79f8c92dc0c8ac4d436"
+      }
+    },
+    "host_bridge_pairs": [
+      {
+        "host": "0.0.485",
+        "bridge": "aggregate-only",
+        "selected_artifacts": {
+          "engine": {
+            "bytes": 49581568,
+            "sha256": "43ed593d075c3daa02287d70229a55f4cdee403d145a76d1592702f033ec859e"
+          },
+          "bridge": {
+            "bytes": 66560,
+            "sha256": "eb735120bd33816b57ff2bac2691327c057763397f16d0189f28858854e0006f"
+          },
+          "hostfxr": {
+            "bytes": 379688,
+            "sha256": "2c14e9b4a540d98971b60cbaffcdde4f22328bd24bf75b68aa9e6bee13c2ca25"
+          },
+          "assembly": {
+            "bytes": 7168,
+            "sha256": "c484e24fafb465b34f3adf354e6661913e2760c4348f75aa59c1f53d74ee6d63"
+          }
+        },
+        "rpc_pairs": 126,
+        "native_exit_code": 0,
+        "windows_job_exit_code": 0,
+        "children_active_on_close": 0,
+        "children_terminated": 0,
+        "complete_saved_state_byte_pairs": 3,
+        "cached_tick_byte_delta": 17288,
+        "callback_allocation_samples": [],
+        "report_sha256": "002a7bf7d745bad6b75f834c8a0713a7539920d4d10c22d2bbfae1c2305d89ac",
+        "job_receipt_sha256": "bb4eb4e7157d2724fac25ff746273a37e9345025fba2ff66da0023f2332fd21c",
+        "wire_sha256": {
+          "stdin": "55bc74d74dc9d790f7a886390e0fc389dbb858b936246de3cff3a44ba3ff4cd4",
+          "stdout": "1d00dfb31b699e9ea850fdb144c70bd2c5e09b3a2654a3ddc5fda816a0537456"
+        },
+        "exact_save_pairs": [
+          {
+            "label": "throw",
+            "bytes": 4845,
+            "sha256": "8a7e090667cc35a53eb3a36a918ff9ea8b2c2284a22ba17c4d4c7e8972c57131",
+            "exclusions": []
+          },
+          {
+            "label": "native-reject",
+            "bytes": 4845,
+            "sha256": "f1d00ea0874da5167540f0528cc0b81873ecccc13b2963a70355bb670efcf8d9",
+            "exclusions": []
+          },
+          {
+            "label": "diagnostic read isolation",
+            "bytes": 4845,
+            "sha256": "f1d00ea0874da5167540f0528cc0b81873ecccc13b2963a70355bb670efcf8d9",
+            "exclusions": []
+          }
+        ]
+      },
+      {
+        "host": "0.0.485",
+        "bridge": "trace-capable",
+        "selected_artifacts": {
+          "engine": {
+            "bytes": 49581568,
+            "sha256": "43ed593d075c3daa02287d70229a55f4cdee403d145a76d1592702f033ec859e"
+          },
+          "bridge": {
+            "bytes": 69632,
+            "sha256": "d5fdfca539bafd78209f33f9e3a8382e474fd3381242137a481e53b6373cc8be"
+          },
+          "hostfxr": {
+            "bytes": 379688,
+            "sha256": "2c14e9b4a540d98971b60cbaffcdde4f22328bd24bf75b68aa9e6bee13c2ca25"
+          },
+          "assembly": {
+            "bytes": 7168,
+            "sha256": "c484e24fafb465b34f3adf354e6661913e2760c4348f75aa59c1f53d74ee6d63"
+          }
+        },
+        "rpc_pairs": 126,
+        "native_exit_code": 0,
+        "windows_job_exit_code": 0,
+        "children_active_on_close": 0,
+        "children_terminated": 0,
+        "complete_saved_state_byte_pairs": 3,
+        "cached_tick_byte_delta": 17288,
+        "callback_allocation_samples": [],
+        "report_sha256": "cbea7dad373f3ef5528c25e6387a1dbc166c2fd4475b24502cef67161fc68c53",
+        "job_receipt_sha256": "b8db3d540d91b6aa86ec5d8c3eb11ee7dd388fe7d896dc84d582526e21d3c836",
+        "wire_sha256": {
+          "stdin": "0e4a1fa40d0169befe9c2bf149ac105d8cbfdbc6d24d7b6ac5fbeb7fd35448a0",
+          "stdout": "e84d86931f19a12d0738cdbe3b4d38dca71973738de367a9c0437bc501ad4233"
+        },
+        "exact_save_pairs": [
+          {
+            "label": "throw",
+            "bytes": 4845,
+            "sha256": "c4debca729655b0d1ed373bda38a8a492df2de5ff287e1b7182358ed78f97575",
+            "exclusions": []
+          },
+          {
+            "label": "native-reject",
+            "bytes": 4845,
+            "sha256": "ea0fa77e4901ff1499e612eacb084685244c25b22192e37642e204a3f48652c5",
+            "exclusions": []
+          },
+          {
+            "label": "diagnostic read isolation",
+            "bytes": 4845,
+            "sha256": "ea0fa77e4901ff1499e612eacb084685244c25b22192e37642e204a3f48652c5",
+            "exclusions": []
+          }
+        ]
+      },
+      {
+        "host": "0.0.486",
+        "bridge": "aggregate-only",
+        "selected_artifacts": {
+          "engine": {
+            "bytes": 49583616,
+            "sha256": "ff275dfbfd6071e39ac8a436d95a60fa7b3695e328a7659ae675c269f57e6a6a"
+          },
+          "bridge": {
+            "bytes": 66560,
+            "sha256": "eb735120bd33816b57ff2bac2691327c057763397f16d0189f28858854e0006f"
+          },
+          "hostfxr": {
+            "bytes": 379688,
+            "sha256": "2c14e9b4a540d98971b60cbaffcdde4f22328bd24bf75b68aa9e6bee13c2ca25"
+          },
+          "assembly": {
+            "bytes": 7168,
+            "sha256": "c484e24fafb465b34f3adf354e6661913e2760c4348f75aa59c1f53d74ee6d63"
+          }
+        },
+        "rpc_pairs": 126,
+        "native_exit_code": 0,
+        "windows_job_exit_code": 0,
+        "children_active_on_close": 0,
+        "children_terminated": 0,
+        "complete_saved_state_byte_pairs": 3,
+        "cached_tick_byte_delta": 17288,
+        "callback_allocation_samples": [],
+        "report_sha256": "4c13e0db1ae233b8dec7fb83be1c53124f47c2f3d3757bcb02b1be4578f59d44",
+        "job_receipt_sha256": "b0cee014ceef72a109d110e38c273d5c5bdd998674b6ea693e0d6af7f2af96a9",
+        "wire_sha256": {
+          "stdin": "10a8a7df589abc9682034ea8711bbd6d675967458b957ae24a2b306ad14efa88",
+          "stdout": "c9198633a33643dede483029cddbecca2e75de4b13fc53569c0dc8f8dd27bebe"
+        },
+        "exact_save_pairs": [
+          {
+            "label": "throw",
+            "bytes": 4845,
+            "sha256": "f2e365e72a146e53e666c153a0cecfb4f9e6548e2c54f7b68d675c1ae2c1a5c4",
+            "exclusions": []
+          },
+          {
+            "label": "native-reject",
+            "bytes": 4845,
+            "sha256": "4d2b6c0ac222488b1e309a1f453fbde6bcf92d89fc92a677a932ede7aa3930b2",
+            "exclusions": []
+          },
+          {
+            "label": "diagnostic read isolation",
+            "bytes": 4845,
+            "sha256": "4d2b6c0ac222488b1e309a1f453fbde6bcf92d89fc92a677a932ede7aa3930b2",
+            "exclusions": []
+          }
+        ]
+      },
+      {
+        "host": "0.0.486",
+        "bridge": "trace-capable",
+        "selected_artifacts": {
+          "engine": {
+            "bytes": 49583616,
+            "sha256": "ff275dfbfd6071e39ac8a436d95a60fa7b3695e328a7659ae675c269f57e6a6a"
+          },
+          "bridge": {
+            "bytes": 69632,
+            "sha256": "d5fdfca539bafd78209f33f9e3a8382e474fd3381242137a481e53b6373cc8be"
+          },
+          "hostfxr": {
+            "bytes": 379688,
+            "sha256": "2c14e9b4a540d98971b60cbaffcdde4f22328bd24bf75b68aa9e6bee13c2ca25"
+          },
+          "assembly": {
+            "bytes": 7168,
+            "sha256": "c484e24fafb465b34f3adf354e6661913e2760c4348f75aa59c1f53d74ee6d63"
+          }
+        },
+        "rpc_pairs": 126,
+        "native_exit_code": 0,
+        "windows_job_exit_code": 0,
+        "children_active_on_close": 0,
+        "children_terminated": 0,
+        "complete_saved_state_byte_pairs": 3,
+        "cached_tick_byte_delta": 17288,
+        "callback_allocation_samples": [
+          {
+            "tick": 2,
+            "parent": 11,
+            "bytes": 4160
+          },
+          {
+            "tick": 3,
+            "parent": 30,
+            "bytes": 4160
+          },
+          {
+            "tick": 4,
+            "parent": 76,
+            "bytes": 4808
+          },
+          {
+            "tick": 4,
+            "parent": 120,
+            "bytes": 4160
+          }
+        ],
+        "report_sha256": "109486d73cc0c71a95b2630c912dfa93d990263010f2844252eb5217e8eb6004",
+        "job_receipt_sha256": "b10ca2ae25e4a9af7544de659ccb2824483cd11fc2bf6c392e03b6ddd7c8d359",
+        "wire_sha256": {
+          "stdin": "e89ba5ff8b9a135b83984f44af9e1fb3c95bfb6a0f99a85331bfb2cf05d02f00",
+          "stdout": "b89e020264ad1ee919b88ec7f53f8a0c4c8aad455f7679b6c2486656a298805c"
+        },
+        "exact_save_pairs": [
+          {
+            "label": "throw",
+            "bytes": 4845,
+            "sha256": "d3eff41b71e91f2731166c72418ac5aaadefc0cc650a1699ab784cf92e2f774b",
+            "exclusions": []
+          },
+          {
+            "label": "native-reject",
+            "bytes": 4845,
+            "sha256": "12ff700997f16b39025e1bea034a46baf310806cbef37bd3e8d96cb265017b0a",
+            "exclusions": []
+          },
+          {
+            "label": "diagnostic read isolation",
+            "bytes": 4845,
+            "sha256": "12ff700997f16b39025e1bea034a46baf310806cbef37bd3e8d96cb265017b0a",
+            "exclusions": []
+          }
+        ]
+      }
+    ]
+  }
+}

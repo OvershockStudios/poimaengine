@@ -250,9 +250,13 @@ captures, so it is not assigned to the currently selected capture.
 
 Opt-in [C# callback metrics](MANAGED_CALLBACK_METRICS.md) report current-thread
 allocated bytes and runtime-wide GC deltas around actual CoreCLR callbacks.
-Cached reads are independent of native capture and authoritative state; disabled
-and unsupported modules return explicit availability rather than zero counters.
-These aggregates are not a heap profiler or a managed timeline in this window.
+Cached reads are independent of native capture and authoritative state.
+With a matching host and bridge, active captures can also carry one current-thread
+allocation delta under each profiled Tick attempt. The counter uses the same
+measurement as the aggregate bucket. A callback attempt can allocate even if the
+transaction rolls back. Disabled and unsupported modules do not emit allocation
+values. These observations do not measure retained memory or identify allocation
+stacks.
 
 ## Limits
 

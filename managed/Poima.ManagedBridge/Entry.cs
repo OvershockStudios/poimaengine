@@ -17,6 +17,25 @@ internal unsafe struct NativeCall
     public uint Version,Operation;public ulong Handle;public byte* Text;public byte* State;public uint StateBytes,InputCount;
     public NativeServices* Services;public GameInput* Inputs;public ulong Tick;public byte* Output;public uint OutputCapacity,Reserved;
 }
+// CoreCLR-only operation. The legacy call and error buffer are unchanged.
+[StructLayout(LayoutKind.Sequential)]
+internal struct CallbackTraceResult
+{
+    internal uint Version,Bytes,Status,Reserved;
+    internal ulong AllocatedBytes;
+}
+[StructLayout(LayoutKind.Sequential)]
+internal struct CallbackTraceCall
+{
+    internal NativeCall Call;
+    internal CallbackTraceResult Trace;
+    internal const uint Operation=9,Version=1;
+    internal static readonly bool LayoutValid=
+        Marshal.SizeOf<CallbackTraceCall>()==104 && Marshal.SizeOf<CallbackTraceResult>()==24 &&
+        Marshal.OffsetOf<CallbackTraceCall>(nameof(Trace)).ToInt32()==80 &&
+        Marshal.OffsetOf<CallbackTraceResult>(nameof(CallbackTraceResult.AllocatedBytes)).ToInt32()==16;
+}
+
 internal sealed class GameLoadContext(string path) : AssemblyLoadContext(isCollectible:true)
 {
     private readonly AssemblyDependencyResolver resolver=new(path);
@@ -33,9 +52,10 @@ internal sealed record Manifest(ulong handle,string identity,string assembly_sha
     [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] JsonElement? persistent=null,
     [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] JsonElement? requirements=null,
     [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] int? callback_metrics_version=null,
-    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] int? memory_snapshot_version=null);
+    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] int? memory_snapshot_version=null,
+    [property: JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)] int? callback_trace_version=null);
 internal sealed record Module(GameLoadContext Context,IGame Game,int Bytes,GameplayRequiredFeatures RequiredFeatures,
-    CallbackMetrics? Metrics=null,bool MemorySnapshot=false);
+    CallbackMetrics? Metrics=null,bool MemorySnapshot=false,bool CallbackTrace=false);
 public static unsafe class Entry
 {
     private static readonly Dictionary<ulong,Module> modules=[];
@@ -45,7 +65,10 @@ public static unsafe class Entry
     public static int Invoke(nint arguments,int bytes)
     {
         NativeCall* call=(NativeCall*)arguments;
-        if(call==null || bytes!=sizeof(NativeCall) || call->Version!=1 || call->Output==null || call->OutputCapacity<2048)return -1;
+        if(call==null || (bytes!=sizeof(NativeCall) && bytes!=sizeof(CallbackTraceCall)) ||
+            call->Version!=1 || call->Output==null || call->OutputCapacity<2048)return -1;
+        bool traceTick=call->Operation==CallbackTraceCall.Operation;
+        if(traceTick ? bytes!=sizeof(CallbackTraceCall) : bytes!=sizeof(NativeCall))return -1;
         call->Output[0]=0;
         try
         {
@@ -57,6 +80,12 @@ public static unsafe class Entry
                 case 1: Load(call);break;
                 case 2: Run(call,false);break;
                 case 3: Run(call,true);break;
+                case CallbackTraceCall.Operation:
+                    var trace=&((CallbackTraceCall*)call)->Trace;
+                    if(!CallbackTraceCall.LayoutValid || trace->Version!=CallbackTraceCall.Version ||
+                        trace->Bytes!=sizeof(CallbackTraceResult) || trace->Status!=0 || trace->Reserved!=0 || trace->AllocatedBytes!=0)
+                        throw new ArgumentException("Invalid gameplay callback trace result layout.");
+                    Run(call,true,trace:trace);break;
                 case 6: Run(call,true,true);break;
                 case 4: Release(call->Handle);break;
                 case 5:
@@ -114,6 +143,14 @@ public static unsafe class Entry
             if(profile.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
                 throw new ArgumentException("profile_callbacks must be Boolean.");
             profileCallbacks=profile.GetBoolean();
+        }
+        bool callbackTrace=false;
+        if(request.RootElement.TryGetProperty("callback_trace_version",out var traceVersion))
+        {
+            if(!profileCallbacks || request.RootElement.EnumerateObject().Count(p=>p.NameEquals("callback_trace_version"))!=1 ||
+                traceVersion.ValueKind!=JsonValueKind.Number || traceVersion.GetRawText()!="1")
+                throw new ArgumentException("callback_trace_version must be the integer 1, once, with profile_callbacks enabled.");
+            callbackTrace=CallbackTraceCall.LayoutValid;
         }
         string path=Path.GetFullPath(request.RootElement.GetProperty("assembly").GetString()!);
         string typeName=request.RootElement.GetProperty("type").GetString()!;
@@ -190,17 +227,19 @@ public static unsafe class Entry
             JsonElement? requirements=null;
             if(required!=GameplayRequiredFeatures.None) { using var declaration=JsonDocument.Parse(GameplayRequirements.Json(required));requirements=declaration.RootElement.Clone(); }
             ulong handle=next++;var manifest=new Manifest(handle,identity,Convert.ToHexStringLower(SHA256.HashData(image)),game.StateBytes,descriptions.OrderBy(f=>f.name,StringComparer.Ordinal).ToArray(),components,persistent,requirements,
-                profileCallbacks ? 1 : null,memorySnapshot ? 1 : null);
+                profileCallbacks ? 1 : null,memorySnapshot ? 1 : null,callbackTrace ? 1 : null);
             string encoded=JsonSerializer.Serialize(manifest); // Stable bridge DTOs only; don't cache game Types in serialization.
             var metrics=profileCallbacks ? new CallbackMetrics(handle,Environment.CurrentManagedThreadId) : null;
-            Write(call,encoded);modules.Add(handle,new(context,game,game.StateBytes,required,metrics,memorySnapshot));published=true;
+            Write(call,encoded);modules.Add(handle,new(context,game,game.StateBytes,required,metrics,memorySnapshot,callbackTrace));published=true;
         }
         finally { if(!published) { retired.Add(new(context));context.Unload(); } }
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void Run(NativeCall* call,bool tick,bool control=false)
+    private static void Run(NativeCall* call,bool tick,bool control=false,CallbackTraceResult* trace=null)
     {
         Module module=modules[call->Handle];
+        if(trace!=null && !module.CallbackTrace)
+            throw new InvalidOperationException("Callback tracing was not negotiated for this module.");
         if(call->State==null || call->StateBytes!=module.Bytes)throw new ArgumentException("Gameplay state size mismatch.");
         Span<byte> state=new(call->State,module.Bytes);
         if(!tick)
@@ -227,7 +266,15 @@ public static unsafe class Entry
             if(module.Metrics is not { } metrics) { module.Game.Tick(state,context);return; }
             var begin=metrics.Begin();bool returned=false;
             try { module.Game.Tick(state,context);returned=true; }
-            finally { metrics.Complete(CallbackKind.Tick,in begin,returned); }
+            finally
+            {
+                var sample=metrics.Complete(CallbackKind.Tick,in begin,returned);
+                if(trace!=null)
+                {
+                    trace->AllocatedBytes=sample.Allocated;
+                    trace->Status=sample.Valid ? 1u : 2u;
+                }
+            }
         }
     }
     [MethodImpl(MethodImplOptions.NoInlining)]
