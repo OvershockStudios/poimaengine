@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.509
+
+- A pickup or handoff can now require a finger pad to approach the intended side of a handle. Direct attachment requests can also check the angle between the two surfaces. [Contact controls](docs/ITEM_ATTACHMENTS.md#require-contact-at-sampled-points)
+
 ## 0.0.508
 
 - Creator Home remembers recently opened projects outside the default folder and shows the selected project’s path before you open it. [Desktop guide](docs/DESKTOP_EDITOR.md#build-and-launch)
