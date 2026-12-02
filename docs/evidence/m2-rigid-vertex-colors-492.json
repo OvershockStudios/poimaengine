@@ -1,0 +1,419 @@
+{
+  "scope": "Rigid glTF base color and masked coverage, FBX authored vertex data, and opaque BC7 combined with glTF vertex tint. All scenes and assets are original synthetic fixtures.",
+  "version": "0.0.492",
+  "source": {
+    "commit": "d14089f4ad6e32e6f449e86b3ac14fe44f85c82a",
+    "tree": "122f19e6932ab49ddad49e5f6797f9ba3531f271",
+    "git_archive_sha256": "c8e63432a56c4af41a2e60c664b12f8e704a0aa931ee613af0f73ea17142ae98"
+  },
+  "ubuntu_x64_headless": {
+    "compiler": "Clang 21.1.8",
+    "verified_source_files": 2980,
+    "retained_build": {
+      "exit": 0,
+      "seconds": 3.45,
+      "max_rss_kib": 839772,
+      "ctest": [
+        "fbx_fixture",
+        "fbx_native",
+        "fbx_native_binary",
+        "texture_native",
+        "render_schedule_native",
+        "world_material_native",
+        "world_texture_native",
+        "project_contract",
+        "gltf_matrix_native",
+        "asset_contract"
+      ],
+      "ctest_receipt_sha256": "475a0f0c8060ba935735f9a87e0c9f0f06168bb0845718d33e24e20cf957c630",
+      "executables_sha256": {
+        "poima": "3c9d2dbc48886179479191f215e31d14f04253aa7bad471fb86ba024e3e7846e",
+        "poima-texture-test": "bccbd3e9b8ab490ec0e36ecb69f54082ce27e93b0156e0eeb21483632cc1b1bf",
+        "poima-world-texture-test": "188fa7eb9a28b79a46dc2a5b7b06242bc47c8ba529a68b069617b459ffd55bfe",
+        "poima-world-material-test": "9da746927b93d97f2dbbc72358be00c8e8b7faa8e03edee1c9672a1e361afc15",
+        "poima-render-schedule-test": "215e3a4dbedc21a6e292a452b516b71f3516a969c33d620b4f273bf419458c43",
+        "poima-gltf-matrix-test": "c6f03a955f78e2490ed392af2b5d05060138006a07688009c5e1d2989dddcb72",
+        "poima-fbx-test": "b8c1bb1792cb590cac684be57371300689b85437d72bc652afe25d6ea850c377"
+      },
+      "installed_cli_sha256": "2e27cec835281735e08a869452c1fe350d3690c84dae3fb67bd414196cb8c2b9",
+      "install_binary_change": "CMake rewrote the ELF RUNPATH and cleared its old trailing bytes. Applying the same substitution to the built executable reproduces the installed executable byte for byte."
+    },
+    "color_wire_and_package": {
+      "command": "python3 tests/vertex_color_contract.py <installed-poima> --output <new-directory>",
+      "passed": true,
+      "stdout_sha256": "f8e759c6906a10655d831eef3ca61a5dcb6ab231f2f6ad09bab4bc9b1611cb4c",
+      "traced_repeat": {
+        "natural_runtime_owner_closures": 1,
+        "request_reply_pairs": 32,
+        "request_wire_sha256": "04f87e6dfac62535327099dda260006e32846d08142965d940c7719e90184315",
+        "reply_wire_sha256": "c8a4a38ebc2337e75943f766d2a21f703f4d9f92f64858beea195145df5cc502",
+        "stderr_bytes": 0
+      },
+      "checks": [
+        "Opt-in and exact package bytes for float RGBA, normalized 8-bit RGBA, and normalized 16-bit RGB glTF inputs. RGB receives alpha 1.",
+        "Exact cooked color values on both sides of per-corner seams, generated normals and tangents, and a second primitive without a stream.",
+        "Exact cooked FBX RGBA values and authored_data role, with no base-color role.",
+        "Refusal of a non-finite source channel and rehashed out-of-range cooked streams. Colorless glTF keeps identical v3 packages with or without preserve."
+      ]
+    },
+    "mixed_relocated_package": {
+      "runtime_scope": "An unmodified installed descriptor correctly refused graphical export. A separate packaging fixture changed only the renderer capability in its descriptor to exercise the actual native project build, game inspect and game stdio paths with the same headless executable.",
+      "authoring_checks": "project.inspect and world.dependencies both detected both requirements. Each missing capability was independently refused before publication. An attempted conversion to a masked material with the compressed texture bound left the authored world bytes and revision unchanged.",
+      "game_inspect_limit": "game.inspect exposes needs_model_vertex_colors in this checkpoint. It validates the BC7 runtime requirement and inventories the cooked image, while the needs_bc7_material_images result field is available through world.dependencies.",
+      "original_attempt": {
+        "result": "Harness stopped at an incorrect assumption that game.inspect exposed both needs_* fields after the export had already completed. Its outer exit file is 0. The underlying harness failure is retained.",
+        "wire_sha256": "0bda1106e8f5549bf1c1fd4b023d5cdacd00e1bd40538dac0c51a8fd42f5df05"
+      },
+      "second_attempt": {
+        "result": "The revised harness verified both gated feature refusals, successful staged publication, moved source project, exact cooked closure and relocated game inspection. It stopped during the first runtime owner because a checker expected four cards and the fixture defines three.",
+        "exit": 1,
+        "wire_sha256": "77f57c0018c4a64bf2f053d9de4e79e2ed702b2ca670cd9710a7a1ccf31f4460"
+      },
+      "verified_continuation": {
+        "exit": 0,
+        "same_export_from_second_attempt": true,
+        "natural_runtime_owner_closures": 2,
+        "runtime_wire_sha256": "ed588c9e2bfbef5bff145bb3b328cb2d7edb82749c8f848a1e373344a776b524",
+        "game_manifest_sha256": "7bc6b0709a37d0a3adc159111c7c86fdf28382ee85d3aae6bf5559b84fbc26a1",
+        "bundle_inventory_file_count_including_manifest": 37,
+        "authored_and_runtime_dependencies_equal": true,
+        "cooked_dependencies": [
+          {
+            "bytes": 4009,
+            "filename": "2e1dda884920f7911ed897029e647dd92306df55aade099d225a8840006e5896.pimage",
+            "sha256": "2e1dda884920f7911ed897029e647dd92306df55aade099d225a8840006e5896"
+          },
+          {
+            "bytes": 910,
+            "filename": "de991712d2d074047fcc04440846db01e0fb6cecd2d5870d65383fcc11561fde.pmodel",
+            "sha256": "de991712d2d074047fcc04440846db01e0fb6cecd2d5870d65383fcc11561fde"
+          }
+        ],
+        "source_and_bundle_files_unchanged": true,
+        "compared_cold_world_matrices": 3,
+        "cold_save_archive_bytes": 6017,
+        "cold_save_archive_sha256": "5b924ae144f8f4e3dba7f8bc8f58ac89b1550c8f8fbb1f6a1d59be3f0c3c1380",
+        "cold_save_archive_byte_equal": true
+      }
+    }
+  },
+  "windows_x64_vulkan": {
+    "compiler": "Clang 23.1.2",
+    "native_build_and_stage_exit": 0,
+    "earlier_attempts": [
+      "An older cross-build log ended during compilation without a product or terminal receipt.",
+      "A local preparation attempt stopped before starting the remote build because the source patch was empty. The prepared patch was recreated and its digest verified before launching."
+    ],
+    "source_patch_sha256": "e08bcf03dc30dcedc048f13907f987377ba1bfc8d6f62f096fd97b3ad1466975",
+    "executables_and_manifests_sha256": {
+      "poima.exe": "77838344df9d465ed5bfceebb9c21f2842ac66094016e92c7c7c2fd8668d5c96",
+      "runtime.json": "a822b3259e0d62533345d3309c67c7d352178e7436b9c0825bf95e7e23e489ff",
+      "shaders.sha256": "feaab71239fbf7916948737d1de3b7b4cc97b2ec8b9265c484c5e5d4eb24a1ff",
+      "poima-render-schedule-test.exe": "266386a480d99654a3287250ea25e22fdb82eb18d8562fa87c8b53d17cc3824a",
+      "poima-fbx-test.exe": "16c4af193ea1a688f5035cfffac9ab2d7ae414cd806461a3550b57e14edd58be"
+    },
+    "shader_inventory": {
+      "verified_unmodified_baseline_entries": 110,
+      "vertex_color_variant_entries": 17
+    },
+    "focused_native": {
+      "render_schedule_valid_variants": 672,
+      "render_schedule_rejected_mutations": 1667,
+      "fbx_ascii_and_binary_passed": true,
+      "vertex_color_codec_passed": true,
+      "log_sha256": "a9bd080ea5e2cdd866e6b7d8a0b5ec77dceb1ea5deb659b32527d9c66c9b9788"
+    },
+    "reproduction": [
+      "python3 tests/vertex_color_contract.py <poima.exe> --windows-interop --output <new-directory>",
+      "python3 tests/vertex_color_capture.py <poima.exe> --runtime-root <installed-runtime> --windows-interop --output-root <existing-directory> --gpu <0-or-1> --lighting-path <forward-or-deferred>",
+      "python3 tests/bc7_material_capture.py <poima.exe> --output <existing-directory> --windows-interop --gpu <0-or-1> --lighting-path <forward-or-deferred> --vertex-colors"
+    ],
+    "routes": [
+      {
+        "gpu_index": 0,
+        "adapter": "AMD Radeon(TM) Graphics",
+        "lighting_path": "forward",
+        "natural_harness_exit": 0,
+        "nvrhi_errors": 0,
+        "source_hidden_vertex_color": {
+          "report_sha256": "4e6fac851c1ae3e87a7d7fd78b86ed33652b4bcf8eabfe3e5d6c9f257336e140",
+          "natural_game_owner_closures": 2,
+          "variants": [
+            {
+              "variant": "plain",
+              "manifest_sha256": "2b0cc0270fcf9a07febec5bd3a388396e1dec208e9c1d6c23f51d6baa3cc412f",
+              "bitmap_sha256": "8883350696714408bebf22f547d4883e830af8cb301f19e8b0dcc571749575f1",
+              "presented_frames": 2,
+              "resolution": [
+                640,
+                360
+              ],
+              "shadow_draws": 7
+            },
+            {
+              "variant": "colors",
+              "manifest_sha256": "8f4302c242703b9789c368e1db92e55bd62d26fb3feb5a6c0e4349a346398131",
+              "bitmap_sha256": "1135492e68a92c4e14e127f3b61a08b689d206a2b840400775963415fe4acfcf",
+              "presented_frames": 2,
+              "resolution": [
+                640,
+                360
+              ],
+              "shadow_draws": 7
+            }
+          ],
+          "depth_before_and_after": {
+            "left_face": [
+              0.9603051543235779,
+              0.9603051543235779
+            ],
+            "right_face": [
+              0.9603051543235779,
+              0.977342963218689
+            ],
+            "left_shadow": [
+              0.9663764834403992,
+              0.9663764834403992
+            ],
+            "right_shadow": [
+              0.9663764834403992,
+              0.9663764834403992
+            ]
+          },
+          "raw_hdr_before_and_after": {
+            "left_face": [
+              [
+                0.39697265625,
+                0.39697265625,
+                0.39697265625
+              ],
+              [
+                0.39697265625,
+                0.0200653076171875,
+                0.0200653076171875
+              ]
+            ],
+            "right_face": [
+              [
+                0.396240234375,
+                0.396240234375,
+                0.396240234375
+              ],
+              [
+                0.4375,
+                0.4375,
+                0.4375
+              ]
+            ],
+            "left_shadow": [
+              [
+                0.032470703125,
+                0.032470703125,
+                0.032470703125
+              ],
+              [
+                0.032470703125,
+                0.032470703125,
+                0.032470703125
+              ]
+            ],
+            "right_shadow": [
+              [
+                0.032470703125,
+                0.032470703125,
+                0.032470703125
+              ],
+              [
+                0.436767578125,
+                0.436767578125,
+                0.436767578125
+              ]
+            ]
+          }
+        },
+        "mixed_world_capture": {
+          "report_sha256": "ba57a5809c7524c5bbc53eefc4adfb5992169f39c4d98e642f263862e65455d2",
+          "observations": 4,
+          "resolution": [
+            384,
+            256
+          ],
+          "rgba8_return_bitmap_byte_equal": true,
+          "bc7_srgb_supported": true,
+          "bc7_vertex_color_resident_bytes": 64,
+          "max_raw_hdr_component_error": 0.01580810546875,
+          "bitmaps_sha256": {
+            "untinted-rgba": "a0bfb7a830dae82a4c6c7772f2de6a0f2a71973b24b7a5b95d1f535bf421c70a",
+            "rgba": "132c016f64c81283288b090d0a2466a7c55330dce4695779b499631accda27e7",
+            "bc7": "db3c93f842bf15f1b919303f091e6d940a3d8b154fea59a3050648f7bd1bb893",
+            "rgba-return": "132c016f64c81283288b090d0a2466a7c55330dce4695779b499631accda27e7"
+          },
+          "texture_payload_saving_bytes": 9996,
+          "samples": [
+            {
+              "projected_width_px": 125,
+              "samples": 15129,
+              "max_rgb_code_error": 4,
+              "rms_rgb_code_error": 0.8532196574756583
+            },
+            {
+              "projected_width_px": 9,
+              "samples": 49,
+              "max_rgb_code_error": 7,
+              "rms_rgb_code_error": 2.980663305624538
+            },
+            {
+              "projected_width_px": 1.5,
+              "samples": 1,
+              "max_rgb_code_error": 0,
+              "rms_rgb_code_error": 0.0
+            }
+          ]
+        }
+      },
+      {
+        "gpu_index": 1,
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting_path": "deferred",
+        "natural_harness_exit": 0,
+        "nvrhi_errors": 0,
+        "source_hidden_vertex_color": {
+          "report_sha256": "a5282c6c604231eae07e62506c449872abf7615a752a14881fccb65d4b1ef07b",
+          "natural_game_owner_closures": 2,
+          "variants": [
+            {
+              "variant": "plain",
+              "manifest_sha256": "f7fbd6ba14d9e012402cf9b8fe08f7f8bbaab22835ee1ff102028f255ca99856",
+              "bitmap_sha256": "13675dc857f059a843f4fa7015eb8befa6d7c1669732db76080aed67593f1940",
+              "presented_frames": 2,
+              "resolution": [
+                640,
+                360
+              ],
+              "shadow_draws": 7
+            },
+            {
+              "variant": "colors",
+              "manifest_sha256": "5e5f06ef6d0f660933201109ab122e18618bfefbd84375b1fc614e04944221f0",
+              "bitmap_sha256": "b42cbf94a70e311c5642a1cb2bad7e264a73e693a8c52e882fd401b599d932c5",
+              "presented_frames": 2,
+              "resolution": [
+                640,
+                360
+              ],
+              "shadow_draws": 7
+            }
+          ],
+          "depth_before_and_after": {
+            "left_face": [
+              0.9603052139282227,
+              0.9603052139282227
+            ],
+            "right_face": [
+              0.9603052139282227,
+              0.9773430228233337
+            ],
+            "left_shadow": [
+              0.9663766026496887,
+              0.9663766026496887
+            ],
+            "right_shadow": [
+              0.9663766026496887,
+              0.9663766026496887
+            ]
+          },
+          "raw_hdr_before_and_after": {
+            "left_face": [
+              [
+                0.39697265625,
+                0.39697265625,
+                0.39697265625
+              ],
+              [
+                0.39697265625,
+                0.0200653076171875,
+                0.0200653076171875
+              ]
+            ],
+            "right_face": [
+              [
+                0.39599609375,
+                0.39599609375,
+                0.39599609375
+              ],
+              [
+                0.4375,
+                0.4375,
+                0.4375
+              ]
+            ],
+            "left_shadow": [
+              [
+                0.032470703125,
+                0.032470703125,
+                0.032470703125
+              ],
+              [
+                0.032470703125,
+                0.032470703125,
+                0.032470703125
+              ]
+            ],
+            "right_shadow": [
+              [
+                0.032470703125,
+                0.032470703125,
+                0.032470703125
+              ],
+              [
+                0.436767578125,
+                0.436767578125,
+                0.436767578125
+              ]
+            ]
+          }
+        },
+        "mixed_world_capture": {
+          "report_sha256": "aed95c89ce75ebb6ed1ef130e12872447f2884a4e91806d48d562e07d7a27bd0",
+          "observations": 4,
+          "resolution": [
+            384,
+            256
+          ],
+          "rgba8_return_bitmap_byte_equal": true,
+          "bc7_srgb_supported": true,
+          "bc7_vertex_color_resident_bytes": 64,
+          "max_raw_hdr_component_error": 0.00152587890625,
+          "bitmaps_sha256": {
+            "untinted-rgba": "0ce5da0ea71daf53c1e86d9d2560745f65d0be18ba833707b2d1f583360ca2e6",
+            "rgba": "09ba047a0bd5feabd98f7a24b6f68bc283c41f21730210301a14e66466485d6a",
+            "bc7": "f6babb18c13e6841f9fa0648b51d228d80f7a634e62a0a8a953c14d612e30e4f",
+            "rgba-return": "09ba047a0bd5feabd98f7a24b6f68bc283c41f21730210301a14e66466485d6a"
+          },
+          "texture_payload_saving_bytes": 9996,
+          "samples": [
+            {
+              "projected_width_px": 125,
+              "samples": 15129,
+              "max_rgb_code_error": 4,
+              "rms_rgb_code_error": 0.857122922526647
+            },
+            {
+              "projected_width_px": 9,
+              "samples": 49,
+              "max_rgb_code_error": 7,
+              "rms_rgb_code_error": 2.700466072144348
+            },
+            {
+              "projected_width_px": 1.5,
+              "samples": 1,
+              "max_rgb_code_error": 0,
+              "rms_rgb_code_error": 0.0
+            }
+          ]
+        }
+      }
+    ],
+    "limits": "The relocated exported bundles exercise glTF vertex tint and masked depth and shadows. Separate authored-world Vulkan captures exercise simultaneous opaque BC7 and glTF tint. The two adapters are on one development laptop. The fixture measurements cover logical upload bytes and selected pixel regions."
+  }
+}

@@ -8,9 +8,15 @@ Version 0.0.492 adds [rigid vertex colors](ASSETS.md#preserve-rigid-vertex-color
 to the opt-in import and cooked model workflow. glTF colors multiply linear
 base color and masked opacity. FBX colors retain their authored data role.
 Opaque BC7 base color can be combined with glTF tint. Masked material bindings
-still require an uncompressed base texture. Focused shader compilation,
-renderer syntax checks and the portable render schedule suite passed on
-candidate source. Exact 0.0.492 native and Vulkan qualification is pending.
+still require an uncompressed base texture. Ubuntu headless validated the
+cooked color streams and mixed package dependency closure. A relocated
+mixed packaging fixture reproduced a cold save byte for byte. On Windows,
+AMD forward and NVIDIA deferred rendered glTF tint and masked camera and
+shadow coverage from relocated exports with the original project moved
+aside. Separate mixed BC7 and glTF tint captures on both adapters saved
+9,996 logical texture upload bytes and reproduced the original RGBA8
+bitmap after restoring the texture binding.
+[Rigid vertex color qualification](evidence/m2-rigid-vertex-colors-492.json)
 
 Version 0.0.491 adds [compressed opaque base color](MATERIAL_AUTHORING.md#opt-in-to-compressed-opaque-base-color).
 The Windows build cooked a standalone 4096×4096 image with 22,369,648
