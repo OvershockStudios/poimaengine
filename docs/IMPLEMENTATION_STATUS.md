@@ -6,7 +6,10 @@ Updated 2026-12-02 for **0.0.509**. Capability discovery reports what is availab
 
 Direct attachment requests can enforce the separation and relative orientation of sampled grip surfaces. A headless test distinguished two poses at the same distance on opposite sides of a handle and replayed the accepted handoff. [Grip contact results](evidence/m2-oriented-grip-contact.md)
 
-Creator Home lists recent projects alongside those in its project folder. A Windows UI test reopened an external project from a seeded list and verified its position after restart. [Desktop guide](DESKTOP_EDITOR.md#build-and-launch)
+Creator Home lists recent projects alongside those in its project folder.
+A scoped Windows test opened an external project directly in Creator from
+empty preferences. Home selected the same project and path after restart.
+[Desktop guide](DESKTOP_EDITOR.md#build-and-launch) · [Windows recents checks](evidence/m2-creator-recent-projects.md)
 
 World-space emitters can leave [timed impact marks](PARTICLES.md#place-a-timed-mark-from-the-same-impact). The headless test inspected receiver-local placement, expiry and save continuation. On the AMD and NVIDIA laptop GPUs, a rendered test mark turned with its receiver through 90 degrees. After expiry, the image matched the unmarked control on each device.
 

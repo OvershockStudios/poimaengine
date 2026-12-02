@@ -3,7 +3,8 @@
 param(
     [Parameter(Mandatory = $true)][string]$Editor,
     [Parameter(Mandatory = $true)][string]$Output,
-    [string]$BaselineEditor
+    [string]$BaselineEditor,
+    [switch]$DirectStartup
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
@@ -35,12 +36,14 @@ finally { $sha.Dispose() }
 $prefs = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "Poima\Creator\Recent-v1\$key.json"
 if (Test-Path -LiteralPath $prefs) { throw 'The test preference key is already occupied.' }
 New-Item -ItemType Directory -Path (Split-Path -Parent $prefs) -Force | Out-Null
-$seed = @(
-    @{ Name='Missing project'; Manifest=(Join-Path $outputPath 'Missing\project.poimaproject'); ProjectId=('e' * 32) }
-    @{ Name=$local.name; Manifest=$local.manifest; ProjectId=$local.project_id }
-    @{ Name=$external.name; Manifest=$external.manifest; ProjectId=$external.project_id }
-) | ConvertTo-Json -Compress
-[IO.File]::WriteAllText($prefs, $seed, (New-Object Text.UTF8Encoding($false)))
+if (!$DirectStartup) {
+    $seed = @(
+        @{ Name='Missing project'; Manifest=(Join-Path $outputPath 'Missing\project.poimaproject'); ProjectId=('e' * 32) }
+        @{ Name=$local.name; Manifest=$local.manifest; ProjectId=$local.project_id }
+        @{ Name=$external.name; Manifest=$external.manifest; ProjectId=$external.project_id }
+    ) | ConvertTo-Json -Compress
+    [IO.File]::WriteAllText($prefs, $seed, (New-Object Text.UTF8Encoding($false)))
+}
 $editorProcess = $null
 function Wait-RecentWindow($Title) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -59,8 +62,10 @@ function Find-RecentControl($window, $property, $value) {
     return $window.FindFirst([Windows.Automation.TreeScope]::Descendants,
         [Windows.Automation.PropertyCondition]::new($property, $value))
 }
-function Start-RecentHome($path, $phase) {
-    $process = Start-Process -FilePath $path -ArgumentList "--projects `"$projects`" --software-ui" -PassThru -WorkingDirectory (Split-Path -Parent $path) `
+function Start-RecentEditor($path, $phase, [string]$manifest) {
+    $arguments = "--projects `"$projects`" --software-ui"
+    if ($manifest) { $arguments = "--creator `"$manifest`" $arguments" }
+    $process = Start-Process -FilePath $path -ArgumentList $arguments -PassThru -WorkingDirectory (Split-Path -Parent $path) `
         -RedirectStandardOutput (Join-Path $outputPath "$phase.stdout") -RedirectStandardError (Join-Path $outputPath "$phase.stderr")
     $null = $process.Handle
     return $process
@@ -74,10 +79,10 @@ function Close-RecentWindow($window) {
 }
 $byName = [Windows.Automation.AutomationElement]::NameProperty
 $byId = [Windows.Automation.AutomationElement]::AutomationIdProperty
-$receipt = [ordered]@{ success=$false; preference_seeded=$true }
+$receipt = [ordered]@{ success=$false; preference_seeded=!$DirectStartup; direct_startup=[bool]$DirectStartup }
 try {
     if ($BaselineEditor) {
-        $editorProcess = Start-RecentHome $BaselineEditor 'baseline'
+        $editorProcess = Start-RecentEditor $BaselineEditor 'baseline'
         $homeWindow = Wait-RecentWindow 'Poima'
         $list = Find-RecentControl $homeWindow $byName 'Local projects'
         if (!$list -or (Find-RecentControl $homeWindow $byName 'Recent and local projects')) {
@@ -97,41 +102,59 @@ try {
         $receipt.baseline_local_only = $true
     }
 
-    $editorProcess = Start-RecentHome $Editor 'candidate'
+    if ($DirectStartup) {
+        $receipt.preferences_absent_before_direct_open = !(Test-Path -LiteralPath $prefs)
+        if (!$receipt.preferences_absent_before_direct_open) { throw 'Direct startup needs empty preferences.' }
+        $editorProcess = Start-RecentEditor $Editor 'direct' $external.manifest
+        $creator = Wait-RecentWindow "$($external.name)*Poima Creator"
+        Close-RecentWindow $creator
+        $records = @(ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($prefs)))
+        Copy-Item -LiteralPath $prefs -Destination (Join-Path $outputPath 'recent-after-direct-open.json')
+        if ($records.Count -ne 1 -or $records[0].Manifest -cne $external.manifest -or
+            $records[0].ProjectId -cne $external.project_id) { throw 'Direct startup did not remember the external project.' }
+    }
+    else {
+        $editorProcess = Start-RecentEditor $Editor 'candidate'
+        $homeWindow = Wait-RecentWindow 'Poima'
+        $list = Find-RecentControl $homeWindow $byId 'creator-recent-projects'
+        if (!$list) { throw 'The recent and local project list is missing.' }
+        $list.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
+        $itemCondition = [Windows.Automation.AndCondition]::new(
+            [Windows.Automation.PropertyCondition]::new($byName, $external.name),
+            [Windows.Automation.PropertyCondition]::new(
+                [Windows.Automation.AutomationElement]::ProcessIdProperty, $editorProcess.Id))
+        $item = $null
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        while (!$item -and $clock.Elapsed.TotalSeconds -lt 10) {
+            $item = [Windows.Automation.AutomationElement]::RootElement.FindFirst(
+                [Windows.Automation.TreeScope]::Descendants, $itemCondition)
+            if (!$item) { Start-Sleep -Milliseconds 100 }
+        }
+        if (!$item -or (Find-RecentControl $list $byName 'Missing project')) {
+            throw 'An available external project was omitted or a missing entry was shown.'
+        }
+        $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+        $path = Find-RecentControl $homeWindow $byId 'creator-selected-project-location'
+        if (!$path -or $path.Current.Name -cne $external.manifest) { throw 'The selected location was not exposed.' }
+        (Find-RecentControl $homeWindow $byName 'Open selected project').GetCurrentPattern(
+            [Windows.Automation.InvokePattern]::Pattern).Invoke()
+        $creator = Wait-RecentWindow "$($external.name)*Poima Creator"
+        Close-RecentWindow $creator
+
+        $records = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($prefs))
+        Copy-Item -LiteralPath $prefs -Destination (Join-Path $outputPath 'recent-after-open.json')
+        if ($records.Count -ne 2 -or $records[0].Manifest -cne $external.manifest -or
+            $records[0].ProjectId -cne $external.project_id) { throw 'A successful open did not update the recent list.' }
+    }
+
+    $editorProcess = Start-RecentEditor $Editor 'reopen'
     $homeWindow = Wait-RecentWindow 'Poima'
     $list = Find-RecentControl $homeWindow $byId 'creator-recent-projects'
-    if (!$list) { throw 'The recent and local project list is missing.' }
-    $list.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern).Expand()
-    $itemCondition = [Windows.Automation.AndCondition]::new(
-        [Windows.Automation.PropertyCondition]::new($byName, $external.name),
-        [Windows.Automation.PropertyCondition]::new(
-            [Windows.Automation.AutomationElement]::ProcessIdProperty, $editorProcess.Id))
-    $item = $null
-    $clock = [Diagnostics.Stopwatch]::StartNew()
-    while (!$item -and $clock.Elapsed.TotalSeconds -lt 10) {
-        $item = [Windows.Automation.AutomationElement]::RootElement.FindFirst(
-            [Windows.Automation.TreeScope]::Descendants, $itemCondition)
-        if (!$item) { Start-Sleep -Milliseconds 100 }
-    }
-    if (!$item -or (Find-RecentControl $list $byName 'Missing project')) {
-        throw 'An available external project was omitted or a missing entry was shown.'
-    }
-    $item.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
     $path = Find-RecentControl $homeWindow $byId 'creator-selected-project-location'
-    if (!$path -or $path.Current.Name -cne $external.manifest) { throw 'The selected location was not exposed.' }
-    (Find-RecentControl $homeWindow $byName 'Open selected project').GetCurrentPattern(
-        [Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $creator = Wait-RecentWindow "$($external.name)*Poima Creator"
-    Close-RecentWindow $creator
-
-    $records = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($prefs))
-    Copy-Item -LiteralPath $prefs -Destination (Join-Path $outputPath 'recent-after-open.json')
-    if ($records.Count -ne 2 -or $records[0].Manifest -cne $external.manifest -or
-        $records[0].ProjectId -cne $external.project_id) { throw 'A successful open did not update the recent list.' }
-    $editorProcess = Start-RecentHome $Editor 'reopen'
-    $homeWindow = Wait-RecentWindow 'Poima'
-    $path = Find-RecentControl $homeWindow $byId 'creator-selected-project-location'
-    if (!$path -or $path.Current.Name -cne $external.manifest) { throw 'The last opened project was not selected after restart.' }
+    if (!$list -or !$path -or $path.Current.Name -cne $external.manifest) {
+        throw 'The last opened project was not selected after restart.'
+    }
+    $receipt.reopened_location_matches = $true
     Close-RecentWindow $homeWindow
     $receipt.external_identity = $external.project_id
     $receipt.success = $true

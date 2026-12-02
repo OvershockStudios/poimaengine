@@ -796,6 +796,11 @@ internal sealed class CreatorWindow : Window
         var info = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Poima.Editor.exe")) { UseShellExecute = false };
         info.ArgumentList.Add("--creator");
         info.ArgumentList.Add(manifest);
+        if (options.HomeProjectsDirectory is { } homeProjects)
+        {
+            info.ArgumentList.Add("--projects");
+            info.ArgumentList.Add(homeProjects);
+        }
         if (options.DevelopmentProfiles is not null)
         {
             info.ArgumentList.Add("--development-profiles");

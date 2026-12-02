@@ -7,11 +7,12 @@ namespace Poima.Editor;
 internal sealed record LaunchOptions(string World, string Endpoint, int Gpu, uint Samples, int Frames, string? Report,
     bool SoftwareUi, string? Script, string? Layout, string? ProjectRoot, string? DevelopmentProfiles)
 {
+    public string? HomeProjectsDirectory { get; init; }
     public string? InstalledDevelopmentProfiles { get; init; }
     public string? GameplayToolStatus { get; init; }
     public string? GameplayToolContext { get; init; }
     public string? ActiveDevelopmentProfiles => DevelopmentProfiles ?? InstalledDevelopmentProfiles;
-    public static LaunchOptions Parse(string[] args, ProjectLocation? project = null)
+    public static LaunchOptions Parse(string[] args, ProjectLocation? project = null, bool creatorStartup = false)
     {
         if (args.Length == 0 || args[0].StartsWith("--"))
             throw new ArgumentException("Use: Poima.Editor <project.poimaproject | project.json | world.json> [--endpoint name] [--gpu N] [--samples 1|4] [--frames N] [--report new.json] [--script actions.json] [--software-ui] [--layout preferences.json] [--development-profiles profiles.json]");
@@ -20,7 +21,7 @@ internal sealed record LaunchOptions(string World, string Endpoint, int Gpu, uin
         var world = project?.World ?? Path.GetFullPath(args[0]);
         var endpoint = project?.Endpoint ?? "poima-desktop";
         var gpu = -1; uint samples = 4; var frames = 0;
-        string? report = null, script = null, layout = null, developmentProfiles = null;
+        string? report = null, script = null, layout = null, developmentProfiles = null, homeProjects = null;
         var software = false; var seen = new HashSet<string>();
         for (var i = 1; i < args.Length; i++)
         {
@@ -38,6 +39,7 @@ internal sealed record LaunchOptions(string World, string Endpoint, int Gpu, uin
                 case "--script": script = Path.GetFullPath(value); break;
                 case "--layout": layout = Path.GetFullPath(value); break;
                 case "--development-profiles": developmentProfiles = ProfilePath(value); break;
+                case "--projects" when creatorStartup: homeProjects = Path.GetFullPath(value); break;
                 default: throw new ArgumentException("Unknown option: " + key);
             }
         }
@@ -53,7 +55,8 @@ internal sealed record LaunchOptions(string World, string Endpoint, int Gpu, uin
         }
         if (script != null && (frames == 0 || !File.Exists(script)))
             throw new ArgumentException("A qualification script needs an existing file and an explicit --frames limit.");
-        return new(world, endpoint, gpu, samples, frames, report, software, script, layout, project?.Root, developmentProfiles);
+        return new(world, endpoint, gpu, samples, frames, report, software, script, layout, project?.Root, developmentProfiles)
+        { HomeProjectsDirectory = homeProjects };
     }
 
     internal static string ProfilePath(string value)
@@ -104,9 +107,9 @@ internal static class Program
             else if (args.Length >= 2 && args[0] == "--creator")
             {
                 CreatorProject = ProjectFiles.Open(args[1]).GetAwaiter().GetResult();
-                Options = LaunchOptions.Parse(args[1..], CreatorProject);
+                Options = LaunchOptions.Parse(args[1..], CreatorProject, creatorStartup: true);
                 if (Options.Script is not null || Options.Report is not null || Options.Frames != 0 || Options.Layout is not null)
-                    throw new ArgumentException("Creator startup accepts --endpoint, --gpu, --samples, --software-ui and --development-profiles.");
+                    throw new ArgumentException("Creator startup accepts --endpoint, --gpu, --samples, --software-ui, --projects and --development-profiles.");
                 Options = WindowsGameplayTools.ConfigureAsync(Options, CreatorProject).GetAwaiter().GetResult();
             }
             else if (args.Length != 0) Options = LaunchOptions.Parse(args);

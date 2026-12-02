@@ -41,7 +41,8 @@ manifest path distinguishes projects with the same name. Use **Open selected
 project** to return to the project, including one outside the Home folder.
 When a project moves, use **Open project from disk** once to find its new
 location. The default Home also remembers projects opened directly in
-Creator.
+Creator. For a separate Home folder, pass the same `--projects PATH` option
+to Home and to a direct `--creator` launch.
 
 ```powershell
 .\Poima.Editor.exe "D:\My Projects\MyRoom\project.poimaproject"

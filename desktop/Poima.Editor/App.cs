@@ -30,7 +30,8 @@ public sealed class App : Application
             if (Program.CreatorProject is { } project)
             {
                 var creator = new CreatorWindow(project, Program.Options!);
-                creator.Opened += (_, _) => new CreatorRecentProjects(LauncherWindow.DefaultProjectsDirectory).Remember(project);
+                creator.Opened += (_, _) => new CreatorRecentProjects(
+                    Program.Options!.HomeProjectsDirectory ?? LauncherWindow.DefaultProjectsDirectory).Remember(project);
                 desktop.MainWindow = creator;
             }
             else if (Program.Options is { } options) OpenEditor(desktop, options);
@@ -44,6 +45,7 @@ public sealed class App : Application
                     var launch = LaunchOptions.Parse([selected.World], selected) with
                     {
                         DevelopmentProfiles = Program.LauncherDevelopmentProfiles,
+                        HomeProjectsDirectory = Program.ProjectsDirectory,
                         SoftwareUi = Program.LauncherSoftwareUi
                     };
                     launch = await WindowsGameplayTools.ConfigureAsync(launch, selected, tools);
