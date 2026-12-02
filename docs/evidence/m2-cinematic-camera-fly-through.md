@@ -64,3 +64,19 @@ python tests/cinematic_camera_fly_through.py --binary <installed-poima> \
 | CoreCLR bridge | `d0578e072b5a9cb9e63600485a9a3b4af5ede351a23cbaa2716710eadca0e113` |
 | Compiled fixture | `9022e1baa9c41599b17d65f9d6ed9a22bcd5a8ff63e96bc8dc9ed01562fa8170` |
 | Complete measurement report | `4d095c2ab8932efdbcd8b04c8ac55f6751566da8d9f8641a36a66188cf48cbc9` |
+
+## Earlier installed projects
+
+A separate Windows 0.0.501 check seeded two ordinary creator projects via
+the earlier native package installer. The configured project owner read
+the installed bytes and used the guarded source writer for an explicit
+update in the first project. In the second it added a local note, rejected
+the stale upgrade guard, and then installed the explicitly reconciled
+source with the note intact under the new guard. Both entry worlds,
+manifests and starter game files stayed unchanged.
+
+To compare two installed package versions, run
+`tests/source_package_install.py <new-binary> --previous-binary <old-binary>`.
+It installs the earlier source first, then checks stale package selection and
+destination conflict with the newer executable. The test repeats the
+destination conflict after a local edit and verifies the exact file bytes.
