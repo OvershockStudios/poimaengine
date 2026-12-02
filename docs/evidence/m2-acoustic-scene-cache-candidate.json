@@ -1,0 +1,44 @@
+{
+  "scope": "Focused Linux native build and independent Windows acoustic-only candidate replay. Integrated 0.0.490 verification is separate.",
+  "acoustic_patch_sha256": "7333b1ccf978acfc07ff463af945585295f3c6fe3bed6562e91f93f8efa4c0db",
+  "windows": {
+    "stock_cli_sha256": "340068c319debc351793cab572b1cebb536166c2ed0d12eec2724320ee7ea342",
+    "candidate_cli_sha256": "3f5354396581f25f822927e9437a10c5a454f6267ba2fa4346dd967266a1af15",
+    "acoustic_triangles": 32140,
+    "matched_native_pose_observations": 8,
+    "full_replay": {
+      "wav": "56c26a430133747d4cd1fa840c34be5735a7898ca68662a5f970e8400b404f9d",
+      "frames": 422400,
+      "stock_dsp_ms": 21794.42689999999,
+      "candidate_dsp_ms": 25.183699999999977,
+      "stock_request_s": 22.255839299992658,
+      "candidate_request_s": 0.22572719998424873,
+      "path_updates": 529
+    },
+    "fresh_save_continuation": {
+      "wav": "20f8ef4d66852a61b00e3d8edf02f12a7cd27a85c4042b7435e23cd8a33baf9d",
+      "frames": 272000,
+      "terminal_save": "97039f81dcce21d2eb7441cb3f434f928bcc11da40657f8509f759a6dd8b3b67",
+      "stock_dsp_ms": 13254.7712,
+      "candidate_dsp_ms": 16.516499999999983,
+      "path_updates": 341
+    },
+    "comparison": "Each WAV digest represents an exact stock/candidate match. The fresh continuation terminal save payload also matched byte for byte."
+  },
+  "linux": {
+    "backend": "Steam Audio 4.8.1",
+    "scope": "Focused compiler build, separate stock and candidate executables and a synthetic scene with changing listener poses.",
+    "acoustic_triangles": 31254,
+    "frames": 96000,
+    "path_updates": 121,
+    "stock_dsp_ms": 3042.22,
+    "candidate_dsp_ms": 74.3883,
+    "matched_wave_sha256": "6c491d0ac9ff858e815b0a4ed25b6f739bf262a5786a80110da6da761aa47d16",
+    "native_checks": [
+      "audio_scene_cache_native",
+      "audio_reflections_native"
+    ],
+    "checks": "Shared-edge ray and multiple crossings, geometry transform and material changes, disabled and invalid geometry, restoration and fresh frozen capture comparison."
+  },
+  "timing_scope": "Stream dsp_ms includes per-tick path synchronization and mixing. It excludes stream construction and does not measure device playback. Path updates count path evaluations. Geometry rebuild counts were not exposed."
+}

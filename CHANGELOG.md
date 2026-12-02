@@ -2,6 +2,19 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.490
+
+- Reuse prepared acoustic geometry in timed audio streams while evaluating
+  each committed listener and emitter pose. Rebuild the scene when acoustic
+  geometry changes. [Native audio](docs/AUDIO.md)
+- Report aerial table and final media composite GPU intervals separately in
+  ordinary profiler captures. [World media timing](docs/PROFILER.md#world-media-timing)
+- Select, preview, and clear a rectangular region from an attached Creator
+  image before sending it. [Creator attachments](docs/DESKTOP_EDITOR.md)
+- Show the selected retained build and revision during Creator recovery and
+  let new playtest results replace the restore notice.
+  [Windows recovery evidence](docs/evidence/m2-windows-creator-recovery-build-identity.md)
+
 ## 0.0.489
 
 - Reconstruct an opt-in continuous fitted surface across connected wet cells.

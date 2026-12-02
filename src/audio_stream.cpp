@@ -13,18 +13,16 @@
 #if POIMA_AUDIO
 #include <phonon.h>
 #include "audio_visibility.hpp"
+#include "audio_observer.hpp"
 #endif
 namespace poima {
 namespace {
 void check(bool ok,const char* text) { if(!ok)throw std::runtime_error(text); }
-[[maybe_unused]] bool same_paths(const AudioSnapshot& a,const AudioSnapshot& b) {
+#if POIMA_AUDIO
+bool same_paths(const AudioSnapshot& a,const AudioSnapshot& b) {
     if(a.listener!=b.listener || a.early_reflections!=b.early_reflections ||
-       a.geometry.size()!=b.geometry.size() || a.sources.size()!=b.sources.size() ||
+       !audio_detail::same_acoustic_geometry(a.geometry,b.geometry) || a.sources.size()!=b.sources.size() ||
        a.portals.size()!=b.portals.size() || a.room_volumes!=b.room_volumes)return false;
-    for(std::size_t i=0;i<a.geometry.size();++i) {
-        const auto& x=a.geometry[i];const auto& y=b.geometry[i];
-        if(x.entity!=y.entity || x.world!=y.world || x.mesh!=y.mesh || x.material.enabled!=y.material.enabled || x.material.absorption!=y.material.absorption || x.material.transmission!=y.material.transmission || x.material.scattering!=y.material.scattering)return false;
-    }
     for(std::size_t i=0;i<a.sources.size();++i)if(a.sources[i].entity!=b.sources[i].entity || a.sources[i].world!=b.sources[i].world)return false;
     for(std::size_t i=0;i<a.portals.size();++i) {
         const auto& x=a.portals[i];const auto& y=b.portals[i];
@@ -33,6 +31,7 @@ void check(bool ok,const char* text) { if(!ok)throw std::runtime_error(text); }
     }
     return true;
 }
+#endif
 }
 struct AudioStream::Impl {
     AudioStreamStats stats;
@@ -40,6 +39,7 @@ struct AudioStream::Impl {
     bool finished=false;
     AudioSnapshot snapshot;AudioReport paths;
 #if POIMA_AUDIO
+    audio_detail::AudioObserver observer;
     struct Level {
         double peak=0,squares=0;
         std::uint64_t over_range=0;
@@ -255,7 +255,7 @@ struct AudioStream::Impl {
     }
     void synchronize(const AudioSnapshot& next,const std::vector<SoundVoice>& states) {
         if(!same_paths(snapshot,next)) {
-            paths=observe_audio(next);snapshot=next;++stats.path_updates;
+            paths=observer.observe(next);snapshot=next;++stats.path_updates;
             record_portal_observation();
             configure_room_returns();
         }
@@ -413,8 +413,9 @@ struct AudioStream::Impl {
 #endif
 };
 AudioStream::AudioStream(std::uint64_t tick,const AudioSnapshot& initial):impl_(std::make_unique<Impl>()) {
-    check(audio_available(),"Audio stream is not built.");auto& s=*impl_;s.start=s.cursor=s.committed=tick*audio_tick_frames;s.snapshot=initial;s.paths=observe_audio(initial);s.stats.path_updates=1;
+    check(audio_available(),"Audio stream is not built.");auto& s=*impl_;s.start=s.cursor=s.committed=tick*audio_tick_frames;s.snapshot=initial;s.stats.path_updates=1;
 #if POIMA_AUDIO
+    s.paths=s.observer.observe(initial);
     s.sample_flow(initial,tick);
     s.record_portal_observation();
     s.configure_room_returns();

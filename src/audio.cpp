@@ -11,6 +11,7 @@
 #include <utility>
 #if POIMA_AUDIO
 #include <phonon.h>
+#include "audio_observer.hpp"
 #include "audio_reflections.hpp"
 #include "audio_portal_chain.hpp"
 #endif
@@ -39,30 +40,38 @@ IPLCoordinateSpace3 coordinates(const Matrix4& m) {
 }
 }
 #endif
-AudioReport observe_audio(const AudioSnapshot& s,std::uint32_t frames) {
-#if !POIMA_AUDIO
-    (void)s;(void)frames;throw std::runtime_error("Audio observation is not built. Configure POIMA_ENABLE_AUDIO=ON.");
-#else
-    check(frames<=10*audio_rate && s.sources.size()<=max_audio_sources && s.geometry.size()<=10000,"Audio source/capture/geometry budget exceeded.");
-    check(s.portals.size()<=max_audio_portals,"Audio portal limit exceeded.");
-    check(s.room_volumes.size()<=max_audio_rooms,"Audio room limit exceeded.");
-    const auto sends=std::ranges::count_if(s.room_volumes,[](const auto& room) { return room.settings.portal_send>0; });
-    check(sends<=static_cast<std::ptrdiff_t>(max_audio_room_sends),"Audio room send limit exceeded.");
-    for(const auto& portal:s.portals) {
-        validate_audio_portal(portal.opening);
-        (void)inverse_affine(portal.world);
-    }
-    const auto started=Clock::now();AudioReport report;
-    Handle<IPLContext,iplContextRelease> context;IPLContextSettings context_settings{};context_settings.version=STEAMAUDIO_VERSION;context_settings.simdLevel=IPL_SIMDLEVEL_SSE2;
+#if POIMA_AUDIO
+bool audio_detail::same_acoustic_geometry(std::span<const AcousticGeometry> a,std::span<const AcousticGeometry> b) {
+    return std::ranges::equal(a,b,[](const auto& x,const auto& y) {
+        return x.entity==y.entity && x.world==y.world && x.mesh==y.mesh &&
+            x.material.enabled==y.material.enabled && x.material.absorption==y.material.absorption &&
+            x.material.transmission==y.material.transmission && x.material.scattering==y.material.scattering;
+    });
+}
+
+struct audio_detail::AudioObserver::Scene {
+    std::vector<AcousticGeometry> geometry;
+    std::size_t shape_limit;
+    Handle<IPLContext,iplContextRelease> context;
+    std::vector<IPLVector3> vertices;
+    std::vector<IPLTriangle> triangles;
+    std::vector<IPLint32> material_indices;
+    std::vector<IPLMaterial> materials;
+    std::vector<AcousticShape> shapes;
+    Handle<IPLScene,iplSceneRelease> scene;
+    Handle<IPLStaticMesh,iplStaticMeshRelease> mesh;
+
+    Scene(const AudioSnapshot& snapshot,std::size_t limit);
+};
+
+audio_detail::AudioObserver::Scene::Scene(const AudioSnapshot& snapshot,std::size_t limit)
+    :geometry(snapshot.geometry),shape_limit(limit) {
+    IPLContextSettings context_settings{};context_settings.version=STEAMAUDIO_VERSION;context_settings.simdLevel=IPL_SIMDLEVEL_SSE2;
     status(iplContextCreate(&context_settings,&context.value));
-    Handle<IPLScene,iplSceneRelease> scene;IPLSceneSettings scene_settings{};scene_settings.type=IPL_SCENETYPE_DEFAULT;status(iplSceneCreate(context.value,&scene_settings,&scene.value));
-    std::vector<IPLVector3> vertices;std::vector<IPLTriangle> triangles;std::vector<IPLint32> material_indices;std::vector<IPLMaterial> materials;
-    std::vector<audio_detail::AcousticShape> shapes;
-    const auto shape_limit=s.early_reflections ? audio_detail::max_reflection_triangles :
-        (s.portals.empty() ? 0 : audio_detail::max_portal_triangles);
+    IPLSceneSettings scene_settings{};scene_settings.type=IPL_SCENETYPE_DEFAULT;status(iplSceneCreate(context.value,&scene_settings,&scene.value));
     constexpr std::array<std::array<float,3>,8> corners{{{-.5f,-.5f,-.5f},{.5f,-.5f,-.5f},{.5f,.5f,-.5f},{-.5f,.5f,-.5f},{-.5f,-.5f,.5f},{.5f,-.5f,.5f},{.5f,.5f,.5f},{-.5f,.5f,.5f}}};
     constexpr std::array<std::uint32_t,36> box{{0,2,1,0,3,2,4,5,6,4,6,7,0,1,5,0,5,4,3,7,6,3,6,2,0,4,7,0,7,3,1,2,6,1,6,5}};
-    for(const auto& g:s.geometry) {
+    for(const auto& g:geometry) {
         if(!g.material.enabled)continue;
         validate_acoustic_material(g.material);
         const auto count=g.mesh ? g.mesh->indices.size() : box.size();check(count%3==0 && count/3<=max_audio_triangles-triangles.size(),"Audio geometry exceeds 131072 triangles.");
@@ -81,12 +90,36 @@ AudioReport observe_audio(const AudioSnapshot& s,std::uint32_t frames) {
         }
         IPLMaterial m{};std::copy(g.material.absorption.begin(),g.material.absorption.end(),m.absorption);std::copy(g.material.transmission.begin(),g.material.transmission.end(),m.transmission);m.scattering=g.material.scattering;materials.push_back(m);
     }
-    Handle<IPLStaticMesh,iplStaticMeshRelease> mesh;
     if(!triangles.empty()) {
         IPLStaticMeshSettings settings{};settings.numVertices=static_cast<IPLint32>(vertices.size());settings.numTriangles=static_cast<IPLint32>(triangles.size());settings.numMaterials=static_cast<IPLint32>(materials.size());
         settings.vertices=vertices.data();settings.triangles=triangles.data();settings.materialIndices=material_indices.data();settings.materials=materials.data();status(iplStaticMeshCreate(scene.value,&settings,&mesh.value));iplStaticMeshAdd(mesh.value,scene.value);
     }
-    iplSceneCommit(scene.value);report.triangles=triangles.size();
+    iplSceneCommit(scene.value);
+}
+
+audio_detail::AudioObserver::AudioObserver()=default;
+audio_detail::AudioObserver::~AudioObserver()=default;
+AudioReport audio_detail::AudioObserver::observe(const AudioSnapshot& s,std::uint32_t frames) {
+    check(frames<=10*audio_rate && s.sources.size()<=max_audio_sources && s.geometry.size()<=10000,"Audio source/capture/geometry budget exceeded.");
+    check(s.portals.size()<=max_audio_portals,"Audio portal limit exceeded.");
+    check(s.room_volumes.size()<=max_audio_rooms,"Audio room limit exceeded.");
+    const auto sends=std::ranges::count_if(s.room_volumes,[](const auto& room) { return room.settings.portal_send>0; });
+    check(sends<=static_cast<std::ptrdiff_t>(max_audio_room_sends),"Audio room send limit exceeded.");
+    for(const auto& portal:s.portals) {
+        validate_audio_portal(portal.opening);
+        (void)inverse_affine(portal.world);
+    }
+    const auto started=Clock::now();AudioReport report;
+    const auto shape_limit=s.early_reflections ? max_reflection_triangles :
+        (s.portals.empty() ? 0 : max_portal_triangles);
+    if(!scene_ || scene_->shape_limit!=shape_limit || !same_acoustic_geometry(scene_->geometry,s.geometry))
+        scene_=std::make_unique<Scene>(s,shape_limit);
+    const auto& context=scene_->context;
+    const auto& scene=scene_->scene;
+    const auto& vertices=scene_->vertices;
+    const auto& triangles=scene_->triangles;
+    const auto& shapes=scene_->shapes;
+    report.triangles=triangles.size();
     report.reflection_budget_exceeded=s.early_reflections && triangles.size()>audio_detail::max_reflection_triangles;
     report.portal_budget_exceeded=!s.portals.empty() && triangles.size()>audio_detail::max_portal_triangles;
     auto portal_probes=audio_detail::portal_probe_budget;
@@ -236,6 +269,14 @@ AudioReport observe_audio(const AudioSnapshot& s,std::uint32_t frames) {
     report.dsp_ms=ms(mark);double squares=0;
     for(float sample:report.samples) { check(std::isfinite(sample),"Steam Audio produced nonfinite output.");report.peak=std::max(report.peak,std::abs(double(sample)));squares+=double(sample)*sample;if(std::abs(sample)>1)++report.over_range_samples; }
     report.rms=std::sqrt(squares/double(report.samples.size()));return report;
+}
+#endif
+
+AudioReport observe_audio(const AudioSnapshot& s,std::uint32_t frames) {
+#if POIMA_AUDIO
+    return audio_detail::AudioObserver{}.observe(s,frames);
+#else
+    (void)s;(void)frames;throw std::runtime_error("Audio observation is not built. Configure POIMA_ENABLE_AUDIO=ON.");
 #endif
 }
 }

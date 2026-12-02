@@ -1,8 +1,30 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.489**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.490**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.490 reuses a [prepared acoustic scene](AUDIO.md) in timed
+streams while geometry is stable. In a separate Windows acoustic candidate
+replay with 32,140 static triangles, the complete 422,400-frame WAV matched
+the stock waveform byte for byte and the timed stream's measured DSP cost
+fell from 21.79 s to 25.18 ms. A fresh continuation from a save reproduced
+its WAV and terminal save payload. The measurements cover one retained
+offline scene and a separate Linux synthetic fixture.
+[Acoustic candidate evidence](evidence/m2-acoustic-scene-cache-candidate.json)
+
+[Ordinary profiler captures](PROFILER.md#world-media-timing) report distinct
+aerial table and media composite GPU intervals alongside the combined
+interval. A separate Windows Vulkan candidate qualified the split on AMD
+forward and NVIDIA deferred in frozen 4K observations.
+[Profiler candidate evidence](evidence/m2-world-media-profiler-candidate.json)
+
+Creator adds [attachment region selection](DESKTOP_EDITOR.md) and shows
+the selected verified build and revision during recovery. Separate staged
+Windows editor runs verified rectangular crop transport to a local recording
+peer and confirmed project creation from Home, workspace readiness and
+recovery identity. [Image region evidence](evidence/m2-creator-image-region.json) ·
+[Recovery evidence](evidence/m2-windows-creator-recovery-build-identity.md)
 
 Version 0.0.489 integrates [connected fitted water surfaces](SHALLOW_WATER.md#connect-fitted-water-surfaces)
 and [transported foam styling](SHALLOW_WATER.md#style-transported-foam).
