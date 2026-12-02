@@ -6,13 +6,18 @@ Updated 2026-12-02 for **0.0.488**. Capability discovery reports what is availab
 
 Version 0.0.488 adds [spotlight receivers for small particle sprites](PARTICLES.md#light-a-small-spray-or-dust-sprite).
 Each opted-in sprite samples its bound spot and existing shadow depth at the
-committed card center. An earlier .486 candidate matched independent HDR
-predictions under a moving occluder on AMD forward and NVIDIA deferred with
-FSR Native AA. Omitted and zero gain produced identical picture bytes, and
-fresh and relocated checkpoints reproduced the selected image. Synthetic cost
-measures static 2,048-card cases. The final .488 executable qualification is
-tracked separately from those candidate results.
-[Candidate results and measured scope](evidence/m2-particle-spotlights-candidate.json)
+committed card center. The qualified .488 runtime matched an independent
+HDR prediction under a moving occluder on AMD forward and NVIDIA deferred
+with FSR Native AA. A public native snapshot kept exact preview fallback
+pixels and independently bound two colors while sharing one batch with an
+unlit sprite. Omitted and zero gain shared image bytes. Fresh and relocated
+checkpoints reproduced the selected image on both adapters. The actual .487
+runtime refused the new bundle at its version boundary. Removing the feature
+flag from a matching .488 descriptor independently exercised the package
+feature check. Ubuntu passed four focused suites and the headless witness.
+The earlier .486 candidate measured static 2,048-card workloads.
+[Final qualification](evidence/m2-particle-spotlights-488.json) ·
+[Synthetic cost](evidence/m2-particle-spotlights-candidate.json)
 
 Version 0.0.487 adds [primary UV selection for static FBX](FBX_IMPORT.md#import-static-meshes-with-spare-uv-sets).
 The importer retains the selected UV stream and reports which other sets it

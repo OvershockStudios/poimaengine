@@ -1,0 +1,116 @@
+{
+  "format": "poima.particle-spotlights-qualification.v1",
+  "build_version": "0.0.488",
+  "source_commit": "3cf600189c52492821d88fc96437a4460c105a3e",
+  "source_tree": "ccedf9e2da162a75f3884d6f6b0160b6e6793c09",
+  "scope": "Focused native, service and package qualification for small texture-backed sprite spotlight receivers.",
+  "windows": {
+    "executable_sha256": "8561def853ff69940015b785a51c7d19df38252194d4e3c3ac97a2cab5b8feb8",
+    "runtime_descriptor_sha256": "5c07aef6bbe96b2d941d5963af25fd44335c7bb8870e05aeb8fe3d5b929faa4a",
+    "native_fixture_executable_sha256": "e9477e08a1e81c488968d80f15b3f6b29d0e203908590497ac94c9ec91eae46b",
+    "native_fixture_source_sha256": "cf6c61673bd096ec3462b4f9faa4aa99dd67e55bb32c18aababf5b32229ffb6c",
+    "adapters": [
+      {
+        "gpu_index": 0,
+        "adapter": "AMD Radeon(TM) Graphics",
+        "lighting_path": "forward",
+        "reconstruction": "none",
+        "rpc_owners_naturally_closed": 8,
+        "occluded_hdr": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "unblocked_hdr": [
+          0.1729736328125,
+          0.14892578125,
+          0.136962890625
+        ],
+        "maximum_hdr_error": 7.421874999999356e-05,
+        "zero_and_omitted_bmp_sha256": "92ffb3bd7bc9be624d48bec0801b225626ce44dad8292e29c84e4735a6528107",
+        "fresh_and_relocated_bmp_sha256": "acd1b94ff96e1488c9ded0b5cad0fb41d0c54919ac90d494aa33a2e70b554753",
+        "native_preview_and_mixed_images": {
+          "active-ordinal-shift.bmp": "b764d8eeb0bf6848001b6b4f5e06ce076d38407e34e03e383519a56e7be513ca",
+          "preview-no-bindings.bmp": "6b9e12c9337ca3b1294c972ed37b367dd54b6c7d40213f3ae24b2f040095e60d",
+          "preview-raw-two-spots.bmp": "6b9e12c9337ca3b1294c972ed37b367dd54b6c7d40213f3ae24b2f040095e60d",
+          "two-active-spots-mixed-same-texture.bmp": "b51551bbbd52f054beccb86971487cd4b1eea1eb64ec16b04d1f2ab98038ade6"
+        },
+        "receipt_hashes": {
+          "identities.sha256": "7a110d50e0f1a92662871424b3d545b6721f0ef5a5d0d8ef6bcf60df9041c286",
+          "native-identities.sha256": "6ef20b9077aaf1bc434066aca58acd45e243537afa38123c410e1ee1be739634",
+          "native-stdout": "384125e8e449f83e799bf7c2ea9cbe3fd6a84512af8e85b1d771ad9be4c7846f",
+          "native-stderr": "79961db5fd3b07817fe1d27a7fdc4d6b0889306dafc4a63bb37a0b802d2af7f8",
+          "native-capture-hashes": "a19e13a9f83f581ec7a94591ca8e63a5475e574c30207f239d937c24f7058cb0",
+          "rpc-evidence": "291ffe27b878dcf9afdb7e340cb4974464e8c1f80b56316c789d5b62dc085d55"
+        },
+        "prior_runtime_version_refusal": true,
+        "prior_cli_bundle_refusal": true,
+        "same_version_feature_gate": true
+      },
+      {
+        "gpu_index": 1,
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting_path": "deferred",
+        "reconstruction": "fsr3_native",
+        "rpc_owners_naturally_closed": 8,
+        "occluded_hdr": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "unblocked_hdr": [
+          0.1728515625,
+          0.1488037109375,
+          0.1368408203125
+        ],
+        "maximum_hdr_error": 0.00019628906249999356,
+        "zero_and_omitted_bmp_sha256": "a046c9bad2710d49ba7eb2148b537bbd9441817722b5b5121f7a5fedad5ae9a1",
+        "fresh_and_relocated_bmp_sha256": "b35c76d9233e6f71029fe228b8a6ae2c95ffe69ba62a9c170276eff1025479a4",
+        "native_preview_and_mixed_images": {
+          "active-ordinal-shift.bmp": "b764d8eeb0bf6848001b6b4f5e06ce076d38407e34e03e383519a56e7be513ca",
+          "preview-no-bindings.bmp": "e39fe31a4956da976612e5e927ccca0e8a3c04a8018b85b0a61d2f81e402f93a",
+          "preview-raw-two-spots.bmp": "e39fe31a4956da976612e5e927ccca0e8a3c04a8018b85b0a61d2f81e402f93a",
+          "two-active-spots-mixed-same-texture.bmp": "b51551bbbd52f054beccb86971487cd4b1eea1eb64ec16b04d1f2ab98038ade6"
+        },
+        "receipt_hashes": {
+          "identities.sha256": "7a110d50e0f1a92662871424b3d545b6721f0ef5a5d0d8ef6bcf60df9041c286",
+          "native-identities.sha256": "6ef20b9077aaf1bc434066aca58acd45e243537afa38123c410e1ee1be739634",
+          "native-stdout": "b8b410321c23697ff2b59fce1623b302a9dca2048b542375acafdf5131faf29e",
+          "native-stderr": "d809342055659eeea72b419436aef1974e51340efded388fa075ae433ffb02f6",
+          "native-capture-hashes": "456c4d6a5e389019d9f1d8e582b3cab5e5b464d9dfe62251de9d395d24bef747",
+          "rpc-evidence": "41242f2ffb8ba0c478537eeee83ec1f4649f30a999312ffe98f82856d1d15edd"
+        },
+        "prior_runtime_version_refusal": true,
+        "prior_cli_bundle_refusal": true,
+        "same_version_feature_gate": true
+      }
+    ],
+    "predecessor": {
+      "build_version": "0.0.487",
+      "executable_sha256": "8621b6d488c52717e52b1c370a00b4ff5ce9604dc6ef9b85da467aaa7d6d8a8b",
+      "descriptor_sha256": "6866677153a9be9673c4d52926ed240b9df0df69d3dc769f41906f6615d3d94e"
+    },
+    "image_count": 22
+  },
+  "ubuntu": {
+    "executable_sha256": "153c428a5e1f4672a1d58d5c96bf71ac79547552be01228f84289b5936a761b5",
+    "raw_packet_sha256": "d989f27596800245fe6e21bc5fdcfba61c50f453d5a96f735f0cf58700dfb7d6",
+    "owners_closed": 4,
+    "rpc_replies": 33,
+    "selected_tests": [
+      "world_particles_contract",
+      "sprite_particle_authoring_contract",
+      "render_schedule_native",
+      "world_templates_contract"
+    ]
+  },
+  "limits": [
+    "One bound spot per sprite and committed-center shading for small cards.",
+    "Synthetic 2048-card timings refer to the separate 0.0.486 candidate receipts.",
+    "Representative gameplay, self-shadowed particles and heterogeneous media remain outside the qualification."
+  ],
+  "retained_attempts": [
+    "The first exact .488 NVIDIA public preview harness stopped before rendering because its black backdrop left the legacy SceneObject albedo uninitialized. Its renderer receipt rejected the invalid finite half-float input.",
+    "The preview fixture explicitly initializes its backdrop albedo. Only the test was recompiled and relinked against the unchanged sealed .488 core."
+  ]
+}

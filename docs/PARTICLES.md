@@ -195,7 +195,8 @@ Projects with this binding report `needs_particle_spotlights` and require
 `features.scene_particle_spotlights` in the installed Vulkan runtime to export.
 The standalone witness compares a moving occluder, attached and detached
 simulation, omitted and zero gain, preview fallback and a fresh save resumed
-from a relocated bundle. [Candidate evidence](evidence/m2-particle-spotlights-candidate.json)
+from a relocated bundle. [Qualification](evidence/m2-particle-spotlights-488.json) ·
+[Synthetic cost](evidence/m2-particle-spotlights-candidate.json)
 
 To run the focused Windows witness from WSL, use a new output root and the
 same GPU lock path as other captures on the machine. The optional profiling
