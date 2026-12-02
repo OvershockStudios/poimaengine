@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.511
+
+- Opening a doorway now changes the audible room reverberation at the committed simulation tick, even when an audio block spans the transition. [Audio timing](docs/evidence/m2-audio-room-committed-boundary.md)
+
 ## 0.0.510
 
 - The Vulkan renderer can reuse a device-specific pipeline cache between runs. An optional trace records the time spent creating each graphics or compute pipeline and the cache feedback reported by the driver. [Renderer diagnostics](docs/RENDER_DIAGNOSTICS.md#opt-in-vulkan-pipeline-cache)
