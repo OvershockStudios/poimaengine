@@ -26,6 +26,7 @@ struct WorldPackageContent {
     bool needs_navigation=false;
     bool needs_particles=false;
     bool needs_sprite_particles=false;
+    bool needs_particle_ribbons=false;
     bool needs_particle_spotlights=false;
     bool needs_particle_collisions=false;
     bool needs_particle_impact_bursts=false;

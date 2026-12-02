@@ -4,6 +4,7 @@ struct GpuSprite {
     float4 linear_rgba;
     float4 fade_and_reserved;
     uint4 texel_rect;
+    float4 ribbon_corners[4];
 };
 struct SpriteConstants {
     column_major float4x4 view_projection;
@@ -37,6 +38,8 @@ struct SpriteVertex {
     nointerpolation float depth_fade_m : TEXCOORD1;
     nointerpolation float view_distance_m : TEXCOORD2;
     nointerpolation uint4 texel_rect : TEXCOORD3;
+    float ribbon_opacity : TEXCOORD4;
+    nointerpolation float ribbon : TEXCOORD5;
 };
 SpriteVertex vertex_main(uint vertex : SV_VertexID, uint instance : SV_InstanceID) {
     const float2 corners[6] = {
@@ -48,8 +51,16 @@ SpriteVertex vertex_main(uint vertex : SV_VertexID, uint instance : SV_InstanceI
     output.uv = corners[vertex];
     const float2 offset = float2(output.uv.x - .5, .5 - output.uv.y) * sprite.center_and_size.w;
     const float3 center = sprite.center_and_size.xyz;
-    const float3 world = center + sprite_constants.right_and_near.xyz * offset.x
+    float3 world = center + sprite_constants.right_and_near.xyz * offset.x
         + sprite_constants.up_and_far.xyz * offset.y;
+    output.ribbon = sprite.fade_and_reserved.w;
+    output.ribbon_opacity = 1.0;
+    [branch] if (output.ribbon > 0.0) {
+        const uint edge = uint(output.uv.y) * 2u;
+        world = sprite.ribbon_corners[edge + uint(output.uv.x)].xyz;
+        output.ribbon_opacity = sprite.ribbon_corners[edge].w;
+        output.uv.y = sprite.ribbon_corners[edge + 1u].w;
+    }
     output.position = mul(sprite_constants.view_projection, float4(world, 1));
 #ifdef POIMA_PARTICLE_SPRITE_TEMPORAL
     output.position.xy += asfloat(sprite_constants.first_and_reserved.yz) * output.position.w;
@@ -99,10 +110,11 @@ float4 sample_sprite(float2 uv, uint4 rect) {
 }
 
 float4 particle_color(SpriteVertex input) {
+    const float view_distance = input.ribbon > 0.0 ? rcp(input.position.w) : input.view_distance_m;
     const float opaque = opaque_depth.Load(int3(int2(input.position.xy), 0));
     float visibility = 1;
     if (opaque < 1) {
-        const float gap = positive_view_depth(opaque) - input.view_distance_m;
+        const float gap = positive_view_depth(opaque) - view_distance;
         if (gap <= 0) {
             discard;
             return 0;
@@ -112,13 +124,13 @@ float4 particle_color(SpriteVertex input) {
         }
     }
     const float4 sampled = sample_sprite(input.uv, input.texel_rect);
-    float4 color = sampled * float4(input.linear_rgba.rgb, 1) * (input.linear_rgba.a * visibility);
+    float4 color = sampled * float4(input.linear_rgba.rgb, 1) * (input.linear_rgba.a * visibility * input.ribbon_opacity);
 #ifdef POIMA_PARTICLE_SPRITE_WATER
     [branch] if (color.a > 0.0) {
         const float2 uv = (input.position.xy - cluster_viewport.xy - temporal_jitter.xy) / cluster_viewport.zw;
         float ray_scale;
         const float3 ray = world_media_ray(uv,ray_scale);
-        const float distance = input.view_distance_m * ray_scale;
+        const float distance = view_distance * ray_scale;
         const WaterPath path = trace_water_columns(sprite_water,sprite_water.camera_cell_size.xyz,ray,distance,true);
         if (path.length_m > 0.0 || path.interface_m >= 0.0) {
             // Both sides of an alpha blend carry the same foreground water.

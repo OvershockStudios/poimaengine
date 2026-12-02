@@ -187,6 +187,7 @@ static_assert(offsetof(FrameConstants,water_ripple_shape)==1600 && offsetof(Fram
 struct SpriteInstance {
     std::array<float,4> center_and_size,linear_rgba,fade_and_reserved;
     std::array<std::uint32_t,4> texel_rect;
+    std::array<std::array<float,4>,4> ribbon_corners{};
 };
 struct SpriteConstants {
     std::array<float,16> view_projection;

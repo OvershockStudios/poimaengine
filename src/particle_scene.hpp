@@ -9,6 +9,8 @@
 namespace poima {
 struct RuntimeDefinition;
 struct RuntimeParticleFlipbook;
+struct RuntimeParticleEmitter;
+struct RuntimeParticleRibbonSample;
 struct RuntimeParticleSprite;
 struct TextureMip;
 
@@ -37,5 +39,7 @@ SpriteCatalog build_sprite_catalog(const RuntimeDefinition& definition);
 // Projects committed world centers using the final rigid camera in scene.
 // Invalid or over-budget instances leave the scene unchanged.
 void append_scene_particles(SceneSnapshot& scene, std::span<const Instance> instances);
+void append_ribbon_segments(SceneParticleSprites& sprites, const Matrix4& camera, std::uint64_t tick,
+    std::uint32_t style, const RuntimeParticleEmitter& emitter, std::span<const RuntimeParticleRibbonSample> samples);
 }
 }

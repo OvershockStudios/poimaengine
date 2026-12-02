@@ -1,8 +1,16 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.493**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.494**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.494 adds [world-space ribbon trails](PARTICLES.md#draw-a-moving-beacons-ribbon)
+to scene particle emitters. Ribbons sample the entity's committed pose,
+preserve world points across attachment changes, and drain after despawn.
+The native contract exposes bounded history and allows textured width and
+opacity curves through the single-sample Vulkan sprite pass. A moving-beacon
+fixture covers authored motion, strip breaks, recovery and standalone
+playback. Platform qualification is tracked separately from the source checkpoint.
 
 Version 0.0.493 adds `needs_bc7_material_images` to exported-game inspection
 when the verified cooked content requires BC7. The prior vertex-color field

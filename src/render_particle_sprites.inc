@@ -210,6 +210,23 @@
             ++sprite_batches.back().count;
             sprite_instances.push_back({{static_cast<float>(sprite.position_m[0]),static_cast<float>(sprite.position_m[1]),
                 static_cast<float>(sprite.position_m[2]),sprite.size_m},sprite.linear_rgba,{style.depth_fade_m,sprite.spotlight_gain,spot_ordinal,0},rect});
+            if(const auto& ribbon=sprite.ribbon) {
+                auto& instance=sprite_instances.back();
+                instance.fade_and_reserved[3]=1;
+                for(std::size_t corner=0;corner<ribbon->corners.size();++corner) {
+                    const auto& world=ribbon->corners[corner];
+                    auto& packed=instance.ribbon_corners[corner];
+                    for(std::size_t axis=0;axis<world.size();++axis) {
+                        require(std::isfinite(world[axis]) && std::abs(world[axis])<=std::numeric_limits<float>::max(),
+                            "Ribbon corner exceeds float range.");
+                        packed[axis]=static_cast<float>(world[axis]);
+                    }
+                    const auto endpoint=corner/2;
+                    const auto opacity=ribbon->opacity[endpoint],phase=ribbon->phase[endpoint];
+                    require(opacity>=0 && opacity<=1 && phase>=0 && phase<=1,"Invalid ribbon opacity or phase.");
+                    packed[3]=corner%2==0 ? opacity : phase;
+                }
+            }
         }
         sprite_spotlight_active=spotlit_instances>0;
         if(temporal_sprites_active()) {

@@ -488,6 +488,20 @@ struct RuntimeParticleWaterFlowObservation {
     RuntimeParticleWaterFlowProfile profile;
     RuntimeParticleWaterFlowSample sample;
 };
+inline constexpr std::size_t max_ribbon_samples = 64;
+inline constexpr double max_ribbon_position_m = 1'000'000;
+inline constexpr double min_ribbon_spacing_m = 0.001;
+inline constexpr double max_ribbon_break_distance_m = 100;
+
+struct RuntimeParticleRibbon {
+    std::size_t sample_limit;
+    double min_spacing_m, break_distance_m;
+};
+struct RuntimeParticleRibbonSample {
+    std::uint64_t tick;
+    particles::Vec3 position_m;
+    bool starts_strip;
+};
 struct RuntimeParticleEmitter {
     particles::EmitterConfig config;
     std::string burst_action;
@@ -497,6 +511,7 @@ struct RuntimeParticleEmitter {
     std::optional<RuntimeParticleImpactProfile> impact_burst{};
     bool water_contact=false;
     std::optional<RuntimeParticleWaterFlowProfile> water_flow{};
+    std::optional<RuntimeParticleRibbon> ribbon{};
 };
 struct RuntimeParticleContact {
     std::uint64_t particle;
@@ -525,6 +540,7 @@ struct RuntimeParticleSource {
     std::optional<RuntimeParticleImpactProfile> impact_burst{};
     bool water_contact=false;
     std::optional<RuntimeParticleWaterFlowObservation> water_flow{};
+    std::optional<std::vector<RuntimeParticleRibbonSample>> ribbon{};
 };
 struct RuntimeParticleObservation {
     bool active=false;

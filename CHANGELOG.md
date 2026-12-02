@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.494
+
+- Author fixed-tick, world-space ribbon trails on moving scene entities and
+  attachments. Preserve strip breaks and detached histories through saves.
+  Present textured, tapered strips through the Vulkan sprite pass.
+  [Author a moving beacon trail](docs/PARTICLES.md#draw-a-moving-beacons-ribbon)
+
 ## 0.0.493
 
 - Report when a verified exported game requires BC7 material images. The

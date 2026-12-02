@@ -231,6 +231,48 @@ void sampled_sprite_lifetime() {
     check(particle.size_m == .75f && particle.linear_rgba == Color{.5f, .25f, 1, .5f},
         "Sampling changed the simulation instance's base appearance.");
 }
+void ribbon_joins_and_taper() {
+    constexpr std::array samples{
+        RuntimeParticleRibbonSample{1, {0, 0, -3}, true},
+        RuntimeParticleRibbonSample{2, {1, 0, -3}, false},
+        RuntimeParticleRibbonSample{3, {1, 1, -3}, false},
+        RuntimeParticleRibbonSample{4, {1, 0, -3}, false},
+        RuntimeParticleRibbonSample{5, {5, 0, -3}, true},
+        RuntimeParticleRibbonSample{6, {5, 0, -.05}, false}
+    };
+    const auto texture = std::make_shared<const TextureImage>(TextureImage{false, {{1, 1, {255, 255, 255, 255}}}});
+    RuntimeParticleEmitter emitter;
+    emitter.config.lifetime_ticks = 8;
+    emitter.config.size_m = 1;
+    auto& style = emitter.sprite.emplace();
+    style.size_over_life = style.opacity_over_life = {{0, 1}, {1, 0}};
+    SceneParticleSprites sprites;
+    sprites.styles.push_back({std::string(64, 'a'), texture, 0});
+    append_ribbon_segments(sprites, identity_matrix(), 6, 0, emitter, samples);
+    check(sprites.instances.size() == 3, "A teleport or view-axis segment produced a ribbon quad.");
+    const auto& first = *sprites.instances[0].ribbon;
+    const auto& second = *sprites.instances[1].ribbon;
+    const auto& third = *sprites.instances[2].ribbon;
+    check(first.corners[2] == second.corners[0] && first.corners[3] == second.corners[1],
+        "The shared cross-section at a right-angle turn separated.");
+    check(first.corners[2] == Vec3{1.25, -.25, -3} && first.corners[3] == Vec3{.75, .25, -3},
+        "The joined endpoint exceeded the expected bounded miter.");
+    check(second.corners[2] == third.corners[1] && second.corners[3] == third.corners[0],
+        "Reversing the path did not produce capped edges.");
+    check(first.opacity == std::array{.375f, .5f} && first.phase == std::array{.625f, .5f},
+        "The ribbon did not carry independent endpoint opacity and texture phase.");
+    for (std::size_t i = 0; i < sprites.instances.size(); ++i)
+        check(sprites.instances[i].id == i + 1, "Ribbon segment tie order is not stable.");
+
+    sprites.instances.clear();
+    const auto angle = std::sqrt(.5);
+    append_ribbon_segments(sprites, local_matrix({0,0,0},{0,angle,0,angle},{1,1,1}), 6, 0, emitter, samples);
+    check(sprites.instances.size() == 3, "Camera motion changed the committed world history.");
+    const auto& near = *sprites.instances.back().ribbon;
+    check(near.corners[0][2] == -3 && near.corners[2][2] == -.05,
+        "The near-plane crossing lost an endpoint before Vulkan clipping.");
+}
+
 }
 
 int main() {
@@ -239,6 +281,7 @@ int main() {
         precision_and_invalid_inputs();
         frozen_sprite_catalog();
         sampled_sprite_lifetime();
+        ribbon_joins_and_taper();
         std::cout << "Particle camera, bounds, ownership, opaque projection, frozen styles and sprite lifetime checks passed.\n";
         return 0;
     } catch (const std::exception& error) {

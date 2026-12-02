@@ -338,6 +338,11 @@ struct SceneParticleSpriteStyle {
     std::shared_ptr<const TextureImage> texture;
     float depth_fade_m=0;
 };
+struct SceneRibbonSegment {
+    // Camera-transverse edges at the older endpoint, then the newer endpoint.
+    std::array<std::array<double,3>,4> corners;
+    std::array<float,2> opacity, phase;
+};
 struct SceneParticleSprite {
     std::uint64_t id=0;
     std::uint32_t style=0;
@@ -347,6 +352,7 @@ struct SceneParticleSprite {
     std::array<std::uint32_t,4> texel_rect{}; // Base mip x, y, width, height.
     std::uint32_t spotlight=0; // One based in the live scene's light identities.
     float spotlight_gain=0;
+    std::optional<SceneRibbonSegment> ribbon{};
 };
 struct SceneParticleSprites {
     // Includes frozen root and template styles even with no live instances.

@@ -1345,7 +1345,7 @@ void validate(const Json& doc) {
                     const auto& target=entities.at(reference).at("components");
                     require(target.contains("ParticleEmitter"),"Impact burst target needs a ParticleEmitter component.");
                     const auto definition=component_checked([&]{return parse_particle_emitter(target.at("ParticleEmitter"));});
-                    require(definition.config.simulation_space==particles::Space::World && !definition.rain,
+                    require(definition.config.simulation_space==particles::Space::World && !definition.rain && !definition.ribbon,
                         "Impact burst target needs world simulation and ordinary emission.");
                 });
             }

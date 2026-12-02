@@ -8,6 +8,7 @@
         RuntimeParticleRainSample rain{};
         std::optional<RuntimeParticleContactSample> contacts{};
         RuntimeParticleWaterFlowSample water_flow{};
+        std::vector<RuntimeParticleRibbonSample> ribbon;
     };
     struct ParticleRuntime {
         ParticleRuntime()=default;
@@ -47,6 +48,7 @@
             const auto* target=active==self.topology->definitions.end() ? self.pending_entity(id) : &active->second;
             require(target && target->particle_emitter,"Particle burst requires a live or staged ParticleEmitter.");
             require(!target->particle_emitter->rain,"Rain emitters only accept weather-driven emission.");
+            require(!target->particle_emitter->ribbon,"Ribbon sources only sample their committed pose.");
             self.game_particle_bursts.push_back({std::move(id),command->count});
         });
     }
@@ -90,6 +92,38 @@
                 "Particle water flow needs a named port in the committed storage network.");
         }
     }
+    static void validate_ribbon_emitter(const RuntimeParticleEmitter& definition) {
+        if (!definition.ribbon) return;
+        const auto& ribbon = *definition.ribbon;
+        const auto& config = definition.config;
+        require(definition.sprite && !definition.sprite->flipbook && definition.sprite->spotlight_entity.empty() &&
+            config.spawn_space == particles::Space::World && config.simulation_space == particles::Space::World &&
+            config.lifetime_ticks >= 2 && !config.particles_per_second && !config.expire_on_contact && !definition.burst_count &&
+            !definition.rain && !definition.water_flow && !definition.water_contact && !definition.impact_burst &&
+            ribbon.sample_limit >= 2 && ribbon.sample_limit <= max_ribbon_samples &&
+            ribbon.min_spacing_m >= min_ribbon_spacing_m && ribbon.min_spacing_m < ribbon.break_distance_m &&
+            ribbon.break_distance_m <= max_ribbon_break_distance_m,
+            "Invalid native ribbon emitter definition.");
+    }
+    static double ribbon_distance(const particles::Vec3& from, const particles::Vec3& to) {
+        return std::hypot(from[0]-to[0],from[1]-to[1],from[2]-to[2]);
+    }
+    void sample_ribbon(ParticleBinding& source, const particles::Vec3& position) const {
+        const auto& profile=*source.definition.ribbon;
+        auto& samples=source.ribbon;
+        std::erase_if(samples,[&](const auto& sample) {
+            return tick-sample.tick>=source.definition.config.lifetime_ticks;
+        });
+        if(!source.draining && source.definition.config.emitting) {
+            const double distance=samples.empty() ? 0 : ribbon_distance(samples.back().position_m,position);
+            if(samples.empty() || distance>=profile.min_spacing_m) {
+                const bool starts_strip=samples.empty() || distance>profile.break_distance_m;
+                if(samples.size()==profile.sample_limit)samples.erase(samples.begin());
+                samples.push_back({tick,position,starts_strip});
+            }
+        }
+        if(!samples.empty())samples.front().starts_strip=true;
+    }
     void synchronize_particles() {
         if(!particle_runtime)return;
         auto& state=*particle_runtime;
@@ -102,7 +136,8 @@
                     active.insert(source.entity);++entry;continue;
                 }
                 const auto id=entry->first;
-                if(source.definition.config.simulation_space==particles::Space::World && state.system.emitter_status(id).particles.live) {
+                if(!source.ribbon.empty() || (source.definition.config.simulation_space==particles::Space::World &&
+                    state.system.emitter_status(id).particles.live)) {
                     state.system.set_emitting(id,false);source.draining=true;++entry;
                 } else {
                     state.system.remove_emitter(id);entry=state.sources.erase(entry);
@@ -115,6 +150,7 @@
                 require(!definition.water_contact || definition.config.expire_on_contact,
                     "Particle water contact requires surface collision.");
                 validate_water_flow_emitter(definition);
+                validate_ribbon_emitter(definition);
                 require(definition.burst_count<=particles::max_burst && (definition.burst_count ? valid_input_action_name(definition.burst_action) : definition.burst_action.empty()),
                     "Particle emitter requires a valid named action and positive bounded burst count together.");
                 if(const auto& profile=definition.impact_burst) {
@@ -124,7 +160,7 @@
                         require(burst.count>=1 && burst.count<=max_particle_impact_burst && burst.emitter!=id &&
                             target!=topology->definitions.end() && target->second.particle_emitter &&
                             target->second.particle_emitter->config.simulation_space==particles::Space::World &&
-                            !target->second.particle_emitter->rain, "Impact burst needs another live world emitter and a bounded count.");
+                            !target->second.particle_emitter->rain && !target->second.particle_emitter->ribbon, "Impact burst needs another live world emitter and a bounded count.");
                     });
                 }
                 auto [template_id,template_node]=particle_origin(id);
@@ -134,8 +170,14 @@
             }
             state.membership=topology;
         }
-        for(const auto& [id,source]:state.sources)if(!source.draining)
-            state.system.commit_pose(id,particle_pose(registry.get<Node>(find(source.entity)).world));
+        for(const auto& [id,source]:state.sources)if(!source.draining) {
+            const auto pose=particle_pose(registry.get<Node>(find(source.entity)).world);
+            if(source.definition.ribbon)
+                require(std::ranges::all_of(pose.position_m,[](double coordinate) {
+                    return std::isfinite(coordinate) && std::abs(coordinate)<=max_ribbon_position_m;
+                }),"Ribbon source is outside its world position bounds.");
+            state.system.commit_pose(id,pose);
+        }
     }
     void step_precipitation(std::optional<std::uint32_t> rain_nm) {
         auto& state=*particle_runtime;
@@ -282,7 +324,10 @@
             return std::exchange(static_cast<ContactBatch*>(context)->spawn,std::nullopt);
         }});
         for(auto entry=state.sources.begin();entry!=state.sources.end();) {
-            if(entry->second.draining && !state.system.emitter_status(entry->first).particles.live) {
+            const auto status=state.system.emitter_status(entry->first);
+            auto& source=entry->second;
+            if(source.definition.ribbon)sample_ribbon(source,status.pose.position_m);
+            if(source.draining && source.ribbon.empty() && !status.particles.live) {
                 state.system.remove_emitter(entry->first);entry=state.sources.erase(entry);
             } else ++entry;
         }
@@ -310,7 +355,8 @@
                 source.definition.config.expire_on_contact,source.contacts,
                 source.draining ? std::nullopt : source.definition.impact_burst,source.definition.water_contact,
                 source.definition.water_flow ? std::optional(RuntimeParticleWaterFlowObservation{
-                    *source.definition.water_flow,source.water_flow}) : std::nullopt});
+                    *source.definition.water_flow,source.water_flow}) : std::nullopt,
+                source.definition.ribbon ? std::optional(source.ribbon) : std::nullopt});
         }
         return result;
     }
