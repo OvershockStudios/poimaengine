@@ -825,6 +825,7 @@ struct VerifiedGame {
     bool needs_depth_of_field=false;
     bool needs_foliage_motion=false;
     bool needs_model_vertex_colors=false;
+    bool needs_bc7_material_images=false;
     bool needs_height_fog=false;
     bool needs_snow_water=false;
     bool needs_snow_material_displacement=false;
@@ -931,6 +932,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.needs_depth_of_field=content.needs_depth_of_field;
     result.needs_foliage_motion=content.needs_foliage_motion;
     result.needs_model_vertex_colors=content.needs_model_vertex_colors;
+    result.needs_bc7_material_images=content.needs_bc7_material_images;
     result.needs_height_fog=content.needs_height_fog;
     result.needs_snow_water=content.needs_snow_water;
     result.needs_snow_material_displacement=content.needs_snow_material_displacement;
@@ -1430,6 +1432,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.needs_screen_diffuse_bounce_half_resolution)result["needs_screen_diffuse_bounce_half_resolution"]=true;
         if(game.needs_depth_of_field)result["needs_depth_of_field"]=true;
         if(game.needs_model_vertex_colors)result["needs_model_vertex_colors"]=true;
+        if(game.needs_bc7_material_images)result["needs_bc7_material_images"]=true;
         if(game.needs_foliage_motion)result["needs_foliage_motion"]=true;
         if(game.needs_height_fog)result["needs_height_fog"]=true;
         if(game.needs_snow_water)result["needs_snow_water"]=true;
