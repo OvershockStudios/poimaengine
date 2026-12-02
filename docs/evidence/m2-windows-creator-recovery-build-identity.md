@@ -33,6 +33,11 @@ It later timed out while reading the closed history dialog. The harness
 force-closed the owners in both timed-out attempts. The corrected test resumed from the same saved project and history, waited for native
 presentation, and finished with all owned windows closed and exit code 0.
 
+A separate run with the same staged package used **Create project** from Home.
+Home closed and the same process opened a distinct Creator window for a blank
+revision 1 project. **Play project** was available. Creator exited normally
+after the test closed its window. This run stopped at workspace readiness.
+
 The staged version pairing and existing Windows installation define the scope
-of the run. Qualification with an unassisted first-time creator on clean
+of these runs. Qualification with an unassisted first-time creator on clean
 Windows remains open.
