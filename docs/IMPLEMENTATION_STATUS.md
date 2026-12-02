@@ -14,12 +14,21 @@ CPUs. A controlled Ubuntu export of a Windows game produced 57 byte-identical
 payloads and the same manifest with both implementations.
 [Export measurements and test configuration](evidence/m2-sha256-export.md)
 
-The 0.0.503 candidate adds [baked directional room irradiance](DIFFUSE_BOUNCE.md#bake-a-room-for-off-camera-diffuse-illumination).
-Windows and relocated export qualification are pending.
+Version 0.0.503 adds [baked directional room irradiance](DIFFUSE_BOUNCE.md#bake-a-room-for-off-camera-diffuse-illumination).
+AMD forward and NVIDIA deferred reproduced the old output when the profile
+was omitted. Both preserved the off-camera donor's diffuse response,
+matched the baked normal dependence, and kept the sealed neighboring
+receiver unchanged. An opened doorway admitted a separate baked
+contribution. The relocated Windows export reproduced the authored frame
+and probes with the source path hidden.
+[Room irradiance qualification](evidence/m2-room-irradiance-503.md)
 
 Version 0.0.502 adds a [birth velocity contribution for moving emitters](PARTICLES.md#carry-motion-into-detached-spray).
 The native Ubuntu candidate checked analytic speeds, attachment transfer,
 detached draining, cold continuation and the export capability gate.
+The installed Windows 0.0.502 build repeated native checks and matched the
+motion and cold archives in its relocated standalone bundle with the
+authoring project hidden.
 [Moving spray qualification](evidence/m2-particle-velocity-502.md)
 
 Version 0.0.501 adds an optional C# camera path package. Gameplay can move

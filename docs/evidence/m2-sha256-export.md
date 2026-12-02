@@ -66,3 +66,25 @@ AddressSanitizer and UndefinedBehaviorSanitizer checks on those vectors.
 | Installed Windows 0.0.498 runtime descriptor | `b5f0debfca05339c18bb2de1c01794e9229a6337bf803fd131d7e3d02db6e876` |
 | Installed Windows 0.0.498 executable | `c17f5947fc2bc8b5aa654b8420f254a91a5f62e8b3fa228628156250661e6905` |
 | Matching output `game.json` | `cbceac09da6f78fb9f91ac3283b9c89bf3acc2cafce69e6f4a9f880559304596` |
+
+## Windows 0.0.504 installed qualification
+
+The native Windows SHA-256 fixture passed its known answers, padding
+boundaries and unaligned-input checks. All 31 project contract tests passed
+with zero skips and 260 CLI invocations. The test using the installed
+runtime directly exported 57 files. The suite also checked export
+inventory and tamper rejection, source preservation, and deep Windows
+staging paths. Both test processes completed with exit code zero.
+
+The first project contract run used a staging directory that also contained
+the standalone hash test executable. All 31 tests passed there. The
+qualification run below used the same engine, descriptor and runtime
+support files in a clean distribution without that test executable.
+
+| Windows qualification input or result | SHA-256 |
+| --- | --- |
+| Installed executable | `51f8b36be6df10407f970f7071d556ddd3f8c292448b0f626d2a08c1516e5dee` |
+| Installed runtime descriptor | `720c9b8cc870188c085f30f9e48afb444645a7cef1b671ffd2e2a6196c536efc` |
+| Native hash test executable | `65e16330b3042c37b5475b256a99df5083797a790464a065844bd5b1de41a7d6` |
+| Clean project contract receipt | `97a844683c69734f7adf9aba61794698fb4f3b48f6d3baaae631c2854219f02a` |
+| First staging project contract receipt | `a7893ca515573fdc1d437f879849cd976af5cafdb04e3eb18648c3e5768efffc` |

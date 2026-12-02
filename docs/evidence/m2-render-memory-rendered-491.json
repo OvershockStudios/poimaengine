@@ -1,0 +1,1792 @@
+{
+  "format": "poima.render-memory.windows-rendered-controls",
+  "version": 1,
+  "checkpoint": "0.0.491",
+  "authored_revision": 22,
+  "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "extent": [
+    1920,
+    1080
+  ],
+  "lighting": "deferred",
+  "ambient_occlusion": "medium GTAO",
+  "native_resolution": true,
+  "frames_in_flight": 2,
+  "player": "paused drawable background",
+  "audio": false,
+  "duration_seconds": 2400,
+  "tail_start_seconds": 1200,
+  "window_seconds": 120,
+  "memory_interval_seconds": 2,
+  "sample_floor_per_window": 50,
+  "nominal_samples_per_window": 60,
+  "player_observer_interval_seconds": 30,
+  "advancing_ticks_per_batch": 60,
+  "advancing_batch_interval_seconds": 1,
+  "frozen_batch_count": 0,
+  "normalized_replay_rpc_sha256": "18d7288b474e1f7991ad32ca85f863022451fd7199be304ce1e8bbd860dfe112",
+  "normalized_replay_fields": "Ignore fresh request IDs and public session identifiers when comparing batch requests and results.",
+  "reference": "m2-render-memory-headless-491.json",
+  "note": "Each launch has one initialization tick and compiled UI activation before measurement. Device audio and acoustic mixing are disabled; logical sound events still occur. No edits, captures, saves, reloads or replacements during measurement.",
+  "limits": "One fresh owner per condition in sequence. First readiness was observed before the measurement clock. Raw sampler medians describe Windows process counters. GPU completed submissions and present-call returns identify native work. They do not measure display scanout, user input, frame-time quality, VRAM residency, or allocation ownership.",
+  "host_activity": "Same laptop across all runs. A 50 MiB staged binary transfer and one version invocation overlapped the advancing run around 12 minutes. The deliberate GPU workloads were scheduled serially.",
+  "inputs": {
+    "binary": "6154c1e4eb3eb9e756fbcfc494901d4dc7e6a51edb7b759c786e40abb3729de5",
+    "runtime": "2bb26cf3cf4d57167d5cae4dc499b2b8a488ee638b6e206702228a5fc46b7447",
+    "version": {
+      "protocol_version": 1,
+      "request_id": null,
+      "command": "version",
+      "status": "ok",
+      "result": {
+        "version": "0.0.491",
+        "compiler": "Clang",
+        "compiler_version": "23.1.2",
+        "target_os": "Windows",
+        "target_arch": "x86_64"
+      },
+      "diagnostics": []
+    },
+    "world": "2624dc6724f60ae4bb315f4ad7e645a36eebd3d35fa78527b1bd9441bf51ea8d",
+    "manifest": "55f048db290f3f50b3d4918c06092e039e9debed64e5daf22ff87cce965086b2",
+    "assets": {
+      "01b613c17e6fd25cd272b4d8bab9d51eae3c18bf8824a335aa90a659ce70ec24.pprov": "01b613c17e6fd25cd272b4d8bab9d51eae3c18bf8824a335aa90a659ce70ec24",
+      "06ed7a9aaa43c779794a7481fe16381ce910d2887b51309649c2fbbb79c06754.paudio": "06ed7a9aaa43c779794a7481fe16381ce910d2887b51309649c2fbbb79c06754",
+      "2452c444107505c95475761ec9681a09ca8a7101678b943b74985ff8f7e3d8a4.pprov": "2452c444107505c95475761ec9681a09ca8a7101678b943b74985ff8f7e3d8a4",
+      "2de1e944925265cddf5a0ba74f4695979e1fa130e951171223e5bfebe49afbf8.paudio": "2de1e944925265cddf5a0ba74f4695979e1fa130e951171223e5bfebe49afbf8",
+      "36a9e69e073d304b5d0b568bff4a336ea344cc4bfe6ddfadf9b1a3c22b79cc01.pprov": "36a9e69e073d304b5d0b568bff4a336ea344cc4bfe6ddfadf9b1a3c22b79cc01",
+      "36c1b117e30d83bc9188c2083f95038e4bb41260129a40a742f2a1f7d81433d0.pprov": "36c1b117e30d83bc9188c2083f95038e4bb41260129a40a742f2a1f7d81433d0",
+      "3f28747207a14c860be7566e57a3f9ce9863d7b0a9a4375088dc08959dbeab4c.paudio": "3f28747207a14c860be7566e57a3f9ce9863d7b0a9a4375088dc08959dbeab4c",
+      "3fa2f178a4175cbc1560f53ea495f075ed2ba029f1db8ebb71bbe78f23f6782b.pnav": "3fa2f178a4175cbc1560f53ea495f075ed2ba029f1db8ebb71bbe78f23f6782b",
+      "44a15236373b1c4b0e2bb373f92e07501dca102ba4e24f0d1aaa0288b302c857.pprov": "44a15236373b1c4b0e2bb373f92e07501dca102ba4e24f0d1aaa0288b302c857",
+      "48ec1f76f9a044c807493ff6f8cc48a6595523a51a82f0f47784cdf19701d2a8.pmodel": "48ec1f76f9a044c807493ff6f8cc48a6595523a51a82f0f47784cdf19701d2a8",
+      "a6da9c42a121a3d8641f470b8ce1bf2c51af35bc839d21f0a5d6294a2d66832f.paudio": "a6da9c42a121a3d8641f470b8ce1bf2c51af35bc839d21f0a5d6294a2d66832f",
+      "b78950f8cc102dbc734541417f3e82b34660cbad187e625ecec02e26540c3e1b.pmodel": "b78950f8cc102dbc734541417f3e82b34660cbad187e625ecec02e26540c3e1b",
+      "e6be35d1873b0319a782cda6df3febef7021e6d8667688897a14dbd10eaf5635.pprov": "e6be35d1873b0319a782cda6df3febef7021e6d8667688897a14dbd10eaf5635",
+      "ec06b0e156c9dfccf44e6b78990f4ceda784698f8a2a97226df0c1832c43bb60.paudio": "ec06b0e156c9dfccf44e6b78990f4ceda784698f8a2a97226df0c1832c43bb60",
+      "fb6af13e1fbe06fb1b2ef506f16acff8b795f2dcae112b9d3c5bd39ed8e765ce.pnav": "fb6af13e1fbe06fb1b2ef506f16acff8b795f2dcae112b9d3c5bd39ed8e765ce"
+    },
+    "gameplay": {
+      "game.poima-components.json": "587d10c4c112e41c7fde979f296091119500e1fbde03f8d1c22e7b0360f0e60c",
+      "native-gameplay.json": "e521c05c9cdc907c09cbe6bc9a7ecd11eec8c16ca695bd8fd4dcd7e419e2d3a9",
+      "notices/DOTNET-NATIVEAOT-10.0.12-LICENSE.txt": "d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b",
+      "notices/DOTNET-NATIVEAOT-10.0.12-THIRD-PARTY-NOTICES.txt": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21",
+      "notices/DOTNET-RUNTIME-10.0.12-LICENSE.txt": "d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b",
+      "notices/DOTNET-RUNTIME-10.0.12-THIRD-PARTY-NOTICES.txt": "6d15e10a101c6bfff2ab4429ed061bf76c456fc4b23ad6b03e0d0f8377148a21",
+      "notices/POIMA-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "notices/POIMA-THIRD-PARTY-NOTICES.md": "26fba117603cbb8c1dfc02e613ea7327e30eac0de0d3f32f8340d8a19ed7c0e1",
+      "Poima.NativeGame.dll": "ba66e320bbe0375dca25b4934112e7c4bc487e03a5f8980a0618b5cd3b578f80"
+    }
+  },
+  "runs": {
+    "advancing": {
+      "mode": "advancing",
+      "owner": "rendered-advancing",
+      "process": {
+        "pid": 31796,
+        "creation_filetime_100ns": "134407205469216736"
+      },
+      "natural_closure": true,
+      "sample_count": 1197,
+      "excluded": {
+        "different_phase": 0,
+        "unassigned": 0,
+        "crosses_window_boundary": 0,
+        "outside_interval": 0
+      },
+      "memory_windows": [
+        {
+          "start_seconds": 0,
+          "end_seconds": 120,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 495841280,
+              "median": 499425280.0,
+              "maximum": 553590784
+            },
+            "working_set_bytes": {
+              "minimum": 333164544,
+              "median": 340283392.0,
+              "maximum": 342122496
+            }
+          },
+          "checked_ticks": [
+            961,
+            2761,
+            4561,
+            6361
+          ],
+          "checked_completed_submissions": [
+            727,
+            2107,
+            3388,
+            4531
+          ],
+          "checked_presented_frames": [
+            728,
+            2108,
+            3389,
+            4532
+          ]
+        },
+        {
+          "start_seconds": 120,
+          "end_seconds": 240,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 501190656,
+              "median": 502214656.0,
+              "maximum": 503263232
+            },
+            "working_set_bytes": {
+              "minimum": 342155264,
+              "median": 343126016.0,
+              "maximum": 344227840
+            }
+          },
+          "checked_ticks": [
+            8161,
+            9961,
+            11761,
+            13561
+          ],
+          "checked_completed_submissions": [
+            5693,
+            6863,
+            8003,
+            9122
+          ],
+          "checked_presented_frames": [
+            5694,
+            6864,
+            8004,
+            9123
+          ]
+        },
+        {
+          "start_seconds": 240,
+          "end_seconds": 360,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 503263232,
+              "median": 504418304.0,
+              "maximum": 505401344
+            },
+            "working_set_bytes": {
+              "minimum": 344256512,
+              "median": 345591808.0,
+              "maximum": 346443776
+            }
+          },
+          "checked_ticks": [
+            15361,
+            17161,
+            18961,
+            20761
+          ],
+          "checked_completed_submissions": [
+            10281,
+            11390,
+            12358,
+            13365
+          ],
+          "checked_presented_frames": [
+            10282,
+            11391,
+            12359,
+            13366
+          ]
+        },
+        {
+          "start_seconds": 360,
+          "end_seconds": 480,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 505466880,
+              "median": 506417152.0,
+              "maximum": 507305984
+            },
+            "working_set_bytes": {
+              "minimum": 346476544,
+              "median": 347676672.0,
+              "maximum": 348610560
+            }
+          },
+          "checked_ticks": [
+            22561,
+            24361,
+            26161,
+            27961
+          ],
+          "checked_completed_submissions": [
+            14356,
+            15415,
+            16437,
+            17515
+          ],
+          "checked_presented_frames": [
+            14357,
+            15416,
+            16438,
+            17516
+          ]
+        },
+        {
+          "start_seconds": 480,
+          "end_seconds": 600,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 507371520,
+              "median": 507842560.0,
+              "maximum": 508387328
+            },
+            "working_set_bytes": {
+              "minimum": 348643328,
+              "median": 349224960.0,
+              "maximum": 349773824
+            }
+          },
+          "checked_ticks": [
+            29761,
+            31561,
+            33361,
+            35161
+          ],
+          "checked_completed_submissions": [
+            18630,
+            19756,
+            20979,
+            22097
+          ],
+          "checked_presented_frames": [
+            18631,
+            19757,
+            20980,
+            22098
+          ]
+        },
+        {
+          "start_seconds": 600,
+          "end_seconds": 720,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 508358656,
+              "median": 508387328.0,
+              "maximum": 508387328
+            },
+            "working_set_bytes": {
+              "minimum": 349761536,
+              "median": 349773824.0,
+              "maximum": 349777920
+            }
+          },
+          "checked_ticks": [
+            36961,
+            38761,
+            40561,
+            42361
+          ],
+          "checked_completed_submissions": [
+            23109,
+            24235,
+            25432,
+            26672
+          ],
+          "checked_presented_frames": [
+            23110,
+            24236,
+            25433,
+            26673
+          ]
+        },
+        {
+          "start_seconds": 720,
+          "end_seconds": 840,
+          "eligible_samples": 59,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 508248064,
+              "median": 508284928,
+              "maximum": 508358656
+            },
+            "working_set_bytes": {
+              "minimum": 349736960,
+              "median": 349757440,
+              "maximum": 349761536
+            }
+          },
+          "checked_ticks": [
+            44161,
+            45961,
+            47761,
+            49561
+          ],
+          "checked_completed_submissions": [
+            27940,
+            29154,
+            30209,
+            31306
+          ],
+          "checked_presented_frames": [
+            27941,
+            29155,
+            30210,
+            31307
+          ]
+        },
+        {
+          "start_seconds": 840,
+          "end_seconds": 960,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 508149760,
+              "median": 508280832.0,
+              "maximum": 508280832
+            },
+            "working_set_bytes": {
+              "minimum": 349736960,
+              "median": 349753344.0,
+              "maximum": 349753344
+            }
+          },
+          "checked_ticks": [
+            51361,
+            53161,
+            54961,
+            56761
+          ],
+          "checked_completed_submissions": [
+            32317,
+            33339,
+            34384,
+            35488
+          ],
+          "checked_presented_frames": [
+            32318,
+            33340,
+            34385,
+            35489
+          ]
+        },
+        {
+          "start_seconds": 960,
+          "end_seconds": 1080,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 508116992,
+              "median": 508149760.0,
+              "maximum": 508149760
+            },
+            "working_set_bytes": {
+              "minimum": 349720576,
+              "median": 349736960.0,
+              "maximum": 349736960
+            }
+          },
+          "checked_ticks": [
+            58561,
+            60361,
+            62161,
+            63961
+          ],
+          "checked_completed_submissions": [
+            36539,
+            37530,
+            38601,
+            39674
+          ],
+          "checked_presented_frames": [
+            36540,
+            37531,
+            38602,
+            39675
+          ]
+        },
+        {
+          "start_seconds": 1080,
+          "end_seconds": 1200,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 508141568,
+              "median": 508149760.0,
+              "maximum": 508149760
+            },
+            "working_set_bytes": {
+              "minimum": 349736960,
+              "median": 349736960.0,
+              "maximum": 349736960
+            }
+          },
+          "checked_ticks": [
+            65761,
+            67561,
+            69361,
+            71161
+          ],
+          "checked_completed_submissions": [
+            40768,
+            41886,
+            42967,
+            44153
+          ],
+          "checked_presented_frames": [
+            40769,
+            41887,
+            42968,
+            44154
+          ]
+        },
+        {
+          "start_seconds": 1200,
+          "end_seconds": 1320,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 508149760,
+              "median": 508149760.0,
+              "maximum": 508149760
+            },
+            "working_set_bytes": {
+              "minimum": 349736960,
+              "median": 349736960.0,
+              "maximum": 349736960
+            }
+          },
+          "checked_ticks": [
+            72961,
+            74761,
+            76561,
+            78361
+          ],
+          "checked_completed_submissions": [
+            45324,
+            46475,
+            47618,
+            48795
+          ],
+          "checked_presented_frames": [
+            45325,
+            46476,
+            47619,
+            48796
+          ]
+        },
+        {
+          "start_seconds": 1320,
+          "end_seconds": 1440,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 508116992,
+              "median": 508444672.0,
+              "maximum": 509394944
+            },
+            "working_set_bytes": {
+              "minimum": 349720576,
+              "median": 349997056.0,
+              "maximum": 350973952
+            }
+          },
+          "checked_ticks": [
+            80161,
+            81961,
+            83761,
+            85561
+          ],
+          "checked_completed_submissions": [
+            49984,
+            51096,
+            52113,
+            53139
+          ],
+          "checked_presented_frames": [
+            49985,
+            51097,
+            52114,
+            53140
+          ]
+        },
+        {
+          "start_seconds": 1440,
+          "end_seconds": 1560,
+          "eligible_samples": 59,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 509460480,
+              "median": 510382080,
+              "maximum": 510980096
+            },
+            "working_set_bytes": {
+              "minimum": 351006720,
+              "median": 351969280,
+              "maximum": 352546816
+            }
+          },
+          "checked_ticks": [
+            87361,
+            89161,
+            90961,
+            92761
+          ],
+          "checked_completed_submissions": [
+            54185,
+            55230,
+            56413,
+            57542
+          ],
+          "checked_presented_frames": [
+            54186,
+            55231,
+            56414,
+            57543
+          ]
+        },
+        {
+          "start_seconds": 1560,
+          "end_seconds": 1680,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 510947328,
+              "median": 510980096.0,
+              "maximum": 510980096
+            },
+            "working_set_bytes": {
+              "minimum": 352530432,
+              "median": 352546816.0,
+              "maximum": 352546816
+            }
+          },
+          "checked_ticks": [
+            94561,
+            96361,
+            98161,
+            99961
+          ],
+          "checked_completed_submissions": [
+            58690,
+            59827,
+            60990,
+            62168
+          ],
+          "checked_presented_frames": [
+            58691,
+            59828,
+            60991,
+            62169
+          ]
+        },
+        {
+          "start_seconds": 1680,
+          "end_seconds": 1800,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 510980096,
+              "median": 510980096.0,
+              "maximum": 510980096
+            },
+            "working_set_bytes": {
+              "minimum": 352546816,
+              "median": 352546816.0,
+              "maximum": 352546816
+            }
+          },
+          "checked_ticks": [
+            101761,
+            103561,
+            105361,
+            107161
+          ],
+          "checked_completed_submissions": [
+            63270,
+            64374,
+            65561,
+            66695
+          ],
+          "checked_presented_frames": [
+            63271,
+            64375,
+            65562,
+            66696
+          ]
+        },
+        {
+          "start_seconds": 1800,
+          "end_seconds": 1920,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 510947328,
+              "median": 510980096.0,
+              "maximum": 510980096
+            },
+            "working_set_bytes": {
+              "minimum": 352530432,
+              "median": 352546816.0,
+              "maximum": 352546816
+            }
+          },
+          "checked_ticks": [
+            108961,
+            110761,
+            112561,
+            114361
+          ],
+          "checked_completed_submissions": [
+            67811,
+            68936,
+            70011,
+            71133
+          ],
+          "checked_presented_frames": [
+            67812,
+            68937,
+            70012,
+            71134
+          ]
+        },
+        {
+          "start_seconds": 1920,
+          "end_seconds": 2040,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 510980096,
+              "median": 510980096.0,
+              "maximum": 510980096
+            },
+            "working_set_bytes": {
+              "minimum": 352546816,
+              "median": 352546816.0,
+              "maximum": 352546816
+            }
+          },
+          "checked_ticks": [
+            116161,
+            117961,
+            119761,
+            121561
+          ],
+          "checked_completed_submissions": [
+            72259,
+            73406,
+            74581,
+            75723
+          ],
+          "checked_presented_frames": [
+            72260,
+            73407,
+            74582,
+            75724
+          ]
+        },
+        {
+          "start_seconds": 2040,
+          "end_seconds": 2160,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 510947328,
+              "median": 510980096.0,
+              "maximum": 510980096
+            },
+            "working_set_bytes": {
+              "minimum": 352530432,
+              "median": 352546816.0,
+              "maximum": 352546816
+            }
+          },
+          "checked_ticks": [
+            123361,
+            125161,
+            126961,
+            128761
+          ],
+          "checked_completed_submissions": [
+            76850,
+            78033,
+            79238,
+            80376
+          ],
+          "checked_presented_frames": [
+            76851,
+            78034,
+            79239,
+            80377
+          ]
+        },
+        {
+          "start_seconds": 2160,
+          "end_seconds": 2280,
+          "eligible_samples": 59,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 510980096,
+              "median": 510980096,
+              "maximum": 510980096
+            },
+            "working_set_bytes": {
+              "minimum": 352546816,
+              "median": 352546816,
+              "maximum": 352546816
+            }
+          },
+          "checked_ticks": [
+            130561,
+            132361,
+            134161,
+            135961
+          ],
+          "checked_completed_submissions": [
+            81475,
+            82640,
+            83798,
+            84958
+          ],
+          "checked_presented_frames": [
+            81476,
+            82641,
+            83799,
+            84959
+          ]
+        },
+        {
+          "start_seconds": 2280,
+          "end_seconds": 2400,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 510980096,
+              "median": 510980096.0,
+              "maximum": 510980096
+            },
+            "working_set_bytes": {
+              "minimum": 352546816,
+              "median": 352546816.0,
+              "maximum": 352546816
+            }
+          },
+          "checked_ticks": [
+            137761,
+            139561,
+            141361,
+            143161
+          ],
+          "checked_completed_submissions": [
+            86119,
+            87291,
+            88435,
+            89595
+          ],
+          "checked_presented_frames": [
+            86120,
+            87292,
+            88436,
+            89596
+          ]
+        }
+      ],
+      "tail_drift": {
+        "private_commit_bytes": {
+          "first_window_median": 508149760.0,
+          "last_window_median": 510980096.0,
+          "delta_bytes": 2830336.0,
+          "median_pairwise_slope_bytes_per_minute": 49834.666666666664
+        },
+        "working_set_bytes": {
+          "first_window_median": 349736960.0,
+          "last_window_median": 352546816.0,
+          "delta_bytes": 2809856.0,
+          "median_pairwise_slope_bytes_per_minute": 48128.0
+        }
+      },
+      "first_check": {
+        "elapsed_seconds": 0,
+        "tick": 1,
+        "session_id": "1f79706250ea48de80126ddb639f3831",
+        "player_id": "c16cd2457f02405ed4a95be9918c7042",
+        "ready": true,
+        "paused": true,
+        "drawable": true,
+        "extent": [
+          1920,
+          1080
+        ],
+        "completed_submissions": 10,
+        "presented_frames": 11,
+        "swapchain_rebuilds": 1,
+        "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "acoustic_mix_enabled": false,
+        "nvrhi_errors": 0,
+        "hardware": true
+      },
+      "final_check": {
+        "elapsed_seconds": 2400.0119462,
+        "tick": 144001,
+        "session_id": "1f79706250ea48de80126ddb639f3831",
+        "player_id": "c16cd2457f02405ed4a95be9918c7042",
+        "ready": true,
+        "paused": true,
+        "drawable": true,
+        "extent": [
+          1920,
+          1080
+        ],
+        "completed_submissions": 90170,
+        "presented_frames": 90171,
+        "swapchain_rebuilds": 1,
+        "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "acoustic_mix_enabled": false,
+        "nvrhi_errors": 0,
+        "hardware": true
+      },
+      "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "terminal_completed_submissions": 90171,
+      "equivalence": {
+        "route_initial": true,
+        "matched_advance_receipts": 2400,
+        "route_final": true,
+        "runtime_inspect": true
+      },
+      "sample_settings": {
+        "duration_seconds": 2400,
+        "interval_seconds": 2,
+        "maximum_samples": 1201,
+        "system_ram": true
+      },
+      "raw_sha256": {
+        "state.json": "9c5f7b5a26768d26ef609dff9f263c0d9494789683d0abd8cbea40927da3a344",
+        "memory.json": "8e489b3fe1d91f39a9b82d8ab4811a349bedd3f192e0e94eb0360d70587286b6",
+        "phases.json": "cb1b77a7a7090d2ba9b1a7db4c68b16f7e0f27acf544decc147386f0ce8d96d5",
+        "advance.jsonl": "4238c6ae1259477c1e80ee6118244190260f19597f4773ceacd66a50fe8a4dfc"
+      },
+      "origin_utc": "2026-12-02T21:29:09.517542+00:00",
+      "closure_utc": "2026-12-02T22:09:10.995815+00:00",
+      "system_available_physical_bytes": {
+        "samples": 1197,
+        "minimum": 887619584,
+        "maximum": 3799826432,
+        "first": 976515072,
+        "last": 2452283392,
+        "median": 2370080768
+      },
+      "gpu_heap_observations": {
+        "scope": "Selected adapter and heap. Vulkan allocation estimates, no residency or peak measurement.",
+        "distinct_samples": 82,
+        "heaps": {
+          "0": {
+            "first": 212676608,
+            "last": 213729280,
+            "minimum": 212676608,
+            "maximum": 213729280
+          },
+          "1": {
+            "first": 56373248,
+            "last": 70062080,
+            "minimum": 56373248,
+            "maximum": 70062080
+          }
+        }
+      },
+      "terminal": {
+        "owner_exit_code": 0,
+        "client_exit_code": 0,
+        "stop_reason": "requested_stop",
+        "frames_presented": 90171,
+        "swapchain_rebuilds": 1,
+        "tick": 144001
+      },
+      "harness_sha256": "26e6f73d13f654d3c13457b2094935b612eeae4197f682da910068b9b4b59df0",
+      "memory_window_sample_counts": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60,
+        59,
+        60,
+        60,
+        60,
+        60,
+        60,
+        59,
+        60,
+        60,
+        60,
+        60,
+        60,
+        59,
+        60
+      ],
+      "raw_sampler_reports": {
+        "windows": "render-memory-advancing-491-windows.json.gz",
+        "phases": "render-memory-advancing-491-phases.json.gz"
+      }
+    },
+    "frozen": {
+      "mode": "frozen",
+      "owner": "rendered-frozen",
+      "process": {
+        "pid": 28396,
+        "creation_filetime_100ns": "134407229574911048"
+      },
+      "natural_closure": true,
+      "sample_count": 1196,
+      "excluded": {
+        "different_phase": 0,
+        "unassigned": 0,
+        "crosses_window_boundary": 0,
+        "outside_interval": 0
+      },
+      "memory_windows": [
+        {
+          "start_seconds": 0,
+          "end_seconds": 120,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 489111552,
+              "median": 492224512.0,
+              "maximum": 517435392
+            },
+            "working_set_bytes": {
+              "minimum": 332165120,
+              "median": 335495168.0,
+              "maximum": 335556608
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            756,
+            2201,
+            3662,
+            5112
+          ],
+          "checked_presented_frames": [
+            757,
+            2202,
+            3663,
+            5113
+          ]
+        },
+        {
+          "start_seconds": 120,
+          "end_seconds": 240,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492134400,
+              "median": 492134400.0,
+              "maximum": 492224512
+            },
+            "working_set_bytes": {
+              "minimum": 335458304,
+              "median": 335474688.0,
+              "maximum": 335519744
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            6560,
+            8020,
+            9485,
+            10940
+          ],
+          "checked_presented_frames": [
+            6561,
+            8021,
+            9486,
+            10941
+          ]
+        },
+        {
+          "start_seconds": 240,
+          "end_seconds": 360,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492040192,
+              "median": 492134400.0,
+              "maximum": 492646400
+            },
+            "working_set_bytes": {
+              "minimum": 335458304,
+              "median": 335814656.0,
+              "maximum": 336281600
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            12387,
+            13831,
+            15278,
+            16720
+          ],
+          "checked_presented_frames": [
+            12388,
+            13832,
+            15279,
+            16721
+          ]
+        },
+        {
+          "start_seconds": 360,
+          "end_seconds": 480,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492650496,
+              "median": 492748800.0,
+              "maximum": 492810240
+            },
+            "working_set_bytes": {
+              "minimum": 336482304,
+              "median": 336535552.0,
+              "maximum": 336564224
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            18148,
+            19580,
+            21025,
+            22464
+          ],
+          "checked_presented_frames": [
+            18149,
+            19581,
+            21026,
+            22465
+          ]
+        },
+        {
+          "start_seconds": 480,
+          "end_seconds": 600,
+          "eligible_samples": 59,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492617728,
+              "median": 492650496,
+              "maximum": 492683264
+            },
+            "working_set_bytes": {
+              "minimum": 336461824,
+              "median": 336482304,
+              "maximum": 336519168
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            23897,
+            25340,
+            26773,
+            28194
+          ],
+          "checked_presented_frames": [
+            23898,
+            25341,
+            26774,
+            28195
+          ]
+        },
+        {
+          "start_seconds": 600,
+          "end_seconds": 720,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492683264,
+              "median": 493162496.0,
+              "maximum": 493195264
+            },
+            "working_set_bytes": {
+              "minimum": 336510976,
+              "median": 337014784.0,
+              "maximum": 337035264
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            29642,
+            31091,
+            32508,
+            33934
+          ],
+          "checked_presented_frames": [
+            29643,
+            31092,
+            32509,
+            33935
+          ]
+        },
+        {
+          "start_seconds": 720,
+          "end_seconds": 840,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 493162496,
+              "median": 493162496.0,
+              "maximum": 493162496
+            },
+            "working_set_bytes": {
+              "minimum": 337014784,
+              "median": 337014784.0,
+              "maximum": 337014784
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            35362,
+            36794,
+            38224,
+            39624
+          ],
+          "checked_presented_frames": [
+            35363,
+            36795,
+            38225,
+            39625
+          ]
+        },
+        {
+          "start_seconds": 840,
+          "end_seconds": 960,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 493031424,
+              "median": 493031424.0,
+              "maximum": 493162496
+            },
+            "working_set_bytes": {
+              "minimum": 334741504,
+              "median": 336998400.0,
+              "maximum": 337014784
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            41047,
+            42466,
+            43865,
+            45273
+          ],
+          "checked_presented_frames": [
+            41048,
+            42467,
+            43866,
+            45274
+          ]
+        },
+        {
+          "start_seconds": 960,
+          "end_seconds": 1080,
+          "eligible_samples": 59,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492998656,
+              "median": 493031424,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334725120,
+              "median": 334749696,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            46706,
+            48136,
+            49569,
+            51004
+          ],
+          "checked_presented_frames": [
+            46707,
+            48137,
+            49570,
+            51005
+          ]
+        },
+        {
+          "start_seconds": 1080,
+          "end_seconds": 1200,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 493031424,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334749696,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            52428,
+            53862,
+            55298,
+            56738
+          ],
+          "checked_presented_frames": [
+            52429,
+            53863,
+            55299,
+            56739
+          ]
+        },
+        {
+          "start_seconds": 1200,
+          "end_seconds": 1320,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492998656,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334733312,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            58165,
+            59606,
+            61047,
+            62474
+          ],
+          "checked_presented_frames": [
+            58166,
+            59607,
+            61048,
+            62475
+          ]
+        },
+        {
+          "start_seconds": 1320,
+          "end_seconds": 1440,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 493031424,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334749696,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            63903,
+            65336,
+            66776,
+            68223
+          ],
+          "checked_presented_frames": [
+            63904,
+            65337,
+            66777,
+            68224
+          ]
+        },
+        {
+          "start_seconds": 1440,
+          "end_seconds": 1560,
+          "eligible_samples": 59,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492998656,
+              "median": 493031424,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334733312,
+              "median": 334749696,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            69653,
+            71092,
+            72530,
+            73962
+          ],
+          "checked_presented_frames": [
+            69654,
+            71093,
+            72531,
+            73963
+          ]
+        },
+        {
+          "start_seconds": 1560,
+          "end_seconds": 1680,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 493031424,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334749696,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            75399,
+            76854,
+            78287,
+            79688
+          ],
+          "checked_presented_frames": [
+            75400,
+            76855,
+            78288,
+            79689
+          ]
+        },
+        {
+          "start_seconds": 1680,
+          "end_seconds": 1800,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 493031424,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334749696,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            81083,
+            82481,
+            83882,
+            85305
+          ],
+          "checked_presented_frames": [
+            81084,
+            82482,
+            83883,
+            85306
+          ]
+        },
+        {
+          "start_seconds": 1800,
+          "end_seconds": 1920,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492998656,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334733312,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            86726,
+            88163,
+            89582,
+            91022
+          ],
+          "checked_presented_frames": [
+            86727,
+            88164,
+            89583,
+            91023
+          ]
+        },
+        {
+          "start_seconds": 1920,
+          "end_seconds": 2040,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 493031424,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334749696,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            92458,
+            93879,
+            95303,
+            96736
+          ],
+          "checked_presented_frames": [
+            92459,
+            93880,
+            95304,
+            96737
+          ]
+        },
+        {
+          "start_seconds": 2040,
+          "end_seconds": 2160,
+          "eligible_samples": 59,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492998656,
+              "median": 493031424,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334733312,
+              "median": 334749696,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            98181,
+            99609,
+            101036,
+            102439
+          ],
+          "checked_presented_frames": [
+            98182,
+            99610,
+            101037,
+            102440
+          ]
+        },
+        {
+          "start_seconds": 2160,
+          "end_seconds": 2280,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 493031424,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334749696,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            103837,
+            105218,
+            106625,
+            108040
+          ],
+          "checked_presented_frames": [
+            103838,
+            105219,
+            106626,
+            108041
+          ]
+        },
+        {
+          "start_seconds": 2280,
+          "end_seconds": 2400,
+          "eligible_samples": 60,
+          "memory_bytes": {
+            "private_commit_bytes": {
+              "minimum": 492998656,
+              "median": 493031424.0,
+              "maximum": 493031424
+            },
+            "working_set_bytes": {
+              "minimum": 334733312,
+              "median": 334749696.0,
+              "maximum": 334749696
+            }
+          },
+          "checked_ticks": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "checked_completed_submissions": [
+            109464,
+            110897,
+            112315,
+            113756
+          ],
+          "checked_presented_frames": [
+            109465,
+            110898,
+            112316,
+            113757
+          ]
+        }
+      ],
+      "tail_drift": {
+        "private_commit_bytes": {
+          "first_window_median": 493031424.0,
+          "last_window_median": 493031424.0,
+          "delta_bytes": 0.0,
+          "median_pairwise_slope_bytes_per_minute": 0.0
+        },
+        "working_set_bytes": {
+          "first_window_median": 334749696.0,
+          "last_window_median": 334749696.0,
+          "delta_bytes": 0.0,
+          "median_pairwise_slope_bytes_per_minute": 0.0
+        }
+      },
+      "first_check": {
+        "elapsed_seconds": 0,
+        "tick": 1,
+        "session_id": "7cf9f7e7704d4eddb9033193f7207bc2",
+        "player_id": "ae28a1316cedf09f0e6b2a73a42494a6",
+        "ready": true,
+        "paused": true,
+        "drawable": true,
+        "extent": [
+          1920,
+          1080
+        ],
+        "completed_submissions": 10,
+        "presented_frames": 11,
+        "swapchain_rebuilds": 1,
+        "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "acoustic_mix_enabled": false,
+        "nvrhi_errors": 0,
+        "hardware": true
+      },
+      "final_check": {
+        "elapsed_seconds": 2400.0088371,
+        "tick": 1,
+        "session_id": "7cf9f7e7704d4eddb9033193f7207bc2",
+        "player_id": "ae28a1316cedf09f0e6b2a73a42494a6",
+        "ready": true,
+        "paused": true,
+        "drawable": true,
+        "extent": [
+          1920,
+          1080
+        ],
+        "completed_submissions": 114442,
+        "presented_frames": 114443,
+        "swapchain_rebuilds": 1,
+        "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "acoustic_mix_enabled": false,
+        "nvrhi_errors": 0,
+        "hardware": true
+      },
+      "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "terminal_completed_submissions": 114443,
+      "equivalence": {
+        "route_initial": true,
+        "route_final": true,
+        "runtime_inspect": true
+      },
+      "sample_settings": {
+        "duration_seconds": 2400,
+        "interval_seconds": 2,
+        "maximum_samples": 1201,
+        "system_ram": true
+      },
+      "raw_sha256": {
+        "state.json": "b20664162b36b678ea884d33183c6c5e250ca5aa4621e767b48ef9a79d3f4bbc",
+        "memory.json": "bb2ac6ad3f21be941b4ce81ef82e6a9f7f1df3bd206874a2395281a397018c70",
+        "phases.json": "ff09468ca9615289086c1414f1d282ca24e7f37bc855baa2a5f6edae3277155f",
+        "advance.jsonl": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "origin_utc": "2026-12-02T22:09:19.377843+00:00",
+      "closure_utc": "2026-12-02T22:49:20.035614+00:00",
+      "system_available_physical_bytes": {
+        "samples": 1196,
+        "minimum": 851636224,
+        "maximum": 2608513024,
+        "first": 2465673216,
+        "last": 1193934848,
+        "median": 2169997312.0
+      },
+      "gpu_heap_observations": {
+        "scope": "Selected adapter and heap. Vulkan allocation estimates, no residency or peak measurement.",
+        "distinct_samples": 82,
+        "heaps": {
+          "0": {
+            "first": 212676608,
+            "last": 213729280,
+            "minimum": 212676608,
+            "maximum": 213729280
+          },
+          "1": {
+            "first": 57421824,
+            "last": 69275648,
+            "minimum": 57421824,
+            "maximum": 69275648
+          }
+        }
+      },
+      "terminal": {
+        "owner_exit_code": 0,
+        "client_exit_code": 0,
+        "stop_reason": "requested_stop",
+        "frames_presented": 114443,
+        "swapchain_rebuilds": 1,
+        "tick": 1
+      },
+      "harness_sha256": "26e6f73d13f654d3c13457b2094935b612eeae4197f682da910068b9b4b59df0",
+      "memory_window_sample_counts": [
+        60,
+        60,
+        60,
+        60,
+        59,
+        60,
+        60,
+        60,
+        59,
+        60,
+        60,
+        60,
+        59,
+        60,
+        60,
+        60,
+        60,
+        59,
+        60,
+        60
+      ],
+      "raw_sampler_reports": {
+        "windows": "render-memory-frozen-491-windows.json.gz",
+        "phases": "render-memory-frozen-491-phases.json.gz"
+      }
+    }
+  }
+}
