@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.508
+
+- Creator Home remembers recently opened projects outside the default folder and shows the selected project’s path before you open it. [Desktop guide](docs/DESKTOP_EDITOR.md#build-and-launch)
+
 ## 0.0.507
 
 - Particle collisions can leave timed marks that follow the surface they hit. An emitter can choose a mark by surface material and trigger a burst from the same impact. [Particle effects](docs/PARTICLES.md#place-a-timed-mark-from-the-same-impact)

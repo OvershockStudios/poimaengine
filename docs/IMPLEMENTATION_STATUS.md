@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.507**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.508**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Creator Home lists recent projects alongside those in its project folder. A Windows UI test reopened an external project from a seeded list and verified its position after restart. [Desktop guide](DESKTOP_EDITOR.md#build-and-launch)
 
 World-space emitters can leave [timed impact marks](PARTICLES.md#place-a-timed-mark-from-the-same-impact). The headless test inspected receiver-local placement, expiry and save continuation. On the AMD and NVIDIA laptop GPUs, a rendered test mark turned with its receiver through 90 degrees. After expiry, the image matched the unmarked control on each device.
 
