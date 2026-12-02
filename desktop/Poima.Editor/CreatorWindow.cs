@@ -47,6 +47,7 @@ internal sealed class CreatorWindow : Window
     private readonly Button showCombined = new() { Content = "Combined game checks", IsVisible = false };
     private readonly Button reviewProposal = new() { Content = "Review proposed build", IsVisible = false };
     private readonly Button playCombined = new() { Content = "Play combined game", IsVisible = false };
+    private readonly Button earlierCombined = new() { Content = "Earlier combined games", IsVisible = false };
     private readonly Button openCombined = new() { Content = "Open combined project as copy", IsVisible = false };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock verifiedPlayStatus = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -170,6 +171,7 @@ internal sealed class CreatorWindow : Window
         showCombined.Click += async (_, _) => await ShowCombinedChecksAsync();
         reviewProposal.Click += async (_, _) => await ReviewProposalAsync();
         playCombined.Click += async (_, _) => await PlayCombinedAsync();
+        earlierCombined.Click += async (_, _) => await ShowEarlierCombinedAsync();
         openCombined.Click += async (_, _) => await OpenCombinedAsync();
         projectSettings.Click += async (_, _) => await OpenProjectSettingsAsync();
         AutomationProperties.SetName(projectSettings, "Project settings");
@@ -329,7 +331,7 @@ internal sealed class CreatorWindow : Window
         result.Children.Add(sharing);
         result.Children.Add(new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { showChecks, keepTestedBuild, buildHistory } });
         result.Children.Add(new WrapPanel { ItemSpacing = 8, LineSpacing = 8,
-            Children = { reviewProposal, showCombined, playCombined, openCombined } });
+            Children = { reviewProposal, showCombined, playCombined, openCombined, earlierCombined } });
         result.Children.Add(restore);
         result.Children.Add(openRecovered);
         Grid.SetRow(result, 2); preview.Children.Add(result);
@@ -908,6 +910,8 @@ internal sealed class CreatorWindow : Window
         showCombined.IsEnabled = ready;
         playCombined.IsVisible = openCombined.IsVisible = verifiedCombined is not null;
         playCombined.IsEnabled = openCombined.IsEnabled = play.IsEnabled;
+        earlierCombined.IsVisible = buildTeam?.HasRoundHistory == true;
+        earlierCombined.IsEnabled = play.IsEnabled;
         setupBuilds.IsEnabled = play.IsEnabled;
         chat.IsEnabled = !closing && !closeRequested && !exporting;
         playVerified.IsVisible = verifiedBundleHash is not null;
@@ -1034,9 +1038,38 @@ internal sealed class CreatorWindow : Window
         });
     }
 
-    private Task OpenCombinedAsync()
+    private async Task ShowEarlierCombinedAsync()
     {
-        if (!openCombined.IsEnabled || verifiedCombined is not { } combined) return Task.CompletedTask;
+        if (!earlierCombined.IsEnabled || buildTeam is not { } team) return;
+        CreatorBuildTeam.HistoricalCombined[]? entries = null;
+        await ProjectWork("Reading earlier worker rounds…", async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            checking = cancellation;
+            entries = await team.ReadHistoricalCombinedAsync(cancellation.Token);
+        });
+        if (entries is null || !earlierCombined.IsEnabled || closeRequested) return;
+        var selection = await new CreatorCombinedHistoryWindow(entries)
+            .ShowDialog<CreatorCombinedHistoryWindow.Selection?>(this);
+        if (selection is null || !earlierCombined.IsEnabled || closeRequested) return;
+        CreatorBuildTeam.CombinedCheck? selected = null;
+        await ProjectWork("Checking the earlier verified game…", async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            checking = cancellation;
+            selected = await team.ReadHistoricalCombinedAsync(selection.Entry, cancellation.Token);
+        });
+        if (selected is not { } combined || closeRequested || !earlierCombined.IsEnabled) return;
+        if (selection.OpenCopy) await OpenCombinedAsync(combined);
+        else await PlayVerifiedAsync(combined.ProjectId, combined.History, combined.GameManifest,
+            combined.Attempt.Build, combined.Attempt.Revision);
+    }
+
+    private Task OpenCombinedAsync() => openCombined.IsEnabled && verifiedCombined is { } combined
+        ? OpenCombinedAsync(combined) : Task.CompletedTask;
+
+    private Task OpenCombinedAsync(CreatorBuildTeam.CombinedCheck combined)
+    {
         return ProjectWork("Opening a copy of the verified combined project…", async () =>
         {
             var name = Path.GetFileName(project.Root);

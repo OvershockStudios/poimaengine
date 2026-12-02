@@ -59,6 +59,12 @@ internal sealed class CreatorWorkerRoundStore
         RequireDirectory(directory);
         var id = Encoding.ASCII.GetString(ReadFile(pointer, 12));
         if (!Hex(id, 12)) throw new InvalidDataException("The worker round pointer is invalid.");
+        return ReadRound(id);
+    }
+
+    public Round ReadRound(string id)
+    {
+        if (!Hex(id, 12)) throw new InvalidDataException("The worker round identity is invalid.");
         var folder = DirectoryFor(id);
         RequireDirectory(folder);
         try
@@ -71,6 +77,24 @@ internal sealed class CreatorWorkerRoundStore
             return result;
         }
         catch (JsonException failure) { throw new InvalidDataException("The saved worker round contains invalid JSON.", failure); }
+    }
+
+    public IEnumerable<Round> PreviousPassingRounds(string activeId, CancellationToken cancellation)
+    {
+        if (directory.Length == 0 || !Directory.Exists(directory)) yield break;
+        RequireDirectory(directory);
+        foreach (var folder in Directory.EnumerateDirectories(directory))
+        {
+            cancellation.ThrowIfCancellationRequested();
+            var id = Path.GetFileName(folder);
+            if (id == activeId || !Hex(id, 12)) continue;
+            Round previous;
+            try { previous = ReadRound(id); }
+            catch (IOException) { continue; }
+            catch (InvalidDataException) { continue; }
+            catch (UnauthorizedAccessException) { continue; }
+            if (previous.Passing is not null) yield return previous;
+        }
     }
 
     public void Write(Round round, string? replacing = null)

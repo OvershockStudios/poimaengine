@@ -202,8 +202,18 @@ an injected failure of the owned test player.
 Choose **Start new worker round** when the current workers are idle to use a
 new checkpoint for later assignments. The previous draft and build files stay
 in their round folder. Copied and relocated projects have their own round
-selection. Drafts made before Poima recorded worker rounds remain available
-through their saved manifests.
+selection. Choose **Earlier combined games** to find the last verified
+combined game from a previous round of this project. Each entry identifies
+its round, base revision and build. Use **Play earlier verified game** to
+run that exact build, or **Open earlier project as copy** to recover its
+editable checkpoint under a new project identity. Reopening Poima preserves
+access to earlier games and keeps the current round selected. Drafts made
+before Poima recorded worker rounds remain available through their saved
+manifests.
+
+Add `-WithWorkerReopen -WithEarlierCombinedHistory` to the combined-draft
+fixture, without `-WithLeadVerification`, to check earlier-round playback
+and recovery after switching rounds and restarting Creator.
 
 The creator combines scene changes and their cooked dependencies. Use the CLI
 when the integration also needs selected source files.

@@ -31,6 +31,7 @@ internal sealed class CreatorBuildTeam
     public CombinedCheck? Proposal { get; private set; }
     public bool CanAdd => loaded && !restoreFailed && !closing && !adding && !IsVerifying && tabs.Count < CodexWorkerTool.MaximumWorkers;
     public bool CanReview => !closing && !adding && !IsVerifying && tabs.Any(tab => !tab.Pane.Busy && tab.Pane.Finding is not null);
+    public bool HasRoundHistory => loaded && round is not null;
     public bool CanStartRound => loaded && round is not null && !adding && !closing && !IsVerifying &&
         tabs.All(tab => !tab.Pane.Busy) && managedTurns.All(task => task.IsCompleted);
     public long BaseRevision => round?.Base?.Revision ?? throw new InvalidOperationException("There is no worker checkpoint.");
@@ -39,6 +40,48 @@ internal sealed class CreatorBuildTeam
     public sealed record ReviewedDraft(string Name, string Manifest, long Revision, string WorldHash, string Report);
     public sealed record CombinedCheck(string ProjectId, string History, string Checkpoint, string Snapshot,
         string GameManifest, PlaytestAttempt Attempt);
+
+    public sealed record HistoricalCombined(string RoundId, long BaseRevision, Candidate Passing)
+    {
+        public string Label => $"Round {RoundId}, base revision {BaseRevision}, build {Passing.Bundle[..12]}";
+    }
+
+    public Task<HistoricalCombined[]> ReadHistoricalCombinedAsync(CancellationToken cancellation)
+    {
+        var active = Current.Id;
+        return Task.Run(() => store.PreviousPassingRounds(active, cancellation)
+            .Select(previous => new HistoricalCombined(previous.Id, previous.Base!.Revision, previous.Passing!))
+            .OrderByDescending(entry => entry.BaseRevision).ThenBy(entry => entry.RoundId, StringComparer.Ordinal)
+            .ToArray(), cancellation);
+    }
+
+    public async Task<CombinedCheck> ReadHistoricalCombinedAsync(HistoricalCombined entry, CancellationToken cancellation)
+    {
+        if (store.Read()?.Id != Current.Id || entry.RoundId == Current.Id)
+            throw new InvalidOperationException("The selected worker round changed. Reopen the project to refresh it.");
+        var previous = store.ReadRound(entry.RoundId);
+        if (previous.Passing != entry.Passing || previous.Base?.Revision != entry.BaseRevision)
+            throw new InvalidDataException("The selected earlier round changed. Reopen its history to refresh it.");
+        var previousPath = store.DirectoryFor(previous.Id);
+        await ValidateRoundBaseAsync(previousPath, previous.Base!, cancellation);
+        var combined = await ReadCombinedAsync(previousPath, entry.Passing, cancellation);
+        if (!combined.Attempt.Passed || !combined.Attempt.Retained)
+            throw new InvalidDataException("This earlier round no longer has a verified combined game.");
+        using var report = await combined.Attempt.ReadReportAsync();
+        return combined;
+    }
+
+    private async Task ValidateRoundBaseAsync(string roundPath, Checkpoint checkpoint, CancellationToken cancellation)
+    {
+        var folder = Path.Combine(roundPath, checkpoint.Folder);
+        RequireDirectory(folder);
+        if (Hash(ReadFile(Path.Combine(folder, "checkpoint.json"), 4 * 1024 * 1024)) != checkpoint.Hash)
+            throw new InvalidDataException("The worker checkpoint changed.");
+        var source = await ProjectFiles.Command(cancellation, "inspect", Path.Combine(folder, "source", checkpoint.Manifest));
+        if (source.GetProperty("project_id").GetString() != project.ProjectId ||
+            source.GetProperty("revision").GetInt64() != checkpoint.Revision)
+            throw new InvalidDataException("The worker checkpoint belongs to a different revision or project.");
+    }
 
     public CreatorBuildTeam(ProjectLocation project, TabControl conversations, Func<string, bool> addToDraft,
         Action<string?> status, Action<CombinedCheck> checkedBuild, Func<(string Executable, string? Model)?> client)
@@ -64,16 +107,7 @@ internal sealed class CreatorBuildTeam
             round = store.Read();
             if (round is null) return (null, null);
             if (round.Base is { } checkpoint)
-            {
-                var path = CheckpointPath(checkpoint);
-                RequireDirectory(Path.GetDirectoryName(path)!);
-                if (Hash(ReadFile(path, 4 * 1024 * 1024)) != checkpoint.Hash)
-                    throw new InvalidDataException("The worker checkpoint changed.");
-                var source = await ProjectFiles.Command(cancellation, "inspect", CheckpointSource(checkpoint));
-                if (source.GetProperty("project_id").GetString() != project.ProjectId ||
-                    source.GetProperty("revision").GetInt64() != checkpoint.Revision)
-                    throw new InvalidDataException("The worker checkpoint belongs to a different revision or project.");
-            }
+                await ValidateRoundBaseAsync(RoundPath, checkpoint, cancellation);
             if (round.Workers.Any(worker => IsPendingTurn(worker.Latest) || IsPendingTurn(worker.Assigned)) ||
                 round.Batches.Any(Preparing) || round.Verifications?.Any(check => check.Pending) == true)
             {
@@ -808,21 +842,26 @@ internal sealed class CreatorBuildTeam
         if (candidate is null) return null;
         try
         {
-            var history = Path.Combine(RoundPath, candidate.Folder, ".poima-history", candidate.ProjectId);
-            RequireDirectory(history);
-            var versions = await ProjectFiles.Command(cancellation, "versions", history, "--project-id", candidate.ProjectId);
-            var entry = versions.GetProperty("entries").EnumerateArray().SingleOrDefault();
-            if (entry.ValueKind != JsonValueKind.Object || entry.GetProperty("snapshot_sha256").GetString() != candidate.Snapshot ||
-                entry.GetProperty("bundle_sha256").GetString() != candidate.Bundle ||
-                candidate.ReportHash is { } hash && entry.GetProperty("report_sha256").GetString() != hash)
-                throw new InvalidDataException("A saved combined build or verification report changed.");
-            return ReadCombined(candidate.ProjectId, history, entry);
+            return await ReadCombinedAsync(RoundPath, candidate, cancellation);
         }
         catch (Exception failure) when (!cancellation.IsCancellationRequested)
         {
             status(failure.Message);
             return null;
         }
+    }
+
+    private static async Task<CombinedCheck> ReadCombinedAsync(string roundPath, Candidate candidate, CancellationToken cancellation)
+    {
+        var history = Path.Combine(roundPath, candidate.Folder, ".poima-history", candidate.ProjectId);
+        RequireDirectory(history);
+        var versions = await ProjectFiles.Command(cancellation, "versions", history, "--project-id", candidate.ProjectId);
+        var entry = versions.GetProperty("entries").EnumerateArray().SingleOrDefault();
+        if (entry.ValueKind != JsonValueKind.Object || entry.GetProperty("snapshot_sha256").GetString() != candidate.Snapshot ||
+            entry.GetProperty("bundle_sha256").GetString() != candidate.Bundle ||
+            candidate.ReportHash is { } hash && entry.GetProperty("report_sha256").GetString() != hash)
+            throw new InvalidDataException("A saved combined build or verification report changed.");
+        return ReadCombined(candidate.ProjectId, history, entry);
     }
 
     private static CombinedCheck ReadCombined(string projectId, string history, JsonElement entry) =>

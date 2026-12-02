@@ -20,6 +20,7 @@
 # -WithLeadRepair uses failed playtest feedback to revise a draft, verify it and reopen its receipt.
 # -WithLongChild checks long Windows bundle paths and native failure observations after approval.
 # -WithWorkerReopen closes a working round and checks restored reports, receipts and combined playback.
+# -WithEarlierCombinedHistory switches rounds, restarts and recovers the earlier verified combined game.
 # -WithWorkerCrash terminates the owned test creator during a worker turn and checks recovery after a draft edit.
 # -CodexToolApproval exercises decline and approve once with the installed Codex.
 # -WithExport requires a packaged sample runtime and plays a relocated export.
@@ -54,6 +55,7 @@ param(
     [switch]$WithLeadRepair,
     [switch]$WithLongChild,
     [switch]$WithWorkerReopen,
+    [switch]$WithEarlierCombinedHistory,
     [switch]$WithWorkerCrash,
     [switch]$CodexToolApproval,
     [switch]$WithExport,
@@ -78,6 +80,7 @@ if ($WithBuildWorkers -and !$CodexReviews) { throw 'Supply -CodexReviews for the
 if ($WithLeadWorkers -and (!$CodexReviews -or $WithBuildWorkers)) {
     throw 'Supply -CodexReviews and run lead assignments separately from manual worker assignments.'
 }
+if ($WithEarlierCombinedHistory -and !$WithWorkerReopen) { throw 'Use -WithWorkerReopen with -WithEarlierCombinedHistory.' }
 if ($WithWorkerQueue -and (!$WithLeadWorkers -or $WithCombinedDrafts -or $CheckMarkdown)) {
     throw 'Run queued workers with -WithLeadWorkers as a separate scenario.'
 }
@@ -1392,6 +1395,101 @@ function Exercise-ReopenedWorkers($Project, $Peer, $LeadChecks) {
     $sceneChecks.finished_builds_reopened = $true
     $sceneChecks.old_round_sha256 = $before
     $sceneChecks.new_round_retained_old_files = $true
+}
+
+function Select-EarlierCombinedGame($RoundId, $BaseRevision, $Bundle) {
+    $creator = $window
+    Invoke-Control 'Earlier combined games'
+    $dialog = Wait-For 'earlier combined games' { Find-OwnedDialog $creator 'Earlier combined games' }
+    $window = $dialog
+    $label = "Round $RoundId, base revision $BaseRevision, build $($Bundle.Substring(0,12))"
+    $row = Wait-For $label { Find-Control $label }
+    $row.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    return $dialog
+}
+
+function Exercise-EarlierCombinedHistory($Project, $LeadChecks) {
+    $group = Split-Path -Parent (Split-Path -Parent $LeadChecks.worker_manifests[0])
+    $roundId = Split-Path -Leaf $group
+    $ledger = Join-Path $group 'round.json'
+    $before = (Get-FileHash -LiteralPath $ledger).Hash
+    $pointer = @(Get-ChildItem -File -LiteralPath (Split-Path -Parent $group) -Filter '*.current')[0].FullName
+    $active = [IO.File]::ReadAllText($pointer)
+    if ($active -ceq $roundId) { throw 'The previous round remained active.' }
+    $activeLedger = Join-Path (Split-Path -Parent $group) "$active\round.json"
+    $activeHash = (Get-FileHash -LiteralPath $activeLedger).Hash
+    $sourceHashes = @(Get-AuthoredFileHashes) -join "`n"
+    $old = Get-Content -LiteralPath $ledger -Raw | ConvertFrom-Json
+    if ($old.latest.bundle -ceq $old.passing.bundle) { throw 'Expected a later failed check in the earlier round.' }
+    $candidateRoot = Join-Path $group $old.passing.folder
+    $mergedSource = Join-Path $candidateRoot 'project'
+    $hiddenSource = Join-Path $run 'unavailable prior combined working source'
+    $candidate = Get-Content -LiteralPath $report.checks.combined_drafts.passing_report -Raw | ConvertFrom-Json
+    $runtime = Join-Path (Split-Path -Parent $report.checks.combined_drafts.passing_report) 'game\runtime\bin\poima.exe'
+
+    Close-Owner
+    $script:owner = Start-Launcher 'earlier-round-reopen' $manifest
+    $script:window = Wait-For 'the creator after switching rounds and reopening' { Find-Window "$name*Poima Creator" }
+    $creator = $window
+    $null = Wait-For 'earlier combined games after restart' { Find-Control 'Earlier combined games' -Enabled }
+    if (Find-Control 'Play combined game' -Enabled) { throw 'Earlier play became the active round game.' }
+
+    Move-Item -LiteralPath $mergedSource -Destination $hiddenSource
+    try {
+        $window = Select-EarlierCombinedGame $roundId $old.base.revision $old.passing.bundle
+        $beforePlay = Start-TrackedPlayer 'Play earlier verified game' $candidate.bundle_sha256 $runtime
+        $window = $creator
+        $null = Wait-For 'earlier verified game presenting' {
+            $playing = Read-TrackedPlayback $candidate.bundle_sha256 $beforePlay
+            if ($playing.observation.frames_presented -ge 1) { $playing }
+        } 25
+        $played = Close-VerifiedPlayer $candidate 'earlier-round-reopen' 0
+
+        $priorCopies = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Combined *" | ForEach-Object FullName)
+        $window = Select-EarlierCombinedGame $roundId $old.base.revision $old.passing.bundle
+        Invoke-Control 'Open earlier project as copy'
+        $window = $creator
+        $copy = Wait-For 'a new editable earlier combined project' {
+            $folders = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Combined *" |
+                Where-Object FullName -NotIn $priorCopies)
+            if ($folders.Count -eq 1) {
+                $path = Join-Path $folders[0].FullName 'project.poimaproject'
+                if (Test-Path -LiteralPath $path -PathType Leaf) { $path }
+            }
+        } 45
+        $script:combinedEditor = Wait-For 'the open historical copy' {
+            $running = Get-CimInstance Win32_Process -Filter "Name = 'Poima.Editor.exe'" |
+                Where-Object { $_.CommandLine -and $_.CommandLine.Contains($copy) } | Select-Object -First 1
+            if ($running) {
+                $child = Get-Process -Id $running.ProcessId -ErrorAction SilentlyContinue
+                if ($child -and $child.MainWindowHandle -ne [IntPtr]::Zero) { $child }
+            }
+        } 45
+        $null = $combinedEditor.Handle
+        $opened = (& $cli project inspect $copy | ConvertFrom-Json).result
+        $expected = (& $cli project inspect (Join-Path $hiddenSource 'project.poimaproject') | ConvertFrom-Json).result
+        if ($opened.project_id -in @($Project.project_id, $candidate.project_id) -or
+            $opened.revision -ne $expected.revision -or $opened.world_sha256 -cne $expected.world_sha256) {
+            throw 'The earlier editable copy did not recover the original verified scene under a separate identity.'
+        }
+        if (![CreatorTestWindow]::PostMessage($combinedEditor.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) -or
+            !$combinedEditor.WaitForExit(20000) -or $combinedEditor.ExitCode -ne 0) { throw 'The earlier copy did not close normally.' }
+        if ((Get-FileHash -LiteralPath $ledger).Hash -cne $before -or
+            (Get-FileHash -LiteralPath $activeLedger).Hash -cne $activeHash -or
+            [IO.File]::ReadAllText($pointer) -cne $active -or
+            (@(Get-AuthoredFileHashes) -join "`n") -cne $sourceHashes -or
+            (Find-Control 'Play combined game' -Enabled)) { throw 'Historical recovery modified the active workspace or prior round.' }
+        $report.checks.earlier_combined = @{
+            active_round = $active; earlier_round = $roundId; earlier_bundle = $old.passing.bundle
+            failed_bundle = $old.latest.bundle; snapshot = $old.passing.snapshot
+            working_source_hidden = $true; played = $played; recovered_revision = $opened.revision
+            recovered_world_sha256 = $opened.world_sha256
+        }
+    }
+    finally {
+        $window = $creator
+        Move-Item -LiteralPath $hiddenSource -Destination $mergedSource
+    }
 }
 
 function Stop-OwnedCreatorDuringWorkerTurn($LeadChecks, $Children) {
@@ -2962,6 +3060,7 @@ try {
         throw 'Project identity or authoring revision changed after reopen.'
     }
     if ($WithWorkerReopen) { Exercise-ReopenedWorkers $reopened $CodexReviews $report.checks.lead_workers }
+    if ($WithEarlierCombinedHistory) { Exercise-EarlierCombinedHistory $reopened $report.checks.lead_workers }
     if ($WithWorkerCrash) { Exercise-CrashRecovery $report.checks.lead_workers }
     if ($WithLeadVerification) { Approve-ReopenedProposal }
     if ($WithLeadRepair) { Replay-ReopenedRepair $CodexReviews }
