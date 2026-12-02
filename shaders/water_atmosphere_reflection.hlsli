@@ -18,8 +18,17 @@ float3 water_prefiltered_clear_sky(float3 direction, float roughness) {
     const float alpha = roughness * roughness;
     if (roughness <= .08) return water_clear_sky_radiance(direction);
 
-    const float3 reference = abs(direction.y) < .99 ? float3(0, 1, 0) : float3(0, 0, 1);
-    const float3 tangent = normalize(cross(reference, direction));
+    // Rotate around the reflected direction without a basis switch near the
+    // zenith. Evaluate the same expression through sin²(theta) below the
+    // horizon to avoid 1 + direction.y losing precision near the nadir.
+    const float2 horizontal = direction.xz;
+    const float horizontal_squared = dot(horizontal, horizontal);
+    float2 projection = float2(0, 0);
+    if (direction.y >= 0)
+        projection = horizontal * (horizontal.x / (1 + direction.y));
+    else if (horizontal_squared > 1e-12)
+        projection = horizontal * (horizontal.x * (1 - direction.y) / horizontal_squared);
+    const float3 tangent = float3(1 - projection.x, -direction.x, -projection.y);
     const float3 bitangent = cross(direction, tangent);
     float3 weighted = 0;
     float total_weight = 0;
