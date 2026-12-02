@@ -87,3 +87,30 @@ witness read that structured response and matched the expected errors.
 The tests above cover the direct caller-ray rollback after the contact
 stage. They do not exercise a later managed callback failure or
 qualify Vulkan output, performance or presentation.
+
+## Windows runtime handoff
+
+The Ubuntu cross build used exact integrated 0.0.507 source
+`5d0eb9c59b2ca2be89e230706b564c5984b5f9c3` with tree
+`f556087600e205d70fe8449057cdc557e664198a`. The build owner used the
+shared native and cross-tool locks, completed in 144.11 seconds, and
+restored the clean 0.0.505 source anchor
+`e18f79128cf3e4c4ba248d41bebb656d167d96ec` before releasing them.
+The generated shader inventory matched the retained 0.0.505 inventory
+byte for byte.
+
+The transferred Windows runtime CLI PE SHA-256 is
+`881a528f4f9d923f6029dbeeee6c79cf308ed20dff95f82ab277d1478007b387`.
+Its runtime descriptor SHA-256 is
+`0e02072886d39c6cb24306f7e0cd641857f3b6f3681a2c07d2f53f6588094591`.
+The PE reports 0.0.507, Windows x86-64, and Clang 23.1.2. The installed
+audio DLL and shared support files matched the compiler owner's hashes.
+Reuse from the older staged runtime initially reported a changed
+`THIRD_PARTY_NOTICES.md`. The staged runtime now uses the actual 0.0.507
+notice from the isolated install with all support hashes matching.
+
+Compiler logs, installation inventory, shader inventories and the
+source restore receipt remain in
+`~/.cache/poima-qualification/particle-impact-marks-507-windows.tYnDNwmx`
+on the Ubuntu builder. This handoff confirms the CLI and its declared
+runtime features. Rendered acceptance is a separate witness.
