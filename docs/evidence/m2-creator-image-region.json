@@ -1,0 +1,50 @@
+{
+  "scope": "Windows Creator software UI, disposable project, installed 0.0.485 native runtime, candidate managed image-region implementation and a test-only draft seeding and geometry witness.",
+  "native_cli_sha256": "43ed593d075c3daa02287d70229a55f4cdee403d145a76d1592702f033ec859e",
+  "qa_managed_editor_sha256": "7500b6b832e8d529954dbb273d45bedb01763473281b1889032ff8c9ef94c641",
+  "managed_agent_host_sha256": "8931cfcdc6722807bb0f451a126d1c635ab87532ca14d6176c8e46a8df372cb5",
+  "input": {
+    "fixture": "Two attachments share the same original synthetic 8 by 4 RGB PNG.",
+    "admission": "A QA-only hook supplies the prepared attachments to the existing Creator draft restoration method.",
+    "input_delivery": "UI Automation invokes controls. Simulated Win32 mouse and Escape messages target the owned Avalonia region dialog window.",
+    "windows_dpi": 120,
+    "ui_scale_percent": 125
+  },
+  "transport": {
+    "application": "Production Codex app-server image transport",
+    "peer": "Local scripted recording executable advertising image input",
+    "turns": 1,
+    "external_account_or_network_model_used": false
+  },
+  "observations": {
+    "success": true,
+    "remove_region_restored_unselected_attachment": true,
+    "escape_after_different_drag_preserved_prior_selection": true,
+    "sent_attachment_count": 2,
+    "cropped_attachment_index": 1,
+    "normalized_top_left_bounds_left_top_width_height": [0.25, 0.25, 0.5, 0.75],
+    "crop_width": 4,
+    "crop_height": 3,
+    "exact_crop_pixels": 12,
+    "second_attachment_bytes_unchanged": true,
+    "source_file_unchanged": true,
+    "creator_natural_exit": 0,
+    "recording_peer_observed_eof": true
+  },
+  "retained_sha256": {
+    "original_fixture": "b0eb7e5b5e954e05b19440a0661605b6f75a81fca760d568cc3192ef1ca052e0",
+    "sent_crop": "a1dd18184383b90e63e8aa5a924387c32e87c10803d582f51eb130786bad3c20",
+    "local_recorded_request": "7c76c083711dce89bbaef99b3e1b0ab84e1c25c2b9713cfb45bc6421af39e41b",
+    "windows_report": "b40c8f292364bcafc2253258fff758b608839a82f52e8bdcbf48b8df0c31f584"
+  },
+  "earlier_attempts": [
+    "A hardlinked QA authoring pack failed the normal admission guard. The retry used separate regular files.",
+    "The automated accessibility search missed the owned modal and forced cleanup. The next attempt resolved the owned HWND by process and title.",
+    "Two guarded system-pointer preflights declined input without an unobstructed owned endpoint. The final test addressed simulated input only to the owned modal."
+  ],
+  "remaining_qualification": [
+    "Native file picker and original file normalization in this UI smoke",
+    "Real account, model behavior, or live provider acceptance",
+    "Live viewport references and nonrectangular annotations"
+  ]
+}

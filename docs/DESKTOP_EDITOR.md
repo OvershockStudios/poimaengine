@@ -93,6 +93,12 @@ Useful arguments are `--gpu N` for both native viewports, `--samples 1|4`, and a
    orientation correction, with the origin at the top-left and the axes
    increasing right and down. **Remove region** restores the full attachment.
    Escape closes the preview and keeps the previous selection.
+   A Windows UI smoke at 125% scaling seeded two synthetic PNGs through draft
+   restore and sent them through the Codex adapter to a local recording peer.
+   Pointer drags, **Remove region**, and Escape exercised the ordinary
+   controls. The recorded crop matched all 12 expected source pixels and the
+   second attachment retained its original bytes.
+   [Windows image-region evidence](evidence/m2-creator-image-region.json)
 3. Choose **Play** when the agent turn finishes. Play uses the project's
    current saved entry, camera, input profile and audio setting. Click the game
    to control it and press Esc to release the mouse. Choose **Stop** before
