@@ -1,0 +1,189 @@
+{
+  "scope": "Local Windows x64 distribution qualification on an existing development laptop. The regular public release producer assembled the Windows 0.0.485 release set using a pinned prebuilt runtime. The source-level packaging and debug-path changes are later tooling commits applied to the matching 0.0.485 source.",
+  "source": {
+    "engine_commit": "9dc6d0232517777b14c065d81e673df58f75019f",
+    "packaging_tool_commit": "f1b9258905901e5b5d83d2cd556a839ac31ce563",
+    "debug_path_tool_commit": "14de6cb4b9581578fe2178b8b44debe62b525307",
+    "patch_sha256": {
+      "packaging.patch": "63a6a92606456f150fa2b61f33a64e9438c232d1a57897de3fdc8eeab5021789",
+      "codeview.patch": "929029d9bb42c4030584f2a6c262eac58cd5aaab0345c96e8ca3d6ecac0a725a"
+    }
+  },
+  "native_input": {
+    "identity": {
+      "version": "0.0.485",
+      "compiler": "Clang",
+      "compiler_version": "23.1.2",
+      "target_os": "Windows",
+      "target_arch": "x86_64"
+    },
+    "verified_install_files": 54,
+    "installed_runtime_hashes": {
+      "runtime.json": "3f8d7ff2a9bff069924595bbf987090832fa66cca31629115a861be725d83ee3",
+      "bin/poima.exe": "43ed593d075c3daa02287d70229a55f4cdee403d145a76d1592702f033ec859e",
+      "bin/poima_desktop.dll": "002b4cf9433d8bfff1f10a3fe291ed1e65af7568817ababb3f91a877a89e9a24",
+      "bin/phonon.dll": "ca3dbc01dbc24492717011e80f6a51404ca143ae344ca660971d2c983f1e058d"
+    },
+    "inventory_sha256": "05af007014c4f848705275d981066c4992763d36863ce8ec7328de79af55b6b6",
+    "rebuilt_native_targets": false
+  },
+  "release": {
+    "engine_version": "0.0.485",
+    "engine_files": 515,
+    "inventory_recomputed_matches_companion": true,
+    "assets": [
+      {
+        "name": "Poima-0.0.485-Windows-x64.zip",
+        "bytes": 165308680,
+        "sha256": "c164aed71515cac635062b1b98a484a52feded999997cc54f99b08e9191d16e1"
+      },
+      {
+        "name": "Poima-0.0.485-Windows-x64.manifest.json",
+        "bytes": 92328,
+        "sha256": "e381c9dae9484ba75ddb71ca08a642746d0271603f178076b012ff1863855d7a"
+      },
+      {
+        "name": "Poima-Launcher-0.0.485-Windows-x64.zip",
+        "bytes": 46198038,
+        "sha256": "c7c10afcc40ca0b5f38eb0dae7f778be95e25b01b128925ed985a3944bd19557"
+      }
+    ],
+    "embedded_python_sha256": "9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38"
+  },
+  "archive_path_audit": {
+    "method": "Scanned every ZIP member for the producer roots in raw and JSON-escaped POSIX and Windows forms using UTF-8 and UTF-16LE. Parsed the PE CodeView directory for every producer-path member in the control.",
+    "control": {
+      "archive": {
+        "name": "Poima-0.0.485-Windows-x64.zip",
+        "bytes": 165309217,
+        "sha256": "90cebcd4901b6ab16b09916f95d50e9795f24c9b8e5f21be6bbe044ecf168c0a"
+      },
+      "member_count": 515,
+      "physical_producer_path_members": [
+        "Poima.AgentHost.dll",
+        "Poima.Editor.dll",
+        "authoring/analyzers/Poima.Components.Generator.dll",
+        "authoring/bridge/Poima.Gameplay.dll",
+        "authoring/bridge/Poima.ManagedBridge.dll",
+        "authoring/sdk/Poima.Gameplay.dll",
+        "authoring/tools/native-generator/Poima.Gameplay.dll",
+        "authoring/tools/native-generator/Poima.NativeGame.Generator.dll",
+        "gameplay/Poima.Gameplay.dll",
+        "gameplay/Poima.ManagedBridge.dll",
+        "samples/Collection Room/gameplay/Poima.NativeGame.dll"
+      ],
+      "packaged_pdb_members": []
+    },
+    "qualified_engine": {
+      "member_count": 515,
+      "physical_build_root_members": [],
+      "codeview": {
+        "Poima.AgentHost.dll": [
+          "/_/poima/desktop/Poima.AgentHost/obj/Release/net10.0/Poima.AgentHost.pdb"
+        ],
+        "Poima.Editor.dll": [],
+        "authoring/analyzers/Poima.Components.Generator.dll": [
+          "/_/work/analyzer-artifacts/obj/Poima.Components.Generator/release/Poima.Components.Generator.pdb"
+        ],
+        "authoring/bridge/Poima.Gameplay.dll": [
+          "/_/work/bridge-artifacts/obj/Poima.Gameplay/release/Poima.Gameplay.pdb"
+        ],
+        "authoring/bridge/Poima.ManagedBridge.dll": [
+          "/_/work/bridge-artifacts/obj/Poima.ManagedBridge/release/Poima.ManagedBridge.pdb"
+        ],
+        "authoring/sdk/Poima.Gameplay.dll": [
+          "/_/work/bridge-artifacts/obj/Poima.Gameplay/release/Poima.Gameplay.pdb"
+        ],
+        "authoring/tools/native-generator/Poima.Gameplay.dll": [
+          "/_/work/bridge-artifacts/obj/Poima.Gameplay/release/Poima.Gameplay.pdb"
+        ],
+        "authoring/tools/native-generator/Poima.NativeGame.Generator.dll": [
+          "/_/work/generator-artifacts/obj/Poima.NativeGame.Generator/release/Poima.NativeGame.Generator.pdb"
+        ],
+        "gameplay/Poima.Gameplay.dll": [
+          "/_/poima/managed/Poima.Gameplay/obj/Release/net10.0/Poima.Gameplay.pdb"
+        ],
+        "gameplay/Poima.ManagedBridge.dll": [
+          "/_/poima/managed/Poima.ManagedBridge/obj/Release/net10.0/Poima.ManagedBridge.pdb"
+        ],
+        "samples/Collection Room/gameplay/Poima.NativeGame.dll": [
+          "Poima.NativeGame.pdb"
+        ]
+      },
+      "pdb_members": []
+    },
+    "qualified_launcher": {
+      "member_count": 8,
+      "physical_build_root_members": [],
+      "codeview": {},
+      "pdb_members": []
+    },
+    "member_roster_matches_control": true,
+    "exact_members_matching_control": 498,
+    "differing_members": [
+      "Poima.AgentHost.dll",
+      "Poima.Editor.dll",
+      "authoring/analyzers/Poima.Components.Generator.dll",
+      "authoring/authoring.json",
+      "authoring/bridge/Poima.Gameplay.dll",
+      "authoring/bridge/Poima.ManagedBridge.dll",
+      "authoring/sdk/Poima.Gameplay.dll",
+      "authoring/tools/native-generator/Poima.Gameplay.dll",
+      "authoring/tools/native-generator/Poima.NativeGame.Generator.dll",
+      "authoring/tools/publish_native_gameplay.py",
+      "gameplay/Poima.Gameplay.dll",
+      "gameplay/Poima.ManagedBridge.dll",
+      "poima-desktop-build.json",
+      "samples/Collection Room/content/world.json",
+      "samples/Collection Room/game.json",
+      "samples/Collection Room/gameplay/Poima.NativeGame.dll",
+      "samples/Collection Room/gameplay/native-gameplay.json"
+    ],
+    "launcher_zip_byte_identical": true,
+    "fresh_sample_world_changed_fields": [
+      "world_id"
+    ]
+  },
+  "installed_check": {
+    "production_local_zip_installer": true,
+    "activated_version": "0.0.485",
+    "activated_archive_sha256": "c164aed71515cac635062b1b98a484a52feded999997cc54f99b08e9191d16e1",
+    "extracted_member_hashes_verified": 515,
+    "packaged_sample_runtime_hashes_verified": 54,
+    "relocated_source_unavailable": true,
+    "relocated_checks": [
+      "Real raycast/Use removes exactly one spawned collectible; another Use cannot collect out of range.",
+      "Actual CharacterController movement and camera queries collect all three cells; native UI reports completion.",
+      "Compiled Load restores count, live spawned handles and exact player transform; restored gameplay finishes again.",
+      "A fresh exported native process completes the room from the durable checkpoint."
+    ],
+    "local_launcher_feed_checks": {
+      "controlled_preview_selected": true,
+      "controlled_stable_selected": false,
+      "anonymous_preview_version_observed": null
+    }
+  },
+  "earlier_attempts": [
+    {
+      "attempt": "prebuilt runtime preflight",
+      "result": "rejected before publication",
+      "cause": "The earlier runtime installation was incomplete and lacked phonon.dll. The follow-up reused a complete 54-file runtime checked against every retained hash."
+    },
+    {
+      "attempt": "CodeView mapping probe",
+      "result": "rejected before distribution qualification",
+      "cause": "Avalonia rewrote the Editor CodeView path after Roslyn. A distribution-only Editor symbol policy corrected it."
+    },
+    {
+      "attempt": "full release on the OS volume",
+      "result": "deferred before starting a producer",
+      "cause": "Physical space on the OS volume also backed WSL and was too low for concurrent staging. The completed run used an independently verified scratch volume."
+    }
+  ],
+  "limits": {
+    "published_live_release": false,
+    "live_gh_release_asset_download_qualified": false,
+    "clean_machine_qualified": false,
+    "graphical_playback_qualified": false
+  }
+}

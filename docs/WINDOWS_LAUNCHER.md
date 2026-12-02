@@ -124,6 +124,16 @@ launcher checks the GitHub SHA-256 digests for that pair.
 The launcher ZIP includes Poima's license, wordmark font and landscape notices,
 and notices from the actual .NET runtime packs selected for the launcher.
 
+The prebuilt release workflow was qualified with Windows 0.0.485 and the
+later packaging and CodeView tooling changes. All 515 engine archive members
+matched the installed inventory, including the sample's 54 pinned runtime
+files. The control archive contained 11 producer-path references. The new
+archive had none in the checked paths and PE records. The production installer
+activated the local ZIP, and the relocated sample completed from a fresh
+process after saving. Live GitHub release downloads and clean-machine
+installation remain unqualified for this run.
+[0.0.485 prebuilt release and path audit](evidence/m2-windows-prebuilt-release-485.json)
+
 ## Qualification
 
 Run the installer regression with the original 0.0.296 and 0.0.297 ZIPs
