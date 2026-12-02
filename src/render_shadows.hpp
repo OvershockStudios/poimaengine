@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
-#include "poima/render_batches.hpp"
+#include "render_shadow_batches.hpp"
 #include "render_material_key.hpp"
 #include <nvrhi/nvrhi.h>
 
@@ -105,7 +105,8 @@ public:
     void reset() noexcept;
 
     void record(nvrhi::IDevice& device, nvrhi::ICommandList& commands, const std::vector<render_draw::DrawItem>& draws,
-                const std::vector<std::vector<render_batches::Batch>>& batch_plans,
+                const std::vector<std::vector<render_shadow_batches::Batch>>& batch_plans,
+                std::uint32_t alias_base,
                 bool scene_products_enabled, std::uint32_t reused_layers,
                 std::uint64_t& recorded_batches, std::span<ViewWork> work,
                 const std::function<void(std::uint32_t)>& timestamp_boundary);

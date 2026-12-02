@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -15,7 +16,7 @@ inline constexpr std::uint32_t minimum_index_count = 4'096 * 3;
 
 struct Range {
     std::uint32_t first = 0, count = 0;
-    friend bool operator==(const Range&, const Range&) = default;
+    friend auto operator<=>(const Range&, const Range&) = default;
 };
 
 class Hierarchy {

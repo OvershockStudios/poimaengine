@@ -235,7 +235,8 @@ nvrhi::IGraphicsPipeline* Pass::color_pipeline(nvrhi::IDevice& device, bool disp
 }
 
 void Pass::record(nvrhi::IDevice& device, nvrhi::ICommandList& commands, const std::vector<render_draw::DrawItem>& draws,
-                  const std::vector<std::vector<render_batches::Batch>>& batch_plans,
+                  const std::vector<std::vector<render_shadow_batches::Batch>>& batch_plans,
+                  std::uint32_t alias_base,
                   bool scene_products_enabled, std::uint32_t reused_layers,
                   std::uint64_t& recorded_batches, std::span<ViewWork> work,
                   const std::function<void(std::uint32_t)>& timestamp_boundary) {
@@ -277,7 +278,9 @@ void Pass::record(nvrhi::IDevice& device, nvrhi::ICommandList& commands, const s
             state.vertexBuffers[0].setBuffer(draw.geometry.vertices).setOffset(draw.geometry.vertex_offset());
             state.indexBuffer=draw.geometry.indices ? nvrhi::IndexBufferBinding(draw.geometry.indices,nvrhi::Format::R32_UINT,
                 draw.geometry.index_offset()) : nvrhi::IndexBufferBinding();
-            commands.setGraphicsState(state);const DrawIndices indices=draw.indices(static_cast<std::uint32_t>(layer));
+            commands.setGraphicsState(state);
+            auto indices=draw.indices(static_cast<std::uint32_t>(layer));
+            if(batch.alias_offset) indices.object=alias_base+*batch.alias_offset;
             commands.setPushConstants(&indices,sizeof(indices));
             if(draw.geometry.indices)commands.drawIndexed(nvrhi::DrawArguments().setVertexCount(range.count)
                 .setStartIndexLocation(range.first).setInstanceCount(batch.count).setStartInstanceLocation(0));

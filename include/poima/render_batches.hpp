@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -15,7 +16,7 @@ struct Key {
     std::uintptr_t displacement_binding=0;
     std::uint32_t height_bits=0,displacement_profile=0;
     std::uintptr_t vertex_colors=0;
-    friend bool operator==(const Key&,const Key&)=default;
+    friend auto operator<=>(const Key&,const Key&)=default;
 };
 struct Candidate {std::uint32_t object_index=0;bool visible=true;Key key;};
 struct Batch {

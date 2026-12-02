@@ -253,6 +253,42 @@ void shadow_count_and_index_boundaries() {
         "Shadow count or source index truncated at the uint16 boundary");
 }
 
+void nonadjacent_opaque_shadow_groups() {
+    using Range=poima::render_shadow_index_ranges::Range;
+    const std::array<Range,2> trimmed{{{3,18},{0,36}}};
+    const std::array<Range,2> different{{{6,18},{0,36}}};
+    auto opaque=key();
+    auto masked=opaque;
+    masked.bindings=42;
+    const std::array<shadows::Caster,8> input{{
+        {10,3,opaque,trimmed,true}, {11,3,masked,trimmed,false}, {20,3,opaque,trimmed,true},
+        {21,2,opaque,trimmed,true}, {31,3,opaque,different,true}, {32,3,masked,trimmed,false},
+        {33,3,opaque,trimmed,true}, {34,1,opaque,trimmed,true}
+    }};
+    const auto grouped=shadows::plan_grouped(input,2,true,8);
+    check(grouped.aliases==std::vector<std::uint32_t>{10,20,33},"Alias order or original object indices changed.");
+    const auto& view0=grouped.views[0];const auto& view1=grouped.views[1];
+    check(view0.size()==5 && view1.size()==5,"Grouping crossed layer membership, trimmed range or masked key.");
+    check(view0[0].first==0 && view0[0].count==3 && view0[0].alias_offset==0 &&
+          view1[0].first==0 && view1[0].count==3 && view1[0].alias_offset==0,
+          "Identical view/range signatures did not share a stable alias run.");
+    check(view0[1].first==1 && view0[3].first==5 && !view0[1].alias_offset && !view0[3].alias_offset,
+          "Protected casters left the existing direct path or changed order.");
+    const auto disabled=shadows::plan_grouped(input,2,false,8);
+    const auto limited=shadows::plan_grouped(input,2,true,2);
+    check(disabled.aliases.empty() && disabled.views[0].size()==7 && disabled.views[1].size()==7,
+          "Disabled fallback changed the direct draw count.");
+    check(limited.aliases.empty() && limited.views[0].size()==6 && limited.views[1].size()==6 &&
+          limited.views[0].back().count==2 && limited.views[1][2].count==2,
+          "Budget-limited fallback changed the adjacent path.");
+    const std::array<shadows::Caster,2> adjacent{{
+        {40,3,opaque,trimmed,true}, {41,3,opaque,trimmed,true}
+    }};
+    const auto dense=shadows::plan_grouped(adjacent,2,true,2);
+    check(dense.aliases.empty() && dense.views[0].size()==1 && dense.views[0][0].count==2,
+          "The adjacent fast path unnecessarily copied object data.");
+}
+
 void shadow_invalid_layer_masks() {
     const auto rejected=[](std::span<const shadows::Caster> casters,std::uint32_t layers) {
         for(const bool enabled:{false,true}) {
@@ -329,7 +365,8 @@ int main() {
         small_tables();every_key_field();integer_boundaries();exhaustive_small_visibility();
         wide_batch_and_gaps();many_keys_and_deterministic_cohort();
         shadow_layer_partitions();shadow_exhaustive_masks_and_wide_cohort();
-        shadow_count_and_index_boundaries();shadow_invalid_layer_masks();shadow_index_range_keys();
+        shadow_count_and_index_boundaries();shadow_invalid_layer_masks();
+        nonadjacent_opaque_shadow_groups();shadow_index_range_keys();
         std::cout<<"11 portable render batch groups passed, "<<checks<<" checks\n";
         return 0;
     } catch(const std::exception& error) {

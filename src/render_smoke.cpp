@@ -491,7 +491,8 @@ struct Context {
     Frustum visibility_frustum{};
     std::uint32_t max_indirect_draws=0;
     std::vector<render_batches::Batch> camera_batch_plan,viewmodel_batch_plan;
-    std::vector<std::vector<render_batches::Batch>> shadow_batch_plans;
+    std::vector<std::vector<render_shadow_batches::Batch>> shadow_batch_plans;
+    std::uint32_t shadow_object_alias_base=0;
     FrameConstants frame_constants{};
     nvrhi::BufferHandle frame_buffer;
     std::vector<GpuLight> gpu_lights;
@@ -963,8 +964,12 @@ struct Context {
     }
 
     void prepare_object_buffer() {
-        const auto count=std::max<std::size_t>(1,scene ? scene->world_object_count() : 0);
-        require(count<=16u*1024u*1024u/sizeof(ObjectData),"Structured object data exceeds the 16 MiB budget.");
+        constexpr auto max_objects=16u*1024u*1024u/sizeof(ObjectData);
+        auto count=std::max<std::size_t>(1,scene ? scene->world_object_count() : 0);
+        require(count<=max_objects,"Structured object data exceeds the 16 MiB budget.");
+        const bool may_group=scene && diagnostics.draw_instancing &&
+            std::ranges::any_of(scene->lighting.lights, [](const auto& light) { return shadow_view_count(light.light)>0; });
+        if(may_group) count+=std::min(count,max_objects-count);
         if(object_buffer && object_capacity>=count)return;
         object_capacity=count;
         nvrhi::BufferDesc desc;desc.byteSize=count*sizeof(ObjectData);desc.structStride=sizeof(ObjectData);
@@ -1154,10 +1159,17 @@ struct Context {
                     binding_key = key(draw, masked ? masked : shadows.opaque_bindings(),
                         scene_products_enabled, masked ? 1u : 0u);
                 }
-                casters.push_back({draw.object_index, refreshed, binding_key, draw.shadow_ranges});
+                const bool groupable=!draw.masked_shadow_bindings && !draw.skin && !draw.displacement &&
+                    !draw.stream_geometry && draw.geometry.indices;
+                casters.push_back({draw.object_index, refreshed, binding_key, draw.shadow_ranges, groupable});
             }
-            shadow_batch_plans = render_shadow_batches::plan(casters,
-                static_cast<std::uint32_t>(shadow_plan.size()), diagnostics.draw_instancing);
+            require(object_data.size()<=object_capacity,"Scene object records exceed the allocated buffer.");
+            auto plan=render_shadow_batches::plan_grouped(casters,static_cast<std::uint32_t>(shadow_plan.size()),
+                diagnostics.draw_instancing,object_capacity-object_data.size());
+            shadow_object_alias_base=static_cast<std::uint32_t>(object_data.size());
+            object_data.reserve(object_data.size()+plan.aliases.size());
+            for(auto index:plan.aliases) object_data.push_back(object_data.at(index));
+            shadow_batch_plans=std::move(plan.views);
         }
         candidates.clear();candidates.reserve(viewmodel_draws.size());
         for(const auto& draw:viewmodel_draws)candidates.push_back({draw.object_index,viewmodel_enabled && draw.camera_visible,key(draw,draw.bindings.Get(),false,draw.cull ? 1u : 0u)});
@@ -3866,7 +3878,7 @@ struct Context {
                             timestamps.write_shadow_boundary(buffer, dispatch, mark);
                         };
                     }
-                    shadows.record(*checked.Get(), *commands.Get(), draws, shadow_batch_plans, scene_products_enabled,
+                    shadows.record(*checked.Get(), *commands.Get(), draws, shadow_batch_plans, shadow_object_alias_base, scene_products_enabled,
                         resources.reused_shadow_layers,pending_draws.shadow_batches,work,boundary);
                     for (std::size_t layer = 0; layer < work.size(); ++layer)
                         work[layer].light_index = shadow_plan[layer].light_index;

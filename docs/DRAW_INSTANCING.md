@@ -1,7 +1,8 @@
 # Ordered draw instancing
 
-Compatible adjacent objects can share one Vulkan geometry draw command while
-retaining independent transforms and material values. This guide covers
+Compatible objects can share one Vulkan geometry draw command while
+retaining independent transforms and material values. Camera and foreground
+draws group adjacent objects. This guide covers
 CPU-planned submission. [GPU camera visibility](GPU_VISIBILITY.md) uses the
 same compatibility rules for an optional indexed indirect path.
 
@@ -33,10 +34,8 @@ presented-frame totals. See [render diagnostics](RENDER_DIAGNOSTICS.md).
 
 ## Eligibility and ownership
 
-A batch contains only immediately adjacent visible objects with consecutive
-GPU object indices and the exact same vertex, index, previous-vertex and material
-binding resources, element count and selected graphics pipeline. Planning never
-sorts objects or bridges a culled slot. Different per-object transform, color,
+An adjacent batch contains consecutive visible objects and GPU object indices and the exact same vertex, index, previous-vertex and material
+binding resources, element count and selected graphics pipeline. This plan preserves the original object order and stops at culled slots. Different per-object transform, color,
 roughness and other scalar material values remain in the existing object buffer.
 Independently authored texture overrides share a material binding when all five
 maps, their samplers and mip views, and the four optional surface layer images
@@ -55,6 +54,17 @@ vary within a masked shadow batch. Opaque shadows use the shared depth-only
 binding. Skinning plans use the final current/history buffer handles selected
 for that submission. Independently skinned objects have separate geometry
 streams.
+
+Opaque indexed rigid shadow casters can also group across other draws. They
+must have identical bound geometry and the same refreshed shadow view mask
+and index ranges. Each group shares a contiguous copy of its original object
+records, in source order, across those views. Copies preserve each transform
+and foliage offset. The camera, foreground, alpha-masked, skinned, streamed
+and displaced paths keep their adjacent rules. Cache eligibility still uses
+the original caster records. The existing 16 MiB object-buffer limit bounds the
+copies. At most one additional record per original object is reserved in a
+shadowed instanced scene. If a group does not fit, its adjacent plan still
+runs. Existing adjacent groups need no additional uploaded records.
 
 Every native draw uses `firstInstance: 0`; `SV_InstanceID` offsets the pushed
 base object index. A flat resolved index carries the object's identity through
