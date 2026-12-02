@@ -49,8 +49,8 @@ python3 examples/hand-grip/author.py --binary /path/to/poima \
 ```
 
 The recipe accepts up to 64 joints and checks up to 32 base clips. It checks
-the original rotation, translation and scale channel declarations before
-cooking. A base clip with translation or scale keys on a selected finger is
+the cooked channel declarations before cooking. It uses paginated channel
+metadata when the native service advertises it. A base clip with translation or scale keys on a selected finger is
 incompatible because a standard override layer blends the full local
 transform toward the authored baseline for unkeyed properties. Use this layer
 only over the checked clips, with unmodified finger baselines and without

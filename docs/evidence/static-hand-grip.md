@@ -40,6 +40,29 @@ The checks cover the segmented fixture and its lantern anchor. Finger-pad
 contact, skin deformation and anatomy require a separate observation on a
 representative hand.
 
+## Cooked channel inspection
+
+On the same Ubuntu host, a second fixture added 15 analytic finger nodes
+under the right wrist of the [pinned CC0 Knight](../CHARACTER_LIBRARY.md#original-source).
+Its cooked package was 8,467,348 bytes with 72 nodes and 76 takes. The recipe
+checked `Idle` and `Walking_A`, each with 123 channels. These stage times
+exclude source import and native process launch.
+
+| Ubuntu stage | Native requests | Fresh output | Repeated stage |
+|---|---:|---:|---:|
+| 0.0.493, per-channel reads | 251 | 130.919 s | 132.728 s |
+| 0.0.496, discovered cooked metadata pages | 8 | 4.346 s | 4.792 s |
+
+The earlier stage spent 127.651 s on 246 native channel reads in the fresh
+run. The paged stage made two node page reads, four channel page reads, one
+discovery call and one author call. Both returned the same cooked grip
+package on the first and repeated stage. The optional recipe still uses
+the individual channel reads on builds without the metadata page.
+
+The 0.0.496 Ubuntu executable also replayed the first-person fixture through
+75 native requests and both exact archive comparisons, with the same
+calibrated joint and attachment readings.
+
 ## Windows Vulkan snapshots
 
 The NVIDIA GeForce RTX 4070 Laptop GPU produced 13 native 640×360 snapshots
@@ -59,3 +82,6 @@ The box markers visualize articulation and do not establish surface contact.
 | Cooked model with grip | `38ec3733aa802e27de9b17546f74d4b801077e7ad2f4843e55eca4ec3a06d0d5` |
 | Windows executable | `933036f98024bce83fa876efdb154ecd5af98c9698e7cae0a3ed3422a27d018d` |
 | Ubuntu executable | `69d46635bb022efa4c17a2f45d24aaba813b98628c02f31965cbde1273711aeb` |
+| Larger benchmark base cooked model | `5ed749ff3a81000c1c144b68a3d2fb85fa435d0be949ef42eee7e1a527700976` |
+| Larger benchmark cooked grip | `da93a5ae3e38abbb73f4f0262cabd16e4ff8845a640a810058ab670631b5e5e0` |
+| Ubuntu executable with cooked channel pages | `66e01753586c96aee61cfec507ca80dbd5b37b117edfd3a5eac065fc6a2d83b9` |
