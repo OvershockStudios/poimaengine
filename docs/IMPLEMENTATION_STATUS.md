@@ -1,8 +1,15 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.500**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.501**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.501 adds an optional C# camera path package. Gameplay can move
+a dedicated camera between authored poses and seek to any tick. Each segment
+eases to a stop at its destination. In a Windows headless Tidebreak run,
+269 consecutive camera poses matched an independent reference within
+1.8 × 10⁻¹⁵ per matrix component. This measures camera motion in simulation.
+[Author a camera path](../packages/camera/README.md) · [Tidebreak measurements](evidence/m2-cinematic-camera.json)
 
 Version 0.0.500 lets a character’s planted foot trigger one sound from the
 surface it touches. Agents can inspect the acquisition tick, support,
