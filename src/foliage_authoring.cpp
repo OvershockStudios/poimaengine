@@ -536,11 +536,16 @@ Json authoring_schemas() {
     contacts["description"] = "Primitive-local [x, y, z] terrain contacts with noncollinear XZ support.";
     auto adjustment = bounded("number", 0, max_vertical_adjustment);
     adjustment["default"] = 2;
+    adjustment["description"] = "Maximum world-Y shift in metres from the seeded pivot's terrain height.";
+    auto clearance = bounded("number", 0, max_contact_depth);
+    clearance["description"] = "Maximum world-Y gap in metres above the terrain at any transformed contact.";
+    auto embed = bounded("number", 0, max_contact_depth);
+    embed["description"] = "Maximum world-Y depth in metres below the terrain at any transformed contact.";
     auto preferred_embed = bounded("number", 0, max_contact_depth);
     preferred_embed["default"] = 0;
     preferred_embed["description"] = "Desired depth of the deepest contact. Must not exceed max_embed_m.";
     const auto footprint = object({{"contacts", std::move(contacts)}, {"max_tilt_degrees", bounded("number", 0, 60)},
-        {"max_clearance_m", bounded("number", 0, max_contact_depth)}, {"max_embed_m", bounded("number", 0, max_contact_depth)},
+        {"max_clearance_m", std::move(clearance)}, {"max_embed_m", std::move(embed)},
         {"preferred_embed_m", std::move(preferred_embed)}, {"max_adjustment_m", std::move(adjustment)}},
         {"contacts", "max_tilt_degrees", "max_clearance_m", "max_embed_m"});
     const auto variant = object({{"asset", digest}, {"primitive", bounded("integer", 0, max_primitive)}, {"footprint", footprint}},
@@ -593,7 +598,13 @@ Json authoring_schemas() {
         {"expected_plan_sha256", digest}}, {"terrain", "expected_terrain_recipe_sha256", "scatter"});
     method["if"] = {{"required", {"offset"}}, {"properties", {{"offset", {{"minimum", 1}}}}}};
     method["then"] = {{"required", {"expected_plan_sha256"}}};
-    method["description"] = "Plan revision-neutral foliage placements on a pinned heightfield. Returns row-major logical keys and standard Transform and StaticMesh values. Pin plan_sha256 on continuation.";
+    method["description"] = "Plan revision-neutral foliage placements on a pinned heightfield. "
+        "Returns row-major logical keys and standard Transform and StaticMesh values. Pin plan_sha256 on continuation. "
+        "Opt-in variant.footprint fits triangulated terrain using primitive-local contacts. "
+        "Accepted fitted rows include footprint_fit with tilt_degrees, minimum_gap_m and maximum_gap_m. "
+        "Gaps are signed world-Y metres, positive above terrain. "
+        "Opt-in plans count footprint_unsupported (missing or excluded contacts), "
+        "footprint_tilt_rejected (excess tilt) and footprint_fit_rejected (no compatible footprint).";
     return {{"world.foliage.plan", std::move(method)}};
 }
 

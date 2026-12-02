@@ -73,8 +73,18 @@ def run(test):
     method = test.world_call('world.describe', view='method', name='world.foliage.plan')['methods']['world.foliage.plan']
     scatter = method['properties']['scatter']['properties']
     variant = scatter['species']['items']['properties']['variants']['items']
-    contacts = variant['properties']['footprint']['properties']['contacts']
-    assert contacts['minItems']==3 and contacts['maxItems']==8
+    profile = variant['properties']['footprint']
+    assert set(profile['required']) == {'contacts', 'max_tilt_degrees', 'max_clearance_m', 'max_embed_m'}
+    limits = profile['properties']
+    contacts = limits['contacts']
+    assert contacts['minItems']==3 and contacts['maxItems']==8 and contacts['uniqueItems'] is True
+    assert contacts['items']['items'] == dict(type='number', minimum=-64, maximum=64)
+    assert limits['max_tilt_degrees']['maximum'] == 60
+    assert limits['max_clearance_m']['maximum'] == limits['max_embed_m']['maximum'] == 5
+    assert limits['max_adjustment_m']['default'] == 2
+    for name in ('footprint_fit', 'tilt_degrees', 'minimum_gap_m', 'maximum_gap_m',
+                 'footprint_unsupported', 'footprint_tilt_rejected', 'footprint_fit_rejected'):
+        assert name in method['description'], name
     initial = test.world.read_bytes()
     inventory = read_inventory(test.assets)
     legacy_recipe = copy.deepcopy(recipe)
