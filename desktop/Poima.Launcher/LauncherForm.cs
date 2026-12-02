@@ -350,7 +350,6 @@ internal sealed class LauncherForm : Form
             cancel.Visible = progress.Visible = true;
             progress.Value = 0;
             status.ForeColor = Muted;
-            if (!automatic) SaveSettings();
             var install = Install;
             var selected = (ReleaseChannel)channel.SelectedItem!;
             var messages = new Progress<string>(message => status.Text = message);
@@ -379,6 +378,11 @@ internal sealed class LauncherForm : Form
             if (result.Downloaded) ShowInstallationOptions(false);
         }
         catch (OperationCanceledException) { status.Text = "Installation stopped."; }
+        catch (InstallSpaceException error)
+        {
+            ShowInstallationOptions(true);
+            Report(error);
+        }
         catch (Exception error) when (Expected(error)) { Report(error); }
         finally
         {

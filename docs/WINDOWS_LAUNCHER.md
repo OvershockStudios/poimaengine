@@ -18,6 +18,20 @@ the archive and every file against the release inventory before switching
 the active version. The previous engine remains available if an update
 fails or is cancelled.
 
+Engine downloads and extraction use the selected install drive. Before
+downloading, the launcher checks space for the ZIP and the expanded package
+on that drive. It checks again before extraction in case available space
+has changed. **Install from ZIP…** reads the existing archive in place, so
+it needs space for extraction even when the ZIP is stored on another drive.
+If space runs short, the launcher opens **Installation options** so you can
+free space on the indicated drive or choose a different install location
+and retry. The preflight estimates a minimum from the allocation units used
+by package files. The filesystem accounts for small resident files and its
+own metadata during writes. Install locations without a reliable estimate,
+including compressed folders, use the filesystem's write-time checks.
+If extraction completed before activation ran out of space, retrying can
+reuse the verified engine already on disk.
+
 Under **Installation options**, **Use previous version** switches back to the
 prior install. An automatic check skips the version you just rolled back from.
 Use **Check for updates** to reselect it.
