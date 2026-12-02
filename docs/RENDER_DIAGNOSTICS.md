@@ -156,9 +156,9 @@ dispatch, probe resource allocation or readback.
 
 Read `render_diagnostics.scene_products.water_rays` in request order. Each
 row carries `x`, `y`, and a scope of `gpu_primary_visibility_segment`.
-For an active row, `direction` is a unit world-space ray, `limit_m` is its
-distance to opaque depth or the sky clip plane, and `water_m` is the
-cumulative distance in water over that segment. `first_interface` names
+For an active row, `direction` is a unit world-space ray. The `endpoint`
+is `opaque` or `sky_limit`, `limit_m` is its distance, and `water_m` is
+the cumulative distance in water over that segment. `first_interface` names
 the first selected optical crossing, with `enter` or `exit`, the interface
 kind (`grid`, `offshore`, `reservoir` or `sheet`), `distance_m` and
 `water_before_m`. A null interface can accompany a positive water distance,
@@ -167,9 +167,8 @@ boundary that does not furnish an optical surface. When the water composite
 is inactive, the row sets `active` false and the ray fields are null.
 
 The probe reuses the composite's GPU water traversal, depth and frame
-constants for the primary segment. The result does not describe a bent
-transmission ray, refraction acceptance or a complete sequence of
-boundaries. [Native control evidence](evidence/gpu-primary-water-ray-prototype.md)
+constants for the primary segment. Bent transmission, refraction acceptance,
+and complete boundary sequences are outside this observation. [Native control evidence](evidence/gpu-primary-water-ray-prototype.md)
 
 ## Rigid world asset uploads
 

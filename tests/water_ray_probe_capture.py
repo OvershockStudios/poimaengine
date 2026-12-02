@@ -49,6 +49,10 @@ def capture(fixture, revision, enabled):
         assert feature['scope'] == 'gpu_primary_visibility_segment', feature
         assert feature['result_path'] == 'render_diagnostics.scene_products.water_rays', feature
         assert feature['process_opt_in'] == {'variable': 'POIMA_WATER_RAY_PROBES', 'value': '1'}, feature
+        assert feature['requirements'] == {
+            'scene_product_probes': {'minItems': 1, 'maxItems': 64}, 'samples': 1,
+            'reconstruction': 'none', 'profile': False, 'profiler_trace': False,
+        }, feature
         client.call('runtime.start', fixture.start(session, revision)['params'])
         for tick in (0, 2):
             if tick:

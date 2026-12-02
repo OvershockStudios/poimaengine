@@ -7,7 +7,8 @@ was `2d50ea743bd06049d72fc2b6d55dfcc4b5b0e373a1de8344e21bda3d13a9df46`.
 The probe patch SHA-256 was
 `f60429c04efe969efe53b789e62bff29d7fb93b611a00faf45cd809a62f82559`.
 The probe execution code is carried forward from that prototype.
-The focused discovery entry is a separate source change.
+The focused discovery entry and allocation retry handling were developed
+after this native run.
 
 On an NVIDIA GeForce RTX 4070 Laptop GPU, four 640×360 deferred captures
 used the same authored fixture and native executable at ticks 0 and 2.
@@ -39,3 +40,8 @@ the resulting BMPs and full request/reply evidence.
 python3 tests/water_ray_probe_capture.py /path/to/poima.exe \
   --windows-interop --gpu 1 --lighting-path deferred --output /path/to/results
 ```
+
+For a build configured with the developer option off, pass
+`--expect-unavailable` to check that the catalog omits the section and
+a focused request rejects it. This check opens the native CLI without
+presenting frames.
