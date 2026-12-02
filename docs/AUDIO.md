@@ -294,6 +294,7 @@ sealed or heard from within the sending room. The replay and native
 player report `room_return_route_changes` when a route opens or closes.
 Look for `audio_room_portal_returns` in capability discovery. The same
 project audio setting and room and portal export capabilities apply.
+[Committed room return timing](evidence/m2-audio-room-committed-boundary.md)
 
 This model uses independent room decays and a one-way listener return.
 Recirculation between rooms and acoustics derived from measured room

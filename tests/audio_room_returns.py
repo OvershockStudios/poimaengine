@@ -138,7 +138,7 @@ class RoomReturnFixture(PortalFixture):
         client.call('runtime.stop',dict(session_id=session))
         assert not any(closed)
         rows = []
-        for ticks in (6,7,8,9,10,11,12,13):
+        for ticks in range(6,22):
             opened = dict(ticks=1,motions=[
                 dict(entity=GATE,position=PARTIAL,rotation=[0,0,0,1],duration_ticks=1)])
             self.sequence = [start_sound,dict(ticks=ticks-1),opened,dict(ticks=all_ticks-ticks-1)]
