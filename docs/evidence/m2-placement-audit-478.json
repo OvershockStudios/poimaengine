@@ -1,0 +1,98 @@
+{
+  "format": "poima.placement-audit-qualification.v1",
+  "version": "0.0.478",
+  "status": "pass",
+  "scope": "Repository tool and public headless CLI collision queries at a fixed tick.",
+  "native_test": {
+    "version": "0.0.477",
+    "compiler": "Clang",
+    "compiler_version": "23.1.2",
+    "target_os": "Windows",
+    "target_arch": "x86_64",
+    "sha256": "d57d02262993dc4f9169851739b53821394edd46204de2584a67fc549c86a364"
+  },
+  "source_sha256": {
+    "tools/placement_audit.py": "569731d33041434c885698454f776cc36de449fa998df05789fa75d3e5c309d0",
+    "tests/placement_audit_contract.py": "926be79c2a86ec8bef9b02fccb0f55e8ffd36c903450e64894df1bf03e8ef5f4"
+  },
+  "fixture": {
+    "targets": 9,
+    "rays_per_mode": 26,
+    "fixture_target_outcomes": {
+      "supported": 3,
+      "clearance": 1,
+      "embedded": 1,
+      "unknown": 3,
+      "unexpected_overhang_contact": 1
+    },
+    "measured_contact_examples_m": {
+      "supported": [
+        -1.4901161193847656e-08,
+        -1.4901161193847656e-08
+      ],
+      "clearance": [
+        0.10000002384185791,
+        0.10000002384185791
+      ],
+      "embedded": [
+        -0.10000002384185791,
+        -0.10000002384185791
+      ],
+      "sloped_terrain": [
+        -1.4901161193847656e-08,
+        -1.4901161193847656e-08
+      ]
+    },
+    "terrain_asset_sha256": "cd58169a54b7f0b0293038b7c1bed2fa25aa6c962792cbef2d043db22d1aedb0"
+  },
+  "verified": [
+    "Fresh runtime and read-only shared endpoint each produce the expected observations.",
+    "Rotated and nonuniformly scaled local points map to distinct footprints.",
+    "The audit excludes self and retains the nearest unexpected collider as unknown.",
+    "Two allowed bridge piers support the bridge while its center is open within search. A separate span reports unexpected contact.",
+    "A sloped cooked terrain tile returns the intended collider and a source triangle ordinal.",
+    "The exposed top edge is measured independently of the required bottom contacts.",
+    "World bytes remain unchanged, both observed runtime boundaries agree per mode, and the owned shared host exits normally."
+  ],
+  "artifacts_sha256": {
+    "audit-plan.json": "03771de3afd4468481c8775aa9bc89f808d3fcb20faa956ecf579ee6f0da35df",
+    "world.json": "8b275dd4c9d51d44d548f7c6c1c47955077a2e3902c35a0007dda2e2df8ba44f",
+    "audit.json": "acd97876e4da70a643c3264806b92460f548710cd4faff761ef7d7747d291289",
+    "attached-audit.json": "59e169bd3cb56f28f0b74efcf48cbba91b25d0bc201c98f230f50ccf1d8570f5",
+    "authoring-wire/stdin.ndjson": "b9aac7f9f27792f94f993d5291509c576b36db4c974205a50af871f785798ca5",
+    "authoring-wire/stdout.ndjson": "4e221f380f3d933eb657593eea187a81dd4751c881a87ea31b0c3b430fd8a74c",
+    "audit-wire/stdin.ndjson": "0ae01d27be0f2c6466bd46b5dec38c35754da254babe7d83a155751cf4d3a51e",
+    "audit-wire/stdout.ndjson": "d3bf29c1f5e0ea069dfefc545bae293e136dea60fb90feac33ea8d0959a630c2",
+    "attached-audit-wire/stdin.ndjson": "d4c815fe2d4fabdb7a8f66a16c874d4bdee279a1852cd03d020a417d79704f38",
+    "attached-audit-wire/stdout.ndjson": "77a6cd7bd76ac7b54c77a991a8d23eab643ee47a6b212ec1092b3ae5a9a7926c",
+    "host-control-wire/stdin.ndjson": "4ce871cf7a78130d53f8eb4b2f4e65391d39321965d788c465be6fb310a9b0a3",
+    "host-control-wire/stdout.ndjson": "839f7082952015a238dd045ac3a8488fb02f35d5b9fe813d0d01278be863389c",
+    "stale-audit-wire/stdin.ndjson": "e32d0775663d3c527a046d0bbe0e49e4a3e25cfbcecef372f0ea9e82cb5bb8c7",
+    "stale-audit-wire/stdout.ndjson": "4014519728d32464d43b56f1b0da8317a6cd5c2b33d2d8cfaa48d749e380d9bd"
+  },
+  "retained_failures": [
+    {
+      "stage": "initial Linux CLI feasibility",
+      "native_version": "0.0.370",
+      "error": "Unknown field: surface",
+      "resolution": "Used a supporting build with the collision surface API."
+    },
+    {
+      "stage": "initial cooked terrain fixture",
+      "native_version": "0.0.477",
+      "error": "KeyError: 'static_mesh'",
+      "resolution": "Version 1 terrain recipe returns asset and primitive directly on the tile."
+    }
+  ],
+  "expected_rejection": {
+    "requested_tick": 1,
+    "observed_tick": 0,
+    "tool_exit_code": 2,
+    "diagnostic": "The requested runtime observation is stale.",
+    "output_published": false
+  },
+  "limits": [
+    "Selected collider rays and explicit search intervals.",
+    "No complete mechanical support, volumetric penetration, rendered parity, GPU performance or private-scene qualification."
+  ]
+}

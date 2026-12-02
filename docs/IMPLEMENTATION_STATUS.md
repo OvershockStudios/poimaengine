@@ -1,8 +1,17 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.477**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.478**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.478 adds a [repository placement audit tool](PLACEMENT_AUDIT.md).
+It checks selected prop-local points against named collision supports at a
+fixed simulation tick using the public `runtime.surface.raycast` API.
+The Windows 0.0.477 CLI fixture verifies 26 rays in each of two modes, a
+fresh headless runtime and a shared host. It covers clearance, embedding,
+spans, an intervening collider, and contact with a sloped cooked terrain
+tile. The measurements apply to the selected points and collider surfaces.
+[Qualification results](evidence/m2-placement-audit-478.json)
 
 Version 0.0.477 adds [scene preparation profiling](PROFILER.md#measure-scene-preparation).
 In seven outbound terrain and foliage reveals per adapter, geometry buffer
