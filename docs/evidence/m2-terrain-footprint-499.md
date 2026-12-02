@@ -53,4 +53,14 @@ These runs exercised native simulation headlessly. Visual inspection is pending.
 | --- | --- |
 | Windows executable | `0f00bcf2f01b087c9d0a3deb3cca93c420fc6d6a472356c44ff68c44c56ff422` |
 | Original fixture receipt | `945349584b74013fbc1364202017d32a5501efd965da2ee4f5930f4e96c7990a` |
-| Exclusion and relocated collision receipt | `f27f9ee0da371baa235f824ba43b647622d022ddd52665c6922501374e72e66f` |
+| Supplemental run before regression integration | `f27f9ee0da371baa235f824ba43b647622d022ddd52665c6922501374e72e66f` |
+| Checked-in regression receipt | `86f72dd145751e77099b150e60ebb4469c0e6a237bfe19c096d504971df955b4` |
+
+To repeat the Windows check from WSL, supply the packaged Windows runtime
+directory and its executable. The output directory must exist.
+
+```sh
+mkdir -p footprint-results
+python3 tests/world_foliage_footprint.py "$runtime_root/bin/poima.exe" \
+  --runtime-root "$runtime_root" --windows-interop --output footprint-results
+```
