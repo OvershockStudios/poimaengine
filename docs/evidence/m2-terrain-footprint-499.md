@@ -36,3 +36,21 @@ ctest --test-dir build/linux-game \
 
 The [foliage guide](../FOLIAGE_SCATTER.md#fit-broad-props-to-terrain)
 describes authoring, admission and the signed contact report.
+
+## Windows standalone export
+
+The Windows executable built from public commit `37befb98` ran the same
+terrain fixture. After moving the 67-file export and hiding its source
+project, a fresh process inside the bundle repeated the 16 collision probes.
+Every signed gap matched its pre-export value exactly.
+
+A second run placed a 6 mm square exclusion over one underside contact.
+Every candidate pivot lay outside the square. The affected rock was rejected,
+the accepted count fell from 63 to 62, and the other placements stayed identical.
+These runs exercised native simulation headlessly. Visual inspection is pending.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Windows executable | `0f00bcf2f01b087c9d0a3deb3cca93c420fc6d6a472356c44ff68c44c56ff422` |
+| Original fixture receipt | `945349584b74013fbc1364202017d32a5501efd965da2ee4f5930f4e96c7990a` |
+| Exclusion and relocated collision receipt | `f27f9ee0da371baa235f824ba43b647622d022ddd52665c6922501374e72e66f` |

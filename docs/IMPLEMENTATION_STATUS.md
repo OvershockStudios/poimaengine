@@ -9,7 +9,8 @@ triangulated terrain using authored contact points. The world planner
 reports signed gap extrema and skips unsuitable footprints before spacing.
 On Linux, native collider rays verified contacts across a cooked tile seam.
 The legacy fixture matched the same 12 plan replies byte-for-byte, and
-source-hidden export preserved the fitted transforms.
+source-hidden export preserved the fitted transforms. A relocated Windows
+standalone repeated all 16 signed collision measurements exactly.
 [Terrain footprint qualification](evidence/m2-terrain-footprint-499.md)
 
 Version 0.0.498 lets an agent discover and install the animation helper from
