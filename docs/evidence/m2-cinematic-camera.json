@@ -1,0 +1,95 @@
+{
+  "scope": "Native Windows headless CoreCLR application to Tidebreak revision 39 on an independent scratch project.",
+  "package_source_sha256": "ca79c4d059a0bbbe492bab6baac9252bc33ca4e8cb720ad67d3817b22f1972c3",
+  "native_runtime_version": "0.0.497",
+  "native_cli_sha256": "8d1a8d8d175eb27acf000ea43e5a7acf62cad5f7cd41bd285325371a9ffd9b60",
+  "coreclr_bridge_sha256": "1e5cd3acf4a454331752514cc9c9f1256e23122af674ca8f4d4d4f380b2233dc",
+  "compiled_consumer_sha256": "79e93772dfdac56c755bddb6f6c014cdddad8aa77be67a9c52c0e5ae4f6c51bc",
+  "input_world_sha256": "c7e42259cd055ca8236d78bff674e16404122861e02ddc8a938dcf89dee03ae7",
+  "keyframes": [
+    {
+      "path_tick": 0,
+      "world_position_m": [
+        -4.0,
+        0.85,
+        -10.6
+      ]
+    },
+    {
+      "path_tick": 126,
+      "world_position_m": [
+        -3.6979693615385822,
+        0.9166244055429598,
+        -10.919797146606207
+      ]
+    },
+    {
+      "path_tick": 268,
+      "world_position_m": [
+        -3.32,
+        1.0,
+        -11.32
+      ]
+    }
+  ],
+  "natural_owner_closures": 1,
+  "rpc_request_reply_pairs": 833,
+  "consecutive_committed_samples": 269,
+  "max_absolute_matrix_component_error": 1.7763568394002505e-15,
+  "max_world_forward_vector_error": 3.152427400121712e-16,
+  "max_world_orientation_step_degrees": 0.0736806783265858,
+  "middle_key_forward_vectors_125_126_127": [
+    [
+      0.19742228548954238,
+      -0.09758733849355136,
+      -0.9754492055242193
+    ],
+    [
+      0.19742265955914617,
+      -0.09758730421122247,
+      -0.9754491332454911
+    ],
+    [
+      0.19742298729416463,
+      -0.09758727420682471,
+      -0.9754490699163796
+    ]
+  ],
+  "seeks_with_exact_matrix_and_local_offset": [
+    {
+      "requested_path_tick": 126,
+      "compared_path_tick": 126,
+      "committed_tick": 270
+    },
+    {
+      "requested_path_tick": 49,
+      "compared_path_tick": 49,
+      "committed_tick": 271
+    },
+    {
+      "requested_path_tick": 0,
+      "compared_path_tick": 0,
+      "committed_tick": 272
+    },
+    {
+      "requested_path_tick": 268,
+      "compared_path_tick": 268,
+      "committed_tick": 273
+    },
+    {
+      "requested_path_tick": 5000,
+      "compared_path_tick": 268,
+      "committed_tick": 274
+    }
+  ],
+  "authored_world_and_lens_preserved": true,
+  "full_report_sha256": "4716cebfca9b080cd8746e4208b44a79b1748588d216198aeca4fb5355c80fbd",
+  "request_wire_sha256": "4316eae636c12b1505faf18e1775ec6a243de4f97efeaafcdc3eea62ecc7fa9b",
+  "response_wire_sha256": "395d5ca54d3a4260770e9424fe4fda7aff62aa3ec199f32ee298545ff05a3777",
+  "limits": "Piecewise eased linear translation and shortest-arc rotation with a rest at every key. The witness measures native camera state. Device rendering, focus during travel, collision and continuous waypoint passage have separate qualification.",
+  "earlier_fixture_attempts": [
+    "The first fixture compile omitted the required Initialize override.",
+    "The first gameplay load supplied a JSON number for the int64 seek field; the service required a decimal string.",
+    "An interop launch failed at the WSL socket boundary before the first native response. The Windows-native Python retry completed."
+  ]
+}

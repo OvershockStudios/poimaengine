@@ -128,22 +128,22 @@ compare the player's world position with the interactive prop instead.
 
 ## Install built-in gameplay source
 
-The installed engine includes the optional **Poima Animation** grip-weight
-helper. Call `project.package.list` through `poima_call` to read its catalog
-entry and SHA-256. Read the project's manifest hash and revision with
+Call `project.package.list` through `poima_call` to find the source packages
+in the installed engine. Each result gives the package ID, destination
+and source SHA-256. Read the project's manifest hash and revision with
 `project.inspect` using the configured profile. Then call
 `project.package.install` through `poima_source` with the same `profile` and
-`project`, the package ID `poima.animation`, the catalog SHA-256 as
-`expected_package_sha256`, and the inspected `expected_project_sha256` and
-`expected_revision`.
+`project`, the selected ID as `package`, and the three guards
+`expected_package_sha256`, `expected_project_sha256` and `expected_revision`.
 
-The engine writes `gameplay-src/GripWeightMotion.cs` into an existing
-gameplay source directory. A new project created with gameplay source has
-this directory and compiles the helper through its existing C# project.
-Use `Poima.Animation.GripWeightMotion` from the game callback and retain
-the returned package identity, source digest and destination in the job's
-evidence. See the [animation package](../packages/animation/README.md) for
-layer ownership and save-state guidance.
+| Package | Installed source | Use |
+|---|---|---|
+| `poima.animation` | `gameplay-src/GripWeightMotion.cs` | Drive a static grip layer with [interruptible weight motion](../packages/animation/README.md). |
+| `poima.cinematic_camera` | `gameplay-src/CinematicCameraPath.cs` | Sample a fixed-tick camera path with `Poima.Camera.CinematicCameraPath` and apply it using the [camera pose service](CAMERA_POSES.md). |
+
+A project created with gameplay source already has the destination directory
+and a C# project that includes the file. Retain the returned package identity,
+source digest and destination in the job's evidence.
 
 An identical file is already installed. Retrying the same package and
 digest returns `changed: false`, including after the scene revision advances.

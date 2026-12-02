@@ -598,6 +598,13 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
     return result;
 }
 Json Service::schemas() {
+    static const auto package_ids=[] {
+        auto ids=Json::array();
+        const auto response=Json::parse(list_project_source_packages().json);
+        for(const auto& package:response.at("result").at("packages"))
+            ids.push_back(package.at("id"));
+        return ids;
+    }();
     const Json path={{"type","string"},{"minLength",1},{"maxLength",4096},{"description","Absolute UTF-8 path."}},
         id={{"type","integer"},{"minimum",1},{"maximum",9007199254740991LL}};
     const Json portable={{"type","string"},{"minLength",1},{"maxLength",1024},{"description","Relative portable path under the selected host profile root; no traversal or links."}},
@@ -608,7 +615,7 @@ Json Service::schemas() {
         {"development.profiles",object(Json::object())},
         {"project.package.list",object(Json::object())},
         {"project.package.install",object({{"profile",profile},{"project",portable},
-            {"package",{{"const","poima.animation"}}},
+            {"package",{{"enum",package_ids}}},
             {"expected_package_sha256",{{"type","string"},{"pattern","^[0-9a-f]{64}$"}}},
             {"expected_project_sha256",{{"type","string"},{"pattern","^[0-9a-f]{64}$"}}},
             {"expected_revision",{{"type","integer"},{"minimum",0},{"maximum",9007199254740991LL}}}},

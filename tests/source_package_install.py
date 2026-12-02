@@ -50,7 +50,16 @@ def main(binary, output):
     def write_request(**overrides):
         request.write_text(json.dumps({**guards, **overrides}) + "\n", encoding="utf-8")
 
-    package, = cli("catalog", "project", "package", "list")["packages"]
+    catalog = cli("catalog", "project", "package", "list")["packages"]
+    packages = {entry["id"]: entry for entry in catalog}
+    require(len(packages) == len(catalog) and len({entry["path"].lower() for entry in catalog}) == len(catalog),
+            "Package IDs and destination paths must be unique")
+    package = packages["poima.animation"]
+    cinema = packages["poima.cinematic_camera"]
+    require(cinema["license"] == "Apache-2.0" and
+            cinema["source"] == "packages/camera/CinematicCameraPath.cs" and
+            cinema["path"] == "gameplay-src/CinematicCameraPath.cs",
+            "Cinematic camera package identity or provenance")
     require(package["id"] == "poima.animation" and package["license"] == "Apache-2.0" and
             package["source"] == "packages/animation/GripWeightMotion.cs", "Package identity or provenance")
     project = output / "Project"
@@ -76,9 +85,10 @@ def main(binary, output):
             alias.read_bytes().startswith(b"// Different"), "Case conflict changed creator source")
     alias.unlink()
     with WorldClient.open(binary, project=manifest, trace_directory=output / "owner") as owner:
-        require(owner.call("project.package.list")["packages"] == [package], "Owner catalog differs from CLI")
-        require(owner.call("world.describe", {"view": "method", "name": "project.package.install"})["schema_revision"] == 267,
-                "Package method is missing from the new discovery revision")
+        require(owner.call("project.package.list")["packages"] == catalog, "Owner catalog differs from CLI")
+        discovery = owner.call("world.describe", {"view": "method", "name": "project.package.install"})
+        advertised = discovery["methods"]["project.package.install"]["properties"]["package"]["enum"]
+        require(advertised == list(packages), "Install schema advertises different packages from its catalog")
         try:
             owner.call("project.package.install", dict(profile="creator", project=manifest.name, **guards))
         except RpcError as failure:
@@ -129,8 +139,59 @@ def main(binary, output):
     require((restored / package["path"]).read_bytes() == source and destination.read_bytes() == revised,
             "Source recovery did not preserve the earlier package or current edits")
     require(not list(project.rglob(".poima-source-*")), "Install left project staging directories")
+    shared = output / "Two packages"
+    shared_manifest = Path(cli("create-shared", "project", "create", shared,
+                               "--name", "Two source packages", "--gameplay")["manifest"])
+    shared_before = cli("inspect-shared", "project", "inspect", shared_manifest)
+    shared_guards = dict(expected_project_sha256=shared_before["manifest_sha256"],
+                         expected_revision=shared_before["revision"])
+    selected_packages = (package, cinema)
+    requests = {}
+    for selected in selected_packages:
+        package_id = selected["id"]
+        requests[package_id] = output / (package_id + ".json")
+        requests[package_id].write_text(json.dumps(dict(shared_guards, package=package_id,
+            expected_package_sha256=selected["sha256"])) + "\n", encoding="utf-8")
+    mixup = output / "mixed-package-digest.json"
+    mixup.write_text(json.dumps(dict(shared_guards, package=cinema["id"],
+        expected_package_sha256=package["sha256"])) + "\n", encoding="utf-8")
+    cli("cross-package-digest-refusal", "project", "package", "install", shared_manifest,
+        "--request", mixup, error=-32009)
+    require(not (shared / cinema["path"]).exists(), "Another package's digest installed camera source")
+
+    def shared_install(args):
+        label, selected = args
+        return run(label, "project", "package", "install", shared_manifest,
+                   "--request", requests[selected["id"]])
+
+    races = [(f"shared-race-{selected['id']}-{attempt}", selected)
+             for selected in selected_packages for attempt in (1, 2)]
+    with ThreadPoolExecutor(len(races)) as workers:
+        competing = list(workers.map(shared_install, races))
+    expected_sources = {"poima.animation": b"namespace Poima.Animation;",
+                        "poima.cinematic_camera": b"namespace Poima.Camera;"}
+    for selected in selected_packages:
+        package_id = selected["id"]
+        receipts = []
+        for (_, requested), call in zip(races, competing, strict=True):
+            if requested == selected:
+                if call[2] == 0:
+                    receipts.append(keep(call))
+                else:
+                    keep(call, -32009)
+        receipts.append(keep(shared_install((f"shared-current-retry-{package_id}", selected))))
+        require(sum(receipt["changed"] for receipt in receipts) == 1 and
+                all(receipt["package"] == selected and receipt["sha256"] == selected["sha256"]
+                    for receipt in receipts), "Each destination must receive exactly its selected source once")
+        installed_source = (shared / selected["path"]).read_bytes()
+        require(len(installed_source) == selected["bytes"] and
+                sha256(installed_source).hexdigest() == selected["sha256"] and
+                expected_sources[package_id] in installed_source, "Installed bytes differ from the selected package")
+    require(cli("inspect-shared-after", "project", "inspect", shared_manifest) == shared_before,
+            "Concurrent package installations must preserve the entry world and manifest")
+    require(not list(shared.rglob(".poima-source-*")), "Concurrent installs left project staging directories")
     (output / "cli.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(dict(passed=True, package=package["id"], sha256=package["sha256"],
+    print(json.dumps(dict(passed=True, packages={entry["id"]: entry["sha256"] for entry in catalog},
                           scenarios=len(evidence))))
 
 
