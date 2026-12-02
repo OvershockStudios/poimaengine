@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import subprocess
+import sys
 import uuid
 
 
@@ -188,6 +189,52 @@ def main():
         reply = run(f'guard-{label}', packaged, 'game', 'verify', game, '--suite', fail_spec,
                     '--report', rejected, '--completed-exit', 'true', key, '0' * 64, code=4)
         require(reply['result'] is None and not rejected.exists(), f'Wrong {label} hash wrote a verdict')
+    # Reduce a real failed native walk. The neutral record is removable.
+    # Removing the walk also fails the intentionally wrong expectation but
+    # changes the observation, which the reducer must refuse.
+    reducer = Path(__file__).resolve().parents[1] / 'scripts/reduce_game_check.py'
+    def reduce(name, suite_path, original, group, *, expected_exit):
+        evidence = out / name
+        command = subprocess.run([sys.executable, reducer, game, '--suite', suite_path, '--report', original,
+            '--group', group, '--check', '0', '--output', evidence], capture_output=True, text=True, timeout=90)
+        require(command.returncode == expected_exit, (command.stdout, command.stderr))
+        return evidence, json.loads((evidence / 'reduction.json').read_bytes())
+
+    walk_failure = out / 'walk-failure.json'
+    walk_report = out / 'walk-failure.checks.json'
+    suite(walk_failure, [{'name': 'Observe failed walk', 'sequence': [
+        {'step': {'ticks': 15, 'inputs': [{'entity': controller, 'move': [0, 1]}]}},
+        {'step': {'ticks': 1, 'inputs': [{'entity': controller, 'move': [0, 0]}]}},
+        expect('Incorrect final depth', '/world_matrix/14', 'equals', 500),
+        expect('Later companion assertion', '/world_matrix/14', 'between', [0, 2]),
+    ]}, second])
+    walk = run('walk-failure', packaged, 'game', 'verify', game, '--suite', walk_failure,
+               '--report', walk_report, code=4)['result']
+    evidence, reduction = reduce('walk-reduction', walk_failure, walk_report, 'Observe failed walk', expected_exit=0)
+    require(reduction['status'] == 'reproduced' and reduction['simulated_ticks'] == 16 and
+            reduction['expectation']['params']['id'] == controller and
+            reduction['original_observation'] == walk['groups'][0]['checks'][0],
+            'The reduced replay lost the failed tick, entity or observation')
+    require((evidence/'original-report.json').read_bytes() == walk_report.read_bytes() and
+            (evidence/'original-suite.json').read_bytes() == walk_failure.read_bytes(),
+            'Reduction did not preserve the exact original bytes')
+    require([row['step'] for row in reduction['removed_inputs']] == [1] and
+            reduction['removal_trials'] == 2, 'The reduction removed the causal walk or retained the neutral record')
+    final = json.loads((evidence / 'reduced/report.json').read_bytes())
+    require(final['passed'] is False and final['groups'][0]['checks'] == [walk['groups'][0]['checks'][0]],
+            'The minimized suite changed the original native failure')
+
+    volatile = out / 'volatile.json'
+    volatile_report = out / 'volatile.checks.json'
+    suite(volatile, [{'name': 'Process identity varies', 'sequence': [{'expect': {
+        'label': 'Session ID is fixed', 'method': 'runtime.inspect', 'path': '/session_id', 'equals': 'impossible'
+    }}]}])
+    volatile_result = run('volatile-failure', packaged, 'game', 'verify', game, '--suite', volatile,
+                          '--report', volatile_report, code=4)['result']
+    require(volatile_result['groups'][0]['checks'][0]['observed'], 'No native volatile value was observed')
+    evidence, reduction = reduce('volatile-reduction', volatile, volatile_report, 'Process identity varies', expected_exit=1)
+    require(reduction['status'] == 'original_unstable' and 'diagnostic_suite' not in reduction,
+            'A changing native observation was presented as a stable reduction')
     malformed = out / 'duplicate.json'
     malformed.write_text(specification.read_text(encoding='utf-8').replace('"version": 1', '"version": 1, "version": 1'),
                          encoding='utf-8')

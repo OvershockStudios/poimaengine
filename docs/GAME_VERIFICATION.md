@@ -102,6 +102,31 @@ input binding, press edge and the game's eligibility rule before moving
 the target. Other interaction rules need their own queries and checks. Renderer visibility, camera framing and the appearance
 of prompts require their own observations. [Spawn affordance check](../examples/spawn-affordance/README.md)
 
+## Reduce a failed check for replay
+
+Use the [check reducer](../scripts/reduce_game_check.py) with the trusted
+exported game, its original suite, and the completed report from that
+suite. Choose the group by name and the expectation by its zero-based
+position in that group's checks.
+
+```text
+python scripts/reduce_game_check.py Export/game.json --suite game.verify.json --report checks.json --group Approach --check 0 --output reduction
+```
+
+The reducer confirms the original report in fresh native runs. It then
+isolates the steps leading to the failure and tries removing whole semantic
+input records without changing elapsed ticks. A removal must preserve the
+original failed observation exactly. `reduction.json` identifies the query
+parameters, method, path, and tick, and lists the retained native reports.
+If fresh runs disagree, the reducer reports an unstable observation. If
+they agree but differ from the retained report, it reports that the
+original was not reproduced. Failed operations and omitted observations
+require the full original evidence.
+
+A successful diagnostic suite still fails the selected check. Keep using
+the original suite for verification and adoption. The diagnostic starts at
+tick zero and makes no claim about the shortest possible input sequence.
+
 ## Run and inspect
 
 An agent can build a recoverable candidate from the saved project through the
