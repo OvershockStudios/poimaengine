@@ -186,13 +186,30 @@ class RibbonContract(ParticleContract):
 
     def capture_ribbon(self, client, session, tick, label, expected_segments):
         out = self.root/f'{label}.bmp'
+        probes = [dict(x=38, y=128)] if label.endswith('-sweep') else []
         result = client.call('runtime.capture', dict(session_id=session, tick=tick, structure_revision=0, camera=CAMERA,
             path=self.native(out), width=SIZE, height=SIZE, samples=1, gpu=self.args.gpu,
-            frames_in_flight=2, lighting_path=self.args.lighting_path, reconstruction='none', capture_frames=2))
+            frames_in_flight=2, lighting_path=self.args.lighting_path, reconstruction='none', capture_frames=2,
+            scene_product_probes=probes))
         assert result['hardware'] and result['capture_written'] and result['frames_presented'] and not result['nvrhi_errors'], result
         draws = result['render_diagnostics']['last_draws']
         assert draws['sprite_instances'] == expected_segments, draws
         self.measurements.setdefault('captures', {})[label] = dict(report=result, sha256=file_hash(out), image=str(out))
+        if probes:
+            probe, = result['render_diagnostics']['scene_products']['probes']
+            # The first segment has constant camera depth and no miter tilt.
+            # Project this framebuffer sample back to its centerline plane,
+            # interpolate authored width/opacity, and filter the two texels.
+            x, y = (38.5-128)*2/128, (128-128.5)*2/128
+            progress = (x-PATH[0][0])/(PATH[1][0]-PATH[0][0])
+            life_weight = 1-(6-progress)/LIFETIME
+            u = .5+y/(.35*life_weight)
+            texel_weight = u*5-.5-1
+            texture_alpha = (1-texel_weight)*128/255+texel_weight
+            alpha = .85*life_weight*texture_alpha
+            expected = [channel*alpha+.018*(1-alpha) for channel in (.08, .9, 1)]
+            assert max(abs(a-b) for a,b in zip(probe['raw_hdr'], expected, strict=True)) < .006, (probe, expected)
+            self.measurements['captures'][label]['expected_hdr'] = expected
         return out
 
     def branch(self, client, session, start, stop):
@@ -216,15 +233,18 @@ class RibbonContract(ParticleContract):
         self.move(client, session, 13, DRAIN_NEXT, 4153, structure=2)
         second = self.trail(client, session, 14, entity)
         assert second[:-1] == first and second[-1]['tick'] == 14 and not second[-1]['starts_strip']
-        vanished = client.call('runtime.structure.transact', dict(session_id=session, request_id=uid(4154),
-            expected_tick=14, expected_structure_revision=2, despawns=[entity]))
+        reset = client.call('runtime.attachment.apply', dict(session_id=session, request_id=uid(4154),
+            expected_tick=14, expected_structure_revision=2, commands=[dict(entity=entity, mode='reset')]))
+        assert reset['structure_revision'] == 3 and self.trail(client, session, 14, entity) == second
+        vanished = client.call('runtime.structure.transact', dict(session_id=session, request_id=uid(4156),
+            expected_tick=14, expected_structure_revision=3, despawns=[entity]))
         assert vanished['despawned'] == [entity]
         detached = next(row for row in self.observed(client, session, 14)['sources'] if row['entity'] == entity)
         assert detached['draining'] and not detached['emitting'] and detached['ribbon']['samples'] == second
         return entity
 
     def drained(self, client, session, entity):
-        self.step(client, session, 14, 4155, ticks=LIFETIME, expected_structure_revision=3)
+        self.step(client, session, 14, 4155, ticks=LIFETIME, expected_structure_revision=4)
         assert all(row['entity'] != entity for row in self.observed(client, session, 14+LIFETIME)['sources'])
 
     def exercise(self, revision, game=None):
@@ -258,7 +278,7 @@ class RibbonContract(ParticleContract):
                 assert image[125][132] == base[125][132]
             if not game:
                 entity = self.lifecycle(client, session)
-                self.save_ribbon(client, saves, session, 14, 'draining', structure=3, request=4092)
+                self.save_ribbon(client, saves, session, 14, 'draining', structure=4, request=4092)
                 self.drained(client, session, entity)
         with self.owner(name+' cold restore', game=game, saves=saves) as (client, _):
             active = self.initialize(client, revision, uid(4061), saves, bool(game))
@@ -284,7 +304,7 @@ class RibbonContract(ParticleContract):
             with self.owner(name+' cold drain', saves=saves) as (client, _):
                 active = self.initialize(client, revision, uid(4063), saves, False)
                 cold = uid(4064)
-                assert self.load(client, revision, active, cold, 'draining', 14, 4096) == 3
+                assert self.load(client, revision, active, cold, 'draining', 14, 4096) == 4
                 self.drained(client, cold, entity)
         self.measurements[name+'_samples'] = early | tail
 
