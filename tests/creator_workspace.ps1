@@ -2464,24 +2464,20 @@ function Reopen-PlaytestResults($Project, $FailedHistory) {
     }
     finally { [IO.File]::WriteAllBytes($path, $exact) }
     $runtime = Join-Path (Split-Path -Parent $current.latest.game_manifest) 'runtime\bin\poima.exe'
-    Invoke-Control 'Play verified build'
-    $player = Wait-For 'the retained standalone player window' {
-        Get-Process -Name poima -ErrorAction SilentlyContinue | Where-Object {
-            $_.Path -ieq $runtime -and $_.MainWindowHandle -ne [IntPtr]::Zero
-        } | Select-Object -First 1
-    } 45
-    $script:verifiedPlayer = $player
-    $null = $player.Handle
-    if (![CreatorTestWindow]::PostMessage($player.MainWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) -or
-        !$player.WaitForExit(20000) -or $player.ExitCode -ne 0) {
-        throw 'The retained standalone player failed to close normally.'
-    }
+    $beforePlay = Start-TrackedPlayer 'Play verified build' $current.latest.bundle_sha256 $runtime
+    $null = Wait-For 'native presentation from the retained standalone player' {
+        $playback = Read-TrackedPlayback $current.latest.bundle_sha256 $beforePlay
+        $playback.observation.frames_presented -ge 1
+    } 30
+    $played = Close-VerifiedPlayer $current.latest 'reopen' 0
+    $previousCopies = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *" | ForEach-Object FullName)
     Invoke-Control 'Restore verified project as copy'
     $null = Wait-For 'an independently editable recovered copy' {
         (Find-Control 'Open recovered project' -Enabled) -and
             (Find-Control "Revision $($current.latest.revision) was restored as an editable copy.")
     } 60
-    $copies = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *")
+    $copies = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *" |
+        Where-Object { $_.FullName -notin $previousCopies })
     if ($copies.Count -ne 1) { throw 'Expected one restored project copy.' }
     $copy = & $cli project inspect (Join-Path $copies[0].FullName 'project.poimaproject') | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $copy.result.project_id -ceq $Project.project_id -or
@@ -2492,7 +2488,8 @@ function Reopen-PlaytestResults($Project, $FailedHistory) {
         playable_bundle_sha256 = $current.latest.bundle_sha256
         playable_revision = $current.latest.revision
         report_changed_rejected = $true
-        verified_player_exit = $player.ExitCode
+        verified_player_exit = $verifiedPlayer.ExitCode
+        verified_player_frames = $played.frames_presented
         recovered_revision = $copy.result.revision
     }
 }
@@ -2510,6 +2507,7 @@ function Select-BuildVersion($Entry) {
 }
 
 function Restore-OlderBuild($Project, $Older, $Latest) {
+    $creatorWindow = $window
     $previous = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *" | ForEach-Object FullName)
     $creator = [IntPtr]$window.Current.NativeWindowHandle
     Invoke-Control 'Build history'
@@ -2533,6 +2531,7 @@ function Restore-OlderBuild($Project, $Older, $Latest) {
     $null = Wait-For 'return to build history' { Find-Control 'View checks' -Enabled }
     Select-BuildVersion $Older.latest_check
     Invoke-Control 'Restore this version as copy'
+    $window = $creatorWindow
 
     $copy = Wait-For 'a copy of the selected older build' {
         Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *" |
