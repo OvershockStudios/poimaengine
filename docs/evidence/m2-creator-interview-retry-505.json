@@ -30,6 +30,15 @@
       "confirmed_resend_cleared_the_draft": true
     }
   },
+  "direct_recovery_rerun": {
+    "source_commit": "fe65b195055d6a277edc196e808510b288813b22",
+    "observations_sha256": "994106ee74b54e15e0624db5915d5951950f1431083259c6ba07139fa6b5fa2d",
+    "action": "Continue without a brief after an unreadable approved brief",
+    "status": "Ready to connect without a brief.",
+    "queued_images_after": 1,
+    "provider_turns_before": 4,
+    "provider_turns_after": 4
+  },
   "windows_startup_probe": {
     "platform": "Windows x86_64",
     "native_runtime_version": "0.0.500",
