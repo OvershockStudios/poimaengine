@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.515
+
+- The Windows Creator preview packager includes the replay reducer and its Python interpreter, so agents can investigate a failed game check from an installed workspace. [Installed replay workflow](docs/GAME_VERIFICATION.md#reduce-a-failed-check-for-replay)
+
 ## 0.0.514
 
 - C# gameplay can require a hand to approach an item from the correct side before picking it up and inspect why an attempt failed. [Pickup behavior and compatibility](docs/evidence/m2-compiled-oriented-pickup.md)

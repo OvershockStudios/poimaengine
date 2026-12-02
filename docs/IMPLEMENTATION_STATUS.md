@@ -1,14 +1,14 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.514**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.515**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
 
 Compiled C# can test grip direction on pickup. A Linux headless fixture exercised refusal, retry and save restoration in CoreCLR and Native AOT. A pickup built with the previous SDK also passed on the new host. [Compiled pickup evidence](evidence/m2-compiled-oriented-pickup.md)
 
-The source checkout includes a [failed-check replay tool](GAME_VERIFICATION.md#reduce-a-failed-check-for-replay). It uses the bundled native verifier to reproduce one failed expectation, tries removing semantic inputs, and retains the original suite and report.
+The Windows Creator packager and source checkout include a [failed-check replay tool](GAME_VERIFICATION.md#reduce-a-failed-check-for-replay). An offline Windows test installed a preview assembled with 0.0.505 binaries and ran the tool with its embedded Python after moving the source project away. It uses the bundled native verifier to reproduce one failed expectation, tries removing semantic inputs, and retains the original suite and report.
 
-Single-sample water optics separate dry air from a continuous wet span along the view ray. A Windows NVIDIA deferred test checked scene-linear transport through a sloped shoreline and preserved the image with water unbound. [Water and air acceptance](evidence/m2-connected-water-air-transport.md)
+Single-sample water optics separate dry air from a continuous wet span along the view ray. Windows tests covered AMD forward on the integrated 0.0.512 build and NVIDIA deferred on the qualification build. Both checked transport through a sloped shoreline and preserved the image with water unbound. [Water and air acceptance](evidence/m2-connected-water-air-transport.md)
 
 A native offline audio test exercised all 16 ways the simulation tick can fall within a mix block. The room return first differed from the closed-door recording at the committed sample in each case. [Doorway timing](evidence/m2-audio-room-committed-boundary.md)
 
