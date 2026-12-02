@@ -179,7 +179,7 @@ internal sealed class CreatorWindow : Window
         ToolTip.SetTip(reviewSpecialists, "Connect the main Codex chat to open independent scene reviews.");
         ToolTip.SetTip(addBuildWorker, "Give a Codex worker its own editable draft.");
         setupBuilds.IsVisible = OperatingSystem.IsWindows() && WindowsGameplayTools.HasAuthoringPack &&
-            options.ActiveDevelopmentProfiles is null;
+            options.DevelopmentProfiles is null && !options.InstalledGameplayBuildToolsReady;
         setupBuilds.Click += async (_, _) =>
         {
             if (toolsReadyForReopen)
@@ -189,7 +189,7 @@ internal sealed class CreatorWindow : Window
                 {
                     var current = await OpenCurrentProject();
                     var launch = await WindowsGameplayTools.ConfigureAsync(options, current);
-                    if (launch.ActiveDevelopmentProfiles is null)
+                    if (!launch.InstalledGameplayBuildToolsReady)
                         throw new InvalidOperationException(launch.GameplayToolStatus ?? "Poima could not set up gameplay builds.");
                     configured = (current, launch);
                 });

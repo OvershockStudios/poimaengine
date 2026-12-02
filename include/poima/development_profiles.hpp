@@ -11,6 +11,7 @@ namespace poima::development {
 // original project code; these roots and environment values are not a sandbox.
 struct Profile {
     std::string name,fingerprint,target_rid;
+    bool precompiled_only=false;
     std::filesystem::path project_root,output_root,python,publisher,dotnet,exporter,runtime_root;
     std::vector<std::pair<std::string,std::string>> environment;
     std::function<std::string(const std::filesystem::path&,const std::string&)> verify_publish;

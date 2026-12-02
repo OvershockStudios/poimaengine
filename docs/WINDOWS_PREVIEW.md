@@ -46,9 +46,12 @@ The creator package includes Poima's C# authoring SDK and its Python publisher.
 When you create a project, Poima checks for the x64 .NET 10 SDK, MSVC and a
 Windows SDK. If tools are missing, the setup dialog offers Microsoft’s
 installers. **Back** returns to the project form and keeps the name you
-entered. **Create without build tools** opens the project and lets you set
-up compilation later. You can also open **Set up gameplay builds** from the
-home screen at any time.
+entered. **Create without build tools** opens the project with scene
+editing, standalone export, and gameplay verification. A connected agent
+can write checks and retain a passing build using the project’s
+`creator` profile. The checks run the saved project with its engine
+components and any already attached Native AOT module. To compile or
+publish new C# gameplay, open **Set up gameplay builds**.
 
 If Visual Studio Installer opens, add **Desktop development
 with C++** with x64 MSVC and a Windows SDK, then return to Poima and select

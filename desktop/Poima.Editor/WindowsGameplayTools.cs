@@ -31,25 +31,37 @@ internal static class WindowsGameplayTools
             return options;
         try
         {
-            var tools = detected ?? await WindowsBuildToolchain.DetectAsync().ConfigureAwait(false);
-            if (tools.Dotnet is not { } dotnet || tools.Msvc is not { } msvc || tools.Sdk is not { } sdk)
-                return options with { GameplayToolStatus = tools.Summary };
+            var tools = detected;
+            string? detectionError = null;
+            try { tools ??= await WindowsBuildToolchain.DetectAsync().ConfigureAwait(false); }
+            catch (Exception error) when (IsSetupError(error)) { detectionError = error.Message; }
             var python = Path.Combine(PackageDirectory, "publisher-python", "python.exe");
-            if (!File.Exists(python)) throw new InvalidOperationException("Extract the complete Windows creator preview.");
-
             var parent = Path.GetDirectoryName(project.Root)
-                ?? throw new InvalidOperationException("Move the project into its own folder before compiling gameplay.");
+                ?? throw new InvalidOperationException("Move the project into its own folder before configuring builds.");
             var buildRoot = Path.Combine(parent, ".poima-build", project.ProjectId);
             var products = Directory.CreateDirectory(Path.Combine(buildRoot, "products")).FullName;
-            var envi = BuildEnvironment(dotnet, msvc.VisualCpp, msvc.Compiler, msvc.Bin, sdk.Root, sdk.Version, buildRoot);
-            var profile = new
+            var profile = new Dictionary<string, object>
             {
-                name = ProfileName, project_root = project.Root, output_root = products, python,
-                publisher = Path.Combine(Authoring, "tools", "publish_native_gameplay.py"), dotnet,
-                exporter = Path.Combine(ProjectFiles.PreviewRuntime, "bin", "poima.exe"),
-                runtime_root = ProjectFiles.PreviewRuntime, authoring_pack = Authoring, target_rid = "win-x64",
-                environment = envi.Select(pair => new[] { pair.Key, pair.Value }).ToArray()
+                ["name"] = ProfileName, ["project_root"] = project.Root, ["output_root"] = products,
+                ["exporter"] = Path.Combine(ProjectFiles.PreviewRuntime, "bin", "poima.exe"),
+                ["runtime_root"] = ProjectFiles.PreviewRuntime, ["target_rid"] = "win-x64"
             };
+            SortedDictionary<string, string> environment;
+            if (tools is { Dotnet: { } dotnet, Msvc: { } msvc, Sdk: { } sdk })
+            {
+                if (!File.Exists(python)) throw new InvalidOperationException("Extract the complete Windows creator preview.");
+                profile["python"] = python;
+                profile["publisher"] = Path.Combine(Authoring, "tools", "publish_native_gameplay.py");
+                profile["dotnet"] = dotnet;
+                profile["authoring_pack"] = Authoring;
+                environment = BuildEnvironment(dotnet, msvc.VisualCpp, msvc.Compiler, msvc.Bin, sdk.Root, sdk.Version, buildRoot);
+            }
+            else
+            {
+                profile["precompiled_only"] = true;
+                environment = ExportEnvironment();
+            }
+            profile["environment"] = environment.Select(pair => new[] { pair.Key, pair.Value }).ToArray();
             var document = JsonSerializer.Serialize(new { format = "poima.development-profiles", version = 1, profiles = new[] { profile } });
             var profilePath = Path.Combine(buildRoot, "profiles.json");
             var temporary = Path.Combine(buildRoot, $"profiles-{Guid.NewGuid():N}.pending");
@@ -61,26 +73,47 @@ internal static class WindowsGameplayTools
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
 
             var projectFile = Path.GetFileName(project.Manifest);
-            var context = $$"""
+            var context = tools?.Ready == true ? $$"""
                 Poima configured profile `{{ProfileName}}` for `{{projectFile}}`. Agree on the game brief before editing.
                 For build work, use `poima_reference` with guide `creator-gameplay` and the section that matches the task: `Write compiled C# gameplay`, `Publish and attach`, or `Check the playable build`. If that tool is absent, use `poima_call` with `world.reference`.
                 Inspect the world and starter source before editing. Use the profile to publish, run checks, and retain a passing build for Play. A guide name alone lists its headings.
+                """ : $$"""
+                Poima configured profile `{{ProfileName}}` for `{{projectFile}}`. Agree on the game brief before editing.
+                You can author scene content and gameplay checks, verify a standalone build, and retain it for Play.
+                Use `poima_reference` with guide `creator-gameplay` and section `Check the playable build`.
+                If the brief needs compiled C# gameplay, ask the creator to use Set up gameplay builds and reopen before compiling or publishing it.
                 """;
-            return options with { InstalledDevelopmentProfiles = profilePath, GameplayToolStatus = tools.Summary, GameplayToolContext = context };
+            var canCompile = tools?.Ready == true;
+            var status = tools?.Summary ?? $"Couldn’t check installed gameplay build tools. {detectionError}";
+            if (!canCompile) status += " Scene editing, export, and verification are ready.";
+            return options with { InstalledDevelopmentProfiles = profilePath, InstalledGameplayBuildToolsReady = canCompile,
+                GameplayToolStatus = status, GameplayToolContext = context };
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException or System.ComponentModel.Win32Exception or TimeoutException)
+        catch (Exception error) when (IsSetupError(error))
         {
             return options with { GameplayToolStatus = error.Message };
         }
     }
 
-    private static SortedDictionary<string, string> BuildEnvironment(string dotnet, string vc, string compiler,
-        string compilerBin, string sdk, string sdkVersion, string buildRoot)
+    private static bool IsSetupError(Exception error) => error is IOException or UnauthorizedAccessException
+        or InvalidOperationException or JsonException or System.ComponentModel.Win32Exception or TimeoutException;
+
+    private static SortedDictionary<string, string> ExportEnvironment()
     {
         var env = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in new[] { "SystemRoot", "WINDIR", "SystemDrive", "COMSPEC", "OS", "USERPROFILE", "APPDATA",
                  "LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432", "PROGRAMDATA", "PROCESSOR_ARCHITECTURE" })
             if (Environment.GetEnvironmentVariable(name) is { Length: > 0 } value) env[name] = value;
+        env["PATH"] = string.Join(';', Environment.SystemDirectory,
+            Environment.GetFolderPath(Environment.SpecialFolder.Windows));
+        env["TMP"] = env["TEMP"] = Path.GetTempPath();
+        return env;
+    }
+
+    private static SortedDictionary<string, string> BuildEnvironment(string dotnet, string vc, string compiler,
+        string compilerBin, string sdk, string sdkVersion, string buildRoot)
+    {
+        var env = ExportEnvironment();
         var sdkBin = Path.Combine(sdk, "bin", sdkVersion, "x64");
         var includes = Path.Combine(sdk, "Include", sdkVersion);
         var libraries = Path.Combine(sdk, "Lib", sdkVersion);
@@ -102,9 +135,6 @@ internal static class WindowsGameplayTools
         env["DOTNET_CLI_HOME"] = Directory.CreateDirectory(Path.Combine(buildRoot, "dotnet-home")).FullName;
         env["NUGET_PACKAGES"] = Environment.GetEnvironmentVariable("NUGET_PACKAGES") is { Length: > 0 } packages && Path.IsPathFullyQualified(packages)
             ? packages : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nuget", "packages");
-        // Native AOT linker response paths grow below the temporary directory.
-        // Keep that work independent of the depth of the creator's project.
-        env["TMP"] = env["TEMP"] = Path.GetTempPath();
         env["DOTNET_NOLOGO"] = "1";
         env["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
         return env;

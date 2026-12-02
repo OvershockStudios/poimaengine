@@ -18,6 +18,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--runtime', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--precompiled', action='store_true', help='Exercise the compiler-free creator profile.')
     args = parser.parse_args()
     runtime, root = args.runtime.resolve(strict=True), args.output.resolve()
     root.mkdir()
@@ -30,12 +31,18 @@ def main():
                        check=True, capture_output=True, timeout=30)
     manifest = projects / 'Starter/project.poimaproject'
     profile = root / 'profile.json'
-    profile.write_text(json.dumps({'format': 'poima.development-profiles', 'version': 1, 'profiles': [{
+    configuration = {
         'name': 'verification', 'project_root': str(projects), 'output_root': str(products),
-        'python': str(engine), 'publisher': str(engine), 'dotnet': str(engine),  # Pinned only.
         'exporter': str(engine), 'runtime_root': str(runtime), 'environment': [],
         'target_rid': 'win-x64' if engine.suffix == '.exe' else 'linux-x64',
-    }]}), encoding='utf-8')
+    }
+    if args.precompiled:
+        configuration['precompiled_only'] = True
+    else:
+        # Pin unused publisher inputs for the existing profile-shape fixture.
+        configuration.update(python=str(engine), publisher=str(engine), dotnet=str(engine))
+    profile.write_text(json.dumps({'format': 'poima.development-profiles', 'version': 1,
+                                   'profiles': [configuration]}), encoding='utf-8')
     params = {'profile': 'verification', 'project': 'Starter/project.poimaproject'}
 
     with WorldClient.open(engine, project=manifest, development_profiles=profile,
@@ -66,7 +73,16 @@ def main():
             return client.call('project.verification.write', {**params, 'expected_sha256': guard,
                                                               'text': json.dumps(suite)})['sha256']
 
-        assert client.call('development.profiles')['profiles'][0]['verify']
+        capabilities, = client.call('development.profiles')['profiles']
+        assert capabilities['verify']
+        if args.precompiled:
+            assert capabilities['precompiled_only'] and not capabilities['publish']
+            assert not capabilities['gameplay_adopt'] and 'gameplay_source' not in capabilities
+            reject('development.compile', dict(request_id=uuid.uuid4().hex, executable=str(engine),
+                project=str(manifest.parent/'missing.csproj'), output=str(products/'compile')), -32004)
+            reject('development.publish', {**params, 'request_id': uuid.uuid4().hex,
+                'output': 'publish', 'type': 'Fixture.Game'}, -32004)
+            assert client.call('development.jobs')['jobs'] == []
         original_suite = set_suite(2)
         exported = client.call('development.export', {**params, 'request_id': uuid.uuid4().hex, 'output': 'candidate'})
         export_result = terminal(exported)

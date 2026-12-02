@@ -9,6 +9,7 @@ internal sealed record LaunchOptions(string World, string Endpoint, int Gpu, uin
 {
     public string? HomeProjectsDirectory { get; init; }
     public string? InstalledDevelopmentProfiles { get; init; }
+    public bool InstalledGameplayBuildToolsReady { get; init; }
     public string? GameplayToolStatus { get; init; }
     public string? GameplayToolContext { get; init; }
     public string? ActiveDevelopmentProfiles => DevelopmentProfiles ?? InstalledDevelopmentProfiles;

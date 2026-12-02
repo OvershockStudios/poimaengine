@@ -243,6 +243,8 @@ void Service::configure(std::vector<Profile> profiles) {
         need(profile.fingerprint.size()==64 && std::all_of(profile.fingerprint.begin(),profile.fingerprint.end(),[](char c){return (c>='0' && c<='9') || (c>='a' && c<='f');}),"Profile fingerprint requires 64 lowercase hex characters.");
         need(profile.target_rid=="win-x64" || profile.target_rid=="linux-x64","Unsupported profile target RID.");
         const bool publish=bool(profile.verify_publish),export_game=bool(profile.verify_export);
+        need(!profile.precompiled_only || (export_game && !publish && !profile.adopt_gameplay && !profile.gameplay_source),
+            "Precompiled development profiles only export and verify projects.");
         need(publish || export_game || profile.inspect_project || profile.adopt_gameplay,"Profile needs an enabled operation and its native verifier.");
         need(!publish || (!profile.python.empty() && !profile.publisher.empty() && !profile.dotnet.empty()),"Publish profile requires Python, publisher and .NET tools.");
         need(!export_game || (!profile.exporter.empty() && !profile.runtime_root.empty()),"Export profile requires exporter and runtime roots.");
@@ -281,6 +283,7 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         fields(p,{});Json result=Json::array();
         for(const auto& [name,profile]:profiles_) {
             Json item={{"name",name},{"fingerprint",profile.fingerprint},{"target_rid",profile.target_rid},{"publish",bool(profile.verify_publish)},{"export",bool(profile.verify_export)}};
+            if(profile.precompiled_only)item["precompiled_only"]=true;
             if(profile.inspect_project || profile.adopt_gameplay)item.update({{"project_inspect",bool(profile.inspect_project)},{"gameplay_adopt",bool(profile.adopt_gameplay)}});
             if(profile.gameplay_source && !owned_world.empty())item["gameplay_source"]=true;
             if(profile.verification_suite && !owned_world.empty())item["verification_suite"]=true;
@@ -411,6 +414,9 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         Json normalized={{"method",method},{"request_id",id},{"timeout_ms",timeout}};
         std::string project_name,output_name,type;const Profile* profile=nullptr;
         if(compile) {
+            need(profiles_.empty() || !std::ranges::all_of(profiles_,[](const auto& item) {
+                return item.second.precompiled_only;
+            }),"C# compilation requires a build tools profile. Use Set up gameplay builds in Creator.",-32004);
             const auto executable=absolute(p.at("executable")),project=absolute(p.at("project")),output=absolute(p.at("output"));
             need(lower_extension(project)==".csproj","Compile expects a C# project (.csproj).");
             const auto configuration=p.contains("configuration") ? text(p.at("configuration"),32):std::string("Debug");need(configuration=="Debug" || configuration=="Release","Configuration must be Debug or Release.");
@@ -442,6 +448,8 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
             }
         }else {
             const auto name=text(p.at("profile"),64);const auto selected=profiles_.find(name);need(selected!=profiles_.end(),"Development profile is unavailable.",-32004);profile=&selected->second;
+            if(publish && profile->precompiled_only)
+                throw ServiceError(-32004,"Native gameplay publishing requires a build tools profile. Use Set up gameplay builds in Creator.");
             need(publish ? bool(profile->verify_publish):bool(profile->verify_export),"Development profile does not enable this operation.",-32004);
             if(verify_checks || candidate)need(profile->verify_checks && profile->verification_suite && profile->inspect_project && !owned_world.empty(),
                 "Game verification requires a configured project owner.",-32004);

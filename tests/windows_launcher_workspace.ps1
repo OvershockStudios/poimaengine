@@ -559,7 +559,13 @@ try {
             $report.checks.project_build_profile_configured = $true
         }
         else {
-            if (Test-Path -LiteralPath $profiles) { throw 'Continuing without tools created a build profile.' }
+            $profile = (Get-Content -Raw -LiteralPath $profiles | ConvertFrom-Json).profiles[0]
+            if ($profile.precompiled_only -ne $true -or $profile.name -cne 'creator' -or
+                $profile.project_root -cne (Split-Path -Parent $projectPath) -or
+                $profile.PSObject.Properties.Name -contains 'dotnet') {
+                throw 'Continuing without tools did not configure the compiler-free project profile.'
+            }
+            $report.checks.project_precompiled_verification_configured = $true
             $null = Wait-For 'setup available in the created project' { Element $workspace 'Set up gameplay builds' }
             $report.checks.project_created_without_tools = $true
         }

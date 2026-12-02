@@ -18,7 +18,8 @@ internal static class WindowsGameplayBuildCheck
             var project = await ProjectFiles.Open(created.GetProperty("manifest").GetString()!).ConfigureAwait(false);
             var options = await WindowsGameplayTools.ConfigureAsync(LaunchOptions.Parse([project.Manifest], project), project, tools)
                 .ConfigureAwait(false);
-            var profile = options.ActiveDevelopmentProfiles ?? throw new InvalidOperationException(options.GameplayToolStatus);
+            if (!options.InstalledGameplayBuildToolsReady || options.ActiveDevelopmentProfiles is not { } profile)
+                throw new InvalidOperationException(options.GameplayToolStatus);
             cancellation.ThrowIfCancellationRequested();
             using var deadline = new CancellationTokenSource(TimeSpan.FromMilliseconds(BuildTimeoutMilliseconds + 30_000));
             await using var owner = new AgentRpcProcess(Path.Combine(AppContext.BaseDirectory, "poima.exe"),

@@ -245,12 +245,20 @@ std::vector<Profile> load_profiles(const std::string& filename) {
     std::vector<Profile> result;
     for(const auto& item:items) {
         const bool installed=item.is_object() && item.contains("authoring_pack");
-        if(installed)fields(item,{"name","project_root","output_root","python","publisher","dotnet","exporter","runtime_root","target_rid","environment","authoring_pack"});
+        const bool precompiled=item.is_object() && item.contains("precompiled_only");
+        if(precompiled) {
+            fields(item,{"name","project_root","output_root","exporter","runtime_root","target_rid","environment","precompiled_only"});
+            need(item.at("precompiled_only")==true,"precompiled_only must be true.");
+        } else if(installed)fields(item,{"name","project_root","output_root","python","publisher","dotnet","exporter","runtime_root","target_rid","environment","authoring_pack"});
         else fields(item,{"name","project_root","output_root","python","publisher","dotnet","exporter","runtime_root","target_rid","environment"});
         Profile profile;profile.name=string(item.at("name"),64);
         profile.project_root=path(item.at("project_root"),true);profile.output_root=path(item.at("output_root"),true);
-        profile.python=path(item.at("python"),false);profile.publisher=path(item.at("publisher"),false);
-        profile.dotnet=path(item.at("dotnet"),false);profile.exporter=path(item.at("exporter"),false);
+        profile.precompiled_only=precompiled;
+        if(!precompiled) {
+            profile.python=path(item.at("python"),false);profile.publisher=path(item.at("publisher"),false);
+            profile.dotnet=path(item.at("dotnet"),false);
+        }
+        profile.exporter=path(item.at("exporter"),false);
         profile.runtime_root=path(item.at("runtime_root"),true);profile.target_rid=string(item.at("target_rid"),32);
 #ifdef _WIN32
         need(profile.target_rid=="win-x64","Publishing requires a native Windows matching-host profile.");
@@ -272,11 +280,12 @@ std::vector<Profile> load_profiles(const std::string& filename) {
         for(const auto& [name,selected]:std::vector<std::pair<std::string,fs::path>>{
                 {"python",profile.python},{"publisher",profile.publisher},{"dotnet",profile.dotnet},{"exporter",profile.exporter},
                 {"runtime_descriptor",profile.runtime_root/"runtime.json"}}) {
+            if(selected.empty())continue;
             const auto digest=hash(read(selected,256ULL*1024*1024));pins.emplace_back(selected,digest);
             policy["selected_tools"][name]={{"path",text(selected)},{"sha256",digest}};
         }
         profile.fingerprint=hash(policy.dump());
-        profile.verify_publish=[pins,rid=profile.target_rid,pack](const fs::path& output,const std::string& type) {
+        if(!precompiled)profile.verify_publish=[pins,rid=profile.target_rid,pack](const fs::path& output,const std::string& type) {
             if(pack)authoring_pack(pack->root,pack->manifest_sha256);
             const auto artifact=load_native_gameplay_artifact(text(output/"native-gameplay.json"));
             need(artifact.type==type,"Published gameplay type differs from the requested type.");
@@ -299,10 +308,10 @@ std::vector<Profile> load_profiles(const std::string& filename) {
                 {"target_os",inspected.at("target_os")},{"target_arch",inspected.at("target_arch")}}.dump();
         };
         profile.inspect_project=[](const fs::path& manifest) {return project_result(poima::inspect_project(text(manifest)));};
-        profile.adopt_gameplay=[](const fs::path& manifest,const fs::path& descriptor,const std::string& request) {
+        if(!precompiled)profile.adopt_gameplay=[](const fs::path& manifest,const fs::path& descriptor,const std::string& request) {
             return project_result(poima::adopt_project_gameplay(text(manifest),text(descriptor),request));
         };
-        profile.gameplay_source=[](const fs::path& manifest,const fs::path& world,const std::string& request) {
+        if(!precompiled)profile.gameplay_source=[](const fs::path& manifest,const fs::path& world,const std::string& request) {
             return project_result(poima::project_gameplay_source(text(manifest),text(world),request));
         };
         profile.verification_suite=[](const fs::path& manifest,const fs::path& world,const std::string& request) {
