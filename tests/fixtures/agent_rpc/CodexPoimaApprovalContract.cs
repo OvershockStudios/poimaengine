@@ -4,6 +4,21 @@ using Poima.Editor;
 
 static class CodexPoimaApprovalContract
 {
+    public static JsonObject ReferenceRequest(string thread, string turn) => new()
+    {
+        ["mode"] = "form", ["serverName"] = "poima", ["threadId"] = thread, ["turnId"] = turn,
+        ["message"] = "Read the guide",
+        ["requestedSchema"] = new JsonObject { ["type"] = "object", ["properties"] = new JsonObject() },
+        ["_meta"] = new JsonObject
+        {
+            ["codex_approval_kind"] = "mcp_tool_call", ["tool_name"] = "poima_reference",
+            ["tool_params"] = new JsonObject
+            {
+                ["guide"] = "creator-gameplay", ["section"] = "Check the playable build"
+            }
+        }
+    };
+
     public static void Verify()
     {
         const string request = """

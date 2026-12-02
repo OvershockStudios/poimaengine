@@ -952,10 +952,9 @@ internal sealed class AgentChat : UserControl
                     CodexPoimaApproval.Read(parameters, current.ConversationId, activeTurn) is { } approval)
                 {
                     ShowApproval(current, requestId, approval.Details,
-                        new JsonObject { ["action"] = "accept", ["content"] = new JsonObject() },
-                        new JsonObject { ["action"] = "decline" }, approval.Title);
+                        CodexPoimaApproval.Accept(), new JsonObject { ["action"] = "decline" }, approval.Title);
                 }
-                else _ = Reply(current, requestId, new JsonObject { ["action"] = "cancel" });
+                else _ = Reply(current, requestId, CodexPoimaApproval.Cancel());
             }
             else if (method is "item/commandExecution/requestApproval" or "item/fileChange/requestApproval")
             {

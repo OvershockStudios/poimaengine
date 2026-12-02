@@ -45,6 +45,16 @@ if (args.Length > 0 && args[0] == "peer")
                 await Console.Out.FlushAsync();
                 var answer = JsonNode.Parse((await Console.In.ReadLineAsync())!);
                 await Console.Out.WriteLineAsync(Response(answer).ToJsonString()); break;
+            case "first-play-guide":
+                await Console.Out.WriteLineAsync(new JsonObject
+                {
+                    ["id"] = "first-play-guide-1", ["method"] = "mcpServer/elicitation/request",
+                    ["params"] = CodexPoimaApprovalContract.ReferenceRequest("first-project", "first-brief")
+                }.ToJsonString());
+                await Console.Out.FlushAsync();
+                var guideAnswer = JsonNode.Parse((await Console.In.ReadLineAsync())!);
+                await Console.Out.WriteLineAsync(Response(guideAnswer).ToJsonString());
+                break;
             case "slow":
                 await Console.Out.WriteLineAsync("{\"method\":\"started\",\"params\":{}}");
                 await Console.Out.FlushAsync();
@@ -96,6 +106,19 @@ await using (var peer = Start())
     await peer.ReplyAsync(request["id"]!, new JsonObject { ["decision"] = "decline" }, token);
     var reply = await approval;
     Check(reply?["id"]?.GetValue<string>() == "approval-1" && reply["result"]?["decision"]?.GetValue<string>() == "decline", "Exact server request ID and decision");
+    var firstPlay = peer.RequestAsync("first-play-guide", cancellation: token);
+    request = await peer.Events.ReadAsync(token);
+    Check(request["method"]?.GetValue<string>() == "mcpServer/elicitation/request", "Expected a provider approval form");
+    var guideApproval = CodexPoimaApproval.Read(request["params"]?.AsObject(), "first-project", "first-brief");
+    var guideReply = guideApproval is null ? CodexPoimaApproval.Cancel() : CodexPoimaApproval.Accept();
+    await peer.ReplyAsync(request["id"]!, guideReply, token);
+    reply = await firstPlay;
+    Check(guideApproval?.Title == "Codex wants to read Poima’s built-in guide" &&
+        guideApproval.Details.Contains("Check the playable build", StringComparison.Ordinal),
+        "Creator must offer review of the requested first-play guide");
+    Check(reply?["id"]?.GetValue<string>() == "first-play-guide-1" &&
+        reply["result"]?["action"]?.GetValue<string>() == "accept" &&
+        reply["result"]?["content"] is JsonObject { Count: 0 }, "Provider must receive approval for the exact request");
     using var canceled = new CancellationTokenSource();
     var slow = peer.RequestAsync("slow", cancellation: canceled.Token);
     Check((await peer.Events.ReadAsync(token))["method"]?.GetValue<string>() == "started", "Peer received request");

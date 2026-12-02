@@ -10,6 +10,9 @@ internal sealed record CodexPoimaApproval(string Title, string Details)
     private const int MaximumReviewCharacters = 1024 * 1024;
     private static readonly JsonSerializerOptions ReadableJson = new() { WriteIndented = true };
 
+    public static JsonObject Accept() => new() { ["action"] = "accept", ["content"] = new JsonObject() };
+    public static JsonObject Cancel() => new() { ["action"] = "cancel" };
+
     public static CodexPoimaApproval? Read(JsonObject? request, string? thread, string? turn)
     {
         if (thread is null || turn is null || Text(request, "threadId") != thread || Text(request, "turnId") != turn ||
@@ -33,6 +36,7 @@ internal sealed record CodexPoimaApproval(string Title, string Details)
         var title = tool switch
         {
             "poima_discover" => "Codex wants to discover Poima capabilities",
+            "poima_reference" => "Codex wants to read Poima’s built-in guide",
             "poima_call" => "Codex wants to use a project operation",
             "poima_source" => "Codex wants to change gameplay source",
             "poima_checks" => "Codex wants to change gameplay checks",
