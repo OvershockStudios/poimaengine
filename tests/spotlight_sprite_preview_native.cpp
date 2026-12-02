@@ -54,7 +54,8 @@ SceneSnapshot make_scene() {
         mesh->vertices.push_back(vertex);
     }
     mesh->indices={0,1,2,0,2,3};
-    SceneObject background;
+    SceneObject background{};
+    background.albedo={0,0,0};
     background.entity_id="background";
     background.world=identity_matrix();
     background.world[14]=-8;
