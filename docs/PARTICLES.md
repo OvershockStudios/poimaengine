@@ -53,6 +53,44 @@ last particle expires. A runtime attachment transfer updates local particle
 positions at the same tick, with their ages unchanged. The renderer uses
 frame-owned Vulkan buffers for the changing quad geometry.
 
+## Carry motion into detached spray
+
+Set `inherit_velocity` to a fraction from 0 to 1 on a world-simulated
+billboard emitter. The source can still use either spawn space. Poima adds the
+fraction of the emitter origin's world velocity to the particle's authored
+launch velocity after converting the authored axes. A value of 0 uses only
+the authored launch velocity. The default is 0. Omit the field for an export targeting a runtime that
+predates this option. The frozen world retains any explicitly supplied
+value, including zero, so export requires `features.particle_velocity_inheritance`
+when the field is present. Check `world.dependencies` or `project inspect`
+for `needs_particle_velocity_inheritance`.
+
+The origin comes from the final rigid pose after physics, animation and
+attachment updates. For example, `inherit_velocity: 0.5` on a nozzle moving
+at 6 m/s adds 3 m/s in the direction of travel to that tick's births.
+Particles already in flight keep their velocity and continue in world space.
+Motion sampled at the source origin includes a boom's motion at its attached
+nozzle. A random spawn offset does not add a separate angular velocity.
+
+Poima treats a change greater than 4 m between 60 Hz samples as a
+discontinuity. An attachment transfer rebases the origin sample and ignores
+the transfer's displacement. Once the new sample is established, subsequent
+ticks can carry motion from the new attachment. When gameplay changes the
+attachment during a simulation tick, that tick's births receive no inherited
+contribution. Continuous emission and ordinary bursts use the sampled motion.
+Rain, water-flow emitters and ribbons require the factor to be zero. A burst
+placed by a contact uses the contact frame and its authored launch velocity.
+
+For a source with a positive factor, `runtime.particles.inspect` reports
+`velocity_inheritance` with the authored launch range, factor and world-space
+`contribution_m_s`. Particle rows report their current world velocity including
+any inherited contribution. The saved source pose is the starting sample
+for the next tick after a cold load.
+
+```sh
+python3 tests/particle_birth_velocity.py build/linux-game/poima
+```
+
 ## Place a roof-aware rain source
 
 Give an authored world entity a `ParticleEmitter` with world spawn and

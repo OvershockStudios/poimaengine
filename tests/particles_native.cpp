@@ -297,6 +297,42 @@ void committed_pose() {
     check(instances(system)[0].position_m == Vec3{21, 0, 0}, "Stale queued pose overwrote the synchronous commit.");
 }
 
+void birth_velocity_discontinuity() {
+    System system({2, 12});
+    EmitterConfig config;
+    config.inherit_velocity = 0.5;
+    config.velocity_m_s = {{0, 2, 0}, {0, 2, 0}};
+    config.lifetime_ticks = 10;
+    system.add_emitter(1, config, {{10, 0, 0}});
+    const auto birth = [&](const Vec3& position) {
+        system.set_pose(1, {position});
+        system.burst(1, 1);
+        system.step();
+        return instances(system).back();
+    };
+    check_vector(birth({10.1, 0, 0}).velocity_m_s, {3, 2, 0}, "Birth omitted source motion.");
+    const auto first = instances(system).front();
+    check_vector(birth({14.1, 0, 0}).velocity_m_s, {120, 2, 0}, "The displacement limit is inclusive.");
+    check_vector(birth({18.1, 0, 1}).velocity_m_s, {0, 2, 0}, "A discontinuous origin imparted a velocity.");
+    check_vector(instances(system).front().velocity_m_s, first.velocity_m_s, "A later source move changed an old birth.");
+    check_vector(instances(system).front().position_m, {10.2, 4.0 / 60, 0}, "An existing birth followed the source.");
+    system.commit_pose(1, {{20, 0, 0}});
+    check_vector(birth({20, 0, 0}).velocity_m_s, {0, 2, 0}, "A zero-time pose rebase imparted a velocity.");
+    check_vector(birth({20.1, 0, 0}).velocity_m_s, {3, 2, 0}, "Motion did not resume from the rebased origin.");
+    const auto quarter_turn = std::sqrt(0.5);
+    system.set_pose(1, {{20.2, 0, 0}, {0, 0, quarter_turn, quarter_turn}});
+    system.burst(1, 1);
+    system.step();
+    check_vector(instances(system).back().velocity_m_s, {1, 0, 0},
+        "World source motion was rotated with the local launch axes.");
+    const auto saved = system.snapshot();
+    check_exact(saved, System::restore(saved).snapshot());
+    auto forged = saved;
+    forged.emitters[0].status.inherited_velocity_m_s = {120, 120, 0};
+    rejects<std::invalid_argument>([&] { (void)System::restore(forged); },
+        "A snapshot accepted an out-of-bound inherited contribution.");
+}
+
 void exact_checkpoint() {
     static_assert(std::is_nothrow_move_constructible_v<System>);
     static_assert(std::is_nothrow_move_assignable_v<System>);
@@ -483,6 +519,7 @@ int main() {
         replay_and_overflow();
         lifecycle_and_validation();
         committed_pose();
+        birth_velocity_discontinuity();
         exact_checkpoint();
         malformed_checkpoints();
         maximum_lifetime_checkpoint();

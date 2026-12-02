@@ -23,6 +23,9 @@ using Color = std::array<float, 4>;
 
 enum class Space { Local, World };
 
+// A larger committed origin change is a discontinuous sample at 60 Hz.
+inline constexpr double max_inheritance_displacement_m = 4.0;
+
 struct Pose {
     Vec3 position_m{};
     Quaternion rotation{0, 0, 0, 1}; // x, y, z, w
@@ -47,6 +50,7 @@ struct EmitterConfig {
     Color linear_rgba{1, 1, 1, 1};
     bool emitting = true; // Applies to the continuous rate. Bursts are explicit.
     bool expire_on_contact = false;
+    double inherit_velocity = 0.0; // Fraction of continuous world-origin motion applied at birth.
     bool operator==(const EmitterConfig&) const = default;
 };
 
@@ -75,6 +79,7 @@ struct EmitterStatus {
     Pose pose{};
     std::uint32_t pending_burst = 0, rate_phase = 0;
     bool emitting = true;
+    Vec3 inherited_velocity_m_s{}; // Contribution to ordinary births at the last step.
     bool operator==(const EmitterStatus&) const = default;
 };
 
@@ -161,7 +166,7 @@ private:
     System(const Status& status, std::span<const SnapshotEmitter> emitters, std::span<const SnapshotParticle> particles);
     std::size_t find(EmitterId id) const;
     void spawn(std::size_t slot);
-    void spawn_at(std::size_t slot, std::size_t requested, const Pose& pose);
+    void spawn_at(std::size_t slot, std::size_t requested, const Pose& pose, const Vec3& inherited = {});
 
     Status status_;
     std::vector<SnapshotEmitter> emitters_;

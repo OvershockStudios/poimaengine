@@ -138,12 +138,13 @@ Json config_json(const EmitterConfig& value) {
         {"velocity_m_s", range_json(value.velocity_m_s)}, {"acceleration_m_s2", value.acceleration_m_s2},
         {"size_m", value.size_m}, {"linear_rgba", value.linear_rgba}, {"emitting", value.emitting}};
     if (value.expire_on_contact) result["expire_on_contact"] = true;
+    if (value.inherit_velocity > 0) result["inherit_velocity"] = value.inherit_velocity;
     return result;
 }
 
 EmitterConfig config(const Json& value) {
     fields(value, {"seed", "spawn_space", "simulation_space", "particles_per_second", "lifetime_ticks", "live_limit",
-        "offset_m", "velocity_m_s", "acceleration_m_s2", "size_m", "linear_rgba", "emitting"}, {"expire_on_contact"});
+        "offset_m", "velocity_m_s", "acceleration_m_s2", "size_m", "linear_rgba", "emitting"}, {"expire_on_contact", "inherit_velocity"});
     EmitterConfig result;
     result.seed = unsigned_integer(value.at("seed"));
     result.spawn_space = space(value.at("spawn_space"));
@@ -161,19 +162,31 @@ EmitterConfig config(const Json& value) {
         require(boolean(value.at("expire_on_contact")), "Disabled collision must be omitted from particle snapshots.");
         result.expire_on_contact = true;
     }
+    if (value.contains("inherit_velocity")) {
+        result.inherit_velocity = number<double>(value.at("inherit_velocity"));
+        require(result.inherit_velocity > 0 && result.inherit_velocity <= 1,
+            "Saved particle inheritance factor must be positive and at most one.");
+    }
     return result;
 }
 
 Json emitter_status_json(const EmitterStatus& value) {
-    return {{"particles", counts_json(value.particles)}, {"pose", pose_json(value.pose)},
+    Json result = {{"particles", counts_json(value.particles)}, {"pose", pose_json(value.pose)},
         {"pending_burst", value.pending_burst}, {"rate_phase", value.rate_phase}, {"emitting", value.emitting}};
+    if (value.inherited_velocity_m_s != Vec3{}) result["inherited_velocity_m_s"] = value.inherited_velocity_m_s;
+    return result;
 }
 
 EmitterStatus emitter_status(const Json& value) {
-    fields(value, {"particles", "pose", "pending_burst", "rate_phase", "emitting"});
-    return {counts(value.at("particles")), pose(value.at("pose")),
+    fields(value, {"particles", "pose", "pending_burst", "rate_phase", "emitting"}, {"inherited_velocity_m_s"});
+    EmitterStatus result{counts(value.at("particles")), pose(value.at("pose")),
         bounded_integer<std::uint32_t>(value.at("pending_burst")), bounded_integer<std::uint32_t>(value.at("rate_phase")),
         boolean(value.at("emitting"))};
+    if (value.contains("inherited_velocity_m_s")) {
+        result.inherited_velocity_m_s = vector<double, 3>(value.at("inherited_velocity_m_s"));
+        require(result.inherited_velocity_m_s != Vec3{}, "Zero inherited velocity must be omitted from particle snapshots.");
+    }
+    return result;
 }
 }
 
