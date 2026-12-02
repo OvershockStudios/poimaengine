@@ -1,0 +1,511 @@
+{
+  "format": "poima.terrain-foliage-player-pacing-qualification.v1",
+  "version": "0.0.481",
+  "status": "pass",
+  "scope": "Elapsed-clock traversal in a separate interactive SDL/Vulkan player window on stock Windows 0.0.480. One qualifying outward and return leg per adapter on the same terrain and foliage workload.",
+  "tested_engine_version": "0.0.480",
+  "tested_source_revision": "63194363a69e14d37af346eaccb53f88f2b272fe",
+  "windows_installed_sha256": {
+    "bin/poima.exe": "ee2d370774d519cc3e733af8b3c7098ba2939cb3db04e66053a4691707af4d64",
+    "bin/poima_desktop.dll": "3762c554daa391a0b7fa04999bcf6b90936429d2ab199069dde3dca2119aa0da",
+    "runtime.json": "9151ae3395fe3bb020aa82abc0fa86ed88c334bc118046228d05078f4f851368"
+  },
+  "source_sha256": {
+    "tests/terrain_foliage_player_pacing.py": "6b1accb3003c8d88d48c3a1c3f0cc4f94307554a38e26f7da61fbbc6d6b04d4b",
+    "tests/terrain_foliage_traversal.py": "abb1ce08fd5707f8ae372a059e47a693175f912074400d3aae342ab82d5eb937",
+    "tests/player_service_contract.py": "2635fb1c4e6b696b912dd671a9edc4e888de52d251766aa6663d14ff249c91a5",
+    "tests/player_performance.py": "0c4b3dbc106a158fa214ea52986223708afcb801e6039a91a97d463b51c1dd04",
+    "tests/performance_yard.py": "61177ae237df0284753e1af88593340daeca0d61dde138d69e9b324d460feff7"
+  },
+  "workload_manifest_sha256": "44b965f06aa136da8f29a609571ed6ca18dffdae7b91bed4a4629bfdc2214bd0",
+  "method": {
+    "route": "448 meters per leg at fixed height/depth, x=96\u2192544\u219296 m. Each leg moves for 896 fixed ticks at 60 ticks per second; seven 128-tick, 64-meter spatial sectors.",
+    "recording": "Initial view rendered before timing. Each leg stages one kinematic tick while paused, resumes, permits an unattended hold, then stops recording and pauses. The return retains the same renderer. Audio, image readback, replay, and the native profiler are disabled.",
+    "row_selection": "Moving leg excludes the resume-marked prefix and idle tail. Selected rows are contiguous in recorder sequence and simulation tick, match the session/renderer/extent, and retain actual focus, successful present returns, and GPU completion. Graphics serials strictly increase; non-presentation submissions can increment serials.",
+    "percentiles": "For n ascending intervals, percentile p uses the sample at one-based rank ceil(n*p/100). Worst is the maximum. Intervals are between consecutive successful application present returns; the first selected row contributes no preceding interval. These are not actual display scanout intervals."
+  },
+  "limits": [
+    "One retained native player run per adapter, two directions of one route, using the stated power and display mode. The route verifies renderer cadence under continuous fixed-tick motion, with no physical-input or export qualification.",
+    "CPU phase intervals include wall-clock waits. GPU durations are completed GPU timing intervals. Reply cadence, GPU work, and CPU phase values use different measurement boundaries and do not isolate spike cause.",
+    "The initial view is already drawn and the return reuses the active renderer. The checkpoint is not a cold launch benchmark or a cross-version comparison with the prior still-capture qualification."
+  ],
+  "windows_player": [
+    {
+      "foreground_request_accepted": true,
+      "client_and_host_exit_codes": [
+        0,
+        0
+      ],
+      "dropped_wall_seconds": 0.0,
+      "device": "AMD Radeon(TM) Graphics",
+      "settings": {
+        "gpu": 0,
+        "lighting_path": "forward",
+        "extent": [
+          960,
+          540
+        ],
+        "frames_in_flight": 2,
+        "samples": 1,
+        "audio": false,
+        "profiler": false
+      },
+      "report_sha256": "4069b02e9f8167273a5b92d36ba4845340d9da683d0d73f19a8f80ec890d003e",
+      "wire_sha256": "a8f031bf67c17528bf5c755d9b6785bc8b87aaa9ddf6dfacc8537717b8e0dab9",
+      "legs": {
+        "outbound": {
+          "frames_sha256": "709873f1ed2a1378ff5d700114957fbc453497dced5d403bca9e44aa8d5b6de4",
+          "unattended_wall_seconds": 16.948372599988943,
+          "observed_present_return_seconds": 14.914432,
+          "ticks_per_present_return_second": 60.008989950136886,
+          "first_tick_before": 1,
+          "last_tick_after": 896,
+          "omitted_paused_prefix_frames": 1,
+          "omitted_route_ticks": 1,
+          "intervening_graphics_serials": 70,
+          "system_cpu_busy_fraction": 0.14956180811808117,
+          "machine_before": {
+            "os": [
+              "11",
+              "10.0.26300",
+              "SP0",
+              "Multiprocessor Free"
+            ],
+            "ac_line_status": 1,
+            "power_source": "AC",
+            "battery_percent": 100,
+            "display": {
+              "device": "\\\\.\\DISPLAY1",
+              "mode_width": 1920,
+              "mode_height": 1080,
+              "raw_frequency": 144,
+              "nominal_hz": 144,
+              "variable_refresh_qualified": false,
+              "explanation": "Current OS mode of the owning window monitor; not measured scanout cadence."
+            },
+            "cache_state": "Existing engine shader/package caches; fresh native process and cold scene upload. No cache reset."
+          },
+          "machine_after": {
+            "os": [
+              "11",
+              "10.0.26300",
+              "SP0",
+              "Multiprocessor Free"
+            ],
+            "ac_line_status": 1,
+            "power_source": "AC",
+            "battery_percent": 100,
+            "display": {
+              "device": "\\\\.\\DISPLAY1",
+              "mode_width": 1920,
+              "mode_height": 1080,
+              "raw_frequency": 144,
+              "nominal_hz": 144,
+              "variable_refresh_qualified": false,
+              "explanation": "Current OS mode of the owning window monitor; not measured scanout cadence."
+            },
+            "cache_state": "Existing engine shader/package caches; fresh native process and cold scene upload. No cache reset."
+          },
+          "present_return_interval_ns": {
+            "samples": 2149,
+            "mean": 6940173.103769195,
+            "worst": 14291800,
+            "p50": 6849800,
+            "p95": 7803800,
+            "p99": 12343800
+          },
+          "gpu_total_ns": {
+            "samples": 2150,
+            "mean": 4609474.902325582,
+            "worst": 9369390,
+            "p50": 3900360,
+            "p95": 5973960,
+            "p99": 6261710
+          },
+          "poll_wall_ns": {
+            "samples": 2150,
+            "mean": 4841572.279069767,
+            "worst": 12726900,
+            "p50": 4819300,
+            "p95": 5953000,
+            "p99": 10320800
+          },
+          "scene_preparation_ns": {
+            "samples": 2150,
+            "mean": 1556025.7209302327,
+            "worst": 9687000,
+            "p50": 1361800,
+            "p95": 1802700,
+            "p99": 7749200
+          },
+          "successful_present_rows": 2150,
+          "worst_interval": {
+            "previous_sequence": 1332,
+            "sequence": 1333,
+            "tick_before": 554,
+            "tick_after": 555,
+            "route_tick": 555,
+            "camera_x_inferred_m": 373.5,
+            "render_submission": {
+              "renderer_id": 1,
+              "submission_id": 1391
+            },
+            "intervening_graphics_serials": 1,
+            "ns": 14291800
+          }
+        },
+        "return": {
+          "frames_sha256": "6c3736f44cf9d4cfe64af306511c438f9ea9a3b282a4e9ec5822fc62a9651ca8",
+          "unattended_wall_seconds": 16.945482699986314,
+          "observed_present_return_seconds": 14.9132516,
+          "ticks_per_present_return_second": 60.013739726620045,
+          "first_tick_before": 1019,
+          "last_tick_after": 1914,
+          "omitted_paused_prefix_frames": 1,
+          "omitted_route_ticks": 1,
+          "intervening_graphics_serials": 0,
+          "system_cpu_busy_fraction": 0.15631123919308357,
+          "machine_before": {
+            "os": [
+              "11",
+              "10.0.26300",
+              "SP0",
+              "Multiprocessor Free"
+            ],
+            "ac_line_status": 1,
+            "power_source": "AC",
+            "battery_percent": 100,
+            "display": {
+              "device": "\\\\.\\DISPLAY1",
+              "mode_width": 1920,
+              "mode_height": 1080,
+              "raw_frequency": 144,
+              "nominal_hz": 144,
+              "variable_refresh_qualified": false,
+              "explanation": "Current OS mode of the owning window monitor; not measured scanout cadence."
+            },
+            "cache_state": "Existing engine shader/package caches; fresh native process and cold scene upload. No cache reset."
+          },
+          "machine_after": {
+            "os": [
+              "11",
+              "10.0.26300",
+              "SP0",
+              "Multiprocessor Free"
+            ],
+            "ac_line_status": 1,
+            "power_source": "AC",
+            "battery_percent": 100,
+            "display": {
+              "device": "\\\\.\\DISPLAY1",
+              "mode_width": 1920,
+              "mode_height": 1080,
+              "raw_frequency": 144,
+              "nominal_hz": 144,
+              "variable_refresh_qualified": false,
+              "explanation": "Current OS mode of the owning window monitor; not measured scanout cadence."
+            },
+            "cache_state": "Existing engine shader/package caches; fresh native process and cold scene upload. No cache reset."
+          },
+          "present_return_interval_ns": {
+            "samples": 2148,
+            "mean": 6942854.562383613,
+            "worst": 10002500,
+            "p50": 6912100,
+            "p95": 7712300,
+            "p99": 8831800
+          },
+          "gpu_total_ns": {
+            "samples": 2149,
+            "mean": 4605929.162401116,
+            "worst": 7295020,
+            "p50": 3890960,
+            "p95": 5935720,
+            "p99": 6269940
+          },
+          "poll_wall_ns": {
+            "samples": 2149,
+            "mean": 4817919.962773383,
+            "worst": 7903200,
+            "p50": 4848200,
+            "p95": 5859000,
+            "p99": 6228600
+          },
+          "scene_preparation_ns": {
+            "samples": 2149,
+            "mean": 1387052.3964634715,
+            "worst": 3378100,
+            "p50": 1360800,
+            "p95": 1691000,
+            "p99": 2164400
+          },
+          "successful_present_rows": 2149,
+          "worst_interval": {
+            "previous_sequence": 4230,
+            "sequence": 4231,
+            "tick_before": 1763,
+            "tick_after": 1764,
+            "route_tick": 746,
+            "camera_x_inferred_m": 171.0,
+            "render_submission": {
+              "renderer_id": 1,
+              "submission_id": 4323
+            },
+            "intervening_graphics_serials": 0,
+            "ns": 10002500
+          }
+        }
+      }
+    },
+    {
+      "foreground_request_accepted": true,
+      "client_and_host_exit_codes": [
+        0,
+        0
+      ],
+      "dropped_wall_seconds": 0.0,
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "settings": {
+        "gpu": 1,
+        "lighting_path": "deferred",
+        "extent": [
+          960,
+          540
+        ],
+        "frames_in_flight": 2,
+        "samples": 1,
+        "audio": false,
+        "profiler": false
+      },
+      "report_sha256": "a34fd3df45f5a0159c131a6fc8a768f45fab4a3e9d4a10ebf1fb05d8949a34b8",
+      "wire_sha256": "883ad5e73e920571e9490ae9d77fc4d0a0ce5d558f69a076b763a9bec63439e5",
+      "legs": {
+        "outbound": {
+          "frames_sha256": "63f54dbc32e5eafa88ccf4aef15c58f71ca077ebe42c9c3364853cf658caaa18",
+          "unattended_wall_seconds": 16.93612500000745,
+          "observed_present_return_seconds": 14.9142807,
+          "ticks_per_present_return_second": 60.00959871970225,
+          "first_tick_before": 1,
+          "last_tick_after": 896,
+          "omitted_paused_prefix_frames": 1,
+          "omitted_route_ticks": 1,
+          "intervening_graphics_serials": 70,
+          "system_cpu_busy_fraction": 0.1347440036900369,
+          "machine_before": {
+            "os": [
+              "11",
+              "10.0.26300",
+              "SP0",
+              "Multiprocessor Free"
+            ],
+            "ac_line_status": 1,
+            "power_source": "AC",
+            "battery_percent": 100,
+            "display": {
+              "device": "\\\\.\\DISPLAY1",
+              "mode_width": 1920,
+              "mode_height": 1080,
+              "raw_frequency": 144,
+              "nominal_hz": 144,
+              "variable_refresh_qualified": false,
+              "explanation": "Current OS mode of the owning window monitor; not measured scanout cadence."
+            },
+            "cache_state": "Existing engine shader/package caches; fresh native process and cold scene upload. No cache reset."
+          },
+          "machine_after": {
+            "os": [
+              "11",
+              "10.0.26300",
+              "SP0",
+              "Multiprocessor Free"
+            ],
+            "ac_line_status": 1,
+            "power_source": "AC",
+            "battery_percent": 100,
+            "display": {
+              "device": "\\\\.\\DISPLAY1",
+              "mode_width": 1920,
+              "mode_height": 1080,
+              "raw_frequency": 144,
+              "nominal_hz": 144,
+              "variable_refresh_qualified": false,
+              "explanation": "Current OS mode of the owning window monitor; not measured scanout cadence."
+            },
+            "cache_state": "Existing engine shader/package caches; fresh native process and cold scene upload. No cache reset."
+          },
+          "present_return_interval_ns": {
+            "samples": 2028,
+            "mean": 7354181.804733728,
+            "worst": 11947700,
+            "p50": 7305200,
+            "p95": 9240500,
+            "p99": 10310900
+          },
+          "gpu_total_ns": {
+            "samples": 2029,
+            "mean": 1049882.4642681123,
+            "worst": 2436768,
+            "p50": 848000,
+            "p95": 1895168,
+            "p99": 1949568
+          },
+          "poll_wall_ns": {
+            "samples": 2029,
+            "mean": 5028523.262690981,
+            "worst": 9565300,
+            "p50": 4994500,
+            "p95": 6512200,
+            "p99": 7444600
+          },
+          "scene_preparation_ns": {
+            "samples": 2029,
+            "mean": 2047907.343518975,
+            "worst": 5514200,
+            "p50": 2004400,
+            "p95": 2675800,
+            "p99": 3112400
+          },
+          "successful_present_rows": 2029,
+          "worst_interval": {
+            "previous_sequence": 1512,
+            "sequence": 1513,
+            "tick_before": 655,
+            "tick_after": 656,
+            "route_tick": 656,
+            "camera_x_inferred_m": 424.0,
+            "render_submission": {
+              "renderer_id": 1,
+              "submission_id": 1581
+            },
+            "intervening_graphics_serials": 1,
+            "ns": 11947700
+          }
+        },
+        "return": {
+          "frames_sha256": "51d6f42dbf12733a278245986bb9fd63f9658eac17ebe03611752ac64e8e00f1",
+          "unattended_wall_seconds": 16.940091500000563,
+          "observed_present_return_seconds": 14.9152126,
+          "ticks_per_present_return_second": 60.0058493299653,
+          "first_tick_before": 1018,
+          "last_tick_after": 1913,
+          "omitted_paused_prefix_frames": 1,
+          "omitted_route_ticks": 1,
+          "intervening_graphics_serials": 0,
+          "system_cpu_busy_fraction": 0.12098865011234661,
+          "machine_before": {
+            "os": [
+              "11",
+              "10.0.26300",
+              "SP0",
+              "Multiprocessor Free"
+            ],
+            "ac_line_status": 1,
+            "power_source": "AC",
+            "battery_percent": 100,
+            "display": {
+              "device": "\\\\.\\DISPLAY1",
+              "mode_width": 1920,
+              "mode_height": 1080,
+              "raw_frequency": 144,
+              "nominal_hz": 144,
+              "variable_refresh_qualified": false,
+              "explanation": "Current OS mode of the owning window monitor; not measured scanout cadence."
+            },
+            "cache_state": "Existing engine shader/package caches; fresh native process and cold scene upload. No cache reset."
+          },
+          "machine_after": {
+            "os": [
+              "11",
+              "10.0.26300",
+              "SP0",
+              "Multiprocessor Free"
+            ],
+            "ac_line_status": 1,
+            "power_source": "AC",
+            "battery_percent": 100,
+            "display": {
+              "device": "\\\\.\\DISPLAY1",
+              "mode_width": 1920,
+              "mode_height": 1080,
+              "raw_frequency": 144,
+              "nominal_hz": 144,
+              "variable_refresh_qualified": false,
+              "explanation": "Current OS mode of the owning window monitor; not measured scanout cadence."
+            },
+            "cache_state": "Existing engine shader/package caches; fresh native process and cold scene upload. No cache reset."
+          },
+          "present_return_interval_ns": {
+            "samples": 1980,
+            "mean": 7532935.656565657,
+            "worst": 13504300,
+            "p50": 7520300,
+            "p95": 9333400,
+            "p99": 10357200
+          },
+          "gpu_total_ns": {
+            "samples": 1981,
+            "mean": 1786863.0873296314,
+            "worst": 3117120,
+            "p50": 1789312,
+            "p95": 2200224,
+            "p99": 2412192
+          },
+          "poll_wall_ns": {
+            "samples": 1981,
+            "mean": 5062673.296314992,
+            "worst": 10185900,
+            "p50": 5008800,
+            "p95": 6507400,
+            "p99": 7350800
+          },
+          "scene_preparation_ns": {
+            "samples": 1981,
+            "mean": 2059765.0681474004,
+            "worst": 4910700,
+            "p50": 2024200,
+            "p95": 2653400,
+            "p99": 3077000
+          },
+          "successful_present_rows": 1981,
+          "worst_interval": {
+            "previous_sequence": 2815,
+            "sequence": 2816,
+            "tick_before": 1256,
+            "tick_after": 1257,
+            "route_tick": 240,
+            "camera_x_inferred_m": 424.0,
+            "render_submission": {
+              "renderer_id": 1,
+              "submission_id": 2909
+            },
+            "intervening_graphics_serials": 0,
+            "ns": 13504300
+          }
+        }
+      }
+    }
+  ],
+  "retained_failures": [
+    {
+      "report_sha256": "bd8defe1639044eb18cb058f4adeb78363bc6d9a25a5c003439d1f77acd9b8b7",
+      "wire_sha256": "03f625b7bde9d36a1bdcacd519bd4c83ebf5fb3ba412283395ddf45f13bc3414",
+      "stage": "Initial NVIDIA setup",
+      "reason": "The fixture expected build metadata in world.describe. It failed before starting the player. The final fixture reads build_version from actual player readiness."
+    },
+    {
+      "report_sha256": "bc9f64c2690542b46ade52af84935deac57e57bd992afb9526c7c92dfc53dd27",
+      "wire_sha256": "6ea45dffbc1a00844551b44f71b6c6584b68631b6974501d8a297eaa21537dc7",
+      "stage": "First NVIDIA outbound verifier",
+      "reason": "The verifier required the graphics submission serial to advance by exactly one for every presentation despite contiguous recorder rows and ticks. The final fixture requires strictly increasing serials and retains the count of intervening serials. The retained outbound run did not reach the paired return measurement.",
+      "frames_sha256": "a836c2ca583b35f4405d54aa97ba38399aaedf96b7785a49e3dbafec04511e24",
+      "separately_reanalyzed_outbound_interval_ns": {
+        "samples": 2041,
+        "mean": 7307808.966193043,
+        "worst": 58660000,
+        "p50": 7165100,
+        "p95": 9217600,
+        "p99": 10226500
+      }
+    }
+  ]
+}

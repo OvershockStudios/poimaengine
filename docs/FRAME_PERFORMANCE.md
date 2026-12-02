@@ -105,6 +105,52 @@ hex data rather than potentially invalid text. Pending GPU work still requires
 retirement. Counter saturation and incomplete rows prevent broad performance
 claims; inspect counts before using percentiles.
 
+## Continuous terrain traversal
+
+The [terrain and foliage workload](RENDER_DIAGNOSTICS.md#terrain-and-foliage-traversal-benchmark)
+also runs in a separate native SDL/Vulkan player window. The
+[player pacing fixture](../tests/terrain_foliage_player_pacing.py) uses the
+shared world service to open an interactive player. It confirms foreground
+ownership through Windows and checks the focus flag on every measured
+presentation. It records monitor mode and AC or battery status at both
+ends of each leg.
+
+Author the scene as described in the traversal workload. Run the fixture
+with native Windows Python on a free foreground desktop. Use a supporting
+Windows runtime and separate output directories per device.
+
+```powershell
+python tests/terrain_foliage_player_pacing.py $Poima $Authored $AmdOutput --gpu 0 --lighting-path forward
+python tests/terrain_foliage_player_pacing.py $Poima $Authored $NvidiaOutput --gpu 1 --lighting-path deferred
+```
+
+The recorded configuration uses a 960 × 540 drawable, FIFO presentation,
+two frames in flight and one sample. The deferred path uses medium GTAO.
+Each leg follows a 448 m kinematic route at fixed height and depth, with
+seven 64 m sectors of 128 simulation ticks each. An initial view is already
+drawn. The fixture stages one motion tick while paused, then lets the
+elapsed-clock player advance unassisted at a target of 60 ticks per second. It retains
+the same renderer for the return. Audio, replay, the native profiler, and
+explicit image capture are disabled during measurement.
+
+The timing window covers contiguous moving rows with actual focus,
+successful present returns and completed GPU observations. The analyzer
+retains the resume-marked prefix and idle tail in the raw data while
+excluding them from the leg summary. Presentation counts use recorder
+sequence. Graphics queue serials identify submissions and can skip values
+between presentations. For each leg and sector, sort the application
+present-return intervals and read the sample at one-based rank
+`ceil(n × p / 100)` for p50, p95 and p99. The worst interval is the maximum.
+The monitor's nominal mode and the intervals describe application
+presentation under FIFO. Display scanout, variable refresh, physical
+input and production workload throughput remain unqualified.
+
+This fixture uses the stock 0.0.480 Windows executable. The earlier
+[captured-view results](evidence/m2-sized-geometry-pages-480.json) time
+preparation at selected stops, while the continuous run observes player
+cadence, CPU phases and completed GPU work throughout moving legs.
+[Continuous player results](evidence/m2-terrain-foliage-player-pacing-481.json)
+
 ## Imported asset uploads
 
 On Windows Vulkan, scene preparation batches first-use imported vertex and

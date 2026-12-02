@@ -1,8 +1,20 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.480**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.481**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.481 adds a [continuous terrain traversal fixture](FRAME_PERFORMANCE.md#continuous-terrain-traversal)
+and records one outbound and return run per adapter on the stock 0.0.480
+Windows executable. The focused 960 × 540 player uses FIFO on a nominal
+144 Hz display with AC power. Over the two moving legs, AMD forward records
+outbound/return p95 application present-return intervals of 7.80/7.71 ms.
+NVIDIA deferred records 9.24/9.33 ms. The longest measured intervals in the
+passing runs are 14.29 ms on AMD and 13.50 ms on NVIDIA. An earlier retained
+NVIDIA outbound attempt reached 58.66 ms and stopped before the return when
+the verifier encountered graphics serial skips. The measurements cover a
+single scripted route and leave scanout and production pacing open.
+[Qualification results](evidence/m2-terrain-foliage-player-pacing-481.json)
 
 Version 0.0.480 sizes new [immutable geometry pages](RENDER_DIAGNOSTICS.md#immutable-geometry-pages)
 from retained mesh demand. The small mixed fixture reserves 3,072 bytes

@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.481
+
+- Add a native player fixture that records continuous terrain traversal
+  cadence, CPU phases, and GPU timings while the player window has focus.
+  [Continuous traversal](docs/FRAME_PERFORMANCE.md#continuous-terrain-traversal)
+
 ## 0.0.480
 
 - Size new Vulkan geometry pages from retained mesh demand, with bounded
