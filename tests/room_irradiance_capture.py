@@ -130,9 +130,25 @@ class Room(Qualification):
         assert error['code']==-32602 and 'disjoint' in error['message'],error
         assert self.world.read_bytes()==before
 
+    def rejects_moving_entities(self):
+        for entity,motion in ((DONOR,'dynamic'),(POINT,'kinematic')):
+            body=dict(half_extents=[.1,.1,.1], motion=motion, mass=1, friction=.5, restitution=0)
+            self.edit([component(entity,'BoxCollider',body)])
+            try:
+                self.rooms()
+            except ValueError as error:
+                assert str(error)==f'{entity} must be an unparented static entity'
+            else:
+                raise AssertionError(f'Moving {entity} entered the static bake')
+            self.edit([dict(op='component.remove',id=entity,type='BoxCollider')])
+
     def qualify(self):
         self.author()
+        self.rejects_moving_entities()
         red=self.rooms()
+        self.edit([dict(op='component.remove',id=DONOR,type='PbrMaterial')])
+        assert self.rooms()==red, 'Mesh-only donor did not use the authored dielectric default'
+        self.edit([component(DONOR,'PbrMaterial',material(RED))])
         assert sum(red[0]['irradiance'][4])>.03
         assert sum(map(sum,red[1]['irradiance']))==0,red
         self.rejects_overlap(red)

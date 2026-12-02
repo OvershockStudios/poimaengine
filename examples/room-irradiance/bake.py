@@ -41,6 +41,10 @@ class Box:
     albedo: tuple
     emission: tuple
 
+    def contains(self, position, margin=0.):
+        local = rotate(add(position, self.center, -1), self.inverse_rotation)
+        return all(abs(x)<=bound+margin for x,bound in zip(local,self.half,strict=True))
+
     def hit(self, position, direction, limit):
         start = rotate(add(position, self.center, -1), self.inverse_rotation)
         ray = rotate(direction, self.inverse_rotation)
@@ -64,9 +68,12 @@ class Box:
 
 def static_components(entities, identifier):
     entity = entities[identifier]
-    if entity['parent'] is not None or any(key in entity['components'] for key in ('RigidBody','AnimationState','CharacterController')):
+    components=entity['components']
+    moved_by_runtime=('AnimationRig','RigNode','PhysicalRig','CharacterController')
+    collider_motion=components.get('BoxCollider', {}).get('motion', 'static')
+    if entity['parent'] is not None or collider_motion!='static' or any(key in components for key in moved_by_runtime):
         raise ValueError(f'{identifier} must be an unparented static entity')
-    return entity['components']
+    return components
 
 
 def box_from(entities, identifier):
@@ -122,8 +129,10 @@ def incoming(origin, direction, geometry, lights):
             continue
         shadow_ray = add(location, offset, -1)
         length = math.hypot(*shadow_ray)
-        if any(box.hit(offset, tuple(x/length for x in shadow_ray), length-EPSILON) for box in geometry):
-            continue
+        if length>EPSILON:
+            ray=tuple(x/length for x in shadow_ray)
+            if any(box.contains(offset) or box.hit(offset, ray, length-EPSILON) for box in geometry):
+                continue
         falloff = 1-(distance/reach)**4 if reach else 1
         weight = cosine*falloff*light['intensity']/(math.pi*max(distance*distance,.0001))
         radiance = tuple(r+a*c*weight for r,a,c in zip(radiance,surface.albedo,light['color'],strict=True))
@@ -138,10 +147,8 @@ def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., f
         raise ValueError('The probe must lie strictly inside its room')
     geometry=[box_from(world['entities'], key) for key in geometry_ids]
     lights=[light_from(world['entities'], key) for key in light_ids]
-    for box in geometry:
-        local=rotate(add(probe,box.center,-1),box.inverse_rotation)
-        if all(abs(x)<=bound+EPSILON for x,bound in zip(local,box.half,strict=True)):
-            raise ValueError('The probe must be in free space')
+    if any(box.contains(probe,EPSILON) for box in geometry):
+        raise ValueError('The probe must be in free space')
     faces=[]
     for axis in FACES:
         tangent=cross(axis,(0,1,0) if axis[1]==0 else (1,0,0))
@@ -174,7 +181,14 @@ def main():
     world=json.loads(args.world.read_text(encoding='utf-8'))
     room=bake(world,args.box,args.point,args.probe,args.minimum,args.maximum,args.strength,args.fade)
     owner=world['entities'][args.environment]['components']['LightingEnvironment']
-    owner.setdefault('irradiance_volumes',[]).append(room)
+    rooms=owner.get('irradiance_volumes',[])
+    for index,previous in enumerate(rooms):
+        if previous['minimum_m']==room['minimum_m'] and previous['maximum_m']==room['maximum_m']:
+            rooms[index]=room
+            break
+    else:
+        rooms.append(room)
+    owner['irradiance_volumes']=rooms
     print(json.dumps(dict(jsonrpc='2.0',id=1,method='world.transact',params=dict(
         base_revision=world['revision'], request_id=uuid.uuid4().hex, ops=[dict(op='component.set',id=args.environment,
         type='LightingEnvironment',value=owner)])), allow_nan=False))

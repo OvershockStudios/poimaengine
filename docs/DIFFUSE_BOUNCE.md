@@ -121,10 +121,12 @@ outside its bounds.
 The [headless box-room baker](../examples/room-irradiance/bake.py) reads one
 committed world revision. Choose the IDs of the static root boxes and
 point lights that participate, and specify a free-space probe inside the
-room. It traces a fixed 96 cosine-distributed rays per axis and uses
+room. It accepts up to 128 static root boxes and 16 static root point lights.
+Each axis traces 96 cosine-distributed rays up to 100 m and uses
 one-bounce outgoing diffuse radiance and emission from the nearest hit.
 It also tests donor-to-light visibility against the selected boxes.
-It returns a guarded world transaction. Re-bake after changing the light,
+It returns a guarded world transaction and replaces an existing room with
+identical bounds. Re-bake after changing the light,
 material, doorway or geometry. This baker supports opaque, untextured
 box geometry and point lights. It does not solve dynamic propagation,
 general mesh bakes or portal connectivity.
