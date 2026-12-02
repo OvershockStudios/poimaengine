@@ -116,7 +116,7 @@ def _copy(source, destination, expected):
           'Pack copy differs from the admitted source.')
 
 
-def _build(dotnet, project, work, label, properties=None):
+def _build(dotnet, project, work, label, properties=None, *, distribution=False):
     artifacts = work / (label + '-artifacts')
     output = work / (label + '-output')
     command = [str(dotnet), 'build', str(project), '-c', 'Release', '-o', str(output),
@@ -125,6 +125,9 @@ def _build(dotnet, project, work, label, properties=None):
                '-p:RestoreConfigFile=' + str(work / 'NuGet.Config')]
     if properties:
         command.extend('-p:' + key + '=' + str(value) for key, value in properties.items())
+    if distribution:
+        from distribution_build import compiler_arguments
+        command.extend(compiler_arguments(ROOT, work))
     # A separate artifacts root isolates each project's bin/obj, including all
     # ProjectReferences, without a shared BaseIntermediateOutputPath collision.
     # Pack compilation does not need opportunistic SDK update advertising.
@@ -144,7 +147,7 @@ def _outputs(directory, required, optional):
     _need(required <= present, 'Build output omits required authoring resources.')
 
 
-def package_authoring(dotnet, output, work, engine_version=None, coreclr=False):
+def package_authoring(dotnet, output, work, engine_version=None, coreclr=False, *, distribution=False):
     """Compile fixed tools, optionally include CoreCLR, and publish manifest last."""
     _need(type(coreclr) is bool, 'CoreCLR authoring selection must be a boolean.')
     output, work = _new_directory(output), _new_directory(work)
@@ -165,15 +168,15 @@ def package_authoring(dotnet, output, work, engine_version=None, coreclr=False):
     bridge_files = {'Poima.ManagedBridge.dll', 'Poima.ManagedBridge.deps.json',
                     'Poima.ManagedBridge.runtimeconfig.json', 'Poima.Gameplay.dll'}
     if coreclr:
-        bridge = _build(executable, ROOT / 'managed/Poima.ManagedBridge/Poima.ManagedBridge.csproj', work, 'bridge')
+        bridge = _build(executable, ROOT / 'managed/Poima.ManagedBridge/Poima.ManagedBridge.csproj', work, 'bridge', distribution=distribution)
         _outputs(bridge, bridge_files, {'Poima.ManagedBridge.pdb', 'Poima.Gameplay.pdb', 'Poima.Gameplay.deps.json'})
         # Use the SDK already compiled for the bridge. Rebuilding its source in
         # a second artifacts root can produce different PDB/MVID identities.
         generator = _build(executable, ROOT / 'managed/Poima.NativeGame.Generator/Poima.NativeGame.Generator.csproj',
-                           work, 'generator', {'PoimaGameplayAssembly': bridge / 'Poima.Gameplay.dll'})
+                           work, 'generator', {'PoimaGameplayAssembly': bridge / 'Poima.Gameplay.dll'}, distribution=distribution)
     else:
-        generator = _build(executable, ROOT / 'managed/Poima.NativeGame.Generator/Poima.NativeGame.Generator.csproj', work, 'generator')
-    analyzer = _build(executable, ROOT / 'managed/Poima.Components.Generator/Poima.Components.Generator.csproj', work, 'analyzer')
+        generator = _build(executable, ROOT / 'managed/Poima.NativeGame.Generator/Poima.NativeGame.Generator.csproj', work, 'generator', distribution=distribution)
+    analyzer = _build(executable, ROOT / 'managed/Poima.Components.Generator/Poima.Components.Generator.csproj', work, 'analyzer', distribution=distribution)
     generator_files = {'Poima.NativeGame.Generator.dll', 'Poima.NativeGame.Generator.deps.json',
                        'Poima.NativeGame.Generator.runtimeconfig.json', 'Poima.Gameplay.dll'}
     _outputs(generator, generator_files, {'Poima.NativeGame.Generator.pdb', 'Poima.Gameplay.pdb', 'Poima.Gameplay.deps.json'})
@@ -229,8 +232,10 @@ def main():
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--engine-version')
     parser.add_argument('--coreclr', action='store_true', help='Include the CoreCLR managed bridge (pack format v2).')
+    parser.add_argument('--distribution', action='store_true', help='Use stable debug source paths in the pack.')
     args = parser.parse_args()
-    pack = package_authoring(args.dotnet, args.output, args.work, args.engine_version, coreclr=args.coreclr)
+    pack = package_authoring(args.dotnet, args.output, args.work, args.engine_version, coreclr=args.coreclr,
+                             distribution=args.distribution)
     print(json.dumps(dict(authoring_pack=str(pack.root), engine_version=pack.engine_version,
                           manifest_sha256=pack.manifest_sha256, files=len(pack._entries))))
 

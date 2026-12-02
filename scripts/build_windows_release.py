@@ -95,7 +95,7 @@ def build_sample(work, python_embed, dotnet, prebuilt=None):
     run([python_dir/'python.exe', win(ROOT/'scripts/publish_native_gameplay.py'),
          '--project', win(COLLECTION/'Poima.CollectionGame.csproj'), '--type', 'Poima.Examples.CollectionGame',
          '--dotnet', win(dotnet), '--rid', 'win-x64', '--output', win(project/'gameplay'),
-         '--work', win(work/'collection-aot')], work, 'collection-native-aot')
+         '--work', win(work/'collection-aot'), '--distribution'], work, 'collection-native-aot')
     bundle = work / 'Collection Room'
     run([cli, 'project', 'build', win(manifest), '--runtime', win(runtime), '--output', win(bundle)],
         work, 'collection-export')
@@ -218,9 +218,9 @@ def main():
         native_args = ['--prebuilt-runtime', prebuilt.root, '--runtime-hashes', args.runtime_hashes.resolve()]
     work.mkdir(parents=True, exist_ok=False)
     script = ROOT/'scripts'
-    run([sys.executable, script/'build_desktop.py', '--output', work/'desktop', '--no-activate',
+    run([sys.executable, script/'build_desktop.py', '--output', work/'desktop', '--no-activate', '--distribution',
          *native_args], work, 'desktop')
-    run([sys.executable, script/'package_authoring.py', '--dotnet', SDK, '--coreclr',
+    run([sys.executable, script/'package_authoring.py', '--dotnet', SDK, '--coreclr', '--distribution',
          '--output', work/'authoring', '--work', work/'authoring-build'], work, 'authoring')
     build_sample(work, args.python_embed.resolve(), args.windows_dotnet.resolve(), prebuilt)
     build_launcher(work, args.windows_dotnet.resolve(), version)

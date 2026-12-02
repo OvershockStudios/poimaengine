@@ -209,7 +209,11 @@ def main():
     parser.add_argument('--authoring-pack', type=Path, help='Inventoried installed NativeAOT authoring tools.')
     parser.add_argument('--authoring-sha256', help='Expected authoring.json identity (requires --authoring-pack).')
     parser.add_argument('--work', type=Path, help='New directory for retained build intermediates (default: temporary directory).')
+    parser.add_argument('--distribution', action='store_true',
+                        help='Use stable debug paths for a source-checkout Windows release.')
     args = parser.parse_args()
+    if args.distribution and args.authoring_pack is not None:
+        parser.error('--distribution requires the source checkout.')
     if args.authoring_sha256 is not None and args.authoring_pack is None:
         raise ValueError('--authoring-sha256 requires --authoring-pack.')
     pack = None
@@ -227,6 +231,8 @@ def main():
     if output.exists():
         raise ValueError('Output already exists; artifacts are published into a new directory.')
     rid = args.rid or ('win-x64' if os.name == 'nt' else 'linux-x64')
+    if args.distribution and rid != 'win-x64':
+        parser.error('--distribution requires a Windows x64 publication.')
     if (rid == 'win-x64') != (os.name == 'nt') or platform.machine().lower() not in ('x86_64', 'amd64'):
         raise ValueError('NativeAOT publishing requires an x64 host matching the requested operating system.')
     dotnet = str(Path(args.dotnet).resolve()) if Path(args.dotnet).is_file() else args.dotnet
@@ -254,9 +260,19 @@ def main():
             pack_isolation(pack, project, output, work.resolve())
     # The generated project lives outside repo Directory.Build.props, so every
     # compilation contract is explicit and independent of ambient working paths.
+    build_paths = []
+    windows_symbols = ''
+    if args.distribution:
+        # The embedded Python distribution does not search the script directory.
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from distribution_build import compiler_arguments
+        build_paths = compiler_arguments(ROOT, work)
+        windows_symbols = '''
+    <LinkerArg Include="/PDBALTPATH:Poima.NativeGame.pdb" />
+    <LinkerArg Include="/Brepro" />'''
     built = work / 'game'
     if pack is None:
-        build(dotnet, 'build', project, '-c', 'Release', '-o', built, '--nologo')
+        build(dotnet, 'build', project, '-c', 'Release', '-o', built, '--nologo', *build_paths)
         name = build(dotnet, 'msbuild', project, '-getProperty:AssemblyName', '-nologo', capture=True)
     else:
         pack.verify()
@@ -275,7 +291,7 @@ def main():
     generated = work / 'generated'
     if pack is None:
         generator = ROOT / 'managed/Poima.NativeGame.Generator/Poima.NativeGame.Generator.csproj'
-        build(dotnet, 'build', generator, '-c', 'Release', '-o', work / 'generator', '--nologo')
+        build(dotnet, 'build', generator, '-c', 'Release', '-o', work / 'generator', '--nologo', *build_paths)
         run([dotnet, work / 'generator/Poima.NativeGame.Generator.dll', assembly, args.game_type, generated], ROOT)
         entry = ROOT / 'managed/Poima.NativeGame/Entry.cs'
     else:
@@ -300,7 +316,7 @@ def main():
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="{escape(str(project), {chr(34): "&quot;"})}" />
-    <Reference Include="Poima.Gameplay"><HintPath>{escape(str(sdk))}</HintPath></Reference>
+    <Reference Include="Poima.Gameplay"><HintPath>{escape(str(sdk))}</HintPath></Reference>{windows_symbols}
     <Compile Include="{escape(str(entry), {chr(34): '&quot;'})}" Link="Entry.cs" />
   </ItemGroup>
 </Project>
@@ -309,7 +325,7 @@ def main():
     generated_project.write_text(project_xml, encoding='utf-8')
     published = work / 'publish'
     if pack is None:
-        build(dotnet, 'publish', generated_project, '-c', 'Release', '-r', rid, '-o', published, '--nologo')
+        build(dotnet, 'publish', generated_project, '-c', 'Release', '-r', rid, '-o', published, '--nologo', *build_paths)
         assets_path = generated / 'obj/project.assets.json'
     else:
         pack.verify()

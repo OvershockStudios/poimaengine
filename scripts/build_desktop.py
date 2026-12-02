@@ -292,6 +292,8 @@ def package_notice(package, notices, identity, sha512, fallback):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     add_native_selection_arguments(parser)
+    parser.add_argument('--distribution', action='store_true',
+                        help='Use stable debug source paths in the managed publication.')
     parser.add_argument('--no-activate', action='store_true', help='Publish a candidate without changing the editor launcher pointer.')
     parser.add_argument('--output', type=Path, default=ROOT/'build/desktop-win-x64')
     args = parser.parse_args()
@@ -317,6 +319,11 @@ def main():
     def run(command):
         subprocess.run(list(map(str, command)), cwd=ROOT, env=environment, check=True)
 
+    build_paths = []
+    if args.distribution:
+        from distribution_build import compiler_arguments
+        build_paths = ['-p:PoimaDistributionBuild=true', *compiler_arguments(ROOT, output.parent)]
+
     if not args.skip_native and prebuilt is None:
         host_headers = sdk.parent/'packs/Microsoft.NETCore.App.Host.linux-x64/10.0.15/runtimes/linux-x64/native'
         if not all((host_headers/name).is_file() for name in ('hostfxr.h', 'coreclr_delegates.h')):
@@ -337,13 +344,14 @@ def main():
         else:
             installed, native_payload = prebuilt.root, prebuilt.native_payload
         run([sdk, 'restore', project, '-r', 'win-x64', '-p:SelfContained=true', '--locked-mode'])
-        run([sdk, 'publish', project, '-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '--no-restore', '-o', stage])
+        run([sdk, 'publish', project, '-c', 'Release', '-r', 'win-x64',
+             '--self-contained', 'true', '--no-restore', '-o', stage, *build_paths])
         # The reloadable game bridge is a framework-dependent component hosted
         # by the editor's existing CoreCLR. Keep it outside the editor's own
         # dependency graph so game contexts share its stable SDK identity.
         bridge_output = Path(temporary)/'managed-bridge'
         run([sdk, 'build', ROOT/'managed/Poima.ManagedBridge/Poima.ManagedBridge.csproj',
-             '-c', 'Release', '--nologo', '-o', bridge_output])
+             '-c', 'Release', '--nologo', '-o', bridge_output, *build_paths])
         gameplay = stage/'gameplay'
         gameplay.mkdir()
         for name in ('Poima.ManagedBridge.dll', 'Poima.ManagedBridge.deps.json',

@@ -65,6 +65,14 @@ During an incremental build, `--skip-native` uses the current native targets
 from the configured Windows build. ZIP assembly gives the same bytes for the
 same inputs and ZIP tooling, independent of file timestamps.
 
+Managed release builds map checkout and intermediate paths to stable
+debugger roots under `/_/poima/` and `/_/work/`. The distribution Editor
+omits debug symbols because its XAML compiler rewrites the PDB reference
+after Roslyn. Local Editor builds retain their symbols. The Windows Native AOT
+sample uses a filename-only PDB reference. These settings apply to the
+distribution producer. Creating a fresh Collection Room world still gives
+the world a new identity, so two fresh releases can have different ZIPs.
+
 If the native Windows build was already qualified in a separate checkout, use
 its complete CMake install and the expected file hashes retained during that
 qualification. The hash file is a JSON object mapping install-relative paths

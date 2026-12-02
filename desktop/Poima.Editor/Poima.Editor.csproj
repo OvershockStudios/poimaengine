@@ -11,6 +11,9 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Avalonia's XAML rewriter restores a physical PDB path after Roslyn. -->
+    <DebugType Condition="'$(PoimaDistributionBuild)' == 'true'">none</DebugType>
+    <DebugSymbols Condition="'$(PoimaDistributionBuild)' == 'true'">false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Poima.AgentHost/Poima.AgentHost.csproj" />

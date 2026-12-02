@@ -3,6 +3,7 @@
 """Portable native-install selection/staging checks; no compiler or GUI needed."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -13,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
 import build_windows_release as release
 from package_windows_preview import verify_runtime_selection
+from distribution_build import compiler_arguments
 spec = importlib.util.spec_from_file_location('desktop_payload_under_test', ROOT/'scripts/build_desktop.py')
 desktop = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(desktop)
@@ -214,10 +216,19 @@ class InstalledPayloadTests(unittest.TestCase):
             release.build_sample(work, self.root/'python.zip', self.root/'dotnet.exe', prebuilt)
         calls = dict(requests)
         self.assertNotIn('runtime', calls)
+        self.assertIn('--distribution', calls['collection-native-aot'])
         self.assertEqual(calls['collection-world'][0], self.install/'bin/poima.exe')
         export = calls['collection-export']
         self.assertEqual(export[0], self.install/'bin/poima.exe')
         self.assertEqual(export[export.index('--runtime')+1], str(self.install))
+
+    def test_distribution_maps_child_work_before_checkout(self):
+        source = self.root/'source location'
+        work = source/'scratch'
+        args = compiler_arguments(source, work)
+        self.assertEqual(args[0], '-p:ContinuousIntegrationBuild=true')
+        self.assertEqual(args[1], f'-p:PathMap="{work.resolve()}{os.sep}=/_/work/,' +
+                                  f'{source.resolve()}{os.sep}=/_/poima/"')
 
     def test_prebuilt_release_stages_on_destination_volume(self):
         work = self.root/'work'

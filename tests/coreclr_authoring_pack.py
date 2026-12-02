@@ -289,12 +289,16 @@ class CoreClrBuilderContract(unittest.TestCase):
         admitted = pack.load_pack(self.base / 'prepared')
         arguments = ['package_authoring.py', '--dotnet', sys.executable, '--output', str(self.base / 'pack'),
                      '--work', str(self.base / 'work'), '--coreclr', '--engine-version', '0.0.164']
-        with patch.object(sys, 'argv', arguments), patch.object(builder, 'package_authoring', return_value=admitted) as compile_pack, \
-                patch('sys.stdout', new_callable=io.StringIO) as output:
-            builder.main()
-        compile_pack.assert_called_once_with(Path(sys.executable), self.base / 'pack', self.base / 'work', '0.0.164', coreclr=True)
-        self.assertEqual(json.loads(output.getvalue()), dict(authoring_pack=str(admitted.root), engine_version=value['engine_version'],
-                         manifest_sha256=admitted.manifest_sha256, files=17))
+        for distribution in (False, True):
+            argv = arguments + (['--distribution'] if distribution else [])
+            with self.subTest(distribution=distribution), patch.object(sys, 'argv', argv), \
+                    patch.object(builder, 'package_authoring', return_value=admitted) as compile_pack, \
+                    patch('sys.stdout', new_callable=io.StringIO) as output:
+                builder.main()
+            compile_pack.assert_called_once_with(Path(sys.executable), self.base / 'pack', self.base / 'work',
+                                                 '0.0.164', coreclr=True, distribution=distribution)
+            self.assertEqual(json.loads(output.getvalue()), dict(authoring_pack=str(admitted.root),
+                             engine_version=value['engine_version'], manifest_sha256=admitted.manifest_sha256, files=17))
 
 
 class CoreClrPublisherContract(unittest.TestCase):
