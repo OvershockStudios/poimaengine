@@ -1,0 +1,240 @@
+{
+  "format": "poima.audio-media-qualification.v1",
+  "version": "0.0.490",
+  "source_commit": "ff1002429f8a67650b5a8a6aaf63dcc00ffe1ee2",
+  "source_tree": "af71a0203d0c5feb21d93ea93f1f98afcfa19d67",
+  "linux_headless": {
+    "cli_sha256": "6ddc7a510a35ece461be9859a0874473d8e640aa251d284e51a7d829370e505b",
+    "ctest_sha256": "041f5e2bc2673f11f73e861ea1279452112156b8743e475bd65baaccdc88f6bb",
+    "tests_passed": [
+      "audio_reflections_native",
+      "audio_scene_cache_native",
+      "world_audio_native",
+      "editor_audio_native",
+      "audio_bus_meter_contract",
+      "water_listener_audio_contract",
+      "audio_save_native",
+      "render_schedule_native",
+      "temporal_clock_native",
+      "world_tick_native",
+      "audio_contract"
+    ],
+    "retained_evidence_sha256": "394bcbfbe12d90e29c7457fdf5b57ed1ec056874c8a1ee7220ae4c8d315a6e77",
+    "exact_wavs_each_against_0_0_474_and_0_0_489": 13,
+    "unix_socket_serve_connect_exact_wavs": 13,
+    "unix_socket_serve_connect_exit_codes": [
+      0,
+      0
+    ]
+  },
+  "windows_native": {
+    "cli_sha256": "8ad90044973f41fc66b5c72ebf95cbcf4a3526cc75bfa62168d6e0b00bded3be",
+    "runtime_manifest_sha256": "ddc774aab820fd8e3a8bc6368411ab8703d78c823afe25bae216d255b5e55d4f",
+    "shader_inventory_sha256": "9156f64acd4c739288613e260e5165bf084232fd2270219ec9100d4c410971c0",
+    "native_test_exit_codes": {
+      "audio_scene_cache_native": 0,
+      "audio_reflections_native": 0,
+      "render_schedule_native": 0
+    },
+    "acoustics": {
+      "scope": "Windows native offline replay of a retained authored coastal scene with fixed acoustic geometry and changing listener poses",
+      "stock_cli_sha256": "340068c319debc351793cab572b1cebb536166c2ed0d12eec2724320ee7ea342",
+      "official_build": {
+        "version": "0.0.490",
+        "compiler": "Clang",
+        "compiler_version": "23.1.2",
+        "target_os": "Windows",
+        "target_arch": "x86_64"
+      },
+      "phonon_sha256": "ca3dbc01dbc24492717011e80f6a51404ca143ae344ca660971d2c983f1e058d",
+      "acoustic_triangles": 32140,
+      "sample_rate_hz": 48000,
+      "channels": 2,
+      "selected_pose_records_equal": 8,
+      "fresh_official_owners_natural_exit_zero": 3,
+      "full_replay": {
+        "frames": 422400,
+        "stock_dsp_ms": 21794.42689999999,
+        "candidate_dsp_ms": 28.168500000000012,
+        "stock_request_s": 22.255839299992658,
+        "candidate_request_s": 0.23500079999212176,
+        "path_updates": 529,
+        "original_stock_official_wav_bytes_equal": true
+      },
+      "cold_saved_continuation": {
+        "frames": 272000,
+        "stock_dsp_ms": 13254.7712,
+        "candidate_dsp_ms": 15.045600000000004,
+        "path_updates": 341,
+        "stock_official_wav_bytes_equal": true,
+        "terminal_save_payload_bytes_equal": true,
+        "emitting_voice_cursors_equal": 2,
+        "voice_clip_frame": 150400,
+        "stock_checkpoint_tick": 721
+      },
+      "geometry_rebuild_count_reported": false,
+      "gpu_work": false,
+      "physical_device_playback": false,
+      "measurement": "Stream DSP includes path synchronization and mixing and excludes stream construction.",
+      "safe_receipt_sha256": "38b5b87727deb2102686221689d4fcec7bfc251762575b51a32b9df8bf3eb88f"
+    },
+    "vulkan_profiler": {
+      "receipt_sha256": "c33e33411c26cc5ccf484d867dc59037e1ef691efcaa33767b5e67a9435475f7",
+      "installed_runtime_inventory_sha256": "10444e0f8ed0e3543077059691faf305c47b84f96c808cc17d848a5244543c3b",
+      "windows_render_schedule": {
+        "valid_plans": 671,
+        "invalid_mutations_rejected": 1663
+      },
+      "capture": {
+        "harness": "tests/world_media_timing_capture.py",
+        "harness_sha256": "a2a3526e7198796da012205b584ff1a058a2dfaa4647a1e17203030542bf0cb4",
+        "arguments": "BINARY --runtime-root RUNTIME --output OUTPUT --gpu INDEX --lighting-path PATH",
+        "resolution": [
+          3840,
+          2160
+        ],
+        "frames_per_observation": 8,
+        "sample_count": 1,
+        "frames_in_flight": 2,
+        "committed_tick": 2,
+        "warm_median_scope": "Middle six submissions, excluding the first and the final readback."
+      },
+      "checks": {
+        "ordinary_profiler_joins_session_tick_renderer_and_submissions": true,
+        "trace_export_preserves_gpu_counter_submission_and_tick": true,
+        "combined_partition_tolerance_ns": 1,
+        "water_only_composite_exactly_matches_coarse": true,
+        "no_new_cli_fields_in_trace_only_or_uninstrumented_runs": true,
+        "combined_bmp_equal_across_instrumentation_and_relocation_per_adapter": true,
+        "fresh_process_relocation_from_same_saved_tick_with_source_parked": true,
+        "validation_errors_or_warnings_observed": 0,
+        "trace_drops_observed": 0
+      },
+      "limits": [
+        "Synthetic eight-column fitted optical scene with directional sun and aerial perspective.",
+        "GPU queue intervals observed under Vulkan validation. The scene and adapter settings do not establish a production budget, FPS, or a cross-adapter speed comparison.",
+        "The composite duration covers the full dispatch. Individual media shader branches share that interval."
+      ],
+      "adapters": [
+        {
+          "adapter": "AMD Radeon(TM) Graphics",
+          "lighting_path": "forward",
+          "validation_enabled_owners": 5,
+          "all_owners_natural_exit_zero": true,
+          "captures": [
+            {
+              "case": "neither",
+              "bmp_sha256": "f67dfd6d9bc8f84363b22dc79d3a3a9aebe09ec5b5832c06300843667893d874",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "water",
+              "bmp_sha256": "5163183b30d0731b4a30ed4d9c21697951436e54797360e14661b28d17060d7a",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "aerial",
+              "bmp_sha256": "7decdd62237d051b4fbcfebd1fecccef17edb491475ca348c78b2d44b11e783f",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "combined-off",
+              "bmp_sha256": "1c4b482195b2da700e2f6bef1389fb74733e47cdac46e0a854dc69947f22eb3e",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "combined-on",
+              "bmp_sha256": "1c4b482195b2da700e2f6bef1389fb74733e47cdac46e0a854dc69947f22eb3e",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "combined-trace-only",
+              "bmp_sha256": "1c4b482195b2da700e2f6bef1389fb74733e47cdac46e0a854dc69947f22eb3e",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "relocated-on",
+              "bmp_sha256": "1c4b482195b2da700e2f6bef1389fb74733e47cdac46e0a854dc69947f22eb3e",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            }
+          ],
+          "max_partition_error_ns": 0,
+          "combined_middle_six_median_ns": {
+            "aerial_table_ns": 40540.0,
+            "world_media_composite_ns": 5660900.0,
+            "combined_span_ns": 5701440.0,
+            "total_ns": 18588445.0
+          }
+        },
+        {
+          "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+          "lighting_path": "deferred",
+          "validation_enabled_owners": 5,
+          "all_owners_natural_exit_zero": true,
+          "captures": [
+            {
+              "case": "neither",
+              "bmp_sha256": "f67dfd6d9bc8f84363b22dc79d3a3a9aebe09ec5b5832c06300843667893d874",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "water",
+              "bmp_sha256": "719e3c2b0f0b6af754372b58c64e91c9d8d3965961736687210882b29217b445",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "aerial",
+              "bmp_sha256": "e77f62ae5484ba14e8b0d475de95b8acf690caa7d269737e0d77ebaf910b4da7",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "combined-off",
+              "bmp_sha256": "468b50c26d81eb0714d9c68bc7358ec8fc3e4944132ce6be0674b626c00974fa",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "combined-on",
+              "bmp_sha256": "468b50c26d81eb0714d9c68bc7358ec8fc3e4944132ce6be0674b626c00974fa",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "combined-trace-only",
+              "bmp_sha256": "468b50c26d81eb0714d9c68bc7358ec8fc3e4944132ce6be0674b626c00974fa",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            },
+            {
+              "case": "relocated-on",
+              "bmp_sha256": "468b50c26d81eb0714d9c68bc7358ec8fc3e4944132ce6be0674b626c00974fa",
+              "matches_preintegration_candidate": true,
+              "frames_presented": 8
+            }
+          ],
+          "max_partition_error_ns": 0,
+          "combined_middle_six_median_ns": {
+            "aerial_table_ns": 30720.0,
+            "world_media_composite_ns": 987648.0,
+            "combined_span_ns": 1018880.0,
+            "total_ns": 4007680.0
+          }
+        }
+      ]
+    }
+  },
+  "separate_staged_creator_evidence": [
+    "m2-creator-image-region.json",
+    "m2-windows-creator-recovery-build-identity.md"
+  ]
+}

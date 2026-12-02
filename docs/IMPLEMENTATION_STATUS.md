@@ -5,19 +5,20 @@ Updated 2026-12-02 for **0.0.490**. Capability discovery reports what is availab
 ## Current limits
 
 Version 0.0.490 reuses a [prepared acoustic scene](AUDIO.md) in timed
-streams while geometry is stable. In a separate Windows acoustic candidate
-replay with 32,140 static triangles, the complete 422,400-frame WAV matched
-the stock waveform byte for byte and the timed stream's measured DSP cost
-fell from 21.79 s to 25.18 ms. A fresh continuation from a save reproduced
-its WAV and terminal save payload. The measurements cover one retained
-offline scene and a separate Linux synthetic fixture.
-[Acoustic candidate evidence](evidence/m2-acoustic-scene-cache-candidate.json)
+streams while geometry is stable. The integrated Windows build replayed
+32,140 static triangles with byte-exact stock WAV output across 422,400
+frames. Stream DSP fell from 21.79 s to 28.17 ms over 529 path updates.
+A fresh continuation from the stock save matched its WAV and terminal
+save payload. Ubuntu passed 11 focused tests and matched 13 WAVs against
+each of 0.0.474 and 0.0.489. The audio checks ran offline.
 
-[Ordinary profiler captures](PROFILER.md#world-media-timing) report distinct
+[Ordinary profiler captures](PROFILER.md#world-media-timing) report the
 aerial table and media composite GPU intervals alongside the combined
-interval. A separate Windows Vulkan candidate qualified the split on AMD
-forward and NVIDIA deferred in frozen 4K observations.
-[Profiler candidate evidence](evidence/m2-world-media-profiler-candidate.json)
+interval. The integrated Windows build checked the partition on AMD
+forward and NVIDIA deferred across frozen 4K observations. On each
+adapter, the combined image matched across instrumentation settings and
+in a fresh relocated export with the source hidden.
+[Integrated qualification](evidence/m2-audio-media-490.json)
 
 Creator adds [attachment region selection](DESKTOP_EDITOR.md) and shows
 the selected verified build and revision during recovery. Separate staged
