@@ -51,10 +51,10 @@ tile identities with identity transforms before applying the plan.
 
 Each placement gives a `key`, zero-based `[column, row]`, chosen species and
 variant, and complete `transform` and `static_mesh` component values. The mesh
-stays upright with a Y-up yaw and uniform scale. The lower edges of broad or
-irregular meshes may need a placement adjustment beyond the single point
-where the pivot meets the terrain. Inspect the plan counts to diagnose density,
-manual suppression, rectangle exclusion, terrain bounds, slope and spacing.
+stays upright with a Y-up yaw and uniform scale by default. Broad meshes can
+opt in to [footprint fitting](#fit-broad-props-to-terrain). Inspect the plan
+counts to diagnose density, manual suppression, rectangle exclusion, terrain
+bounds, slope and spacing.
 
 Continue with the original input, `offset` set to the previous `next_offset`,
 and `expected_plan_sha256` set to the previous `plan_sha256`. A null
@@ -105,6 +105,67 @@ python3 tests/world_foliage_contract.py "$runtime/bin/poima.exe" \
 ```
 
 [Qualification results](evidence/m2-foliage-authoring-352.json)
+
+## Fit broad props to terrain
+
+Add an optional `footprint` to a rock, log, or other wide mesh variant in
+`world.foliage.plan`. Use actual primitive-local underside points. The
+planner scales and rotates each point with the selected placement.
+
+```json
+{
+  "contacts": [[-0.7, 0, -0.3], [0.7, 0, -0.3], [0.7, 0, 0.3], [-0.7, 0, 0.3]],
+  "max_tilt_degrees": 35,
+  "max_clearance_m": 0.045,
+  "max_embed_m": 0.065,
+  "preferred_embed_m": 0.034,
+  "max_adjustment_m": 1
+}
+```
+
+Supply 3 to 8 distinct `[x, y, z]` points in primitive-local units, each
+coordinate in [-64, 64]. The points need spread in both local horizontal
+directions. `max_tilt_degrees` accepts 0 to 60. Clearance and embed limits
+accept 0 to 5 metres. `preferred_embed_m` defaults to zero and cannot
+exceed `max_embed_m`. `max_adjustment_m` defaults to two metres and
+limits the pivot's vertical movement to 0 to 10 metres from the terrain
+height at its seeded XZ position.
+
+The planner samples the triangulated terrain at the seeded yaw and scale,
+fits a plane through those samples, and tilts local up toward its normal.
+It then samples the actual triangles again at the transformed contact
+positions. A common vertical translation must satisfy every contact's
+clearance and embed limits and the pivot movement limit. The tilted
+footprint still needs spread in both world horizontal directions. The planner
+chooses the feasible pose closest to the preferred depth for the deepest
+contact. Contacts may cross terrain cell and tile boundaries. A contact
+outside the terrain or inside an exclusion rectangle rejects the cell.
+
+Accepted fitted rows include `footprint_fit.tilt_degrees` and extrema
+`minimum_gap_m` and `maximum_gap_m`. Gap is the contact's height minus
+the sampled terrain height. Negative values are embedded, and positive
+values are clearance. Counts `footprint_unsupported`,
+`footprint_tilt_rejected`, and `footprint_fit_rejected` cover missing
+contacts, excess tilt and incompatible vertical fit respectively.
+Rejected candidates are filtered before spacing. Seeded keys and choices
+stay stable across recipe edits. An adjacent candidate may now survive
+spacing when a previously placed neighbor is rejected.
+
+Planning leaves the world unchanged. Apply the returned ordinary
+`Transform` and `StaticMesh` through a guarded transaction. It can be
+undone using world history, and exports store the resulting authored
+transforms. Pages retain the 64-row limit and the request retains the
+1 MiB local session packet limit and 32 MiB response limit. A patch
+permits up to 256 authored contact entries across its 32 variants.
+At most 16 terrain probes are made per footprint candidate, in addition
+to the existing pivot sample, under the 4,096-cell patch limit. The footprint and fit output are included in the
+plan pin. Variants without a footprint retain their upright transform,
+and a patch without footprints keeps its prior plan fields and pin.
+
+Test the chosen contacts against the bound terrain collider with
+[placement audit](PLACEMENT_AUDIT.md). This is a sampled fit. Choose enough
+representative points to detect unsuitable corners and use colliders for
+physical stability and volumetric checks.
 
 ## Bend foliage with wind and character proximity
 

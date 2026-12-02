@@ -138,6 +138,12 @@ void apply_spacing(const ScatterArea& area, double spacing,
 
 ScatterResult scatter(const ScatterArea& area, const ScatterRecipe& recipe,
                       std::span<const Species> species, const SurfaceSampler& surface) {
+    return scatter(area, recipe, species, surface, {});
+}
+
+ScatterResult scatter(const ScatterArea& area, const ScatterRecipe& recipe,
+                      std::span<const Species> species, const SurfaceSampler& surface,
+                      const InstanceAdmission& admit) {
     const std::uint64_t cell_count = std::uint64_t{area.columns} * area.rows;
     if (area.id == 0 || cell_count == 0 || cell_count > max_scatter_cells ||
         !in_range(area.cell_size_m, minimum_cell_size_m, 10'000) ||
@@ -194,6 +200,7 @@ ScatterResult scatter(const ScatterArea& area, const ScatterRecipe& recipe,
                 2 * std::numbers::pi * sample_unit(key, Channel::Yaw),
                 std::lerp(definition.minimum_scale, definition.maximum_scale, sample_unit(key, Channel::Scale)),
             };
+            if (admit && !admit(instance)) continue;
             if (spaced)
                 candidates.push_back({instance, sample_bits(key, Channel::Priority)});
             else

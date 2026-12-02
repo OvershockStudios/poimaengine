@@ -90,6 +90,13 @@ struct ScatterResult {
 [[nodiscard]] ScatterResult scatter(const ScatterArea& area, const ScatterRecipe& recipe,
                                     std::span<const Species> species, const SurfaceSampler& surface);
 
+// Filter generated instances before spacing. Returning false keeps the cell
+// empty without consuming any seeded choices in other cells.
+using InstanceAdmission = std::function<bool(const Instance&)>;
+[[nodiscard]] ScatterResult scatter(const ScatterArea& area, const ScatterRecipe& recipe,
+                                    std::span<const Species> species, const SurfaceSampler& surface,
+                                    const InstanceAdmission& admit);
+
 // Format a scatter ID as an authored entity ID (32 lowercase hex digits).
 [[nodiscard]] std::string entity_id(InstanceId id);
 

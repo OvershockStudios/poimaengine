@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <limits>
 #include <map>
+#include <numbers>
 #include <set>
 #include <utility>
 #include <vector>
@@ -20,6 +21,8 @@ using Json = nlohmann::json;
 using Variant = std::pair<std::string, std::uint32_t>;
 using Rectangle = std::array<double, 4>;
 using Cell = std::array<std::uint32_t, 2>;
+using Vec3 = std::array<double, 3>;
+using Quaternion = std::array<double, 4>;
 
 constexpr auto semantics = "poima.foliage.plan.v1";
 constexpr auto max_coordinate = terrain::max_world_coordinate_m;
@@ -33,6 +36,10 @@ constexpr std::uint32_t max_primitive = 9999;
 constexpr std::uint32_t max_weight = 1'000'000;
 constexpr std::uint32_t max_species_id = std::numeric_limits<std::uint32_t>::max();
 constexpr std::uint32_t default_page_size = 32;
+constexpr std::size_t max_contacts = 8;
+constexpr double max_local_contact = 64;
+constexpr double max_contact_depth = 5;
+constexpr double max_vertical_adjustment = 10;
 
 void require(bool condition, const char* message) {
     if (!condition) throw std::invalid_argument(message);
@@ -90,11 +97,72 @@ std::string digest(std::string_view bytes) {
     return sha256(std::as_bytes(std::span(bytes.data(), bytes.size())));
 }
 
+struct Footprint {
+    std::vector<Vec3> contacts;
+    double max_tilt;
+    double max_clearance;
+    double max_embed;
+    double preferred_embed;
+    double max_adjustment;
+};
+
+bool horizontal_support(std::span<const Vec3> contacts) {
+    // A footprint needs support in two horizontal directions. The relative
+    // determinant rejects nearly collinear points, regardless of scale.
+    const auto& origin = contacts.front();
+    double xx = 0, xz = 0, zz = 0;
+    for (const auto& point : contacts) {
+        const auto x = point[0] - origin[0];
+        const auto z = point[2] - origin[2];
+        xx += x*x;
+        xz += x*z;
+        zz += z*z;
+    }
+    return xx*zz - xz*xz > 1e-8 * (xx+zz)*(xx+zz);
+}
+
+Footprint read_footprint(const Json& input) {
+    fields(input, {"contacts", "max_tilt_degrees", "max_clearance_m", "max_embed_m"},
+        {"preferred_embed_m", "max_adjustment_m"});
+    Footprint result{{}, number(input.at("max_tilt_degrees"), 0, 60),
+        number(input.at("max_clearance_m"), 0, max_contact_depth),
+        number(input.at("max_embed_m"), 0, max_contact_depth), 0,
+        optional_number(input, "max_adjustment_m", 2, 0, max_vertical_adjustment)};
+    result.preferred_embed = optional_number(input, "preferred_embed_m", 0, 0, result.max_embed);
+    const auto& contacts = input.at("contacts");
+    array_size(contacts, 3, max_contacts);
+    for (const auto& entry : contacts) {
+        array_size(entry, 3, 3);
+        Vec3 point;
+        for (std::size_t axis = 0; axis < point.size(); ++axis)
+            point[axis] = number(entry[axis], -max_local_contact, max_local_contact);
+        require(std::find(result.contacts.begin(), result.contacts.end(), point) == result.contacts.end(),
+            "Foliage footprint contacts must be distinct.");
+        result.contacts.push_back(point);
+    }
+
+    require(horizontal_support(result.contacts), "Foliage footprint requires noncollinear local XZ contacts.");
+    return result;
+}
+
+Json footprint_json(const Footprint& footprint) {
+    return {{"contacts", footprint.contacts}, {"max_tilt_degrees", footprint.max_tilt},
+        {"max_clearance_m", footprint.max_clearance}, {"max_embed_m", footprint.max_embed},
+        {"preferred_embed_m", footprint.preferred_embed}, {"max_adjustment_m", footprint.max_adjustment}};
+}
+
+struct ModelVariant {
+    std::string asset;
+    std::uint32_t primitive;
+    std::optional<Footprint> footprint;
+};
+
 struct Recipe {
     ScatterArea area;
     ScatterRecipe scatter;
     std::vector<Species> species;
-    std::map<std::uint64_t, std::vector<Variant>> variants;
+    std::map<std::uint64_t, std::vector<ModelVariant>> variants;
+    bool has_footprints = false;
     std::vector<Rectangle> exclusions;
     std::set<Cell> suppressed;
     Json canonical;
@@ -151,8 +219,13 @@ Recipe read_recipe(const Json& input) {
         definition.variation_count = static_cast<std::uint32_t>(variants.size());
         auto& definitions = recipe.variants[definition.id];
         for (const auto& asset : variants) {
-            fields(asset, {"asset", "primitive"});
-            definitions.emplace_back(hex(asset.at("asset"), 64), integer(asset.at("primitive"), 0, max_primitive));
+            fields(asset, {"asset", "primitive"}, {"footprint"});
+            ModelVariant variant{hex(asset.at("asset"), 64), integer(asset.at("primitive"), 0, max_primitive), {}};
+            if (asset.contains("footprint")) {
+                variant.footprint = read_footprint(asset.at("footprint"));
+                recipe.has_footprints = true;
+            }
+            definitions.push_back(std::move(variant));
         }
         recipe.species.push_back(definition);
     }
@@ -184,8 +257,11 @@ Recipe read_recipe(const Json& input) {
     Json normalized_species = Json::array();
     for (const auto& definition : recipe.species) {
         Json variants = Json::array();
-        for (const auto& [asset, primitive] : recipe.variants.at(definition.id))
-            variants.push_back({{"asset", asset}, {"primitive", primitive}});
+        for (const auto& variant : recipe.variants.at(definition.id)) {
+            Json row = {{"asset", variant.asset}, {"primitive", variant.primitive}};
+            if (variant.footprint) row["footprint"] = footprint_json(*variant.footprint);
+            variants.push_back(std::move(row));
+        }
         normalized_species.push_back({{"id", definition.id}, {"weight", definition.weight},
             {"slope_degrees", {definition.minimum_slope_degrees, definition.maximum_slope_degrees}},
             {"uniform_scale", {definition.minimum_scale, definition.maximum_scale}}, {"variants", std::move(variants)}});
@@ -203,6 +279,123 @@ struct SurfaceCounts {
     std::size_t outside = 0;
 };
 
+bool excluded(const Recipe& recipe, double x, double z) {
+    return std::any_of(recipe.exclusions.begin(), recipe.exclusions.end(), [&](const auto& rect) {
+        return x >= rect[0] && z >= rect[1] && x < rect[2] && z < rect[3];
+    });
+}
+
+struct FootprintCounts {
+    std::size_t unsupported = 0;
+    std::size_t tilt = 0;
+    std::size_t incompatible = 0;
+};
+
+struct FootprintFit {
+    Quaternion rotation;
+    double height;
+    double tilt;
+    double minimum_gap;
+    double maximum_gap;
+};
+
+Vec3 rotate_point(const Quaternion& rotation, const Vec3& point, double scale) {
+    const auto& [x, y, z, w] = rotation;
+    const Vec3 twice_cross{2*(y*point[2] - z*point[1]), 2*(z*point[0] - x*point[2]),
+        2*(x*point[1] - y*point[0])};
+    return {
+        scale*(point[0] + w*twice_cross[0] + y*twice_cross[2] - z*twice_cross[1]),
+        scale*(point[1] + w*twice_cross[1] + z*twice_cross[0] - x*twice_cross[2]),
+        scale*(point[2] + w*twice_cross[2] + x*twice_cross[1] - y*twice_cross[0]),
+    };
+}
+
+std::optional<FootprintFit> fit_footprint(const terrain::Heightfield& terrain, const Recipe& recipe,
+    const Footprint& spec, const Instance& instance, FootprintCounts& counts) {
+    const auto& [x, pivot_height, z] = instance.position_m;
+    const auto sample_height = [&](const Vec3& offset) -> std::optional<double> {
+        const auto world_x = x+offset[0];
+        const auto world_z = z+offset[2];
+        if (excluded(recipe, world_x, world_z)) return std::nullopt;
+        const auto hit = terrain.sample(world_x, world_z);
+        return hit ? std::optional<double>{hit->height} : std::nullopt;
+    };
+    const auto sin_yaw = std::sin(instance.yaw_radians/2);
+    const auto cos_yaw = std::cos(instance.yaw_radians/2);
+    const Quaternion yaw{0, sin_yaw, 0, cos_yaw};
+    std::array<Vec3, max_contacts> samples{};
+    Vec3 mean{};
+    for (std::size_t i = 0; i < spec.contacts.size(); ++i) {
+        const auto offset = rotate_point(yaw, spec.contacts[i], instance.uniform_scale);
+        const auto hit = sample_height(offset);
+        if (!hit) {
+            ++counts.unsupported;
+            return std::nullopt;
+        }
+        samples[i] = {offset[0], *hit-pivot_height, offset[2]};
+        for (std::size_t axis = 0; axis < 3; ++axis) mean[axis] += samples[i][axis];
+    }
+    for (auto& coordinate : mean) coordinate /= static_cast<double>(spec.contacts.size());
+    double xx=0, xz=0, zz=0, xy=0, zy=0;
+    for (std::size_t i = 0; i < spec.contacts.size(); ++i) {
+        const auto dx = samples[i][0]-mean[0];
+        const auto dy = samples[i][1]-mean[1];
+        const auto dz = samples[i][2]-mean[2];
+        xx += dx*dx;
+        xz += dx*dz;
+        zz += dz*dz;
+        xy += dx*dy;
+        zy += dz*dy;
+    }
+    const auto determinant = xx*zz-xz*xz;
+    if (determinant <= 1e-8*(xx+zz)*(xx+zz)) {
+        ++counts.incompatible;
+        return std::nullopt;
+    }
+    const double slope_x = (xy*zz-zy*xz)/determinant;
+    const double slope_z = (zy*xx-xy*xz)/determinant;
+    const double grade = std::hypot(slope_x, slope_z);
+    const double tilt = std::atan(grade)*180/std::numbers::pi;
+    if (tilt > spec.max_tilt) {
+        ++counts.tilt;
+        return std::nullopt;
+    }
+
+    // Rotate local up to the fitted terrain normal, after applying seeded yaw.
+    // The second pass samples the actual triangle beneath each tilted contact.
+    const auto normal_y = 1/std::hypot(1., grade);
+    const auto tilt_w = std::sqrt((1+normal_y)/2);
+    const auto tilt_x = -slope_z*normal_y/(2*tilt_w);
+    const auto tilt_z = slope_x*normal_y/(2*tilt_w);
+    const Quaternion rotation{tilt_x*cos_yaw-tilt_z*sin_yaw, tilt_w*sin_yaw,
+        tilt_x*sin_yaw+tilt_z*cos_yaw, tilt_w*cos_yaw};
+    double lower = std::max(-spec.max_adjustment, -max_coordinate-pivot_height);
+    double upper = std::min(spec.max_adjustment, max_coordinate-pivot_height);
+    double low_datum = std::numeric_limits<double>::infinity();
+    double high_datum = -low_datum;
+    std::array<Vec3, max_contacts> final_offsets{};
+    for (std::size_t i = 0; i < spec.contacts.size(); ++i) {
+        auto& offset = final_offsets[i];
+        offset = rotate_point(rotation, spec.contacts[i], instance.uniform_scale);
+        const auto hit = sample_height(offset);
+        if (!hit) {
+            ++counts.unsupported;
+            return std::nullopt;
+        }
+        const auto datum = (*hit-pivot_height)-offset[1];
+        low_datum = std::min(low_datum, datum);
+        high_datum = std::max(high_datum, datum);
+        lower = std::max(lower, datum-spec.max_embed);
+        upper = std::min(upper, datum+spec.max_clearance);
+    }
+    if (lower > upper || !horizontal_support(std::span(final_offsets).first(spec.contacts.size()))) {
+        ++counts.incompatible;
+        return std::nullopt;
+    }
+    const double lift = std::clamp(high_datum-spec.preferred_embed, lower, upper);
+    return FootprintFit{rotation, pivot_height+lift, tilt, lift-high_datum, lift-low_datum};
+}
+
 std::optional<SurfaceSample> sample(const terrain::Heightfield& terrain, const Recipe& recipe,
                                    double x, double z, SurfaceCounts& counts) {
     // At the maximum world coordinate and minimum cell size, double precision
@@ -214,11 +407,9 @@ std::optional<SurfaceSample> sample(const terrain::Heightfield& terrain, const R
         ++counts.manual;
         return std::nullopt;
     }
-    for (const auto& rect : recipe.exclusions) {
-        if (x >= rect[0] && z >= rect[1] && x < rect[2] && z < rect[3]) {
-            ++counts.rectangle;
-            return std::nullopt;
-        }
+    if (excluded(recipe, x, z)) {
+        ++counts.rectangle;
+        return std::nullopt;
     }
     const auto hit = terrain.sample(x, z);
     if (!hit) {
@@ -248,25 +439,52 @@ nlohmann::json plan(const terrain::Heightfield& terrain, std::string_view terrai
 
     const auto recipe = read_recipe(params.at("scatter"));
     SurfaceCounts surface{};
+    FootprintCounts footprint_counts{};
+    std::map<Cell, FootprintFit> fits;
+    InstanceAdmission admit;
+    if (recipe.has_footprints) {
+        admit = [&](const Instance& placement) {
+            const auto& variant = recipe.variants.at(placement.species).at(placement.variation);
+            if (!variant.footprint) return true;
+            const auto fit = fit_footprint(terrain, recipe, *variant.footprint, placement, footprint_counts);
+            if (!fit) return false;
+            fits.emplace(Cell{placement.id.column, placement.id.row}, *fit);
+            return true;
+        };
+    }
     const auto result = scatter(recipe.area, recipe.scatter, recipe.species,
-        [&](double x, double z) { return sample(terrain, recipe, x, z, surface); });
+        [&](double x, double z) { return sample(terrain, recipe, x, z, surface); }, admit);
 
     Json rows = Json::array();
     for (const auto& placement : result.instances) {
-        const auto& [asset, primitive] = recipe.variants.at(placement.species).at(placement.variation);
+        const auto& variant = recipe.variants.at(placement.species).at(placement.variation);
         const auto half_yaw = placement.yaw_radians / 2;
         const auto scale = placement.uniform_scale;
+        const Cell cell{placement.id.column, placement.id.row};
         // Reuse the cell encoding as a logical key. Entity allocation is independent.
-        rows.push_back({{"key", entity_id(placement.id)}, {"cell", {placement.id.column, placement.id.row}},
+        Json row = {{"key", entity_id(placement.id)}, {"cell", cell},
             {"species", placement.species}, {"variant", placement.variation},
             {"transform", {{"position", placement.position_m},
                 {"rotation", {0, std::sin(half_yaw), 0, std::cos(half_yaw)}}, {"scale", {scale, scale, scale}}}},
-            {"static_mesh", {{"asset", asset}, {"primitive", primitive}, {"visible", true}}}});
+            {"static_mesh", {{"asset", variant.asset}, {"primitive", variant.primitive}, {"visible", true}}}};
+        if (variant.footprint) {
+            const auto& fit = fits.at(cell);
+            row["transform"]["position"][1] = fit.height;
+            row["transform"]["rotation"] = fit.rotation;
+            row["footprint_fit"] = {{"tilt_degrees", fit.tilt}, {"minimum_gap_m", fit.minimum_gap},
+                {"maximum_gap_m", fit.maximum_gap}};
+        }
+        rows.push_back(std::move(row));
     }
-    const Json counts = {{"cells", result.counts.cells}, {"placed", rows.size()},
+    Json counts = {{"cells", result.counts.cells}, {"placed", rows.size()},
         {"density_rejected", result.counts.density_rejected}, {"manual_suppressed", surface.manual},
         {"rectangle_excluded", surface.rectangle}, {"outside_terrain", surface.outside},
         {"slope_rejected", result.counts.slope_rejected}, {"spacing_rejected", result.counts.spacing_rejected}};
+    if (recipe.has_footprints) {
+        counts["footprint_unsupported"] = footprint_counts.unsupported;
+        counts["footprint_tilt_rejected"] = footprint_counts.tilt;
+        counts["footprint_fit_rejected"] = footprint_counts.incompatible;
+    }
     const auto plan_hash = digest(Json{{"semantics", semantics}, {"terrain_recipe_sha256", terrain_pin},
         {"recipe", recipe.canonical}, {"counts", counts}, {"placements", rows}}.dump());
     if (has_pin && expected != plan_hash) throw PinConflict("plan_sha256", expected, plan_hash);
@@ -275,7 +493,7 @@ nlohmann::json plan(const terrain::Heightfield& terrain, std::string_view terrai
     std::set<Variant> unique;
     for (const auto& [species, variants] : recipe.variants) {
         (void)species;
-        unique.insert(variants.begin(), variants.end());
+        for (const auto& variant : variants) unique.emplace(variant.asset, variant.primitive);
     }
     for (const auto& [asset, primitive] : unique) validate_variant(asset, primitive);
 
@@ -312,7 +530,20 @@ Json authoring_schemas() {
     }, Json::array());
     terrain["oneOf"] = Json::array({Json{{"required", {"recipe"}}}, Json{{"required", {"source"}}}});
 
-    const auto variant = object({{"asset", digest}, {"primitive", bounded("integer", 0, max_primitive)}},
+    const auto contact = array(bounded("number", -max_local_contact, max_local_contact), 3, 3);
+    auto contacts = array(contact, 3, max_contacts);
+    contacts["uniqueItems"] = true;
+    contacts["description"] = "Primitive-local [x, y, z] terrain contacts with noncollinear XZ support.";
+    auto adjustment = bounded("number", 0, max_vertical_adjustment);
+    adjustment["default"] = 2;
+    auto preferred_embed = bounded("number", 0, max_contact_depth);
+    preferred_embed["default"] = 0;
+    preferred_embed["description"] = "Desired depth of the deepest contact. Must not exceed max_embed_m.";
+    const auto footprint = object({{"contacts", std::move(contacts)}, {"max_tilt_degrees", bounded("number", 0, 60)},
+        {"max_clearance_m", bounded("number", 0, max_contact_depth)}, {"max_embed_m", bounded("number", 0, max_contact_depth)},
+        {"preferred_embed_m", std::move(preferred_embed)}, {"max_adjustment_m", std::move(adjustment)}},
+        {"contacts", "max_tilt_degrees", "max_clearance_m", "max_embed_m"});
+    const auto variant = object({{"asset", digest}, {"primitive", bounded("integer", 0, max_primitive)}, {"footprint", footprint}},
         {"asset", "primitive"});
     auto variants = array(variant, 1, max_plan_variants);
     variants["description"] = "Ordered unweighted cooked primitives. At most 32 variant entries across all species.";
