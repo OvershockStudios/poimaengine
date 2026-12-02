@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.497
+
+- Carry grip velocity through an interrupted grasp or release in compiled
+  C# gameplay. [Author an interruptible grip](examples/hand-grip/README.md)
+- Diagnose a failed interaction by checking the first collider hit, the
+  game's reach and its expected state change. [Verify gameplay](docs/GAME_VERIFICATION.md)
+
 ## 0.0.496
 
 - Inspect up to 64 cooked animation channels per request. The hand-grip
