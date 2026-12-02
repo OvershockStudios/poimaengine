@@ -14,7 +14,7 @@ import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/python"))
 from poima_client import WorldClient
 
-CAMERA = "00000000000000000000000000000001"
+CAMERA = "00000000000000000000000000004273"
 # Local coordinates and Euler angles independently specify the fixture keys.
 KEYS = [
     (0, (-8, 0, -8), (-15, 0)), (34, (-2, 1, -6), (-4, -8)),
@@ -128,22 +128,34 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("binary","hostfxr","bridge","assembly","output"):
         parser.add_argument("--"+name, required=True, type=Path)
+    parser.add_argument("--project", type=Path,
+        help="Optional disposable creator project whose world will receive the fixture camera")
     args = parser.parse_args()
     for name in ("binary","hostfxr","bridge","assembly","output"):
         setattr(args,name,getattr(args,name).resolve())
     args.output.mkdir()
-    world = args.output/"world.json"
-    with WorldClient.open(args.binary,world,trace_directory=args.output/"author") as owner:
-        written = owner.call("world.transact", dict(request_id=fresh(), base_revision=0,
+    if args.project:
+        project = args.project.resolve(strict=True)
+        manifest = project.read_bytes()
+        world = project.parent/json.loads(manifest)["entry"]["world"]
+        target = dict(project=project)
+        base_revision = json.loads(world.read_bytes())["revision"]
+    else:
+        world = args.output/"world.json"
+        target = dict(world_path=world)
+        base_revision = 0
+    with WorldClient.open(args.binary,**target,trace_directory=args.output/"author") as owner:
+        written = owner.call("world.transact", dict(request_id=fresh(), base_revision=base_revision,
             ops=[dict(op="entity.create",id=CAMERA,name="Curved coast camera"),
                  dict(op="component.set",id=CAMERA,type="Transform",value=dict(
                      position=[0,0,0],rotation=[0,0,0,1],scale=[1,1,1])),
                  dict(op="component.set",id=CAMERA,type="Camera",value=dict(vertical_fov=45,near=.01,far=100))]))
+    assert owner.transport.returncode == 0 and owner.cleanup_error is None
     before = world.read_bytes()
 
     takes, seeks = {}, []
     for name, mode in (("stop",0),("fly_through",1)):
-        with WorldClient.open(args.binary,world,trace_directory=args.output/name) as owner:
+        with WorldClient.open(args.binary,**target,trace_directory=args.output/name) as owner:
             game = Take(owner,args,written["revision"],mode)
             rows = [game.sample() for _ in range(KEYS[-1][0]+1)]
             validate_path(rows)
@@ -174,6 +186,8 @@ def main():
     assert abs(fly[-1]["outgoing_m_s"][2]) < 1e-10
     assert math.hypot(*fly[-1]["outgoing_rad_s"]) < .003
     assert world.read_bytes() == before
+    if args.project:
+        assert project.read_bytes() == manifest
     report = dict(passed=True, rate_hz=HZ, seeks=seeks, exact_half_turn_sign_pairs=6, takes=takes,
         authored_world_sha256=hashlib.sha256(before).hexdigest(),
         executable_sha256=hashlib.sha256(args.binary.read_bytes()).hexdigest(),

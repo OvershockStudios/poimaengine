@@ -80,3 +80,43 @@ To compare two installed package versions, run
 It installs the earlier source first, then checks stale package selection and
 destination conflict with the newer executable. The test repeats the
 destination conflict after a local edit and verifies the exact file bytes.
+
+## Windows 0.0.504 installed creator projects
+
+The exact 0.0.504 Windows executable and a retained 0.0.501 executable
+passed all 36 cases in the two-binary package registry fixture. The
+0.0.504 package contains 10,131 source bytes. The earlier package holds
+3,863 bytes at the same destination.
+
+Two ordinary projects exercised the configured native project owner. A
+fresh 0.0.504 starter installed the new package with project, revision and
+source hash guards. A second starter first installed the previous
+package through 0.0.501. The 0.0.504 owner refused both the stale package
+digest and replacement of the previous file with the current package
+digest. After a creator edit, it refused both an install and a stale
+source write. An explicit write using the current file digest then
+installed the reconciled source and retained the timing note. Both
+project manifests, authored worlds and starter files remained byte-identical
+during installation and upgrade. The two editing owners made 17 exact
+request/reply pairs and exited normally.
+
+Each ordinary `gameplay-src/Game.csproj` compiled its installed or reconciled
+source with the matched format-v2 authoring pack and .NET SDK 10.0.404.
+The fixture's `--project` option authored the test camera and ran both takes
+in each disposable creator project. The two
+compiled assemblies had different hashes. Their 304 committed pose and
+offset samples per mode, velocity measurements, 31 seeks and six half-turn
+comparisons agreed exactly. The test made 2,127 native requests per project
+and used CoreCLR to run the game. It did not open a window. The manifest and authored
+world were unchanged by playback and seeks.
+
+| Artifact | SHA-256 |
+|---|---|
+| Windows 0.0.504 executable | `51f8b36be6df10407f970f7071d556ddd3f8c292448b0f626d2a08c1516e5dee` |
+| Retained Windows 0.0.501 executable | `784c5e4a428b18255b8216e0142b39fe430a573ef7ce9725e7bfbadb5446bd72` |
+| 0.0.504 camera source | `aa33ae27ce948b12c0e7e5adcac51a14e5c5f9945676ae90be6eb9f218ced4fb` |
+| Format-v2 authoring pack manifest | `43e3f9adc231f8357299e7b9126c23cd28df3d62db8c63c7eff7b9ea057ac9ed` |
+| Two-binary registry report | `e72941ca970010df81f4416051d9f68659ecad6aa3ecb1d2acc4053353fa6cca` |
+| Configured owner report | `9efa2348f07fe0f887b7474dcb8fdef0e7fa3fab353c20b79dd553036c64e437` |
+| Fresh-project playback report | `d94101f21617d60c4b818d19f1ff00f7a28aa23d59bac1b8e267128f7401e87c` |
+| Upgraded-project playback report | `ad2a55251d138362b9a95550d9751310d051395ad8ccb3349a6296cbae18a732` |
