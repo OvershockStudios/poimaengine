@@ -176,6 +176,7 @@ retained build, including after a later playtest fails or you reopen Poima.
 To edit a passing version, restore it as a copy. **Build history** lets you
 choose an earlier retained version. The workspace shows the restored
 revision before you open the editable copy.
+[Windows recovery and build identity results](evidence/m2-windows-creator-recovery-build-identity.md)
 
 For the full authoring and runtime reference, see the engine documentation.
 [Poima documentation](https://github.com/OvershockStudios/poimaengine/tree/main/docs)
