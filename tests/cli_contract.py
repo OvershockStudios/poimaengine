@@ -38,6 +38,7 @@ class CliContract(unittest.TestCase):
         self.assertTrue(features["scene_editing"])
         self.assertEqual(features["vulkan_device_inspection"], PROBE_ENABLED)
         self.assertEqual(features["render_smoke"], RENDER_ENABLED)
+        self.assertEqual(features["vulkan_pipeline_cache"], RENDER_ENABLED)
         self.assertEqual(features["scene_capture"], RENDER_ENABLED)
         self.assertEqual(features["editor"], EDITOR_ENABLED)
         self.assertTrue(features["mcp"])

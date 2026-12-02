@@ -82,7 +82,10 @@ void PipelineCache::save(vk::Device device,const vk::detail::DispatchLoaderDynam
         // keeps its intact result. A later writer merges compatible prior data.
         const world_detail::WriterLock lock(fs::path(path_).concat(".lock"));
         const auto staging=fs::path(path_).concat(".pending");
-        if (fs::is_symlink(fs::symlink_status(staging))) return;
+        const auto target_status=fs::symlink_status(path_);
+        const auto staging_status=fs::symlink_status(staging);
+        if ((fs::exists(target_status) && !fs::is_regular_file(target_status)) ||
+            (fs::exists(staging_status) && !fs::is_regular_file(staging_status))) return;
         const auto prior=vulkan_cache_file::read(path_);
         if (const auto data=vulkan_cache_file::unpack(prior,key_,adapter_)) (void)merge(device,cache_,*data,dispatch);
         std::size_t size=0;
