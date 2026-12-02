@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.492
+
+- Preserve opt-in rigid glTF and FBX vertex colors through cooking and
+  source-free export. Apply glTF colors to base color and masked camera and
+  shadow coverage. Retain FBX colors as authored data.
+  [Preserve rigid vertex colors](docs/ASSETS.md#preserve-rigid-vertex-colors)
+
 ## 0.0.491
 
 - Cook opaque PNG and JPEG base-color textures as opt-in standalone BC7 sRGB

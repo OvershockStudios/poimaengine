@@ -270,6 +270,8 @@ An entity cannot combine `StaticMesh` and the older `MeshRenderer`. `PbrMaterial
 
 16-bit PNG, HDR images, KTX/Basis/WebP, texture transforms, morph targets, compression, required extensions, extended material models, alpha blending, additional UV sets, sparse indices, non-triangle-list modes, unsupported matrix forms and mirrored/zero TRS scales are rejected explicitly. Cameras/lights retain their transform nodes but are not converted to engine camera/light components; this produces a diagnostic. Sparse attribute unpacking is delegated to cgltf but has not yet received a dedicated Poima fixture. Do not infer general glTF conformance from the current fixture set.
 
+### Preserve rigid vertex colors
+
 Pass `"vertex_colors": "preserve"` to `asset.source.inspect` and
 `asset.import` to preserve one rigid glTF `COLOR_0` stream. Poima accepts
 linear RGB or RGBA float and normalized unsigned 8- or 16-bit channels in

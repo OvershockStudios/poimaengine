@@ -1,8 +1,16 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.491**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.492**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.492 adds [rigid vertex colors](ASSETS.md#preserve-rigid-vertex-colors)
+to the opt-in import and cooked model workflow. glTF colors multiply linear
+base color and masked opacity. FBX colors retain their authored data role.
+Opaque BC7 base color can be combined with glTF tint. Masked material bindings
+still require an uncompressed base texture. Focused shader compilation,
+renderer syntax checks and the portable render schedule suite passed on
+candidate source. Exact 0.0.492 native and Vulkan qualification is pending.
 
 Version 0.0.491 adds [compressed opaque base color](MATERIAL_AUTHORING.md#opt-in-to-compressed-opaque-base-color).
 A provisional Windows build cooked a standalone 4096×4096 image with
