@@ -388,6 +388,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_geometric_specular_aa)result["needs_geometric_specular_aa"]=true;
     if(p.content.needs_alpha_coverage_images)result["needs_alpha_coverage_images"]=true;
     if(p.content.needs_normal_variance_images)result["needs_normal_variance_images"]=true;
+    if(p.content.needs_bc7_material_images)result["needs_bc7_material_images"]=true;
     if(p.content.needs_material_displacement)result["needs_material_displacement"]=true;
     if(p.content.needs_water_rain)result["needs_water_rain"]=true;
     if(p.content.needs_water_ripples)result["needs_water_ripples"]=true;
@@ -635,6 +636,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Project geometric specular antialiasing requires a compatible Vulkan runtime.");
     require(!content.needs_alpha_coverage_images || runtime.at("features").value("alpha_coverage_images",false),
         "Project coverage-adjusted images require a compatible image decoder.");
+    require(!content.needs_bc7_material_images || runtime.at("features").value("bc7_material_images",false),
+        "Project BC7 material images require a compatible runtime.");
     require(!content.needs_normal_variance_images || runtime.at("features").value("normal_variance_images",false),
         "Project normal variance images require a compatible image decoder.");
     require(!content.needs_material_displacement || runtime.at("features").value("material_displacement",false),
@@ -660,7 +663,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "particle_collisions","particle_impact_bursts","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
-        "alpha_coverage_images","geometric_specular_aa","normal_variance_images"},
+        "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images"},
         {"simulation","renderer","audio","managed","editor"});
     for(const auto& feature:features)require(feature.is_boolean(),"Runtime feature flags must be Boolean.");
     require(!features.value("surface_layer",false) || features.at("renderer")==true,
@@ -857,6 +860,8 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     require_startup_render_runtime(result.definition.startup_render,runtime);
     require_player_reflection_runtime(result.definition.early_reflections,runtime);
     expect(engine.at("executable"),"runtime");executable_mode(contained(root,engine.at("executable")),runtime.at("target_os"));expect("runtime/share/poima/LICENSE","runtime");expect("runtime/share/poima/THIRD_PARTY_NOTICES.md","runtime");
+    if(runtime.at("features").value("bc7_material_images",false))
+        expect("runtime/share/poima/licenses/bc7enc/LICENSE","runtime");
     result.definition.executable=text(contained(root,engine.at("executable")));
     fields(spec.at("entry"),{"world","camera","controller"},{"world","camera","controller"});require(spec.at("entry").at("world")=="content/world.json","Bundle world must use content/world.json.");expect("content/world.json","world");
     const auto world=contained(root,"content/world.json");const auto world_bytes=read(world,16*1024*1024);require(hash(world_bytes)==inventory.at("content/world.json").at("sha256").get<std::string>(),"Bundle world changed during verification.");
@@ -1301,6 +1306,8 @@ Reply build_project(const std::string& manifest,const std::string& output,const 
         require(runtime.at("target_os")!="Linux","Windows-to-Linux export cannot preserve qualified executable modes; export on Linux.");
 #endif
         executable_mode(contained(runtime_path,runtime.at("executable")),runtime.at("target_os"));contained(runtime_path,"share/poima/LICENSE");contained(runtime_path,"share/poima/THIRD_PARTY_NOTICES.md");
+        if(runtime.at("features").value("bc7_material_images",false))
+            (void)contained(runtime_path,"share/poima/licenses/bc7enc/LICENSE");
         if(runtime.at("features").at("audio")==true)contained(runtime_path,runtime.at("target_os")=="Windows" ? "bin/phonon.dll" : "lib/libphonon.so");
         if(runtime.at("features").value("navigation",false)) {
             try {contained(runtime_path,"share/poima/licenses/RecastNavigation/License.txt");}

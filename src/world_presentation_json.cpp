@@ -118,6 +118,7 @@ Json render_diagnostics(const RenderDiagnostics& d) {
     const auto& reconstruction=d.reconstruction;
     Json result={{"memory_budget",gpu_memory::to_json(d.memory_budget)},
         {"material_displacement_supported",d.material_displacement_supported},
+        {"bc7_srgb_supported",d.bc7_srgb_supported},
         {"scene_receipts",{{"observed",renderer_scene_optional_json(d.scene_observed)},{"submitted",renderer_scene_optional_json(d.scene_submitted)},{"presented",renderer_scene_optional_json(d.scene_presented)}}},
         {"lighting_path",d.deferred ? "deferred" : "forward"},{"shadow_filter",shadow_filter_name(d.shadow_filter)},{"deferred_buffer_bytes",d.deferred_buffer_bytes},{"deferred_lighting_gpu",timing(d.deferred_lighting_gpu)},
         {"ambient_occlusion",{{"mode",ambient_occlusion_mode_name(d.ambient_occlusion.mode)},{"quality",ambient_occlusion_quality_name(d.ambient_occlusion.quality)},{"radius",d.ambient_occlusion.radius}}},

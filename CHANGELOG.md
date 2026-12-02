@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.491
+
+- Cook opaque PNG and JPEG base-color textures as opt-in standalone BC7 sRGB
+  images up to 4096×4096. Validate material bindings before committing and
+  preserve the cooked mip payload through source-free export.
+  [Compressed opaque base color](docs/MATERIAL_AUTHORING.md#opt-in-to-compressed-opaque-base-color)
+
 ## 0.0.490
 
 - Reuse prepared acoustic geometry in timed audio streams while evaluating

@@ -25,14 +25,23 @@ struct Reader {
 std::size_t count(const Json& value,std::size_t max) {
     require(value.is_number_unsigned() && value.get<std::uint64_t>()<=max,"Invalid model count/index.");return value.get<std::size_t>();
 }
-Json image_metadata(const TextureImage& image,std::string& binary) {
+Json image_metadata(const TextureImage& image,std::string& binary,bool allow_bc7=false) {
     Json levels=Json::array();
-    for(const auto& mip:image.mips) { levels.push_back({{"width",mip.width},{"height",mip.height},{"bytes",mip.rgba.size()}});binary.append(reinterpret_cast<const char*>(mip.rgba.data()),mip.rgba.size()); }
+    const bool bc7=image.format==TextureFormat::bc7_srgb;
+    require(!bc7 || (allow_bc7 && image.srgb && !image.alpha_coverage_threshold && !image.normal_variance),
+        "BC7 images are standalone opaque sRGB material images.");
+    for(const auto& mip:image.mips) {
+        const auto& payload=bc7 ? mip.blocks : mip.rgba;
+        require(bc7 ? mip.rgba.empty() : mip.blocks.empty(),"Image payload does not match its format.");
+        levels.push_back({{"width",mip.width},{"height",mip.height},{"bytes",payload.size()}});
+        binary.append(reinterpret_cast<const char*>(payload.data()),payload.size());
+    }
     return {{"srgb",image.srgb},{"mips",levels}};
 }
 std::shared_ptr<const TextureImage> parse_image(const Json& image,Reader& reader,std::size_t& total_texture_bytes,
-    std::uint8_t alpha_coverage_threshold=0,bool normal_variance=false) {
+    std::uint8_t alpha_coverage_threshold=0,bool normal_variance=false,bool bc7=false) {
     auto decoded=std::make_shared<TextureImage>();decoded->srgb=image.at("srgb");
+    if(bc7)decoded->format=TextureFormat::bc7_srgb;
     decoded->alpha_coverage_threshold=alpha_coverage_threshold;
     decoded->normal_variance=normal_variance;
     const auto& levels=image.at("mips");require(levels.is_array() && !levels.empty() && levels.size()<=13,"Invalid texture mip count.");
@@ -40,9 +49,24 @@ std::shared_ptr<const TextureImage> parse_image(const Json& image,Reader& reader
     for(const auto& level:levels) {
         TextureMip mip;mip.width=static_cast<std::uint32_t>(count(level.at("width"),4096));mip.height=static_cast<std::uint32_t>(count(level.at("height"),4096));
         const auto length=count(level.at("bytes"),32*1024*1024-total_texture_bytes);
-        require(mip.width && mip.height && std::size_t(mip.width)*mip.height<=4*1024*1024 && length==std::size_t(mip.width)*mip.height*4 && length<=reader.bytes.size()-reader.offset,"Invalid texture mip dimensions/length.");
+        const auto pixels=std::size_t(mip.width)*mip.height;
+        require(mip.width && mip.height && length<=reader.bytes.size()-reader.offset &&
+            (bc7 ? length==bc7_mip_bytes(mip.width,mip.height) : pixels<=4*1024*1024 && length==pixels*4),
+            "Invalid texture mip dimensions/length.");
         if(previous_w)require((previous_w>1 || previous_h>1) && mip.width==std::max(1u,previous_w/2) && mip.height==std::max(1u,previous_h/2),"Invalid texture mip sequence.");
-        const auto* first=reinterpret_cast<const std::uint8_t*>(reader.bytes.data()+reader.offset);mip.rgba.assign(first,first+length);
+        const auto* first=reinterpret_cast<const std::uint8_t*>(reader.bytes.data()+reader.offset);
+        if(bc7) {
+            for(std::size_t i=0;i<length;i+=16) {
+                const auto* block=first+i;
+                const bool implicit_opaque=(block[0]&3)==2 || (block[0]&7)==4;
+                // Mode 6 has two seven-bit alpha endpoints and two shared
+                // p-bits. Their packed bits 49 through 64 must all be set.
+                const bool opaque_mode_six=(block[0]&0x7f)==0x40 &&
+                    (block[6]&0xfe)==0xfe && block[7]==0xff && (block[8]&1)!=0;
+                require(implicit_opaque || opaque_mode_six,"BC7 block must encode fully opaque alpha.");
+            }
+            mip.blocks.assign(first,first+length);
+        } else mip.rgba.assign(first,first+length);
         if(normal_variance && !previous_w)
             for(std::size_t i=3;i<mip.rgba.size();i+=4)require(mip.rgba[i]==255,"Normal variance mip zero must have unit mean length.");
         previous_w=mip.width;previous_h=mip.height;reader.offset+=length;total_texture_bytes+=length;decoded->mips.push_back(std::move(mip));
@@ -86,34 +110,38 @@ PbrMaterial parse_material(const Json& value,bool alpha) {
 }
 }
 std::string encode_image(const TextureImage& image) {
-    std::string binary;auto metadata=image_metadata(image,binary);
+    const bool bc7=image.format==TextureFormat::bc7_srgb;
+    std::string binary;auto metadata=image_metadata(image,binary,true);
     require(!image.normal_variance || (!image.srgb && !image.alpha_coverage_threshold),"Normal variance is a linear image profile.");
-    metadata["version"]=image.normal_variance ? 3 : image.alpha_coverage_threshold ? 2 : 1;
+    metadata["version"]=bc7 ? 4 : image.normal_variance ? 3 : image.alpha_coverage_threshold ? 2 : 1;
     if(image.alpha_coverage_threshold)metadata["alpha_coverage_threshold"]=image.alpha_coverage_threshold;
     const auto header=metadata.dump();
     require(header.size()<=65536 && binary.size()<=32*1024*1024,"Image package exceeds limits.");
-    std::string result=image.normal_variance ? "POIMAI03" : image.alpha_coverage_threshold ? "POIMAI02" : "POIMAI01";
+    std::string result=bc7 ? "POIMAI04" : image.normal_variance ? "POIMAI03" : image.alpha_coverage_threshold ? "POIMAI02" : "POIMAI01";
     u32(result,static_cast<std::uint32_t>(header.size()));u32(result,static_cast<std::uint32_t>(binary.size()));return result+header+binary;
 }
 std::shared_ptr<const TextureImage> decode_image(const std::string& bytes) {
     const bool coverage=bytes.starts_with("POIMAI02");
     const bool normal_variance=bytes.starts_with("POIMAI03");
-    require(bytes.size()>=16 && bytes.size()<=32*1024*1024+65552 && (coverage || normal_variance || bytes.starts_with("POIMAI01")),
+    const bool bc7=bytes.starts_with("POIMAI04");
+    require(bytes.size()>=16 && bytes.size()<=32*1024*1024+65552 && (bc7 || coverage || normal_variance || bytes.starts_with("POIMAI01")),
         "Invalid image package header/size.");
     Reader reader{bytes,8};const auto length=reader.integer(),binary=reader.integer();
     require(length<=65536 && std::size_t(length)+binary==bytes.size()-16,"Invalid image package lengths.");
     const auto metadata=Json::parse(bytes.begin()+16,bytes.begin()+16+length,[](int depth,Json::parse_event_t,Json&) { require(depth<=16,"Image metadata is too deeply nested.");return true; });
-    require(metadata.at("version")== (normal_variance ? 3 : coverage ? 2 : 1),"Unsupported image package version.");
+    require(metadata.at("version")== (bc7 ? 4 : normal_variance ? 3 : coverage ? 2 : 1),"Unsupported image package version.");
     require(coverage==metadata.contains("alpha_coverage_threshold"),"Image coverage profile does not match its format.");
     require(!coverage || (metadata.size()==4 && metadata.at("version").is_number_integer() && metadata.at("srgb").is_boolean()),
         "Invalid coverage image metadata.");
     require(!normal_variance || (metadata.size()==3 && metadata.at("version").is_number_integer() &&
         metadata.at("srgb").is_boolean() && metadata.at("srgb")==false),
         "Invalid normal variance image metadata.");
+    require(!bc7 || (metadata.size()==3 && metadata.at("version").is_number_integer() && metadata.at("srgb")==true),
+        "Invalid BC7 opaque image metadata.");
     const auto threshold=coverage ? count(metadata.at("alpha_coverage_threshold"),255) : 0;
     require(!coverage || threshold>0,"Invalid alpha coverage threshold.");
     reader.offset=16+length;std::size_t total=0;
-    const auto image=parse_image(metadata,reader,total,static_cast<std::uint8_t>(threshold),normal_variance);
+    const auto image=parse_image(metadata,reader,total,static_cast<std::uint8_t>(threshold),normal_variance,bc7);
     require(reader.offset==bytes.size(),"Trailing image package bytes.");return image;
 }
 std::string encode_model(const ModelAsset& model) { return encode_model_with_importer(model,{}); }

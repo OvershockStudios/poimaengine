@@ -26,6 +26,7 @@ constexpr bool material_texture_slot(std::uint32_t slot) noexcept {
 struct Upload {
     nvrhi::IDevice& device;
     std::function<void(std::uint64_t)> await_submission;
+    bool bc7_srgb_supported = false;
 };
 
 struct MaterialInputs {

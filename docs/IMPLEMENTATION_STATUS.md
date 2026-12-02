@@ -1,8 +1,18 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.490**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.491**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.491 adds [compressed opaque base color](MATERIAL_AUTHORING.md#opt-in-to-compressed-opaque-base-color).
+A provisional Windows build cooked a standalone 4096×4096 image with
+22,369,648 block bytes across 13 mips and reopened its source-free relocated
+export with the encoder notice in the runtime inventory. Authored bindings
+that misuse the format were refused before commit. On AMD forward and NVIDIA
+deferred, a separate 67×39 fixture used 9,996 fewer logical upload bytes and
+met the fixed display color threshold at all three projected sizes after
+refining the small mips. The exact 0.0.491 qualification is pending.
+[BC7 qualification](evidence/m2-bc7-opaque-textures-491.json)
 
 Version 0.0.490 reuses a [prepared acoustic scene](AUDIO.md) in timed
 streams while geometry is stable. In a separate Windows acoustic candidate

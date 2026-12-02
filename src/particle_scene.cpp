@@ -86,7 +86,7 @@ std::size_t sprite_texture_base_bytes(const TextureImage& texture) {
     const auto& base = texture.mips.front();
     require(base.width > 0 && base.height > 0 && base.width <= max_scene_particle_sprite_texture_side &&
         base.height <= max_scene_particle_sprite_texture_side, "Particle sprite texture dimensions must be 1..1024 pixels.");
-    require(base.rgba.size() == std::size_t(base.width) * base.height * 4,
+    require(texture.format==TextureFormat::rgba8 && base.rgba.size() == std::size_t(base.width) * base.height * 4,
         "Particle sprite texture requires a complete RGBA8 base mip.");
     return base.rgba.size();
 }

@@ -730,11 +730,18 @@ struct Context {
         }
         swapchain.configure_present_fences(maintenance1,diagnostics.frame_execution);
         vk::PhysicalDeviceFeatures enabled_features;
-        diagnostics.material_displacement_supported=scene && physical.getFeatures(dispatch).tessellationShader;
+        const auto supported_features=physical.getFeatures(dispatch);
+        diagnostics.material_displacement_supported=scene && supported_features.tessellationShader;
         enabled_features.tessellationShader=diagnostics.material_displacement_supported;
+        const auto bc7_features=vk::FormatFeatureFlagBits::eSampledImage |
+            vk::FormatFeatureFlagBits::eSampledImageFilterLinear |
+            vk::FormatFeatureFlagBits::eTransferSrc | vk::FormatFeatureFlagBits::eTransferDst;
+        diagnostics.bc7_srgb_supported=scene && supported_features.textureCompressionBC &&
+            (physical.getFormatProperties(vk::Format::eBc7SrgbBlock,dispatch).optimalTilingFeatures &
+                bc7_features)==bc7_features;
+        enabled_features.textureCompressionBC=diagnostics.bc7_srgb_supported;
         if(options.gpu_visibility) {
-            const auto supported=physical.getFeatures(dispatch);
-            if(supported.multiDrawIndirect && supported.drawIndirectFirstInstance) {
+            if(supported_features.multiDrawIndirect && supported_features.drawIndirectFirstInstance) {
                 max_indirect_draws=physical.getProperties(dispatch).limits.maxDrawIndirectCount;
                 diagnostics.gpu_visibility_supported=max_indirect_draws!=0;
                 enabled_features.multiDrawIndirect=diagnostics.gpu_visibility_supported;
@@ -1190,7 +1197,7 @@ struct Context {
             require(device.waitSemaphores(info, 5'000'000'000ULL, dispatch) == vk::Result::eSuccess,
                 "Scene asset upload completion timed out; recreate the renderer session.");
             require(messages.errors == 0, "Scene asset upload reported a validation/backend error.");
-        }};
+        }, diagnostics.bc7_srgb_supported};
     }
     void prepare_stream_geometry(FrameSlot& slot) {
         namespace rs=render_schedule;

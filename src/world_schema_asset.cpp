@@ -15,7 +15,9 @@ void add_asset_method_schemas(Json& result, const Json& id, const Json& rev,
     methods["asset.audio.import"]=object_schema({{"source",{{"type","string"},{"minLength",1}}}}, {"source"});
     methods["asset.audio.inspect"]=object_schema({{"asset",asset_id}}, {"asset"});
     methods.update(materials::Service::schemas());
-    methods["asset.image.import"]=object_schema({{"source",{{"type","string"},{"minLength",1}}},{"color_space",{{"enum",{"srgb","linear"}}}}}, {"source","color_space"});
+    methods["asset.image.import"]=object_schema({{"source",{{"type","string"},{"minLength",1}}},{"color_space",{{"enum",{"srgb","linear"}}}},
+        {"compression",{{"const","bc7_srgb"}}}}, {"source","color_space"});
+    methods["asset.image.import"]["description"]="PNG/JPEG, at most 32 MiB encoded, 4096 pixels per side, and 32 MiB cooked mip payload. Default RGBA8 accepts 4194304 pixels and 128 MiB decoder allocations. Optional bc7_srgb requires sRGB and fully opaque source alpha, accepts 16777216 pixels and 192 MiB decoder allocations, and is reserved for opaque PBR base color.";
     methods["asset.post-effect.import"]=object_schema({{"source",{{"type","string"},{"minLength",1}}},{"expected_sha256",asset_id}},
         {"source","expected_sha256"});
     methods["asset.post-effect.import"]["description"]="Admit a local .poimapost file using its whole-file SHA-256 and publish the exact reviewed bytes in this world's asset store. Returns the asset, effect ID, artifact byte count, and SPIR-V word count. Import preserves the authored revision.";
