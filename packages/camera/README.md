@@ -45,6 +45,34 @@ between two compositions. The helper changes the world camera channel. Lens,
 foreground offset, active-camera selection and collision checks use their
 existing controls.
 
+## Fly through an interior key
+
+The constructor defaults to `CameraPathMotion.StopAtKeys`. For a shot that
+should keep travelling across interior compositions, select
+`new CinematicCameraPath(keys, CameraPathMotion.FlyThrough)`. Both modes
+use the same authored ticks, exact key poses and end hold.
+
+Fly-through estimates a shared velocity at each interior key from the two
+neighboring segments and their durations. The resulting position and
+orientation are continuous through the key, with matching incoming and
+outgoing velocity. The start and end remain at rest. The mode does not
+constrain acceleration across keys or retime segments to constant speed.
+
+Each position axis follows a bounded cubic within its two endpoint values.
+An axis stops at its local extremum or across a constant segment. A full
+position hold stops all translation. Rotation aligns neighboring quaternion
+signs and follows a normalized cubic. It can turn across multiple axes
+through a key. Angular velocity stops at a repeated orientation or where
+the incoming and outgoing angular directions are at least 90° apart.
+Translation and rotation can stop independently. At an exact 180° step,
+the rotation branch is selected deterministically. Negating stored unit
+quaternions preserves the physical path; an exact key still returns its
+authored XYZW values.
+
+The position bound is the local per-axis endpoint box. A curved path can
+cross different geometry from the straight segments through the same keys.
+Review clearance and composition before substituting it into a shot.
+
 ## Check the shot
 
 Use `runtime.entity` and `runtime.camera_pose` at the same committed tick.
@@ -55,3 +83,5 @@ Render a matched take to judge framing and timing at normal playback speed.
 
 The [Tidebreak fixture](../../tests/fixtures/cinematic_camera/README.md) traces
 the actual committed camera across the move through native CoreCLR gameplay.
+
+[Fly-through native pose and velocity verification](../../docs/evidence/m2-cinematic-camera-fly-through.md)
