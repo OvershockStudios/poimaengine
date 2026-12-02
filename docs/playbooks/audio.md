@@ -1,0 +1,22 @@
+# Author and verify game audio
+
+[Task playbooks](../PLAYBOOKS.md)
+
+For spillway, sluice or pipe audio, see [water-driven sound](water.md#choose-a-discipline).
+
+## Choose a discipline
+
+| Task | Start with | Check in the game |
+| --- | --- | --- |
+| Audio and mixing | [Audio capture and playback](../AUDIO.md) and [runtime sound events](../AUDIO_EVENTS.md) | Listen to isolated cues and the full mix. Check repetition, spatial transitions, and the actual playback device for a device issue. |
+| Hear a source through a doorway or corridor | [Doorway acoustics](../AUDIO.md#route-sound-through-a-doorway) | Inspect each crossing and compare the stereo return as the same panels close, open and restore from a save. |
+| Give an interior its own tail | [Room reverb](../AUDIO.md#give-a-room-a-reverberant-tail) | Inspect the room at each doorway, then compare the return after a short sound with the dry mix. Check the tail across an exit. |
+| Hear a reverberant room from outside | [Room returns through doors](../AUDIO.md#hear-a-room-through-its-doorway) | Play a short impulse before opening the door. Compare the remaining tail with a capture that has the room send disabled. |
+| Change a reflection while a sound is playing | [Early reflections](../EARLY_REFLECTIONS.md#playback-and-recovery) | Compare the selected face and recorded stereo on both sides of the handoff. Check that the source still has one voice. |
+
+## Continue an existing project
+
+| Task | Guide and prerequisites | Check the result |
+| --- | --- | --- |
+| Save after removing played sound emitters | [Emitter lifetime/save task](../AUDIO_EVENTS.md#removing-emitters-and-saving); simulation build, imported mono 48 kHz WAV and hierarchical emitter recipe. Device playback is separate. | Compare surviving voices, sample cursors and allocator after fresh-owner restore; removing every emitter must not recycle handles. The task links an executable relocation/rollback check. |
+| Add licensed cues and verify active-sound checkpoint continuity | [Relay Yard audio](../../examples/relay-yard/README.md#optional-licensed-audio); matching Native AOT game, complete component manifest, licensed FBX sources and included sound set. Device checks need Windows Vulkan and an output device; Linux uses `--offline-only`. | Real movement/raycast/Use generates cues; exact fresh restore preserves voice cursor and cadence. Compare continuous device output against a fresh offline replay, then check natural completion without duplicate allocation. Export includes cooked audio and credits; paused stepping does not qualify continuous playback. |
