@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.512**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.513**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The source checkout includes a [failed-check replay tool](GAME_VERIFICATION.md#reduce-a-failed-check-for-replay). It uses the bundled native verifier to reproduce one failed expectation, tries removing semantic inputs, and retains the original suite and report.
 
 Single-sample water optics separate dry air from a continuous wet span along the view ray. A Windows NVIDIA deferred test checked scene-linear transport through a sloped shoreline and preserved the image with water unbound. [Water and air acceptance](evidence/m2-connected-water-air-transport.md)
 
