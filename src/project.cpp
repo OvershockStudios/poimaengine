@@ -1099,8 +1099,8 @@ Json project_text_file(const std::string& manifest,const std::string& owned_worl
             "Project manifest or world changed during package installation. Inspect the project again.",-32009);
     };
     if(package_guard) {
-        adoption_require(hash(current.manifest_bytes)==package_guard->at("expected_project_sha256") &&
-            current.content.revision==package_guard->at("expected_revision"),
+        adoption_require(hash(current.manifest_bytes)==package_guard->at("expected_project_sha256").get_ref<const std::string&>() &&
+            current.content.revision==package_guard->at("expected_revision").get<std::uint64_t>(),
             "Project manifest or revision changed. Inspect the project again.",-32009);
         const auto acquire=[](std::optional<world_detail::WriterLock>& lock,const fs::path& path) {
             adoption_safe_path(path,true);
