@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.480
+
+- Size new Vulkan geometry pages from retained mesh demand, with bounded
+  headroom and the existing per-buffer limits.
+  [Immutable geometry pages](docs/RENDER_DIAGNOSTICS.md#immutable-geometry-pages)
+
 ## 0.0.479
 
 - Pack eligible immutable Vulkan mesh data into shared vertex and index

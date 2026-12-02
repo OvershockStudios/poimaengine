@@ -1,8 +1,18 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.479**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.480**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.480 sizes new [immutable geometry pages](RENDER_DIAGNOSTICS.md#immutable-geometry-pages)
+from retained mesh demand. The small mixed fixture reserves 3,072 bytes
+versus 1,572,864 in 0.0.479 and tests growth and retirement of a second page.
+The terrain and foliage fixture reserves 3,140,096 bytes, a 5,632-byte
+reduction with the same four buffers and upload payload. Both Windows
+adapters match all 44 focused and 68 repeated traversal image pairs.
+Timing comparisons leave a general preparation gain and continuous frame
+pacing unqualified.
+[Qualification results](evidence/m2-sized-geometry-pages-480.json)
 
 Version 0.0.479 adds [immutable geometry pages](RENDER_DIAGNOSTICS.md#immutable-geometry-pages)
 for eligible Vulkan meshes. In the retained terrain and foliage workload,

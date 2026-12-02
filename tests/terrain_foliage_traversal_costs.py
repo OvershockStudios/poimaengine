@@ -39,8 +39,10 @@ PAGE_COUNTERS = (
 )
 INSTRUMENTATION_VERSION = (0, 0, 477)
 PAGING_VERSION = (0, 0, 479)
+RIGHT_SIZED_PAGING_VERSION = (0, 0, 480)
 PAGE_BYTES = 1536 * 1024
 PAGE_LIMIT = 16
+PAGE_ROLE_ALIGNMENT = 256
 UPLOAD_COUNTERS = ('batches', 'meshes', 'textures', 'payload_bytes')
 PARITY_FIELDS = ('tick', 'camera_world', 'image_sha256', 'upload_counters')
 
@@ -83,7 +85,7 @@ def take_statistics(record, directory):
         assert not counter_presence.intersection(PAGE_COUNTERS)
     assert 'renderer.prepare' in scope_presence and 'renderer.asset_upload' in scope_presence
     assert set(events) == {frame['profile_id'] for frame in record['route']}
-    geometry_bytes = mesh_count = allocated_buffers = previous_pages = 0
+    geometry_bytes = mesh_count = allocated_buffers = previous_pages = previous_reserved = 0
     for frame in record['route']:
         events_for_frame = events[frame['profile_id']]
         scopes = defaultdict(list)
@@ -121,12 +123,19 @@ def take_statistics(record, directory):
             dedicated_bound = 2 * frame['upload_counters']['meshes']
             if paged:
                 pages, reserved, written, live = (counters[name] for name in PAGE_COUNTERS)
-                assert previous_pages <= pages <= PAGE_LIMIT and reserved == pages * PAGE_BYTES
+                assert previous_pages <= pages <= PAGE_LIMIT
+                new_pages = pages - previous_pages
+                if release < RIGHT_SIZED_PAGING_VERSION:
+                    assert reserved == pages * PAGE_BYTES
+                else:
+                    increase = reserved - previous_reserved
+                    assert increase % PAGE_ROLE_ALIGNMENT == 0
+                    assert new_pages * 2 * PAGE_ROLE_ALIGNMENT <= increase <= new_pages * PAGE_BYTES
                 assert 0 < live == written == geometry_bytes <= reserved, (frame['label'], counters, geometry_bytes)
                 # Everything fits and nothing leaves this fixed snapshot, so
                 # only new pages allocate real vertex/index buffers.
-                assert allocated == 2 * (pages - previous_pages) <= dedicated_bound
-                previous_pages = pages
+                assert allocated == 2 * new_pages <= dedicated_bound
+                previous_pages, previous_reserved = pages, reserved
             else:
                 assert allocated == dedicated_bound
                 pages, reserved, written, live = None, geometry_bytes, geometry_bytes, geometry_bytes

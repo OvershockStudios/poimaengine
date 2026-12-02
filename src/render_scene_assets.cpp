@@ -4,6 +4,7 @@
 #include "poima/assets.hpp"
 #include "poima/profiler.hpp"
 #include "render_environment_ibl.hpp"
+#include "render_geometry_page_capacity.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -14,16 +15,15 @@ namespace {
 constexpr std::size_t texture_budget = 256 * 1024 * 1024;
 constexpr std::size_t upload_payload_limit = 64 * 1024 * 1024;
 constexpr std::size_t upload_copy_limit = 256;
-constexpr std::size_t page_vertex_bytes = 1024 * 1024;
-constexpr std::size_t page_index_bytes = 512 * 1024;
+namespace page_capacity = render_geometry_page_capacity;
 constexpr std::size_t geometry_page_limit = 16;
 constexpr std::size_t min_paged_meshes = 8;
 static_assert(sizeof(MeshVertex) % 4 == 0 && sizeof(std::uint32_t) == 4);
 
 bool fits_geometry_page(const MeshAsset& mesh) {
     return mesh.influences.empty() && !mesh.vertices.empty() && !mesh.indices.empty() &&
-        mesh.vertices.size() <= page_vertex_bytes / sizeof(MeshVertex) &&
-        mesh.indices.size() <= page_index_bytes / sizeof(std::uint32_t);
+        mesh.vertices.size() <= page_capacity::limits.vertices / sizeof(MeshVertex) &&
+        mesh.indices.size() <= page_capacity::limits.indices / sizeof(std::uint32_t);
 }
 using Clock = std::chrono::steady_clock;
 
@@ -180,14 +180,28 @@ bool Cache::place_geometry(const Upload& upload, render_draw::Geometry& geometry
     const auto vertex_bytes = vertices.byteSize;
     const auto index_bytes = indices.byteSize;
     auto found = std::find_if(geometry_pages_.rbegin(), geometry_pages_.rend(), [&](const GeometryPage& page) {
-        return vertex_bytes <= page_vertex_bytes - page.vertex_end &&
-            index_bytes <= page_index_bytes - page.index_end;
+        return vertex_bytes <= page.vertices->getDesc().byteSize - page.vertex_end &&
+            index_bytes <= page.indices->getDesc().byteSize - page.index_end;
     });
     if (found == geometry_pages_.rend()) {
         if (geometry_pages_.size() == geometry_page_limit) return false;
-        vertices.byteSize = page_vertex_bytes;
+        auto capacity=page_capacity::limits;
+        if (mesh_owners_.size()<=page_capacity::candidate_limit) {
+            // The caller has already created the current mesh's cache entry.
+            // Include its payload explicitly and count other uncached assets.
+            page_capacity::Demand demand;
+            demand.include({vertex_bytes,index_bytes});
+            for (const auto& [mesh, owner] : mesh_owners_) {
+                if (fits_geometry_page(*owner) && !geometry_.contains(mesh)) {
+                    demand.include({owner->vertices.size()*sizeof(MeshVertex),
+                        owner->indices.size()*sizeof(std::uint32_t)});
+                }
+            }
+            capacity=demand.capacity();
+        }
+        vertices.byteSize = capacity.vertices;
         vertices.debugName = "Immutable geometry vertex page";
-        indices.byteSize = page_index_bytes;
+        indices.byteSize = capacity.indices;
         indices.debugName = "Immutable geometry index page";
         GeometryPage page;
         allocate_geometry_buffers(upload, vertices, indices, page.vertices, page.indices);
@@ -511,8 +525,9 @@ void Cache::retain_scene(const SceneSnapshot& scene, MaterialBindings* foregroun
 
 Statistics Cache::statistics() const noexcept {
     Statistics result{geometry_.size(), materials_.size(), textures_.size(), texture_bytes_,
-        geometry_pages_.size(), geometry_pages_.size() * (page_vertex_bytes + page_index_bytes), 0, 0};
+        geometry_pages_.size(), 0, 0, 0};
     for (const auto& page : geometry_pages_) {
+        result.geometry_page_bytes += page.vertices->getDesc().byteSize + page.indices->getDesc().byteSize;
         result.geometry_page_written_bytes += page.vertex_end + page.index_end;
         result.geometry_page_live_bytes += page.live_bytes;
     }

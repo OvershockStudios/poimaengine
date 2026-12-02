@@ -144,11 +144,21 @@ shared across draws.
 The Vulkan renderer shares buffer pairs across eligible unweighted indexed
 meshes. A snapshot enables page allocation when it refers to at least eight
 distinct meshes that fit, counting authored LOD alternatives and foreground
-meshes. New uploads still follow camera and shadow demand. Each pair
-provides 1 MiB for vertices and 512 KiB for indices, with at most 16 pairs
+meshes. New uploads still follow camera and shadow demand. Each pair can
+hold up to 1 MiB of vertices and 512 KiB of indices, with at most 16 pairs
 and 24 MiB of logical capacity held by the geometry cache. A small snapshot,
 an oversized or weighted mesh, or exhausted page capacity uses dedicated
 buffers for new uploads. Cached buffers keep their original layout.
+
+Starting with 0.0.480, a new pair is sized from the current mesh and the
+eligible retained meshes still missing from the geometry cache. The
+estimate includes potential LODs. When one buffer would exceed its maximum,
+the renderer scales the demand for the other buffer in proportion. Each
+role still fits its largest eligible mesh. The renderer adds 25% headroom
+up to 64 KiB per buffer, rounds up to 256 bytes, and applies the maxima.
+Above 4,096 retained mesh identities the renderer uses the full pair sizes
+from 0.0.479. Page sizes stay fixed after creation. Repeated small additions
+can fill the 16 page slots sooner and send later meshes to dedicated buffers.
 
 Uploads append to unused spans. Removing one mesh releases its slice from
 the cache's live-byte count. Its old span remains written until the entire
@@ -194,7 +204,20 @@ path in run order, using the unchanged workload manifest.
 python3 tests/terrain_foliage_traversal_costs.py "$OUTPUT/workload.json" "$TAKE_1" "$TAKE_2" "$TAKE_3" "$TAKE_4"
 ```
 
-[Measured results](evidence/m2-immutable-geometry-pages-479.json)
+[0.0.479 measured results](evidence/m2-immutable-geometry-pages-479.json)
+
+The [page sizing fixture](../tests/geometry_page_sizing_capture.py) extends
+the same comparison with an overflow page, last-owner retirement, and
+reattachment on a retained renderer. Run it first against 0.0.479 without
+baseline flags to obtain `GROWTH_REPORT`. For each adapter, pass this report
+and the original 0.0.479 report from `geometry_pages_capture.py` above.
+
+```sh
+python3 tests/geometry_page_sizing_capture.py "$BASELINE" --output "$GROWTH_OUTPUT" --windows-interop --gpu 0 --lighting-path forward
+python3 tests/geometry_page_sizing_capture.py "$CANDIDATE" --output "$CANDIDATE_OUTPUT" --windows-interop --gpu 0 --lighting-path forward --baseline "$BASELINE_REPORT" --growth-baseline "$GROWTH_REPORT"
+```
+
+[0.0.480 measured results](evidence/m2-sized-geometry-pages-480.json)
 
 ## Submission and presentation lifetime
 
