@@ -125,7 +125,8 @@ def main():
                         application_hit=bool(bits&2) if bits&1 else None,driver_ns=int(duration) if bits&1 else None))
                 assert {entry['kind'] for entry in timing}=={'compute','graphics'}
                 image_hash=file_hash(output)
-                selected=(image_hash,diag['scene_products']['probes'],report['camera_world'],report['lens'])
+                selected=(image_hash,diag['scene_products']['probes'],report['camera_world'],report['lens'],
+                          [entry['kind'] for entry in timing])
                 if expected is None: expected=selected
                 assert selected==expected, name
                 status=diag.get('vulkan_pipeline_cache')
