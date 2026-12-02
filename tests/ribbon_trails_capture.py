@@ -3,7 +3,9 @@
 """Qualify a moving beacon's world-space ribbon through authored, restored and exported owners."""
 import argparse
 import json
+import math
 from pathlib import Path
+import struct
 import subprocess
 import traceback
 
@@ -26,6 +28,76 @@ BODY = dict(motion='kinematic', half_extents=[.03]*3, mass=1, friction=.5, resti
 
 def positions(rows):
     return [tuple(row['position_m']) for row in rows]
+
+
+def ribbon_probe(pixel, older_tick, newer_tick, tick):
+    """Independent projected-geometry oracle for a segment with two cap edges."""
+    older, newer = PATH[older_tick-1], PATH[newer_tick-1]
+    x_delta, y_delta = newer[0]-older[0], newer[1]-older[1]
+    length = math.hypot(x_delta, y_delta)
+    lateral = (-y_delta/length, x_delta/length)
+    ages = [tick-older_tick, tick-newer_tick]
+    phases = [age/LIFETIME for age in ages]
+    widths = [.35*(1-phase) for phase in phases]
+    opacities = [.85*(1-phase) for phase in phases]
+    pixel_center = [axis+.5 for axis in pixel]
+    endpoints = [older, newer]
+    alphas = (0, 128/255, 1, 128/255, 0)
+
+    def f32(value):
+        return struct.unpack('<f', struct.pack('<f', value))[0]
+
+    def projected(use_packed):
+        centers = [[f32(axis) for axis in point] if use_packed else list(point) for point in endpoints]
+        sides = [[axis*width/2 for axis in lateral] for width in widths]
+        phase_bits = [round(phase*32767) for phase in phases]
+        opacity_bits = [round(opacity*65535) for opacity in opacities]
+        if use_packed:
+            sides = [[f32(axis) for axis in side] for side in sides]
+        vertex_uv = [(0, phases[0]), (1, phases[0]), (0, phases[1]), (1, phases[1])]
+        if use_packed:
+            vertex_uv = [(u, phase_bits[i//2]/32767) for i, (u, _) in enumerate(vertex_uv)]
+        vertices = []
+        w = []
+        for center, side in zip(centers, sides, strict=True):
+            for direction in (-1, 1):
+                x, y = [axis+direction*offset for axis, offset in zip(center[:2], side, strict=True)]
+                w.append(-center[2])
+                vertices.append((128+128*x/w[-1], 128-128*y/w[-1]))
+
+        for triangle in ((0, 1, 3), (0, 3, 2)):
+            (ax, ay), (bx, by), (cx, cy) = [vertices[index] for index in triangle]
+            dx, dy = pixel_center[0]-ax, pixel_center[1]-ay
+            area = (bx-ax)*(cy-ay)-(by-ay)*(cx-ax)
+            b = (dx*(cy-ay)-dy*(cx-ax))/area
+            c = ((bx-ax)*dy-(by-ay)*dx)/area
+            barycentric = [1-b-c, b, c]
+            if min(barycentric) < 0:
+                continue
+            weight_over_w = [weight/w[index] for index, weight in zip(triangle, barycentric, strict=True)]
+            reciprocal_w = sum(weight_over_w)
+            depth = 1/reciprocal_w
+            assert LENS['near'] < depth < LENS['far'], (pixel, tick, depth)
+            weights = [value/reciprocal_w for value in weight_over_w]
+            u, v = [sum(weight*vertex_uv[index][axis] for index, weight in zip(triangle, weights, strict=True))
+                    for axis in range(2)]
+            values = [value/65535 for value in opacity_bits] if use_packed else opacities
+            opacity = sum(weight*values[index//2] for index, weight in zip(triangle, weights, strict=True))
+            coordinate = u*len(alphas)-.5
+            low = math.floor(coordinate)
+            fraction = coordinate-low
+            first, second = [alphas[min(max(index, 0), len(alphas)-1)] for index in (low, low+1)]
+            alpha = opacity*((1-fraction)*first + fraction*second)
+            hdr = [channel*alpha+.018*(1-alpha) for channel in (.08, .9, 1)]
+            return dict(centers=centers, sides=sides, vertices=vertices, vertex_uv=vertex_uv, w=w,
+                        opacity_bits=opacity_bits, phase_bits=phase_bits, selected_triangle=triangle,
+                        barycentric=barycentric, perspective_weights=weights, depth=depth, uv=[u, v],
+                        texel_coordinate=coordinate, alpha=alpha, hdr=hdr)
+        raise AssertionError((pixel, tick, vertices))
+
+    return dict(pixel_center=pixel_center, older_tick=older_tick, newer_tick=newer_tick,
+                capture_tick=tick, ages=ages, widths=widths, opacities=opacities, texture_alpha=alphas,
+                unquantized=projected(False), packed=projected(True))
 
 
 class RibbonContract(ParticleContract):
@@ -186,7 +258,9 @@ class RibbonContract(ParticleContract):
 
     def capture_ribbon(self, client, session, tick, label, expected_segments):
         out = self.root/f'{label}.bmp'
-        probes = [dict(x=38, y=128)] if label.endswith('-sweep') else []
+        witness = ([((38, 128), 1, 2)] if label.endswith('-sweep') else
+                   [((158, 139), 11, 12)] if label.endswith('-clipped') else [])
+        probes = [dict(x=x, y=y) for (x, y), _, _ in witness]
         result = client.call('runtime.capture', dict(session_id=session, tick=tick, structure_revision=0, camera=CAMERA,
             path=self.native(out), width=SIZE, height=SIZE, samples=1, gpu=self.args.gpu,
             frames_in_flight=2, lighting_path=self.args.lighting_path, reconstruction='none', capture_frames=2,
@@ -196,25 +270,14 @@ class RibbonContract(ParticleContract):
         assert draws['sprite_instances'] == expected_segments, draws
         self.measurements.setdefault('captures', {})[label] = dict(report=result, sha256=file_hash(out), image=str(out))
         if probes:
-            probe, = result['render_diagnostics']['scene_products']['probes']
-            # The first segment has constant camera depth and no miter tilt.
-            # Project the framebuffer sample to its world plane. The GPU
-            # interpolates U in the selected triangle of the tapered quad.
-            x, y = (38.5-128)*2/128, (128-128.5)*2/128
-            progress = (x-PATH[0][0])/(PATH[1][0]-PATH[0][0])
-            older_width = .35*(1-6/LIFETIME)
-            newer_width = .35*(1-5/LIFETIME)
-            older_share = (1-progress)*older_width/2
-            newer_share = progress*newer_width/2
-            assert -older_share-newer_share < y < -older_share+newer_share
-            u = (y+older_share+newer_share)/newer_width
-            life_weight = 1-(6-progress)/LIFETIME
-            texel_weight = u*5-.5-1
-            texture_alpha = (1-texel_weight)*128/255+texel_weight
-            alpha = .85*life_weight*texture_alpha
-            expected = [channel*alpha+.018*(1-alpha) for channel in (.08, .9, 1)]
-            assert max(abs(a-b) for a,b in zip(probe['raw_hdr'], expected, strict=True)) < .006, (probe, expected)
-            self.measurements['captures'][label]['expected_hdr'] = expected
+            records = []
+            sampled = result['render_diagnostics']['scene_products']['probes']
+            for (pixel, low_tick, high_tick), probe in zip(witness, sampled, strict=True):
+                predicted = ribbon_probe(pixel, low_tick, high_tick, tick)
+                expected = predicted['packed']['hdr']
+                records.append(dict(probe=probe, predicted=predicted))
+                assert max(abs(a-b) for a,b in zip(probe['raw_hdr'], expected, strict=True)) < .006, (probe, expected)
+            self.measurements['captures'][label]['hdr_oracle'] = records
         return out
 
     def branch(self, client, session, start, stop):
