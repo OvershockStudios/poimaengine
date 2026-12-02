@@ -1,0 +1,233 @@
+{
+  "format": "poima.continuous-water-qualification.v1",
+  "version": "0.0.489",
+  "status": "focused_linux_and_windows_pass",
+  "source_commit": "965845abb8b68f625687a0dae192ce5dece3c7cf",
+  "scope": "Opt-in continuous fitted-water surfaces and transported foam styling. Bounded authored grids, selected point and segment queries, committed hydraulic controls, and cold save continuation. Windows native authoring and relocated bundle inspection with authored sources hidden. Windows Vulkan captures of a bounded fitted interface on two adapters.",
+  "linux_headless": {
+    "build": {
+      "version": "0.0.489",
+      "compiler": "Clang",
+      "compiler_version": "21.1.8",
+      "target_os": "Linux",
+      "target_arch": "x86_64"
+    },
+    "source_manifest_sha256": "9e2c5433348983bfacedb3152af8fca6e898a841ecd16bda5799c2a952ba2762",
+    "engine_sha256": "2b02a0af06658df7958555b86ca60fb9d82c3ce32e02716f670b2b4666ffdb94",
+    "legacy_engine_version": "0.0.488",
+    "legacy_engine_sha256": "153c428a5e1f4672a1d58d5c96bf71ac79547552be01228f84289b5936a761b5",
+    "ctest_report_sha256": "2810f188be355b5b725fd365560ceabaa84248597b494c6bf2ba50337b8b35b5",
+    "tests": [
+      "shallow_water_native",
+      "foam_transport_native",
+      "water_region_native",
+      "water_region_scene_native",
+      "world_water_contract",
+      "water_foam_transport_authoring",
+      "water_continuous_surface_authoring",
+      "world_water_rain_contract",
+      "water_listener_audio_contract",
+      "scene_math"
+    ],
+    "authoring": {
+      "report_sha256": "b1b7df499af9196f008e2401ffb581ea776a8a758405e11161924de387043d3f",
+      "subprocesses": 56,
+      "exact_legacy_plans": [
+        {
+          "version": 1,
+          "pin": "4f3d7a92d42ddfeccdccf9936651846f7e07098dc161002333eb36d45ba356f2"
+        },
+        {
+          "version": 10,
+          "pin": "bebb4d7d91984ff0c89d0d06db7c5f0ebe1c488df2c5b471b3fb4345e727fe2f"
+        },
+        {
+          "version": 26,
+          "pin": "4cb76c4f13522e39e410c5c1d0893a18361cb12db81b15e4a8240154dbecda22"
+        }
+      ],
+      "styled_only_v27_sha256": "a1df607a4631bfc9427aaf2ea60cdee1c0817de493c43a4c2cfbb596e90ef9bd",
+      "continuous_only_v28_sha256": "41441afe27eb974ac99874a4a020ff865751ee4ef23a6853a81e0d3af6f6781b",
+      "combined_v28_sha256": "1a52d2ee4ab2b5d71912fe3799aab2c71f21bf2f4dbf5bb6aed807546ce59f31",
+      "max_stage_step_m": 0.18
+    },
+    "hydraulic_and_optical_queries": {
+      "report_sha256": "9f73feb9509bdfebfdee692dd337bb877000381553da0e871edc8df65ce16683",
+      "subprocesses": 10,
+      "asset_sha256": "803d2b0448fd9586159c8c8e9b093f0e5a5e456a3ef0fb0cad48e30f6d6c9a38",
+      "archive_sha256": "fac7b5347055317c8697d6a311414d242a97bae6bdabf6f2de63f204eab80c80",
+      "archive_bytes": 6180,
+      "closed_edge": [
+        5.65,
+        5.78
+      ],
+      "opened_edge": [
+        5.71499987,
+        5.71500013
+      ],
+      "point_queries": 8,
+      "cold_continuation_exact": true,
+      "naturally_closed_simulation_owners": 2,
+      "dry_and_raised_sill_entry_refused": true,
+      "unchanged_cells_and_volume_after_gate_opened": true,
+      "point_and_vertical_entry_agreed": true
+    },
+    "legacy_transport": {
+      "report_sha256": "9e46d3738d39f1dc2fe80b6791c326ee0c7df9d187f7e9bb6afe118543ffd90f",
+      "subprocesses": 40,
+      "exact_legacy_plans": [
+        {
+          "version": 1,
+          "pin": "4f3d7a92d42ddfeccdccf9936651846f7e07098dc161002333eb36d45ba356f2"
+        },
+        {
+          "version": 10,
+          "pin": "bebb4d7d91984ff0c89d0d06db7c5f0ebe1c488df2c5b471b3fb4345e727fe2f"
+        },
+        {
+          "version": 25,
+          "pin": "53ca3cdb5734bc017a9a791d9971f678b5d4358de5a69798c5a0b7b36b35948f"
+        }
+      ],
+      "transport_v26_sha256": "abce6b7cf9476acff19f8bf909794bf28f852798ce93088471d1b009f232b189",
+      "tracer_amount_m": 0.029827212714526423
+    }
+  },
+  "windows_build": {
+    "build": {
+      "version": "0.0.489",
+      "compiler": "Clang",
+      "compiler_version": "23.1.2",
+      "target_os": "Windows",
+      "target_arch": "x86_64"
+    },
+    "artifacts_sha256": {
+      "poima.exe": "340068c319debc351793cab572b1cebb536166c2ed0d12eec2724320ee7ea342",
+      "runtime.json": "61e643e734acec6d1ce3c5a2c662e869e9e44201d29658fadad96d7bbd5438f5",
+      "shaders.sha256": "9156f64acd4c739288613e260e5165bf084232fd2270219ec9100d4c410971c0",
+      "poima-scene-math-test.exe": "b320995f8b41e59c632559b8b9867de5df50b8909dbc2ef06203c6bfe6e4b783",
+      "poima-spotlight-sprite-preview-test.exe": "7688d198fd89a357d0e21d25bae8dd4edea0aafe12f41c8bd6facbcedebcc651"
+    },
+    "qualifications": {
+      "native_scene_math_exit_code": 0,
+      "authoring_exit_code": 0,
+      "relocated_bundled_game_inspect_exit_code": 0,
+      "authoring_report_sha256": "d4e32a07ddf1602b5d095c80655805647634167b53948288cdb2df258e895e62",
+      "relocated_game_inspect_report_sha256": "1cabdf99afa09b23108d389aa9efc7dbca703bdf1633d4ff12eadd168f9c6678",
+      "exact_legacy_plan_versions": [
+        1,
+        10,
+        26
+      ],
+      "previous_runtime_descriptor": {
+        "engine_version": "0.0.488",
+        "export_exit_code": 4,
+        "output_created": false
+      },
+      "independent_same_version_feature_refusals": [
+        "water_continuous_surface",
+        "water_foam_surface"
+      ],
+      "relocated_bundle": {
+        "authored_sources_hidden": true,
+        "bundled_cli_matches_qualified_cli": true,
+        "cooked_water_version": 28,
+        "cooked_water_sha256": "1a52d2ee4ab2b5d71912fe3799aab2c71f21bf2f4dbf5bb6aed807546ce59f31",
+        "water_continuous_surface": true,
+        "water_foam_surface": true
+      }
+    }
+  },
+  "windows_capture": {
+    "fixture": "tests/water_continuous_surface_capture.py",
+    "previous_runtime_version": "0.0.488",
+    "views": [
+      "open",
+      "closed",
+      "drop",
+      "listener"
+    ],
+    "candidate_modes": [
+      "legacy",
+      "continuous",
+      "legacy-style",
+      "continuous-style"
+    ],
+    "captures_per_adapter": {
+      "previous_runtime": 4,
+      "candidate": 16
+    },
+    "adapters": [
+      {
+        "adapter": "AMD Radeon(TM) Graphics",
+        "lighting_path": "forward",
+        "baseline_report_sha256": "121d3adff3b7f901521a9ca5a143d37d8158c60763b21cf379878655d9938702",
+        "candidate_report_sha256": "705e000c28018435cf55944c25a53978a1a019b3d53caff21702e392cb191158"
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting_path": "deferred",
+        "baseline_report_sha256": "0d1bc4c30891321069b1f9564603367fd822d4bc96fab4947f132a47bfd3a6e9",
+        "candidate_report_sha256": "ae18be02468525f1e9d89cec7176015341b0d2671135190b7cd92e39cca1ddc5"
+      }
+    ],
+    "omitted_profile_images_and_selected_probes_exact_across_versions": true,
+    "zero_coverage_style_images_exact_to_plain_controls": true,
+    "closed_and_drop_probe_sets_unchanged": true,
+    "open_edge_depth_and_raw_hdr_samples_unchanged": true,
+    "open_edge_center_resolved_hdr": {
+      "legacy": [
+        0.0499878,
+        0.0999756,
+        0.3498535
+      ],
+      "continuous": [
+        0.0654297,
+        0.1054077,
+        0.3432617
+      ],
+      "independent_prediction_absolute_tolerance": 0.003
+    },
+    "listener_submersion_m": {
+      "legacy": 0.08,
+      "continuous": 0.0224
+    },
+    "listener_fitted_top_m": 5.4624,
+    "listener_hydraulic_stage_m": 5.52,
+    "khronos_validation_active": true,
+    "validation_errors": 0,
+    "nvrhi_errors": 0,
+    "natural_exit_code": 0,
+    "nvidia_spotlight_preview_regression": {
+      "native_exit_code": 0,
+      "images": 4
+    }
+  },
+  "showcase_observations": {
+    "earlier_continuity_stills": {
+      "engine_sha256": "9a192fa72cd247ba0c23450b8fc9e12842460c135f75d357c0a259257073e5a7",
+      "report_sha256": "a8788c8b031045d475a880c5150f6dc3ddb37bb2b12b7139d15cef15cc59f05f",
+      "matched_ticks": 7,
+      "exact_compared_fields": [
+        "depths_m",
+        "face_transfers",
+        "last_report",
+        "action_face_openness",
+        "foam_transport"
+      ]
+    },
+    "final_489_close_camera_density_pair": {
+      "engine_sha256": "340068c319debc351793cab572b1cebb536166c2ed0d12eec2724320ee7ea342",
+      "report_sha256": "3c645acb0454c5009ecafa59934b83a1cd7aaabc69113a1994edc8a207b2d05e",
+      "views_per_setting": 49,
+      "fps": 30,
+      "matched_state_checkpoints": 3,
+      "scope": "Same-camera, same-tick density comparison of a showcase excerpt."
+    }
+  },
+  "limits": [
+    "The fixtures use bounded authored grids and selected committed ticks, cameras and probes.",
+    "The numerical checks establish the tested surface and hydraulic behavior. The showcase comparisons cover matched stills and a short close-camera excerpt. Normal-speed acceptance and a master edit require separate review.",
+    "The Windows capture fixture exercises zero transported coverage for the styling controls. The bundle check exercised game inspect with the source hidden."
+  ]
+}

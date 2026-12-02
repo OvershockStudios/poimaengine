@@ -8,9 +8,19 @@ Version 0.0.489 integrates [connected fitted water surfaces](SHALLOW_WATER.md#co
 and [transported foam styling](SHALLOW_WATER.md#style-transported-foam).
 Fitted surface queries, listener submersion, and optical rendering use
 the same reconstructed top. Buoyant forces, committed flow, and water
-save state use the existing hydraulic path. The original candidates
-were exercised in the combined native and Vulkan fixtures. Qualification
-of the final 0.0.489 runtime and visual review of the cove are pending.
+save state use the existing hydraulic path. The final Ubuntu build passed
+ten focused tests, including native SceneObject defaults. Authored v27 and
+v28 assets round-tripped through the runtime. The wet-edge fixture preserved
+closed gates, stage drops and dry cells, and a fresh load reproduced the
+complete saved archive. Legacy authoring plans matched 0.0.488. The relocated
+Windows bundle inspected its v28 asset with the authoring sources hidden.
+Export refused the 0.0.488 runtime descriptor and separately refused each
+missing optics feature on a matching descriptor. Native Vulkan captures
+on AMD forward and NVIDIA deferred matched the independent open-edge
+optics prediction and preserved closed and drop probes. Omitted-profile
+images matched 0.0.488, and zero-coverage foam styling matched its plain
+controls. These checks use authored fixtures and selected captures.
+[Qualification](evidence/m2-continuous-water-489.json)
 
 Version 0.0.488 adds [spotlight receivers for small particle sprites](PARTICLES.md#light-a-small-spray-or-dust-sprite).
 Each opted-in sprite samples its bound spot and existing shadow depth at the
