@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.503
+
+- Bake one-bounce diffuse irradiance from opaque boxes and point lights.
+  Keep off-camera illumination in authored rooms and shade receivers from
+  the baked directional response. [Bake room irradiance](docs/DIFFUSE_BOUNCE.md#bake-a-room-for-off-camera-diffuse-illumination)
+
 ## 0.0.502
 
 - Let newly detached spray and other world-space particles inherit a fraction

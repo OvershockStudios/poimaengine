@@ -144,4 +144,6 @@ including zero strength. Run [the room witness](../tests/room_irradiance_capture
 against a renderer build with `--gpu` and `--lighting-path forward` or
 `deferred`. It authors the room, rebakes red, blue, and dark donors and
 compares the sealed wall against its open doorway. Without `--gpu` it
-checks native authoring and the deterministic bakes.
+checks native authoring and the deterministic bakes. With `--runtime`, the
+witness also opens the relocated game with its source path hidden and compares
+the frame to the authored capture.
