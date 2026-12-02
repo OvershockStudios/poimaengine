@@ -64,7 +64,7 @@ class ImpactMarks(CollisionFixture):
         return {key:value for key,value in result.items() if key != 'session_id'}
 
     def observation(self, client, session, tick):
-        particles = client.call('runtime.particles.inspect', dict(session_id=session,tick=tick,limit=128))
+        particles = client.call('runtime.particles.inspect', dict(session_id=session,tick=tick,limit=64))
         assert particles['tick'] == tick and particles['session_id'] == session and particles['next_after'] is None
         rows = {row['entity']:row for row in particles['sources']}
         assert 'impact_mark' not in rows[BLUE] and 'impact_mark' not in rows[SPLASH]
