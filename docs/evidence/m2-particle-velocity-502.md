@@ -69,3 +69,53 @@ The standalone test uses the native headless service. A separate rendered
 qualification can compare the detached particle positions from a fixed
 camera during motion, reversal, and a transfer. It needs its own GPU
 adapter, capture and frame evidence.
+
+## Held-camera authored rendering
+
+A separate Windows 0.0.502 authoring-session capture used the same moving
+spray fixture with three sources arranged side by side and colored red,
+green, and blue for factors 0, 0.5, and 1 respectively. The held camera
+remained at `[0, 5.35, 8]`. The source moved at 6 m/s, reversed after tick
+10, and the native renderer captured ticks 8, 10, 12, 18, and 20. The
+screen-space streaks are arrangements of individual sprites born on
+successive ticks, not motion blur or a display of each particle's velocity.
+After reversal, new births form a second cohort while the earlier cohort
+continues. At these five ticks, each observed position matched an independent
+birth-and-displacement calculation within 0.0001 m. Color-mask horizontal
+pixel centroids differed from analytic projections by 0.08–3.22 pixels;
+overlapping sprites affect the pixel-weighted centroid. These are captured
+frames from the authored project, not a standalone export, presented-frame
+or normal-speed playback qualification.
+
+The run used the CLI and descriptor hashes above, and produced an authored
+`world.json` SHA-256 of
+`5a093dc6f7388dd42a961b1f869e04b6bc2b09d5785a43599ca8e8bd9e078186`.
+The original run's private capture harness SHA-256 was
+`bd800094f7c5c1f1a3626461d10330477652981e60584c6e4e3dac0309dd2be6`;
+the fixture script SHA-256 was
+`ed8cc27a3e87200e9f529f9af27e4bc436ae5ffbd0e5625359bda7349de68e2b`.
+The original report SHA-256 was
+`208b132c0915ae11509bc90cabe6510d7e93ecba3a615ff50bb5bfb16b0b97b8`.
+The five native BMP SHA-256 hashes, in tick order, were:
+
+```text
+008  516a38b322ff0451eab41fb5f9ce184bcaab0b8f2f6f0b1c6ec5a12cdb8a1121
+010  229a9821bef0a86588e7a6386a75c8810be7e56878723a468ad33515fbc25731
+012  1e0257da1a160aed4e952d3d4049858aa360b9874e841fa071b7e315de9aa6c3
+018  a45fffdf6e66d58d6fba917dce4f2df91f4496acfd79ecbfb0a3a5ba242fe8a7
+020  aec7544fbde2c03258788ca43e53eb16911706432b496c02abe60a9ba228bb9c
+```
+
+The native owner closed normally. To reproduce the separate authored capture,
+using a Windows-visible new output directory and a Vulkan adapter index:
+
+```sh
+python3 tests/particle_birth_velocity_capture.py /path/to/runtime/bin/poima.exe \
+    --output /path/to/new-render-evidence --gpu 0 --windows-interop
+```
+
+The reproduction script adapts the original harness to accept paths and an
+adapter index; output hashes can differ across runs and hardware. It retains
+the native requests, responses, images, analytic positions,
+projected centroids, and measured color-mask centroids. The earlier standalone
+qualification above remains a separate headless result.
