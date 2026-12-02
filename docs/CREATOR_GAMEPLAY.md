@@ -62,13 +62,6 @@ Wait for running development jobs to finish before changing files through
 this service. Keep external file edits coordinated with the shared owner.
 Compile and attach the written source through the normal publish flow.
 
-For interruptible grip weight motion, add the
-[optional animation source package](../packages/animation/README.md) to a
-trusted game project. It is available from the Poima source repository.
-The installed authoring pack provides the SDK and build tools, and the
-guarded source editor can add the package's C# helper file when you supply
-its contents.
-
 In a project without starter source, create a C# project under its source
 tree. The installed publisher supplies `PoimaAuthoringRoot` from the
 selected pack. This import works when the project and preview move to
@@ -132,6 +125,46 @@ if (hit is RayHit surface && surface.Entity == valve)
 This example uses `System` for `ReadOnlySpan`. Use actual authored IDs for
 the player, camera, valve and HUD. A game with a proximity interaction can
 compare the player's world position with the interactive prop instead.
+
+## Install built-in gameplay source
+
+The installed engine includes the optional **Poima Animation** grip-weight
+helper. Call `project.package.list` through `poima_call` to read its catalog
+entry and SHA-256. Read the project's manifest hash and revision with
+`project.inspect` using the configured profile. Then call
+`project.package.install` through `poima_source` with the same `profile` and
+`project`, the package ID `poima.animation`, the catalog SHA-256 as
+`expected_package_sha256`, and the inspected `expected_project_sha256` and
+`expected_revision`.
+
+The engine writes `gameplay-src/GripWeightMotion.cs` into an existing
+gameplay source directory. A new project created with gameplay source has
+this directory and compiles the helper through its existing C# project.
+Use `Poima.Animation.GripWeightMotion` from the game callback and retain
+the returned package identity, source digest and destination in the job's
+evidence. See the [animation package](../packages/animation/README.md) for
+layer ownership and save-state guidance.
+
+An identical file is already installed. Retrying the same package and
+digest returns `changed: false`, including after the scene revision advances.
+If the destination holds different bytes, the installer returns a conflict
+and leaves the file in place. Read it with `project.source.read` before
+reconciling the changes. A new installation requires current project and
+package guards. Use the normal [publish and attach](#publish-and-attach)
+flow to compile the source, and keep the exact source in the project's next
+checkpoint.
+
+From a terminal, run `poima project package list` and `poima project inspect`
+first. Supply the same four install fields, excluding the agent's profile and
+project selectors, in a JSON file. Run this path with the project closed.
+
+```sh
+poima project package install project.poimaproject --request package-install.json
+```
+
+Use the owned service for an open project. The install copies source
+compiled into the selected engine build. It makes no dependency resolution
+or network requests.
 
 ## Publish and attach
 

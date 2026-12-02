@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "development_service.hpp"
 #include "development_diagnostics.hpp"
+#include "poima/project.hpp"
 #include <algorithm>
 #include <cctype>
 #include <ctime>
@@ -288,6 +289,30 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
             result.push_back(std::move(item));
         }
         return {{"profiles",result}};
+    }
+    if(method=="project.package.list") {
+        fields(p,{});
+        return Json::parse(list_project_source_packages().json).at("result");
+    }
+    if(method=="project.package.install") {
+        fields(p,{"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"},
+            {"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"});
+        const auto selected=profiles_.find(text(p.at("profile"),64));
+        need(selected!=profiles_.end() && !owned_world.empty() && bool(selected->second.gameplay_source),
+            "Source package installation requires a configured project owner.",-32004);
+        const auto manifest=contained(selected->second.project_root,relative(p.at("project")),true);
+        need(project_manifest_extension(lower_extension(manifest)),"Package installation expects a project manifest.");
+        if(jobs_)for(const auto& job:jobs_->list())
+            need(terminal(job.state),"Wait for the current development jobs before installing project source.",-32009);
+        auto request=p;
+        request.erase("profile");request.erase("project");
+        const auto reply=install_project_source_package(utf8(manifest),utf8(owned_world),request.dump());
+        const auto receipt=Json::parse(reply.json);
+        if(reply.exit_code!=0) {
+            const auto& diagnostic=receipt.at("diagnostics").at(0);
+            throw ServiceError(diagnostic.at("error_code").get<int>(),diagnostic.at("message").get<std::string>());
+        }
+        return receipt.at("result");
     }
     const bool verification=method=="project.verification.read" || method=="project.verification.write";
     if(verification || method=="project.source.read" || method=="project.source.write") {
@@ -581,6 +606,13 @@ Json Service::schemas() {
         timeout={{"type","integer"},{"minimum",100},{"maximum",900000},{"default",900000}};
     return {
         {"development.profiles",object(Json::object())},
+        {"project.package.list",object(Json::object())},
+        {"project.package.install",object({{"profile",profile},{"project",portable},
+            {"package",{{"const","poima.animation"}}},
+            {"expected_package_sha256",{{"type","string"},{"pattern","^[0-9a-f]{64}$"}}},
+            {"expected_project_sha256",{{"type","string"},{"pattern","^[0-9a-f]{64}$"}}},
+            {"expected_revision",{{"type","integer"},{"minimum",0},{"maximum",9007199254740991LL}}}},
+            {"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"})},
         {"project.source.read",object({{"profile",profile},{"project",portable},{"path",portable}},{"profile","project","path"})},
         {"project.source.write",object({{"profile",profile},{"project",portable},{"path",portable},
             {"expected_sha256",{{"type",{"string","null"}},{"pattern","^[0-9a-f]{64}$"}}},

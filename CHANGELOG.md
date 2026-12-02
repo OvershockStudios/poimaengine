@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.498
+
+- Discover and install the optional Poima Animation C# source from the
+  installed engine. A guarded retry preserves project edits.
+  [Install built-in gameplay source](docs/CREATOR_GAMEPLAY.md#install-built-in-gameplay-source)
+
 ## 0.0.497
 
 - Carry grip velocity through an interrupted grasp or release in compiled

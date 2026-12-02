@@ -13,6 +13,8 @@ Reply configure_project(const std::string& manifest,const std::string& patch_jso
 std::string project_world_path(const std::string& manifest);
 // Resolve a draft's entry only after verifying its local lineage marker and project.
 std::string project_draft_world_path(const std::string& manifest);
+Reply list_project_source_packages();
+Reply install_project_source_package(const std::string& manifest,const std::string& owned_world,const std::string& request);
 Reply project_gameplay_source(const std::string& manifest,const std::string& owned_world,const std::string& request);
 Reply project_verification_suite(const std::string& manifest,const std::string& owned_world,const std::string& request);
 // Copies a verified native artifact and atomically adopts it into an existing

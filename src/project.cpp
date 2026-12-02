@@ -1000,7 +1000,23 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
 }
 #include "project_gameplay_adoption.inc"
 
-Json project_text_file(const std::string& manifest,const std::string& owned_world,const Json& request,bool verification) {
+#include "poima/source_package_data.inc"
+
+const std::string& animation_source() {
+    static const std::string bytes(reinterpret_cast<const char*>(grip_weight_motion),sizeof(grip_weight_motion));
+    return bytes;
+}
+
+Json animation_package() {
+    return {{"id","poima.animation"},{"name","Poima Animation"},
+        {"description","Interruptible fixed-tick weight motion for a static grip layer."},
+        {"source","packages/animation/GripWeightMotion.cs"},{"license","Apache-2.0"},
+        {"path","gameplay-src/GripWeightMotion.cs"},{"engine_version",build_metadata().version},
+        {"bytes",animation_source().size()},{"sha256",hash(animation_source())}};
+}
+
+Json project_text_file(const std::string& manifest,const std::string& owned_world,const Json& request,bool verification,
+    const Json* package_guard=nullptr) {
     const std::size_t limit=verification ? 1024*1024 : 128*1024;
     const bool write=request.contains("text");
     std::string relative=suite_name;
@@ -1020,9 +1036,11 @@ Json project_text_file(const std::string& manifest,const std::string& owned_worl
 
     adoption_safe_path(path_of(manifest));
     const auto current=project(manifest);
-    const auto owner=canonical_project_path(path_of(owned_world));
-    adoption_require(within(owner,current.world) && within(current.world,owner),
-                     "Project file access requires this owner's entry world.",-32009);
+    if(!owned_world.empty() || !package_guard) {
+        const auto owner=canonical_project_path(path_of(owned_world));
+        adoption_require(within(owner,current.world) && within(current.world,owner),
+                         "Project file access requires this owner's entry world.",-32009);
+    }
     const auto scope=current.root/(verification ? suite_name : "gameplay-src");
     adoption_require(!within(current.world,scope) && (current.profile.empty() || !within(current.profile,scope)),
                      "The authoring scope cannot contain the entry world or input profile.");
@@ -1031,6 +1049,9 @@ Json project_text_file(const std::string& manifest,const std::string& owned_worl
         adoption_require(!within(artifact,scope) && !within(scope,artifact),
                          "The authoring scope cannot overlap the adopted gameplay artifact.");
     }
+    if(package_guard)
+        adoption_require(fs::is_directory(project_io_path(scope)),
+            "The project has no gameplay-src directory. Create a project with gameplay source or add its C# project first.");
     auto path=current.root;
     const fs::path suffix(relative);
     for(const auto& part:suffix) {
@@ -1060,8 +1081,39 @@ Json project_text_file(const std::string& manifest,const std::string& owned_worl
         catch(const std::exception& error) { throw AdoptionError(-32602,error.what()); }
     }
     const auto result=hash(bytes);
-    if(before && *before==bytes)return {{"path",relative},{"sha256",result},{"changed",false}};
+    const auto receipt=[&](bool changed) {
+        Json reply={{"path",relative},{"sha256",result},{"changed",changed}};
+        if(package_guard)reply.update({{"package",animation_package()},
+            {"project_id",current.spec.at("project_id")},{"revision",current.content.revision},
+            {"manifest_sha256",hash(current.manifest_bytes)}});
+        return reply;
+    };
+    if(before && *before==bytes)return receipt(false);
+    adoption_require(!package_guard || !before,
+        "The package source destination contains different bytes. Keep your edits and reconcile " + relative + " before retrying.",-32009);
     adoption_require(previous==request.at("expected_sha256"),"Project file hash conflict. Read the file again.",-32009);
+    std::optional<world_detail::WriterLock> world_lock,manifest_lock;
+    const auto check_project=[&] {
+        adoption_require(read(current.manifest,65536)==current.manifest_bytes &&
+            read(current.world,16*1024*1024)==current.world_bytes,
+            "Project manifest or world changed during package installation. Inspect the project again.",-32009);
+    };
+    if(package_guard) {
+        adoption_require(hash(current.manifest_bytes)==package_guard->at("expected_project_sha256") &&
+            current.content.revision==package_guard->at("expected_revision"),
+            "Project manifest or revision changed. Inspect the project again.",-32009);
+        const auto acquire=[](std::optional<world_detail::WriterLock>& lock,const fs::path& path) {
+            adoption_safe_path(path,true);
+            adoption_case_name(path);
+            try { lock.emplace(project_io_path(path)); }
+            catch(const std::exception&) {
+                throw AdoptionError(-32009,"The project is busy. Install through its open owner or retry after closing it.");
+            }
+        };
+        if(owned_world.empty())acquire(world_lock,fs::path(current.world).concat(".lock"));
+        acquire(manifest_lock,current.root/project_manifest_lock_filename);
+        check_project();
+    }
     const auto stage=path.parent_path()/(".poima-source-"+new_id());
     adoption_require(fs::create_directory(project_io_path(stage)),"Cannot reserve project file staging.");
     const auto payload=stage/"source.pending";
@@ -1077,11 +1129,12 @@ Json project_text_file(const std::string& manifest,const std::string& owned_worl
 #endif
         adoption_case_name(path);
         adoption_require(read_text()==before,"Project file changed during publication.",-32009);
+        if(package_guard)check_project();
         if(before)adoption_replace_file(payload,path);
         else adoption_publish_new(payload,path);
     } catch(...) {clean_stage();throw;}
     clean_stage();
-    return {{"path",relative},{"sha256",result},{"changed",true}};
+    return receipt(true);
 }
 
 Reply project_text_reply(const std::string& manifest,const std::string& owned_world,const std::string& request,bool verification) {
@@ -1293,6 +1346,36 @@ Reply configure_project(const std::string& filename,const std::string& patch_jso
     });
 }
 std::string project_world_path(const std::string& manifest) { return text(project(manifest).world); }
+Reply list_project_source_packages() {
+    return {0,result_reply("project.package.list",{{"packages",Json::array({animation_package()})}}).dump()};
+}
+
+Reply install_project_source_package(const std::string& manifest,const std::string& owned_world,const std::string& payload) {
+    constexpr auto method="project.package.install";
+    try {
+        Json request;
+        try {
+            request=parse(payload);
+            fields(request,{"package","expected_package_sha256","expected_project_sha256","expected_revision"},
+                {"package","expected_package_sha256","expected_project_sha256","expected_revision"});
+            require(request.at("package").is_string() && request.at("package")=="poima.animation",
+                "Unknown source package. Read project.package.list or run poima project package list.");
+            adoption_digest(request.at("expected_package_sha256"));
+            adoption_digest(request.at("expected_project_sha256"));
+            (void)integer(request.at("expected_revision"));
+        } catch(const std::exception& error) { throw AdoptionError(-32602,error.what()); }
+        const auto package=animation_package();
+        adoption_require(request.at("expected_package_sha256")==package.at("sha256"),
+            "The built-in source package differs from the selected digest. Read the package catalog again.",-32009);
+        const Json source={{"path",package.at("path")},{"expected_sha256",nullptr},{"text",animation_source()}};
+        return {0,result_reply(method,project_text_file(manifest,owned_world,source,false,&request)).dump()};
+    } catch(const std::exception& error) {
+        const auto* classified=dynamic_cast<const AdoptionError*>(&error);
+        auto reply=result_reply(method,Json::object(),false,error.what());
+        reply["diagnostics"][0]["error_code"]=classified ? classified->code : -32091;
+        return {4,reply.dump()};
+    }
+}
 Reply project_gameplay_source(const std::string& manifest,const std::string& owned_world,const std::string& request) {
     return project_text_reply(manifest,owned_world,request,false);
 }

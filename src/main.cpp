@@ -79,12 +79,32 @@ poima::Reply run(int argc, char** argv) {
     if (argc == 1) return poima::help();
     const std::string_view command = argv[1];
     if(command=="project") {
-        if(argc<4)return poima::usage_error("Use: project create <directory> --name <name> [--gameplay] | inspect <project-manifest> | adopt-gameplay <project-manifest> --artifact <descriptor.json> --request <request.json> | build <project-manifest> --output <new-directory> --runtime <installed-runtime>.");
+        if(argc<4)return poima::usage_error("Use: project create <directory> --name <name> [--gameplay] | inspect <project-manifest> | package list | package install <project-manifest> --request <request.json> | adopt-gameplay <project-manifest> --artifact <descriptor.json> --request <request.json> | build <project-manifest> --output <new-directory> --runtime <installed-runtime>.");
         const std::string_view action=argv[2];
         if(action=="create" && (argc==6 || (argc==7 && std::string_view(argv[6])=="--gameplay")) &&
            std::string_view(argv[4])=="--name" && *argv[3] && *argv[5])
             return poima::create_project(argv[3],argv[5],argc==7);
         if(action=="inspect" && argc==4 && *argv[3])return poima::inspect_project(argv[3]);
+        if(action=="package" && std::string_view(argv[3])=="list" && argc==4)
+            return poima::list_project_source_packages();
+        if(action=="package" && std::string_view(argv[3])=="install" && argc==7 && *argv[4] &&
+           std::string_view(argv[5])=="--request" && *argv[6]) {
+            const std::string request=argv[6];
+            const auto path=std::filesystem::path(std::u8string(request.begin(),request.end()));
+            std::error_code error;
+            if(!std::filesystem::is_regular_file(std::filesystem::symlink_status(path,error)) || error)
+                return poima::usage_error("Source package installation requires a regular request JSON file without a symlink.");
+            std::ifstream input(path,std::ios::binary|std::ios::ate);
+            if(!input)return poima::usage_error("Cannot read source package request.");
+            const auto size=input.tellg();
+            if(size<=0 || size>4096)return poima::usage_error("Source package request must contain 1 byte to 4 KiB.");
+            std::string bytes(static_cast<std::size_t>(size),'\0');
+            input.seekg(0);
+            if(!input.read(bytes.data(),static_cast<std::streamsize>(bytes.size())) ||
+               input.peek()!=std::char_traits<char>::eof())
+                return poima::usage_error("Source package request changed or failed during read.");
+            return poima::install_project_source_package(argv[4],{},bytes);
+        }
         if(action=="adopt-gameplay" && argc==8 && *argv[3]) {
             std::string artifact,request;
             for(int i=4;i<8;i+=2) {
