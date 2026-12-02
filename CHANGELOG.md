@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.475
+
+- Defer Vulkan uploads of eligible rigid world meshes until camera or shadow
+  selection needs them. Opaque shadow-only draws can upload geometry without
+  preparing material textures.
+  [Rigid world asset uploads](docs/RENDER_DIAGNOSTICS.md#rigid-world-asset-uploads)
+
 ## 0.0.474
 
 - Cook normal-map mips that carry sub-texel normal variation into the

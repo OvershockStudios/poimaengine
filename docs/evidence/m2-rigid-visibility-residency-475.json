@@ -1,0 +1,113 @@
+{
+  "format": "poima.rigid-visibility-residency-qualification.v1",
+  "version": "0.0.475",
+  "status": "pass",
+  "scope": "Windows Vulkan capture through the world service. An indexed four-card fixture uses two camera-visible sets and opaque and masked off-camera casters. A retained renderer captures a cold view, a 180-degree camera turn and a return for both direct and GPU visibility paths. A separate capture removes shadow casting to check visible shadow contribution.",
+  "source_base": "62a77bdb6a464f545a72b667bc85b75b142e2fd4",
+  "windows_runtime_patch_sha256": "a5d08bd3b46666d1ebe0c3ccf348af1c7cb3f664ef556bb31ee340ec69e45293",
+  "source_sha256": {
+    "CMakeLists.txt": "9f6425484ff552568d24b66f584c5383075632ce3a11c3a423ae99c4d2d667d2",
+    "src/render_smoke.cpp": "00035a005f0bc2efc9190d19f480650321cd9399c7a279931232cd7937f4d91d",
+    "tests/rigid_visibility_residency.py": "d522847c5533422fbbd9eaf2b46d39c4690e72da2cdd666ef22c6ca73650f4e8"
+  },
+  "windows_installed_sha256": {
+    "bin/poima.exe": "60809533804f2c09c7a5a5878d34561d707bbb4268cd5de8456dfd718a70dacb",
+    "bin/poima_desktop.dll": "29f89a4815eb977726cd9be92eabd094438d93592a418047d6a7920caace43d1",
+    "runtime.json": "7f1cbf45c371bf1fb1295a4e3d5d3337a8716adca8fa7dac9f68bd55bcd9ef72"
+  },
+  "completed_uploads_each_adapter": {
+    "direct-cold": {
+      "0.0.474": {"batches": 1, "meshes": 4, "textures": 5, "payload_bytes": 1204},
+      "0.0.475": {"batches": 1, "meshes": 3, "textures": 3, "payload_bytes": 820}
+    },
+    "direct-turn": {
+      "0.0.474": {"batches": 0, "meshes": 0, "textures": 0, "payload_bytes": 0},
+      "0.0.475": {"batches": 1, "meshes": 1, "textures": 1, "payload_bytes": 300}
+    },
+    "direct-return": {
+      "0.0.474": {"batches": 0, "meshes": 0, "textures": 0, "payload_bytes": 0},
+      "0.0.475": {"batches": 0, "meshes": 0, "textures": 0, "payload_bytes": 0}
+    },
+    "gpu-cold": {
+      "0.0.474": {"batches": 1, "meshes": 4, "textures": 5, "payload_bytes": 1204},
+      "0.0.475": {"batches": 1, "meshes": 4, "textures": 5, "payload_bytes": 1204}
+    },
+    "gpu-turn": {
+      "0.0.474": {"batches": 0, "meshes": 0, "textures": 0, "payload_bytes": 0},
+      "0.0.475": {"batches": 0, "meshes": 0, "textures": 0, "payload_bytes": 0}
+    },
+    "gpu-return": {
+      "0.0.474": {"batches": 0, "meshes": 0, "textures": 0, "payload_bytes": 0},
+      "0.0.475": {"batches": 0, "meshes": 0, "textures": 0, "payload_bytes": 0}
+    }
+  },
+  "capture_request": {
+    "width": 320,
+    "height": 180,
+    "samples": 1,
+    "capture_frames": 1,
+    "reconstruction": "none"
+  },
+  "comparison": "Seven BMPs per adapter match their 0.0.474 counterpart byte for byte. The fixture also matches selected draw diagnostics from the completed submissions and checks direct and indirect output equality.",
+  "validation_scope": "VK_LAYER_KHRONOS_validation requested. Witness checks presence and scans stderr for validation failures.",
+  "windows": [
+    {
+      "device": "AMD Radeon(TM) Graphics",
+      "lighting_path": "forward",
+      "baseline_executable_sha256": "ad95e7540fc77620e82d78ca513b6074b65172429936940460ea303bcc031ce8",
+      "reports_sha256": {
+        "0.0.474": "a465dd6862d1b60f6b2a95a7bce7ba431620a1549a3e020334d452aef0572cc5",
+        "0.0.475": "1274c6bc876e7573b63bfd4f46fd24e91efa2c976f99546fda11a54621ca19ef"
+      },
+      "witness_stderr_sha256": "69b47b8671c6788baf1d796a6be8ef9a748c46dcc4d9ff21ee206b8f524779d3",
+      "matched_bmp_sha256": {
+        "direct-cold": "7c8a798faf290e7f9a6e180ff06b355bc3de97f1e921f8bc86efc95419c00693",
+        "direct-turn": "9b293b2b007c8b886514fe68008384083c9512ccc8a3144c0c795e67795f146a",
+        "direct-return": "7c8a798faf290e7f9a6e180ff06b355bc3de97f1e921f8bc86efc95419c00693",
+        "gpu-cold": "7c8a798faf290e7f9a6e180ff06b355bc3de97f1e921f8bc86efc95419c00693",
+        "gpu-turn": "9b293b2b007c8b886514fe68008384083c9512ccc8a3144c0c795e67795f146a",
+        "gpu-return": "7c8a798faf290e7f9a6e180ff06b355bc3de97f1e921f8bc86efc95419c00693",
+        "without-casters": "4396f8b9ea4162cb035e8594035f14c19b50c4d651229a47e5b77e7ba68bfce1"
+      },
+      "shadow_brightened_pixels_without_casters": 10630,
+      "regression_report_sha256": {
+        "gpu-visibility": "2b6748cc93f634d3cb39207d5961185aa0a8c1a352ffa7777846387a87d3d27b",
+        "material-binding": "f4b6a52ab8f32a463794bb9ed5047246dabeb6625c5b30b3dc20e2e278d3be95",
+        "gpu-skinning": "db6e8acfd33f7b69d037fcda58435bd1b27fa41e45239657f7a5f81029efd12d",
+        "retained-capture": "ae404377a406d2111e3ca5b1ef7f50481d266e8c8bfec53e26606315494935d9"
+      }
+    },
+    {
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "lighting_path": "deferred",
+      "baseline_executable_sha256": "ad95e7540fc77620e82d78ca513b6074b65172429936940460ea303bcc031ce8",
+      "reports_sha256": {
+        "0.0.474": "51507897bbfdff07a7f9db9374c3b778b11bd4c7f1627332b88d10d8d365caa8",
+        "0.0.475": "a5af647b87a106514e350e0a885004a329a30ea068933209546469ba00ea0f1d"
+      },
+      "witness_stderr_sha256": "a59b434367a812220a7705808c8af8ff9c4251c4351756d69a4e492ab11edd50",
+      "matched_bmp_sha256": {
+        "direct-cold": "d4991a9a7f4c07fca950402866157193d47cb2ec7e54580c0c39fc38fe06bc78",
+        "direct-turn": "ef1635765c4fbaf3ed4798c936fcd1038aae30ae1245ee0992469e9e0fa7f6cf",
+        "direct-return": "d4991a9a7f4c07fca950402866157193d47cb2ec7e54580c0c39fc38fe06bc78",
+        "gpu-cold": "d4991a9a7f4c07fca950402866157193d47cb2ec7e54580c0c39fc38fe06bc78",
+        "gpu-turn": "ef1635765c4fbaf3ed4798c936fcd1038aae30ae1245ee0992469e9e0fa7f6cf",
+        "gpu-return": "d4991a9a7f4c07fca950402866157193d47cb2ec7e54580c0c39fc38fe06bc78",
+        "without-casters": "506266d916e4e547931f35de5cba6016efb978f39de2ab9c897f2839f6ddfef6"
+      },
+      "shadow_brightened_pixels_without_casters": 10630,
+      "regression_report_sha256": {
+        "gpu-visibility": "6ba49382c8521bf868fae18db542073831d335571d05b4ebc640f50c99db03ad",
+        "material-binding": "2e86d01c35f5bb641a6c0d0883a0e7f9bcc2914a59bf95015bb5a6589759a05f",
+        "gpu-skinning": "3733c74666ce6f423b3ffb19ad18b844ea0fb7cf6948b83c144fac77c1095b9a",
+        "retained-capture": "c966ac48fe588b7b2e6e20bf27da8091532e4fcd945b3de8f94fa73bc9a8cc2a"
+      }
+    }
+  ],
+  "retained_failures": [],
+  "limits": [
+    "Upload counters count completed logical imported mesh and texture payloads. They exclude device allocation size, lifetime residency, and launch and frame timing.",
+    "GPU visibility still prepares candidates before indirect submission. The witness does not measure representative scene throughput or VRAM pressure.",
+    "Ubuntu cross-compiled the Windows candidate. No new Linux native rendering qualification was performed."
+  ]
+}

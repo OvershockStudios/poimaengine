@@ -1,8 +1,17 @@
 # Implementation status
 
-Updated 2026-11-26 for **0.0.474**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.475**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.475 defers [rigid world asset uploads](RENDER_DIAGNOSTICS.md#rigid-world-asset-uploads)
+until camera or shadow selection needs them. AMD forward and NVIDIA deferred
+match seven 0.0.474 captures each and preserve selected draw counts. In the
+four-card fixture, the first direct view uploads 820 bytes, down from 1,204.
+Turning the camera uploads 300 bytes for the newly visible card, and returning
+to the original view reuses the cache. The indirect path prepares its GPU
+visibility candidates before dispatch and retains the 1,204-byte cold upload.
+[Qualification results](evidence/m2-rigid-visibility-residency-475.json)
 
 Version 0.0.474 cooks [normal-map mip variance](MATERIAL_AUTHORING.md#reduce-shimmer-from-fine-normal-map-detail)
 from standalone and embedded linear images. AMD forward and NVIDIA deferred

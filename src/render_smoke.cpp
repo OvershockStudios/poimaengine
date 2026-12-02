@@ -2395,10 +2395,20 @@ struct Context {
             }
             pack_surface_marks(object,item);
             const auto* material_mesh = item.stream_geometry ? nullptr : object.mesh.get();
-            item.bindings=mesh_bindings(material_mesh,object.textures.get());
-            if(draw.alpha[2]>.5f)item.masked_shadow_bindings=shadows.masked_material(*checked.Get(),{frame_buffer,object_buffer},
-                scene_assets.base_color_key(material_mesh,object.textures.get()),*item.bindings.Get());
-            if(!item.stream_geometry)item.geometry=scene_assets.geometry(asset_upload(), item.mesh, vertices);
+            const auto prepare_material=[&] {
+                item.bindings=mesh_bindings(material_mesh,object.textures.get());
+                if(draw.alpha[2]>.5f)item.masked_shadow_bindings=shadows.masked_material(*checked.Get(),{frame_buffer,object_buffer},
+                    scene_assets.base_color_key(material_mesh,object.textures.get()),*item.bindings.Get());
+            };
+            const bool defer_rigid_upload=list==0 && !object.camera_draw && !object.skin && !item.stream_geometry &&
+                !object.displacement && item.mesh && !item.mesh->vertices.empty() && !item.mesh->indices.empty() &&
+                item.mesh->indices.size()<=UINT32_MAX;
+            if(defer_rigid_upload) {
+                item.geometry.count=static_cast<std::uint32_t>(item.mesh->indices.size());
+            } else {
+                prepare_material();
+                if(!item.stream_geometry)item.geometry=scene_assets.geometry(asset_upload(),item.mesh,vertices);
+            }
             Bounds local_bounds;
             if(object.skin) {
                 require(object.mesh && !object.mesh->influences.empty() && active_skins.insert(object.entity_id).second,"Skin snapshot requires a weighted mesh and unique instance ID.");
@@ -2434,7 +2444,7 @@ struct Context {
             }
             constexpr auto max_indices=3*(UINT32_MAX/render_gpu_visibility::group_size);
             if(gpu_culling && list==0 && object.camera_visible && !object.camera_draw && !item.skin && !item.displacement &&
-                !item.stream_geometry && item.geometry.indices && item.geometry.count<=max_indices) {
+                !item.stream_geometry && (defer_rigid_upload || item.geometry.indices) && item.geometry.count<=max_indices) {
                 item.visibility_candidate=static_cast<std::uint32_t>(visibility_candidates.size());
                 visibility_candidates.push_back(render_gpu_visibility::pack(bounds,item.geometry.count,item.object_index));
                 // Declare the candidate geometry; the GPU writes its visible instance count.
@@ -2473,6 +2483,13 @@ struct Context {
                     ++pending_draws.shadow_draws;
                     pending_draws.shadow_triangles += range.count / 3;
                 }
+            }
+            if(defer_rigid_upload) {
+                const bool camera=scene_visible && item.camera_visible;
+                // GPU candidates count as camera consumers until the indirect pass runs.
+                // Any selected shadow layer may need refreshing at submission time.
+                if(camera || (item.shadow_mask && draw.alpha[2]>.5f))prepare_material();
+                if(camera || item.shadow_mask)item.geometry=scene_assets.geometry(asset_upload(),item.mesh,vertices);
             }
             if(item.skin && (item.camera_visible || item.shadow_mask)) { ++pending_draws.skinned_instances;pending_draws.skinned_vertices+=object.mesh->vertices.size(); }
             if(item.displacement) {

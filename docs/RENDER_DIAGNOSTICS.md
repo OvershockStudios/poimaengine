@@ -111,6 +111,34 @@ can show the clear and each atlas layer separately. [Shadow view profiling](PROF
 
 The pinned NVRHI timer implementation reads 32-bit results. Poima uses its supported native-command-buffer access for these 64-bit query operations without changing NVRHI source or graphics binding state.
 
+## Rigid world asset uploads
+
+Vulkan preparation determines camera and shadow demand before acquiring
+GPU geometry for rigid world meshes with nonempty immutable indexed geometry.
+A camera draw needs geometry and material bindings. A shadow-only draw needs
+geometry, and an alpha-cutout caster also needs its material bindings. A
+selected shadow layer counts as demand even when its depth may be reused.
+GPU visibility candidates also count as camera demand because their visibility
+is resolved after preparation.
+
+The deferred path applies to ordinary world meshes, including rigid foliage.
+Skinned meshes, streamed geometry, displacement, camera-relative and
+foreground draws, and fallback geometry retain their existing preparation
+paths. This changes when render resources are acquired. Scene loading,
+asset validation, and cache lifetime keep their existing semantics.
+
+To inspect cold uploads, start [a native profiler capture](PROFILER.md)
+before the renderer's first preparation. In the exported trace, sum
+`renderer.asset_upload_batches`, `renderer.asset_upload_payload_bytes`,
+`renderer.asset_upload_meshes`, and `renderer.asset_upload_textures` across
+completed upload batches in each controlled interval. A cache hit or an
+interval with no completed batch emits no upload counter. Use a fresh renderer
+for each cold comparison and keep it alive across a reveal and a warm repeat
+to distinguish delayed uploads from cache reuse. The `renderer.asset_upload`
+CPU scope includes the batch recording, submission wait, and cleanup.
+The counters describe the whole imported-asset batch, including resources
+shared across draws.
+
 ## Submission and presentation lifetime
 
 Completed counters and readbacks belong to their original submission. A hosted viewport report polls completion; a capture or final standalone/player report drains pending graphics work. Submitted work is not necessarily presented or scanned out.
