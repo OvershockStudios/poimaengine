@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "poima/core.hpp"
 #include "poima/world.hpp"
+#include "world_stdio.hpp"
 #include "poima/editor.hpp"
 #include "poima/shared_session.hpp"
 #include "poima/mcp.hpp"
@@ -358,6 +359,11 @@ poima::Reply run(int argc, char** argv) {
             if(options.render.fxaa)return poima::usage_error("FXAA requires --reconstruction none.");
         }
         return poima::run_game(options);
+    }
+    if(command=="asset-catalog") {
+        if(argc!=3 || !*argv[2] || std::string_view(argv[2]).starts_with("--"))
+            return poima::usage_error("Use: asset-catalog <world.json> (one JSON parameter object on standard input).");
+        return poima::run_asset_catalog_query(argv[2]);
     }
     if(command=="serve" || command=="world") {
         const bool shared=command=="serve";

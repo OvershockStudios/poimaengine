@@ -78,6 +78,7 @@ try {
 $recent = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "Poima\Creator\Recent-v1\$key.json"
 if (Test-Path -LiteralPath $recent) { throw 'The test recent-project scope is already occupied.' }
 $owner = $null
+$dialog = $null
 $report = [ordered]@{ passed=$false; native_matches=65; native_tail=$ids[64] }
 $names = [Windows.Automation.AutomationElement]::NameProperty
 function Find-AssetControl($container,$name) {
@@ -117,8 +118,7 @@ try {
     }
     $dialog = [Windows.Automation.AutomationElement]::FromHandle($dialogHandle)
     $null = Wait-AssetCondition 'the unfiltered initial catalog' {
-        $button = Find-AssetControl $dialog ('Choose files' + [char]0x2026)
-        if ($button -and $button.Current.IsEnabled) { $button }
+        Find-AssetControl $dialog 'Load more'
     }
     $search = Wait-AssetCondition 'the native search text box' { Find-AssetControl $dialog 'Search assets by name' }
     $value = $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
@@ -159,6 +159,14 @@ try {
 }
 catch {
     $report.error = $_.ToString()
+    if ($dialog) {
+        try {
+            $matchStatus = $dialog.FindFirst([Windows.Automation.TreeScope]::Descendants,
+                [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'creator-import-status'))
+            if ($matchStatus) { $report.dialog_status = $matchStatus.Current.Name }
+            if ($value) { $report.search_value = $value.Current.Value }
+        } catch { $report.diagnostic_error = $_.ToString() }
+    }
     throw
 }
 finally {

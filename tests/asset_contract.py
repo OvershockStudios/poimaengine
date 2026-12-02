@@ -79,6 +79,37 @@ class Assets(unittest.TestCase):
         page,inspect=self.run_requests([rpc('asset.catalog',{'kind':'model'}),rpc('asset.inspect',{'asset':model})])
         self.assertEqual(self.result(page)['entries'],[{**expected[model],'label':None}])
         self.assertEqual(self.result(inspect)['asset'],model)
+    def test_catalog_reader_coexists_with_writer(self):
+        source=self.root/'witness.png';source.write_bytes(png(1,1,[16,32,64,255]))
+        image=self.result(self.run_requests([rpc('asset.image.import',{'source':self.native(source),'color_space':'srgb'})])[0])['asset']
+        self.result(self.run_requests([rpc('asset.label',{'asset':image,'kind':'image','label':'Catalog Witness'})])[0])
+        with subprocess.Popen([BINARY,'world',self.native(self.world)],stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+                              stderr=subprocess.PIPE,text=True,encoding='utf-8') as writer:
+            def query(method, params):
+                writer.stdin.write(json.dumps({**rpc(method,params),'id':1})+'\n')
+                writer.stdin.flush()
+                return self.result(json.loads(writer.stdout.readline()))
+            selected={'name':'CATALOG','kind':'image','limit':1}
+            try:
+                direct=query('asset.catalog',selected)
+                child=subprocess.run([BINARY,'asset-catalog',self.native(self.world)],input=json.dumps(selected)+'\n',
+                                     text=True,encoding='utf-8',capture_output=True,timeout=30)
+                self.assertEqual(child.returncode,0,child.stderr+child.stdout)
+                envelope=json.loads(child.stdout)
+                self.assertEqual(envelope['command'],'asset-catalog')
+                self.assertEqual(envelope['result'],direct)
+                self.assertEqual(direct,{'entries':[{'asset':image,'kind':'image','label':'Catalog Witness'}],'next_after':None})
+                for invalid in ('{"name":null}', '{"method":"asset.label"}', ' '*4097):
+                    failure=subprocess.run([BINARY,'asset-catalog',self.native(self.world)],input=invalid+'\n',
+                                           text=True,encoding='utf-8',capture_output=True,timeout=30)
+                    self.assertEqual(failure.returncode,2,failure.stderr+failure.stdout)
+                    self.assertEqual(json.loads(failure.stdout)['diagnostics'][0]['code'],'invalid_arguments')
+                self.assertEqual(query('asset.catalog',selected),direct)
+            finally:
+                writer.stdin.close()
+                writer.wait(timeout=30)
+                self.assertEqual(writer.returncode,0,writer.stderr.read())
+
     def test_catalog_name_filter(self):
         model = self.imported()['asset']
         names = ['Valve 泉', 'Valve 泉', 'valve 泉 Cap', 'Valve Café', None, None]

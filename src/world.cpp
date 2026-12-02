@@ -90,6 +90,37 @@ namespace poima {
 namespace {
 using namespace world_detail;
 
+const asset_catalog::Kind* asset_catalog_kind(const Json& params) {
+    if(!params.contains("kind"))return nullptr;
+    require(params.at("kind").is_string(),"Asset catalog kind must be a string.");
+    const auto* kind=asset_catalog::kind_named(params.at("kind").get_ref<const std::string&>());
+    require(kind,"Choose model, image or audio.");
+    return kind;
+}
+
+Json read_asset_catalog(const fs::path& directory,const Json& params) {
+    fields(params,{"kind","after","limit","name"});
+    const auto* kind=asset_catalog_kind(params);
+    const auto limit=params.contains("limit") ? revision(params.at("limit")) : 64;
+    require(limit>=1 && limit<=64,"Asset catalog page limit must be 1..64.");
+    std::string after;
+    if(params.contains("after")) {
+        require(params.at("after").is_string(),"Asset catalog cursor must be a string.");
+        after=params.at("after");
+        const auto* cursor_kind=asset_catalog::package_kind(after);
+        require(cursor_kind && (!kind || kind==cursor_kind),"Invalid asset catalog cursor for this kind.");
+    }
+    std::string name;
+    if(params.contains("name")) {
+        require(params.at("name").is_string(),"Asset catalog name filter must be a string.");
+        name=params.at("name");
+        require(name.size()<=asset_catalog::name_limit && asset_catalog::valid_label(name),
+            "Asset catalog name filter must be 1..128 UTF-8 bytes without path separators or control characters.");
+    }
+    try { return asset_catalog::list(directory,kind,after,static_cast<std::size_t>(limit),name); }
+    catch(const std::exception& error) { throw Error(-32050,asset_diagnostic(error.what())); }
+}
+
 void describe_audio_routing(Json& observation, const AudioEmitter& emitter, float event_gain = 1) {
     if (emitter.ducking)
         observation["ducking"]={{"target_bus",emitter.ducking->target_bus},{"gain",emitter.ducking->gain}};
@@ -893,40 +924,14 @@ public:
 #include "world_surface_marks.inc"
 #include "world_snow_service.inc"
     Json asset_dispatch(const std::string& method,const Json& params) const {
-        if(method=="asset.catalog" || method=="asset.label") {
-            const bool label=method=="asset.label";
-            if(label)fields(params,{"asset","kind","label"},{"asset","kind","label"});
-            else fields(params,{"kind","after","limit","name"});
-            const asset_catalog::Kind* kind=nullptr;
-            if(params.contains("kind")) {
-                require(params.at("kind").is_string(),"Asset catalog kind must be a string.");
-                kind=asset_catalog::kind_named(params.at("kind").get_ref<const std::string&>());
-                require(kind,"Choose model, image or audio.");
-            }
-            if(label) {
-                require(params.at("asset").is_string() && valid_asset_id(params.at("asset").get_ref<const std::string&>()),"Invalid asset ID.");
-                require(params.at("label").is_string() && asset_catalog::valid_label(params.at("label").get_ref<const std::string&>()),
-                    "Asset label must be 1..1024 UTF-8 bytes without path separators or control characters.");
-                try { return asset_catalog::remember(asset_directory(),params.at("asset"),*kind,params.at("label")); }
-                catch(const std::exception& error) { throw Error(-32050,asset_diagnostic(error.what())); }
-            }
-            const auto limit=params.contains("limit") ? revision(params.at("limit")) : 64;
-            require(limit>=1 && limit<=64,"Asset catalog page limit must be 1..64.");
-            std::string after;
-            if(params.contains("after")) {
-                require(params.at("after").is_string(),"Asset catalog cursor must be a string.");
-                after=params.at("after");
-                const auto* cursor_kind=asset_catalog::package_kind(after);
-                require(cursor_kind && (!kind || kind==cursor_kind),"Invalid asset catalog cursor for this kind.");
-            }
-            std::string name;
-            if(params.contains("name")) {
-                require(params.at("name").is_string(),"Asset catalog name filter must be a string.");
-                name=params.at("name");
-                require(name.size()<=asset_catalog::name_limit && asset_catalog::valid_label(name),
-                    "Asset catalog name filter must be 1..128 UTF-8 bytes without path separators or control characters.");
-            }
-            try { return asset_catalog::list(asset_directory(),kind,after,static_cast<std::size_t>(limit),name); }
+        if(method=="asset.catalog")return read_asset_catalog(asset_directory(),params);
+        if(method=="asset.label") {
+            fields(params,{"asset","kind","label"},{"asset","kind","label"});
+            const auto* kind=asset_catalog_kind(params);
+            require(params.at("asset").is_string() && valid_asset_id(params.at("asset").get_ref<const std::string&>()),"Invalid asset ID.");
+            require(params.at("label").is_string() && asset_catalog::valid_label(params.at("label").get_ref<const std::string&>()),
+                "Asset label must be 1..1024 UTF-8 bytes without path separators or control characters.");
+            try { return asset_catalog::remember(asset_directory(),params.at("asset"),*kind,params.at("label")); }
             catch(const std::exception& error) { throw Error(-32050,asset_diagnostic(error.what())); }
         }
         if(method=="asset.mesh.extract_rigid")return extract_rigid_mesh(params);
@@ -2328,6 +2333,33 @@ int run_world_stdio(WorldSession& session) {
         if(!response.empty())std::cout<<response<<'\n'<<std::flush;
     }
     return 0;
+}
+Reply run_asset_catalog_query(const std::string& utf8_path) {
+    Json response={{"protocol_version",1},{"request_id",nullptr},{"command","asset-catalog"},
+        {"status","ok"},{"result",nullptr},{"diagnostics",Json::array()}};
+    const auto failure=[&](int code,const char* message) -> Reply {
+        response["status"]="error";
+        response["diagnostics"].push_back({{"code",code==2 ? "invalid_arguments" : "asset_catalog_failed"},
+            {"message",asset_diagnostic(message)}});
+        return {code,response.dump()};
+    };
+    try {
+        std::string line;
+        for(char c=0;std::cin.get(c) && c!='\n';) {
+            require(line.size()<4096,"Asset catalog request exceeds 4096 bytes.");
+            line+=c;
+        }
+        const auto params=Json::parse(line,nullptr,false);
+        require(params.is_object(),"Provide one asset.catalog parameter object on standard input.");
+        const fs::path path(std::u8string(utf8_path.begin(),utf8_path.end()));
+        auto directory=fs::weakly_canonical(fs::absolute(path)).concat(".assets");
+        response["result"]=read_asset_catalog(directory,params);
+        return {0,response.dump()};
+    } catch(const Error& error) {
+        return failure(error.code==-32602 ? 2 : 4,error.what());
+    } catch(const std::exception& error) {
+        return failure(4,error.what());
+    }
 }
 int run_world_session(const std::string& utf8_path,const std::string& development_profiles) {
     WorldSession session(utf8_path);

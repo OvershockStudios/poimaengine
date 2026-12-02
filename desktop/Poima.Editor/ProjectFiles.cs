@@ -71,9 +71,8 @@ internal static class ProjectFiles
         var parameters = new Dictionary<string, string>();
         if (name is not null) parameters["name"] = name;
         if (after is not null) parameters["after"] = after;
-        var request = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method = "asset.catalog", @params = parameters });
-        return RunCommand(Path.Combine(AppContext.BaseDirectory, "poima.exe"), ["world", world],
-            cancellation: cancellation, rpcRequest: request);
+        return RunCommand(Path.Combine(AppContext.BaseDirectory, "poima.exe"), ["asset-catalog", world],
+            cancellation: cancellation, standardInput: JsonSerializer.Serialize(parameters));
     }
 
     internal static Task<JsonElement> InspectGameAsync(string manifest, string bundle, CancellationToken cancellation) =>
@@ -120,11 +119,11 @@ internal static class ProjectFiles
 
     private static async Task<JsonElement> RunCommand(string executable, string[] arguments,
         bool allowFailedVerification = false, CancellationToken cancellation = default, VerifiedPlayback? playback = null,
-        Action? launched = null, string? rpcRequest = null)
+        Action? launched = null, string? standardInput = null)
     {
         cancellation.ThrowIfCancellationRequested();
-        var info = StartInfo(executable, playback is null && rpcRequest is null ? null : Encoding.UTF8, arguments);
-        info.RedirectStandardInput = rpcRequest is not null;
+        var info = StartInfo(executable, playback is null && standardInput is null ? null : Encoding.UTF8, arguments);
+        info.RedirectStandardInput = standardInput is not null;
         if (playback is not null) info.Environment["POIMA_VERIFIED_PLAY_SHA256"] = playback.BundleHash;
         using var process = Launch(info);
         playback?.Started(process.Id);
@@ -133,9 +132,9 @@ internal static class ProjectFiles
         var error = process.StandardError.ReadToEndAsync();
         try
         {
-            if (rpcRequest is not null)
+            if (standardInput is not null)
             {
-                await process.StandardInput.WriteLineAsync(rpcRequest.AsMemory(), cancellation).ConfigureAwait(false);
+                await process.StandardInput.WriteLineAsync(standardInput.AsMemory(), cancellation).ConfigureAwait(false);
                 process.StandardInput.Close();
             }
             await process.WaitForExitAsync(cancellation).ConfigureAwait(false);
@@ -157,8 +156,6 @@ internal static class ProjectFiles
         {
             using var response = JsonDocument.Parse(body);
             var root = response.RootElement;
-            if (rpcRequest is not null && root.TryGetProperty("error", out var rpcError))
-                throw new NativeCommandFailure("command", code, $"{rpcError.GetProperty("message").GetString()} ({rpcError.GetProperty("code")})");
             var result = root.GetProperty("result");
             if (code != 0 && !(allowFailedVerification && code == 4 &&
                 result.ValueKind == JsonValueKind.Object && result.GetProperty("passed").ValueKind == JsonValueKind.False))

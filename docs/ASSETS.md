@@ -46,6 +46,14 @@ corresponding inspect command below to verify package bytes before placing or
 assigning an asset. Refresh the first page to see imports that sort before
 your current cursor. In Creator, **Search assets by name** applies the same
 filter. Clear it to browse all assets, including entries without a label.
+Creator reads pages in a background native process. You can change or clear
+the search while a page loads. Results from an earlier query are discarded.
+
+The read-only CLI command `poima asset-catalog <world.json>` accepts one
+`asset.catalog` parameter object on standard input, up to 4,096 bytes, and
+returns the same page in its `result` field. It can run while Creator owns the
+world. Both entry points inspect the same live catalog beside the world, which
+can change as new assets are imported.
 
 The creator remembers the first display name for each new import using
 `asset.label` with `asset`, `kind` and `label`. Labels are 1–1,024 UTF-8 bytes
