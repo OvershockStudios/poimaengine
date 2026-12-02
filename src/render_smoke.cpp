@@ -2195,6 +2195,7 @@ struct Context {
         }
         prepare_reconstruction();game_ui.validate(scene,ui_target());prepare_object_buffer();
         profiling::Scope profile_scope("renderer.prepare");
+        scene_assets.begin_preparation_profile();
         const auto started=SteadyClock::now();draws.clear();object_data.clear();surface_marks.clear();pending_draws={};
         validate_surface_mark_catalog();
         retain_scene_resources();warm_particle_sprites();prepare_shadows();
@@ -2525,6 +2526,7 @@ struct Context {
         // The schedule imports these assets with initialized contents.
         scene_assets.flush_uploads(asset_upload());
         if(diagnostics.profile_requested)timing_sample(diagnostics.prepare_cpu,elapsed_ms(started));
+        scene_assets.report_preparation_profile();
         profiling::counter("renderer.objects",pending_draws.objects);
         profiling::counter("renderer.surface_marks",surface_marks.size());
         if(visibility_candidates.empty()) {

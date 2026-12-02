@@ -1,0 +1,242 @@
+{
+  "format": "poima.renderer-preparation-attribution-qualification.v1",
+  "version": "0.0.477",
+  "status": "pass",
+  "source_base": "4a43e8bf98e9dc34d2ca4a4f00c38a79d1232f93",
+  "windows_runtime_patch_sha256": "cf2745f11cc7eb61faa77ee2d02e659e5e50fcbe486f949b5d2bcf51ae298ea7",
+  "source_sha256": {
+    "CMakeLists.txt": "8f249432283a38320c83696cf615d26065ed1e3246e42b18114820990315c97f",
+    "src/render_scene_assets.cpp": "7b2265efc61f857f762e013c782c30743c0998ba7e0873ddb7abe10c60e26667",
+    "src/render_scene_assets.hpp": "ced2c49ade6f9d971bf332bfdf9d1319ce3ce49fefc55e5de6d9d2f354a28dbf",
+    "src/render_smoke.cpp": "33d9abb248ea412a2ce725f0221db57ec1a5569cc0d85366fb288ea8767baf9d",
+    "tests/terrain_foliage_traversal_costs.py": "77edba9178c4d5419ab3723c2d507ed5bf997cc4d4b196353e9ee1370ebbc701",
+    "tests/terrain_foliage_traversal.py": "abb1ce08fd5707f8ae372a059e47a693175f912074400d3aae342ab82d5eb937",
+    "tests/terrain_foliage_traversal_compare.py": "fa389640d06b52421dfb5c492577d03f39e27163d023eb9dbe6afe8779e5dc06",
+    "tests/shadow_index_culling_capture.py": "4419d81ccafaa8ad3e458f2846598fe3c80c8dc7b45d0866e8c2836f9d73124a",
+    "tests/profiler_capture.py": "bb9de99729345b2ca78230c620c8e80df50ffbdc2af87191d1e866b080f35282",
+    "tests/retained_capture.py": "6d1c605fa2e81ea8387c9e263ff4620fa49584b62f6b32c5c6f673310076c835"
+  },
+  "windows_installed_sha256": {
+    "bin/poima.exe": "d57d02262993dc4f9169851739b53821394edd46204de2584a67fc549c86a364",
+    "bin/poima_desktop.dll": "2bc98d971415265a6facd7508986f7afc76e6dee8029741886eee35cf12f4b4a",
+    "runtime.json": "dba63a6a04b8f435614a3d7a3c6cad28bbb1b64242c2bbbecb916b11bd944199"
+  },
+  "scope": "One 0.0.475 control and one 0.0.477 candidate traversal take per adapter, using an unchanged authored workload and a fresh retained Vulkan renderer per take. Seventeen snapshots per route include seven outbound reveals after the initial view. The analyzer checks original profiler event associations and exact paired BMPs, camera poses, lighting, selected diagnostics, draw counts and upload counters.",
+  "validation": "Khronos Vulkan validation layer enabled. Ubuntu cross-compiled Windows artifacts.",
+  "limits": [
+    "The CPU counters measure elapsed wall time in the instrumented candidate. Reported fractions use each sample's own renderer.prepare duration.",
+    "The upload wait counter is included in renderer.asset_upload. Timings for these sampled captures do not establish profiler overhead, frame cadence, device memory residency, or a speedup."
+  ],
+  "windows_traversal": [
+    {
+      "device": "AMD Radeon(TM) Graphics",
+      "lighting_path": "forward",
+      "run_order": [
+        "0.0.475",
+        "0.0.477"
+      ],
+      "paired_equal_captures": 17,
+      "analyzer_output_sha256": "3aea5e826546684e991cb3fd373e906f92798a3c65506f41a0649f62fb250705",
+      "control_executable_sha256": "60809533804f2c09c7a5a5878d34561d707bbb4268cd5de8456dfd718a70dacb",
+      "capture_reports_sha256": {
+        "0.0.475": "6f7c692ca92dd339108c6f483f3c6d00e2318d85ab2a81c7def056c926694c06",
+        "0.0.477": "e509c632eda0a83e4a4eae15b9acc91dd30957195213b4fd293dd277100d9ea9"
+      },
+      "profiler_replies_sha256": {
+        "0.0.475": "3b8272205b57b9f1df72a0c7694e7194c410edf54e1c75f60767f464f8dc091c",
+        "0.0.477": "feedd6fb0b23237d97236f38573a1728a33cac3790145dd1c22a41309cac4aa2"
+      },
+      "candidate_cold_allocated_buffers": 52,
+      "candidate_outbound_statistics": {
+        "scopes_ms": {
+          "renderer.prepare": {
+            "min": 11.1878,
+            "median": 16.6649,
+            "max": 20.5147,
+            "sample_count": 7
+          },
+          "renderer.asset_retain": {
+            "min": 0.2479,
+            "median": 0.2597,
+            "max": 0.2689,
+            "sample_count": 7
+          },
+          "renderer.asset_upload": {
+            "min": 0.4887,
+            "median": 0.6006,
+            "max": 1.3283,
+            "sample_count": 7
+          }
+        },
+        "counters": {
+          "renderer.asset_geometry_allocate_buffers": {
+            "min": 10,
+            "median": 22,
+            "max": 26,
+            "sample_count": 7
+          },
+          "renderer.asset_geometry_allocate_ns": {
+            "min": 8896300,
+            "median": 14206500,
+            "max": 18142300,
+            "sample_count": 7
+          },
+          "renderer.asset_shadow_hierarchies": {
+            "min": 0,
+            "median": 0,
+            "max": 0,
+            "sample_count": 7
+          },
+          "renderer.asset_shadow_hierarchy_ns": {
+            "min": 0,
+            "median": 0,
+            "max": 0,
+            "sample_count": 7
+          },
+          "renderer.asset_upload_wait_ns": {
+            "min": 223400,
+            "median": 270000,
+            "max": 883100,
+            "sample_count": 7
+          }
+        },
+        "allocation_fraction_of_prepare": {
+          "min": 0.7951786767729133,
+          "median": 0.8522206458277487,
+          "max": 0.8843560958727157
+        }
+      }
+    },
+    {
+      "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+      "lighting_path": "deferred",
+      "run_order": [
+        "0.0.477",
+        "0.0.475"
+      ],
+      "paired_equal_captures": 17,
+      "analyzer_output_sha256": "87bb83a8acf09b1c754b3faadc5c243fac1a897c4632b74d9c2f3e11388c4904",
+      "control_executable_sha256": "60809533804f2c09c7a5a5878d34561d707bbb4268cd5de8456dfd718a70dacb",
+      "capture_reports_sha256": {
+        "0.0.477": "3814f98ee290bb6c5640c238db1fbe2ccea9265409ae8e8cd396254926abe1d2",
+        "0.0.475": "75a20a40597c4fd1ec317fc99f27923722c1e1764974845a19a185a2c258817e"
+      },
+      "profiler_replies_sha256": {
+        "0.0.477": "bdec340ec1b95d65821c0722e0baec8739c58a5aba8d09c2f7a08f56562d369d",
+        "0.0.475": "0ffa4f398d20b5aa7cf57b78865fbb9aa3276558dd1fbec6f2d96d16f9a63c4a"
+      },
+      "candidate_cold_allocated_buffers": 52,
+      "candidate_outbound_statistics": {
+        "scopes_ms": {
+          "renderer.prepare": {
+            "min": 4.8855,
+            "median": 5.7595,
+            "max": 8.4867,
+            "sample_count": 7
+          },
+          "renderer.asset_retain": {
+            "min": 0.1508,
+            "median": 0.2769,
+            "max": 0.2904,
+            "sample_count": 7
+          },
+          "renderer.asset_upload": {
+            "min": 0.6928,
+            "median": 0.9401,
+            "max": 1.3959,
+            "sample_count": 7
+          }
+        },
+        "counters": {
+          "renderer.asset_geometry_allocate_buffers": {
+            "min": 10,
+            "median": 22,
+            "max": 26,
+            "sample_count": 7
+          },
+          "renderer.asset_geometry_allocate_ns": {
+            "min": 1438100,
+            "median": 2447700,
+            "max": 4442200,
+            "sample_count": 7
+          },
+          "renderer.asset_shadow_hierarchies": {
+            "min": 0,
+            "median": 0,
+            "max": 0,
+            "sample_count": 7
+          },
+          "renderer.asset_shadow_hierarchy_ns": {
+            "min": 0,
+            "median": 0,
+            "max": 0,
+            "sample_count": 7
+          },
+          "renderer.asset_upload_wait_ns": {
+            "min": 221600,
+            "median": 286200,
+            "max": 926800,
+            "sample_count": 7
+          }
+        },
+        "allocation_fraction_of_prepare": {
+          "min": 0.2943608637805752,
+          "median": 0.4302356602934638,
+          "max": 0.5234307799262375
+        }
+      }
+    }
+  ],
+  "workload_manifest_sha256": "44b965f06aa136da8f29a609571ed6ca18dffdae7b91bed4a4629bfdc2214bd0",
+  "shadow_index_hierarchy_witness": {
+    "device": "AMD Radeon(TM) Graphics",
+    "lighting_path": "forward",
+    "report_sha256": "97c40cdbd98ed378dcfbebea63a9956532c247c4b74ea00f4aa16eff5a114024",
+    "preparation_scope_ns": 5391500,
+    "counters": {
+      "renderer.asset_shadow_hierarchies": 1,
+      "renderer.asset_shadow_hierarchy_ns": 12700
+    },
+    "shadow_triangles": {
+      "full": 4096,
+      "culled": 1024
+    },
+    "captures_sha256": {
+      "full-indices": "066b1a9bc6ef8e6f4e3add0ff46f6e06bbe15c257aede7c66de41fb54e4f46a5",
+      "culled-indices": "066b1a9bc6ef8e6f4e3add0ff46f6e06bbe15c257aede7c66de41fb54e4f46a5",
+      "cast-disabled": "3d2297fab1ce67b7f4e74af19596cc9e66f1e712334012b1a8748826897d9007"
+    }
+  },
+  "regression_reports_sha256": {
+    "retained_capture": {
+      "AMD forward": "2326fdf94b8f12f387bf5a5799a151287085e0119a6791542c65f1b3fd613a40",
+      "NVIDIA deferred": "e89888e9c2441262e96dc8b2e577d735234bdfa8fe06a9b8b766e70ee2dd718f"
+    },
+    "profiler_capture_amd_forward": {
+      "0.0.475": "c3e0e5ff5f28f0157cdadecc9815c7d44a655e240baace5ed0f32667b9038113",
+      "0.0.477": "9df7feba74de55e5507e9e038916964b9accc6a6186f118611a626adccc0163b"
+    }
+  },
+  "retained_failures": [
+    {
+      "stage": "Original profiler capture fixture on both runtimes",
+      "reason": "The expected per-view event list predated the reuse counter. This assertion failed on the control and the candidate.",
+      "reports_sha256": {
+        "0.0.475": "39f18ba1f189737685f96489f8266bb877c31d9e584fd8a5db0f6b026e73ebc1",
+        "0.0.477": "b8ee60cdcdb1d017cf6b560c6fc7de2e8d192425a57a14f78c575ede13e1e163"
+      }
+    },
+    {
+      "stage": "First reuse-aware profiler fixture on both runtimes",
+      "reason": "The fixture summed only recorded shadow work and compared it with selected draw and triangle counts that include retained layers. The passing fixture reconciles prior work per view and checks recorded batches and barriers for the current submission.",
+      "reports_sha256": {
+        "0.0.475": "ea21a6609bb1d4837923108469b04f811e187dafaa48dd89c2348e1fe00c0faf",
+        "0.0.477": "de93e865462b410806f866a94e5463dc47d34bb419116df835e3e556098feae4"
+      }
+    },
+    {
+      "stage": "Private and public hierarchy wrapper setup",
+      "reason": "The wrappers initially passed an already created output directory. No engine process ran. Retrying with a fresh child directory passed."
+    }
+  ]
+}

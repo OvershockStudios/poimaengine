@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.477
+
+- Attribute Vulkan scene preparation time to geometry buffer allocation,
+  shadow index hierarchy construction, asset retention, and upload waits.
+  [Preparation profiling](docs/PROFILER.md#measure-scene-preparation)
+
 ## 0.0.476
 
 - Add a reproducible terrain and foliage traversal benchmark. Paired Windows

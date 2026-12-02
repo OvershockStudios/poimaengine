@@ -5,6 +5,7 @@
 #include "render_scene_draw.hpp"
 #include "render_shadow_index_ranges.hpp"
 
+#include <chrono>
 #include <functional>
 #include <map>
 #include <set>
@@ -57,6 +58,8 @@ public:
     void invalidate_materials() noexcept;
     bool has_pending_uploads() const noexcept { return pending_copies_ != 0; }
     void flush_uploads(const Upload& upload);
+    void begin_preparation_profile() noexcept;
+    void report_preparation_profile() noexcept;
 
     render_draw::Geometry geometry(const Upload& upload, const std::shared_ptr<const MeshAsset>& mesh,
                                    const nvrhi::BufferHandle& unit_box);
@@ -88,6 +91,12 @@ private:
         nvrhi::TextureHandle texture;
     };
     void make_upload_room(const Upload& upload, std::size_t bytes, std::size_t copies);
+
+    struct PreparationProfile {
+        bool active = false;
+        std::uint64_t geometry_buffers = 0, shadow_hierarchies = 0;
+        std::chrono::nanoseconds geometry_allocate{}, shadow_hierarchy{}, upload_wait{};
+    } preparation_profile_;
 
     std::map<const MeshAsset*, render_draw::Geometry> geometry_;
     std::map<const MeshAsset*, Bounds> bounds_;

@@ -131,6 +131,34 @@ class Fixture:
         assert {key: draws[key] for key in expected} == expected, draws
         return draws
 
+    def profile_hierarchy(self, reference, cold, warm):
+        capture_id = uuid.uuid4().hex
+        full, started, culled, stopped, page, cached, closed = self.call([
+            reference,
+            ('profiler.start', dict(capture_id=capture_id, expected_capture_id=None, capacity=4096)),
+            cold,
+            ('profiler.stop', dict(capture_id=capture_id)),
+            ('profiler.events', dict(capture_id=capture_id, offset=0, limit=1024)),
+            warm,
+            ('session.close', {}),
+        ])
+        assert started['state'] == 'recording' and stopped['state'] == 'stopped'
+        assert stopped['dropped'] == stopped['open'] == 0 and page['next_offset'] is None
+        assert closed['closed'], closed
+        names = ('renderer.asset_shadow_hierarchies', 'renderer.asset_shadow_hierarchy_ns')
+        events = [event for event in page['events'] if event['name'] in names]
+        assert len(events) == 2 and {event['name'] for event in events} == set(names), events
+        assert all(event['kind'] == 'counter' and type(event['value']) is int and not event['failed']
+                   for event in events), events
+        counters = {event['name']: event['value'] for event in events}
+        prepare = [event for event in page['events']
+                   if event['kind'] == 'cpu' and event['name'] == 'renderer.prepare']
+        assert len(prepare) == 1 and not prepare[0]['failed'], prepare
+        assert counters[names[0]] == 1 and 0 < counters[names[1]] <= prepare[0]['duration_ns'], counters
+        self.evidence['hierarchy_profile'] = dict(capture_id=capture_id, counters=counters,
+                                                  prepare_scope=prepare[0], session_closed=True)
+        return full, culled, cached
+
     def run(self):
         receiver_source = self.args.output / 'receiver.glb'
         receiver_source.write_bytes(glb(*quad([], {'pbrMetallicRoughness': {'baseColorFactor': [.6, .2, .05, 1],
@@ -160,8 +188,12 @@ class Fixture:
             mesh(CASTER, caster, True),
         ])
         source_hash = file_sha(self.world)
-        full, culled, warm = self.call([self.capture('full-indices', False),
-            self.capture('culled-indices', True), self.capture('culled-indices-warm', True, 2)])
+        captures = [self.capture('full-indices', False), self.capture('culled-indices', True),
+                    self.capture('culled-indices-warm', True, 2)]
+        if self.args.profile_hierarchy:
+            full, culled, warm = self.profile_hierarchy(*captures)
+        else:
+            full, culled, warm = self.call(captures)
         assert file_sha(self.world) == source_hash
         base = dict(shadow_views=1, shadow_candidates=1, shadow_draws=1, shadow_culled=0, shadow_batches=1)
         full_counts = self.audit(full, False, base | dict(shadow_triangles=4 * TRIANGLES_PER_BLOCK))
@@ -199,6 +231,8 @@ def main():
     parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--gpu', type=int, default=0)
     parser.add_argument('--lighting-path', choices=('forward', 'deferred'), default='forward')
+    parser.add_argument('--profile-hierarchy', action='store_true',
+                        help='Verify the recorded cold shadow hierarchy count and CPU duration.')
     args = parser.parse_args()
     if not __debug__:
         parser.error('Run with assertions enabled.')

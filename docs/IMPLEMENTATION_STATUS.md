@@ -1,8 +1,17 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.476**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.477**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.477 adds [scene preparation profiling](PROFILER.md#measure-scene-preparation).
+In seven outbound terrain and foliage reveals per adapter, geometry buffer
+allocation accounts for a median of 85% of the recorded preparation scope on
+AMD forward and 43% on NVIDIA deferred. Median allocation time is 14.21 ms
+and 2.45 ms, respectively. Both adapters match all 17 sampled 0.0.475 images,
+draw counts, and upload counters. These single-take comparisons attribute
+sampled costs and leave continuous gameplay performance open.
+[Measured results](evidence/m2-renderer-preparation-attribution-477.json)
 
 Version 0.0.476 adds a [terrain and foliage traversal benchmark](RENDER_DIAGNOSTICS.md#terrain-and-foliage-traversal-benchmark)
 that compares the retained 0.0.474 and 0.0.475 Windows Vulkan executables.

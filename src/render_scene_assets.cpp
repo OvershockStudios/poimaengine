@@ -13,6 +13,7 @@ namespace {
 constexpr std::size_t texture_budget = 256 * 1024 * 1024;
 constexpr std::size_t upload_payload_limit = 64 * 1024 * 1024;
 constexpr std::size_t upload_copy_limit = 256;
+using Clock = std::chrono::steady_clock;
 
 void require(bool condition, const char* detail) {
     if (!condition) throw std::runtime_error(detail);
@@ -77,6 +78,21 @@ void Cache::invalidate_materials() noexcept {
     materials_.clear();
 }
 
+void Cache::begin_preparation_profile() noexcept {
+    preparation_profile_ = {.active = profiling::active()};
+}
+
+void Cache::report_preparation_profile() noexcept {
+    auto& profile = preparation_profile_;
+    if (!profile.active) return;
+    profiling::counter("renderer.asset_geometry_allocate_buffers", profile.geometry_buffers);
+    profiling::counter("renderer.asset_geometry_allocate_ns", profile.geometry_allocate.count());
+    profiling::counter("renderer.asset_shadow_hierarchies", profile.shadow_hierarchies);
+    profiling::counter("renderer.asset_shadow_hierarchy_ns", profile.shadow_hierarchy.count());
+    profiling::counter("renderer.asset_upload_wait_ns", profile.upload_wait.count());
+    profile.active = false;
+}
+
 void Cache::make_upload_room(const Upload& upload, std::size_t bytes, std::size_t copies) {
     if (!has_pending_uploads()) return;
     // A larger asset accepted by the existing loader may occupy a batch alone.
@@ -95,7 +111,11 @@ void Cache::flush_uploads(const Upload& upload) {
     const auto finish_recording = [&] {
         // Close restores recorded resources to their declared read states.
         commands->close();
-        upload.await_submission(upload.device.executeCommandList(commands));
+        const auto submission = upload.device.executeCommandList(commands);
+        const auto wait_started = preparation_profile_.active ? Clock::now() : Clock::time_point{};
+        upload.await_submission(submission);
+        if (preparation_profile_.active) preparation_profile_.upload_wait +=
+            std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - wait_started);
         upload.device.runGarbageCollection();
     };
     commands->open();
@@ -139,15 +159,20 @@ render_draw::Geometry Cache::geometry(const Upload& upload, const std::shared_pt
     vertex_desc.structStride = mesh->influences.empty() ? 0u : std::uint32_t(sizeof(MeshVertex));
     vertex_desc.initialState = nvrhi::ResourceStates::VertexBuffer;
     vertex_desc.keepInitialState = true;
-    result.vertices = upload.device.createBuffer(vertex_desc);
-
     auto index_desc = vertex_desc;
     index_desc.structStride = 0;
     index_desc.byteSize = mesh->indices.size() * sizeof(std::uint32_t);
     index_desc.isVertexBuffer = false;
     index_desc.isIndexBuffer = true;
     index_desc.initialState = nvrhi::ResourceStates::IndexBuffer;
+    const auto allocation_started = preparation_profile_.active ? Clock::now() : Clock::time_point{};
+    result.vertices = upload.device.createBuffer(vertex_desc);
     result.indices = upload.device.createBuffer(index_desc);
+    if (preparation_profile_.active) {
+        preparation_profile_.geometry_allocate +=
+            std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - allocation_started);
+        preparation_profile_.geometry_buffers += bool(result.vertices) + bool(result.indices);
+    }
     require(result.vertices && result.indices, "Imported geometry buffer creation failed.");
 
     const auto bytes = vertex_desc.byteSize + index_desc.byteSize;
@@ -171,7 +196,17 @@ Bounds Cache::bounds(const MeshAsset* mesh) {
 
 const render_shadow_index_ranges::Hierarchy* Cache::shadow_ranges(const MeshAsset* mesh) {
     if (!mesh || mesh->indices.size() < render_shadow_index_ranges::minimum_index_count) return nullptr;
-    const auto& hierarchy = shadow_ranges_.try_emplace(mesh, *mesh).first->second;
+    auto entry = shadow_ranges_.lower_bound(mesh);
+    if (entry == shadow_ranges_.end() || entry->first != mesh) {
+        const auto build_started = preparation_profile_.active ? Clock::now() : Clock::time_point{};
+        entry = shadow_ranges_.try_emplace(entry, mesh, *mesh);
+        if (preparation_profile_.active) {
+            preparation_profile_.shadow_hierarchy +=
+                std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - build_started);
+            ++preparation_profile_.shadow_hierarchies;
+        }
+    }
+    const auto& hierarchy = entry->second;
     return hierarchy.empty() ? nullptr : &hierarchy;
 }
 
@@ -311,6 +346,7 @@ nvrhi::BindingSetHandle Cache::material(const Upload& upload, const MaterialInpu
 }
 
 void Cache::retain_scene(const SceneSnapshot& scene, MaterialBindings* foreground, const RetainHooks& hooks) {
+    profiling::Scope profile("renderer.asset_retain");
     std::set<const MeshAsset*> meshes;
     std::set<const MaterialTextures*> materials;
     std::set<const TextureImage*> images;

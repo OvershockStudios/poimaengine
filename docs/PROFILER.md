@@ -84,6 +84,52 @@ An active [diffuse-bounce](DIFFUSE_BOUNCE.md) pass records
 partition the enclosing bounce interval. Use the two child measurements to
 attribute the cost of tracing and reconstruction.
 
+### Measure scene preparation
+
+Start a native profiler capture before loading or revealing assets. On each
+completed Vulkan `renderer.prepare` scope, the active recorder emits these
+aggregates, including zero values when the work is absent.
+
+| Counter | Measurement |
+| --- | --- |
+| `renderer.asset_geometry_allocate_buffers` | Successful imported mesh buffer creations on geometry cache misses. Each indexed mesh creates one vertex and one index buffer. |
+| `renderer.asset_geometry_allocate_ns` | Elapsed CPU wall time around the paired buffer creation calls. |
+| `renderer.asset_shadow_hierarchies` | New shadow index range cache entries, including entries that produce an empty hierarchy. |
+| `renderer.asset_shadow_hierarchy_ns` | Elapsed CPU wall time inserting and constructing those entries. |
+| `renderer.asset_upload_wait_ns` | Elapsed CPU wall time waiting for submitted imported asset upload batches. |
+
+The `renderer.asset_retain` CPU scope measures retaining and pruning
+scene resources, including cache hooks. Upload wait is already included in
+the `renderer.asset_upload` CPU scope, which also covers recording,
+submission and cleanup. Use the event parent ID to associate each aggregate
+with its preparation scope. The measured blocks cover selected portions
+of preparation. CPU scope durations include time spent waiting or descheduled.
+
+To check the preparation events in the [terrain and foliage traversal](RENDER_DIAGNOSTICS.md#terrain-and-foliage-traversal-benchmark),
+capture the same authored route once per executable on the same adapter and
+pass the resulting take directories in run order. Use 0.0.477 for a take
+with the new counters.
+
+```sh
+python3 tests/terrain_foliage_traversal_costs.py "$OUTPUT/workload.json" "$FIRST_RUN" "$SECOND_RUN"
+```
+
+The [analysis script](../tests/terrain_foliage_traversal_costs.py) checks
+the paired BMPs, camera poses, draw counts, and imported upload counters,
+then summarizes raw profiler events for the initial view, outbound reveals,
+and warm or return views.
+
+To observe a nonzero hierarchy build, use the
+[shadow index fixture](../tests/shadow_index_culling_capture.py).
+
+```sh
+python3 tests/shadow_index_culling_capture.py "$CANDIDATE" --output "$SHADOW_OUTPUT" --windows-interop --gpu 0 --lighting-path forward --profile-hierarchy
+```
+
+Use a new directory for `SHADOW_OUTPUT`. Omit `--windows-interop` when
+running Python on Windows.
+[Measured results](evidence/m2-renderer-preparation-attribution-477.json)
+
 ### Measure each render pass
 
 Set `gpu_passes: true` in `profiler.start`. On each accepted and retired

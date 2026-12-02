@@ -214,7 +214,8 @@ def main():
         lights = result['lighting']['lights']
         assert view_count == 4 and [(light['id'], light['kind']) for light in lights] == [(uid(300), 'directional')], lights
         assert not any(e['name'] == 'gpu.shadow_views.samples_dropped' for e in events), events
-        metrics = ('draws', 'batches', 'triangles', 'light_index')
+        work_metrics = ('draws', 'batches', 'triangles')
+        metrics = (*work_metrics, 'light_index', 'reused')
         timing_names = ['gpu.shadows.ns', 'gpu.shadow_clear.ns'] + [f'gpu.shadow_view.{i}.ns' for i in range(view_count)]
         work_names = [f'renderer.shadow_view.{i}.{metric}' for i in range(view_count) for metric in metrics]
         complete = 'renderer.completed_submissions'
@@ -228,6 +229,8 @@ def main():
                 pending = []
         assert not pending and len(batches) == frame_count, (pending, frame_count, len(batches))
         totals = []
+        reuse_counts = []
+        cached_work = {}
         for index, batch in enumerate(batches, 1):
             # Deferred counters share the submission ticket's time and context.
             # Retirement order disambiguates repeated replay ticks.
@@ -241,14 +244,26 @@ def main():
             assert all(e['kind'] == 'counter' for e in batch[len(timing_names):]), batch
             values = {event['name']: event['value'] for event in batch}
             assert sum(values[name] for name in timing_names[1:]) <= values['gpu.shadows.ns'], values
-            summed = dict.fromkeys(metrics[:-1], 0)
+            summed = dict.fromkeys(work_metrics, 0)
+            reused_views = 0
             for i in range(view_count):
                 view = {metric: values[f'renderer.shadow_view.{i}.{metric}'] for metric in metrics}
                 assert view['light_index'] == 0 and 0 <= view['batches'] <= view['draws'] <= view['triangles'], view
                 assert bool(view['batches']) == bool(view['draws']), view
+                assert view['reused'] in (0, 1), view
+                if view['reused']:
+                    assert all(view[metric] == 0 for metric in work_metrics), view
+                    assert i in cached_work, view
+                else:
+                    cached_work[i] = view
+                reused_views += view['reused']
                 for metric in summed:
-                    summed[metric] += view[metric]
+                    # Draw and triangle diagnostics include the selected draws in
+                    # retained layers. Batches count only work recorded this frame.
+                    summed[metric] += view[metric] if metric == 'batches' else cached_work[i][metric]
+            reuse_counts.append(reused_views)
             totals.append(summed)
+        assert reuse_counts[-1] == last_draws['shadow_reused_views'], (reuse_counts, last_draws)
         assert totals[-1]['draws'] > 0 and totals[-1] == {field: last_draws[f'shadow_{field}'] for field in totals[-1]}, (totals[-1], last_draws)
 
         if args.require_barriers:
@@ -263,7 +278,7 @@ def main():
                     pending = []
             assert not pending and len(barrier_batches) == frame_count, barrier_batches
             barrier_totals = []
-            for (ticket, batch), sequence in zip(barrier_batches, recorded_passes.values(), strict=True):
+            for (ticket, batch), sequence, reused in zip(barrier_batches, recorded_passes.values(), reuse_counts, strict=True):
                 assert all(event['kind'] == 'counter' and event['parent'] == 0 and
                            event['duration_ns'] == 0 and
                            all(event[key] == ticket[key] for key in ('start_ns', 'source', 'session', 'tick'))
@@ -273,7 +288,8 @@ def main():
                 phases = values.keys() - fields
                 assert phases <= {'before_passes', 'after_passes'} | {name.rsplit('.', 1)[1] for name in sequence}, values
                 assert values['before_passes'] == values['memory_entries'] == 1, values
-                assert values['opaque'] > 0 and values['shadows'] > 0, values
+                assert values['opaque'] > 0, values
+                assert (values.get('shadows', 0) > 0) is (reused < view_count), (values, reused)
                 assert values['buffer_entries'] > 0 and values['image_entries'] > 0, values
                 assert sum(values[name] for name in phases) == values['calls'], values
                 assert values['calls'] <= sum(values[name] for name in fields - {'calls'}), values
