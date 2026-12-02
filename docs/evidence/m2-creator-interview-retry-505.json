@@ -31,7 +31,8 @@
     }
   },
   "direct_recovery_rerun": {
-    "source_commit": "fe65b195055d6a277edc196e808510b288813b22",
+    "source_commit": "c8a69778e0da3eaef4e323495768125132da8b2c",
+    "integrated_commit": "fe65b195055d6a277edc196e808510b288813b22",
     "observations_sha256": "994106ee74b54e15e0624db5915d5951950f1431083259c6ba07139fa6b5fa2d",
     "action": "Continue without a brief after an unreadable approved brief",
     "status": "Ready to connect without a brief.",
