@@ -48,7 +48,7 @@ class ReflectionContract(WaterOpticsContract):
             component(uid(5), 'Transform', transform([0, 0, 0], rotation(sunset_yaw, 3))))
 
     def water(self, revision, roughness=None, bulk=0.):
-        optics = dict(extinction_per_m=EXTINCTION, scattered_radiance=[bulk]*3,
+        optics = dict(extinction_per_m=EXTINCTION, scattered_radiance=[bulk]*3, follow_terrain=True,
             offshore=dict(edge='max_x', surface_height_m=SURFACE, depth_m=16.))
         if roughness is not None:
             optics['reflection_roughness'] = roughness
@@ -110,6 +110,8 @@ class ReflectionContract(WaterOpticsContract):
                 for gain in (1., 0.):
                     revision = self.lighting(revision, yaw, True, gain)
                     assert self.world_call('world.dependencies')['needs_' + FEATURE]
+                    project = success(json.loads(self.cli('project', 'inspect', self.native(self.manifest))))
+                    assert project['needs_' + FEATURE]
                     captures[roughness, yaw, gain] = self.frame(revision, f'r{roughness}-az{yaw}-gain{gain}', True)
         revision = self.water(revision, .48, .12)
         # Retain the previous zero-reflection light to isolate bulk water.
