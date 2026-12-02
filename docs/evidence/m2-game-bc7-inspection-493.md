@@ -33,6 +33,29 @@ The run used a private headless packaging fixture to exercise structural
 export and inspection. Its descriptor supplied the renderer capability
 needed for export. Linux graphics and player startup were outside this run.
 
+## Windows installed runtime
+
+The Windows x86-64 CLI built from `24bb1b8f` reported 0.0.493 and Clang
+23.1.2. The fresh RGBA8 project and its bundled game both omitted
+`needs_bc7_material_images`. The mixed project and the relocated game
+both reported it alongside `needs_model_vertex_colors`, with both values
+`true`. The game checks ran through the executable inside each bundle.
+
+The mixed bundle retained the 13-mip BC7 image with 22,369,648 block
+bytes and its verified redistribution notice. The bundled inspector
+succeeded after the source images and models were removed and the
+authoring project was moved aside. An otherwise matching runtime
+descriptor with the BC7 feature omitted refused mixed export and left
+no output. The headless authoring and inspection check exited with code
+0. All 127 active shader blobs matched 0.0.492 byte for byte.
+
+| Windows artifact | SHA-256 |
+| --- | --- |
+| CLI | `933036f98024bce83fa876efdb154ecd5af98c9698e7cae0a3ed3422a27d018d` |
+| Runtime descriptor | `6211acade3f89151822b623658eca3832f8ebf50e69f3d3b8fc63228202b7dc4` |
+| Authoring fixture | `336ff9b332bd01455e2f99d993064bb4fd89e04056dce508810a0d3984edcdcc` |
+| Raw CLI and RPC record | `c2acbb1e3a321b169704d241e6be65661581efdd3fb246975a1cd9737f669173` |
+
 ## Reproduce
 
 From the repository, use protocol-compatible CLI and installed runtime
