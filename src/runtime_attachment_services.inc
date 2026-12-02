@@ -30,8 +30,16 @@
                             row.rotation_limit_deg,row.rotation_error_deg};
                     } catch(const RuntimeAttachmentSurfaceRejected& error) {
                         const auto& row=error.contact;
-                        outcome.detail=RuntimeAttachmentSurfaceMiss{row.probe_index,row.measurement.target_triangle,
+                        RuntimeAttachmentSurfaceMiss miss{row.probe_index,row.measurement.target_triangle,
                             row.measurement.distance_m,row.distance_limit_m};
+                        using Orientation=RuntimeAttachmentOrientationMiss;
+                        if(row.failed_limit=="minimum_normal_offset_m")
+                            miss.orientation=Orientation{Orientation::Kind::MinimumOffset,
+                                surface_measure::normal_offset(row.measurement),*row.minimum_normal_offset_m};
+                        else if(row.failed_limit=="maximum_normal_alignment")
+                            miss.orientation=Orientation{Orientation::Kind::MaximumAlignment,
+                                surface_measure::normal_alignment(row.measurement),*row.maximum_normal_alignment};
+                        outcome.detail=miss;
                     } catch(const PickupClearanceRejected& blocked) {
                         auto detail=blocked.detail;
                         if(guard->second.fallback)detail.pose=resolve_pickup_pose(command.entity,guard->second,
@@ -77,6 +85,27 @@
                 if(const auto* surface=std::get_if<RuntimeAttachmentSurfaceMiss>(&row.detail)) {
                     result.probe_index=static_cast<std::uint32_t>(surface->probe_index);result.target_triangle=surface->target_triangle;
                     result.distance_m=surface->distance_m;result.distance_limit_m=surface->distance_limit_m;
+                }
+            }
+        }
+        std::memcpy(output,&result,sizeof(result));
+    }
+    void get_game_orientation_miss(const PoimaEntityId& item,PoimaGameItemAttachmentStateV1* output) const {
+        require(game && game->requires_item_pickup_orientation() &&
+            output->bytes==sizeof(PoimaGameItemOrientationMissV6) && output->present==0 && output->reserved==0,
+            "Invalid oriented pickup outcome query or missing feature.");
+        PoimaGameItemOrientationMissV6 result{};
+        result.version=6;result.bytes=sizeof(result);result.item=item;result.sampled_tick=tick;
+        if(attachment_outcomes) {
+            const auto found=attachment_outcomes->find(gameplay_id(item));
+            if(found!=attachment_outcomes->end()) {
+                const auto* surface=std::get_if<RuntimeAttachmentSurfaceMiss>(&found->second.detail);
+                if(surface && surface->orientation) {
+                    const auto& miss=*surface->orientation;
+                    result.anchor=gameplay_id(found->second.anchor);
+                    result.kind=static_cast<std::uint32_t>(miss.kind);
+                    result.limit=miss.limit;result.value_present=miss.value.has_value();
+                    result.value=miss.value.value_or(0.);
                 }
             }
         }
@@ -181,7 +210,8 @@
         game_release_commands.push_back(std::move(command));
     }
 
-    std::vector<RuntimeSurfaceProbe> game_surface_probes(const PoimaGameItemAttachmentCommandV3& command) const {
+    std::vector<RuntimeSurfaceProbe> game_surface_probes(const PoimaGameItemAttachmentCommandV3& command,
+        const PoimaGameItemProbeOrientationV1* orientation=nullptr) const {
         require(command.reserved==0 && command.probes && command.probe_count>0 &&
             command.probe_count<=max_attachment_surface_probes,"A gameplay grip requires 1..8 surface probes.");
         std::size_t total_probes=command.probe_count,explicit_triangles=0;
@@ -192,6 +222,7 @@
         require(total_probes<=max_surface_pairs,"Gameplay exceeded 32 grip surface probes this tick.");
         std::vector<RuntimeSurfaceProbe> result;
         result.reserve(command.probe_count);
+        bool has_orientation=false;
         for(std::uint32_t i=0;i<command.probe_count;++i) {
             const auto& sample=command.probes[i];
             require(sample.reserved==0 && sample.source_kind<=1 &&
@@ -209,10 +240,22 @@
                 probe.source_weights=std::array{sample.barycentric[0],sample.barycentric[1],sample.barycentric[2]};
             else require(std::all_of(sample.barycentric,sample.barycentric+3,[](double value){return value==0;}),
                 "Vertex grip probes require zero barycentric fields.");
+            if(orientation) {
+                const auto& limits=orientation[i];
+                const bool offset=(limits.flags&1)!=0,alignment=(limits.flags&2)!=0;
+                require(limits.reserved==0 && limits.flags<=3 &&
+                    (offset ? std::abs(limits.minimum_normal_offset_m)<=1e9 : limits.minimum_normal_offset_m==0) &&
+                    (alignment ? sample.source_kind==1 && std::abs(limits.maximum_normal_alignment)<=1 :
+                        limits.maximum_normal_alignment==0),"Invalid oriented gameplay grip surface limits.");
+                has_orientation=has_orientation || offset || alignment;
+                if(offset)probe.minimum_normal_offset_m=limits.minimum_normal_offset_m;
+                if(alignment)probe.maximum_normal_alignment=limits.maximum_normal_alignment;
+            }
             if(sample.target_count)
                 probe.target_triangles.assign(sample.target_triangles,sample.target_triangles+sample.target_count);
             result.push_back(std::move(probe));
         }
+        require(!orientation || has_orientation,"Supply at least one oriented pickup limit.");
         return result;
     }
 
@@ -264,6 +307,10 @@
                 self.get_game_release_outcome(*entity,output);
                 return;
             }
+            if(entity && output && output->version==6) {
+                self.get_game_orientation_miss(*entity,output);
+                return;
+            }
             if(entity && output && output->version==5) {
                 self.get_game_pickup_blocker(*entity,output);
                 return;
@@ -296,7 +343,8 @@
             require(source && ((source->version==1 && source->bytes==sizeof(*source)) ||
                 (source->version==2 && source->bytes==sizeof(PoimaGameItemAttachmentCommandV2)) ||
                 ((source->version==3 || source->version==4 || source->version==6) && source->bytes==sizeof(PoimaGameItemAttachmentCommandV3)) ||
-                ((source->version>=7 && source->version<=11) && source->bytes==sizeof(PoimaGameItemPickupClearanceV7))) &&
+                ((source->version>=7 && source->version<=11) && source->bytes==sizeof(PoimaGameItemPickupClearanceV7)) ||
+                (source->version==12 && source->bytes==sizeof(PoimaGameItemOrientedPickupV12))) &&
                 source->reserved==0 && source->mode<=2,
                 "Invalid item attachment command header.");
             RuntimeAttachmentCommand command;
@@ -340,7 +388,16 @@
                         "Gameplay must declare item_attachment_surface_v1 to stage surface probes.");
                     PoimaGameItemAttachmentCommandV3 sampled;
                     std::memcpy(&sampled,source,sizeof(sampled));
-                    contact.surface=self.game_surface_probes(sampled);
+                    const PoimaGameItemProbeOrientationV1* orientation=nullptr;
+                    if(source->version==12) {
+                        require(self.game->requires_item_pickup_orientation(),
+                            "Gameplay must declare item_attachment_pickup_orientation_v1.");
+                        PoimaGameItemOrientedPickupV12 oriented;
+                        std::memcpy(&oriented,source,sizeof(oriented));
+                        orientation=oriented.orientation;
+                        require(orientation,"Oriented pickup requires a probe limit sidecar.");
+                    }
+                    contact.surface=self.game_surface_probes(sampled,orientation);
                 }
                 if(source->version>=6) {
                     require(self.game->requires_item_attachment_pickup(),
@@ -353,7 +410,7 @@
                 command.contact=std::move(contact);
             }
             self.require_unique_game_attachment(command.entity);
-            if(source->version>=7)self.stage_game_pickup_clearance(command,source);
+            if(source->version>=7 && source->version<=11)self.stage_game_pickup_clearance(command,source);
             self.game_attachment_commands.push_back(std::move(command));
         });
     }

@@ -166,6 +166,9 @@ internal static unsafe class ItemAttachmentServiceAbi
         NativeItemAttachmentSurfaceCommandV3 sampled=default;
         NativeItemSurfaceProbeV1 probe=default;
         NativeItemAttachmentOutcomeV2 outcome=default;
+        NativeItemProbeOrientationV1 limits=default;
+        NativeItemOrientedPickupV12 oriented=default;
+        NativeItemOrientationMissV6 orientationMiss=default;
         NativeItemReleaseCommandV5 release=default;
         NativeItemReleaseOutcomeV3 releaseOutcome=default;
         NativeReleasedItemAimV4 aim=default;
@@ -189,6 +192,12 @@ internal static unsafe class ItemAttachmentServiceAbi
             (byte*)&probe.Target-(byte*)&probe==16 && (byte*)&probe.SourceIndex-(byte*)&probe==32 &&
             (byte*)&probe.TargetCount-(byte*)&probe==40 && (byte*)&probe.Barycentric-(byte*)&probe==48 &&
             (byte*)&probe.DistanceLimitM-(byte*)&probe==72 && (byte*)&probe.TargetTriangles-(byte*)&probe==80 &&
+            sizeof(NativeItemProbeOrientationV1)==24 && (byte*)&limits.MinimumNormalOffsetM-(byte*)&limits==8 &&
+            sizeof(NativeItemOrientedPickupV12)==280 && (byte*)&oriented.Sampled-(byte*)&oriented==0 &&
+            (byte*)&oriented.Orientation-(byte*)&oriented==272 &&
+            sizeof(NativeItemOrientationMissV6)==72 && (byte*)&orientationMiss.Item-(byte*)&orientationMiss==16 &&
+            (byte*)&orientationMiss.SampledTick-(byte*)&orientationMiss==48 &&
+            (byte*)&orientationMiss.Value-(byte*)&orientationMiss==56 && (byte*)&orientationMiss.Limit-(byte*)&orientationMiss==64 &&
             sizeof(NativeItemAttachmentOutcomeV2)==120 && (byte*)&outcome.Item-(byte*)&outcome==16 &&
             (byte*)&outcome.Anchor-(byte*)&outcome==32 && (byte*)&outcome.SampledTick-(byte*)&outcome==48 &&
             (byte*)&outcome.TargetTriangle-(byte*)&outcome==56 && (byte*)&outcome.PositionErrorM-(byte*)&outcome==64 &&
@@ -360,16 +369,20 @@ public readonly unsafe ref partial struct GameContext
     }
 
     private void StageSampledTransfer(EntityId item, EntityId anchor, ItemAttachmentContact contact,
-        ReadOnlySpan<ItemSurfaceProbe> probes, uint version,ItemPickupClearance? clearance=null)
+        ReadOnlySpan<ItemSurfaceProbe> probes, uint version,ItemPickupClearance? clearance=null,
+        ReadOnlySpan<ItemOrientedSurfaceProbe> oriented=default)
     {
         var api=ItemAttachmentServiceAbi.Validate(services);
-        var guarded=ContactCommand(item,anchor,contact,version,clearance.HasValue ? 312u : 272u);
-        if(probes.Length is <1 or >8)
+        bool useOrientation=!oriented.IsEmpty;
+        int probeCount=useOrientation ? oriented.Length : probes.Length;
+        var guarded=ContactCommand(item,anchor,contact,version,clearance.HasValue ? 312u : useOrientation ? 280u : 272u);
+        if(probeCount is <1 or >8)
             throw new ArgumentException("Supply 1..8 item surface probes.",nameof(probes));
 
         int count=0;
-        foreach(var probe in probes)
+        for(int i=0;i<probeCount;++i)
         {
+            var probe=useOrientation ? oriented[i].Sample : probes[i];
             if(probe.Source.Drawable==default || probe.Target==default ||
                 !(probe.DistanceLimitM>=0 && probe.DistanceLimitM<=1e9) || probe.TargetTriangles.Length>4096)
                 throw new ArgumentException("Invalid item surface probe.",nameof(probes));
@@ -378,24 +391,45 @@ public readonly unsafe ref partial struct GameContext
         uint[]? triangles=count==0 ? null : ArrayPool<uint>.Shared.Rent(count);
         try
         {
-            NativeItemSurfaceProbeV1* selectors=stackalloc NativeItemSurfaceProbeV1[probes.Length];
+            NativeItemSurfaceProbeV1* selectors=stackalloc NativeItemSurfaceProbeV1[probeCount];
+            NativeItemProbeOrientationV1* limits=stackalloc NativeItemProbeOrientationV1[oriented.Length];
+            bool hasOrientation=false;
             fixed(uint* selected=triangles)
             {
                 int offset=0;
-                for(int i=0;i<probes.Length;++i)
+                for(int i=0;i<probeCount;++i)
                 {
-                    var probe=probes[i];
+                    var probe=useOrientation ? oriented[i].Sample : probes[i];
                     var selection=probe.TargetTriangles.Span;
                     selection.CopyTo(new Span<uint>(selected+offset,selection.Length));
                     selectors[i]=new(){Source=probe.Source.Drawable,Target=probe.Target,SourceIndex=probe.Source.Index,
                         SourceKind=probe.Source.Barycentric.HasValue ? 1u : 0u, Barycentric=probe.Source.Barycentric.GetValueOrDefault(),
                         TargetCount=(uint)selection.Length,TargetTriangles=selection.IsEmpty ? null : selected+offset,
                         DistanceLimitM=probe.DistanceLimitM};
+                    if(useOrientation)
+                    {
+                        var limit=oriented[i];
+                        var minimum=limit.MinimumNormalOffsetM;
+                        var maximum=limit.MaximumNormalAlignment;
+                        if((minimum.HasValue && !(Math.Abs(minimum.Value)<=1e9)) ||
+                            (maximum.HasValue && (!probe.Source.Barycentric.HasValue || !(Math.Abs(maximum.Value)<=1))))
+                            throw new ArgumentException("Invalid oriented item surface limit.",nameof(oriented));
+                        uint flags=(minimum.HasValue ? 1u : 0u) | (maximum.HasValue ? 2u : 0u);
+                        limits[i]=new(){Flags=flags,MinimumNormalOffsetM=minimum.GetValueOrDefault(),
+                            MaximumNormalAlignment=maximum.GetValueOrDefault()};
+                        hasOrientation|=flags!=0;
+                    }
                     offset+=selection.Length;
                 }
-                NativeItemAttachmentSurfaceCommandV3 command=new(){Contact=guarded,Probes=selectors,ProbeCount=(uint)probes.Length};
+                NativeItemAttachmentSurfaceCommandV3 command=new(){Contact=guarded,Probes=selectors,ProbeCount=(uint)probeCount};
                 NativeError error=default;
-                if(clearance is { } arm)
+                if(useOrientation)
+                {
+                    if(!hasOrientation)throw new ArgumentException("Supply at least one oriented pickup limit.",nameof(oriented));
+                    NativeItemOrientedPickupV12 pickup=new(){Sampled=command,Orientation=limits};
+                    Check(api->Set(services->Context,&pickup.Sampled.Contact.Command,&error),&error);
+                }
+                else if(clearance is { } arm)
                 {
                     NativeItemPickupClearanceV7 checkedPickup=new(){Sampled=command,Rig=arm.Rig,
                         UpperRadius=arm.UpperRadius,LowerRadius=arm.LowerRadius,Slot=arm.Slot};

@@ -657,6 +657,27 @@ typedef struct PoimaGameItemPickupClearanceV7 {
     double radii[2];
     uint32_t slot,reserved;
 } PoimaGameItemPickupClearanceV7;
+/* item_attachment_pickup_orientation_v1 uses attachment_set version 12.
+ * Sidecar entries correspond one-for-one with the borrowed V1 probes. Flags
+ * bit 0 enables a minimum signed offset; bit 1 enables maximum normal dot.
+ * Unused values and reserved fields are zero. The host copies all selectors. */
+typedef struct PoimaGameItemProbeOrientationV1 {
+    uint32_t flags,reserved;
+    double minimum_normal_offset_m,maximum_normal_alignment;
+} PoimaGameItemProbeOrientationV1;
+typedef struct PoimaGameItemOrientedPickupV12 {
+    PoimaGameItemAttachmentCommandV3 sampled;
+    const PoimaGameItemProbeOrientationV1* orientation;
+} PoimaGameItemOrientedPickupV12;
+/* attachment_get version 6 reads an oriented surface refusal. kind is
+ * Absent0, MinimumOffset1 or MaximumAlignment2. value_present is zero
+ * when the required normal was unavailable. */
+typedef struct PoimaGameItemOrientationMissV6 {
+    uint32_t version,bytes,kind,value_present;
+    PoimaEntityId item,anchor;
+    uint64_t sampled_tick;
+    double value,limit;
+} PoimaGameItemOrientationMissV6;
 /* attachment_get version 5 returns a blocked pickup witness, with segment
  * zero when there was no such result at the callback-entry tick. */
 typedef struct PoimaGameItemPickupBlockerV5 {
@@ -818,6 +839,13 @@ static_assert(sizeof(PoimaGameItemSurfaceProbeV1)==88 && alignof(PoimaGameItemSu
     offsetof(PoimaGameItemSurfaceProbeV1,target)==16 && offsetof(PoimaGameItemSurfaceProbeV1,source_index)==32 &&
     offsetof(PoimaGameItemSurfaceProbeV1,target_count)==40 && offsetof(PoimaGameItemSurfaceProbeV1,barycentric)==48 &&
     offsetof(PoimaGameItemSurfaceProbeV1,distance_limit_m)==72 && offsetof(PoimaGameItemSurfaceProbeV1,target_triangles)==80);
+static_assert(sizeof(PoimaGameItemProbeOrientationV1)==24 &&
+    offsetof(PoimaGameItemProbeOrientationV1,minimum_normal_offset_m)==8);
+static_assert(sizeof(PoimaGameItemOrientedPickupV12)==280 &&
+    offsetof(PoimaGameItemOrientedPickupV12,sampled)==0 && offsetof(PoimaGameItemOrientedPickupV12,orientation)==272);
+static_assert(sizeof(PoimaGameItemOrientationMissV6)==72 &&
+    offsetof(PoimaGameItemOrientationMissV6,item)==16 && offsetof(PoimaGameItemOrientationMissV6,sampled_tick)==48 &&
+    offsetof(PoimaGameItemOrientationMissV6,value)==56 && offsetof(PoimaGameItemOrientationMissV6,limit)==64);
 static_assert(sizeof(PoimaGameItemAttachmentCommandV3)==272 && alignof(PoimaGameItemAttachmentCommandV3)==8 &&
     offsetof(PoimaGameItemAttachmentCommandV3,contact)==0 && offsetof(PoimaGameItemAttachmentCommandV3,probes)==256 &&
     offsetof(PoimaGameItemAttachmentCommandV3,probe_count)==264 && offsetof(PoimaGameItemAttachmentCommandV3,reserved)==268);

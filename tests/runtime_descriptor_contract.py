@@ -20,7 +20,7 @@ KNOWN_FEATURES = frozenset((
     'hierarchical_instances_v1', 'player_preferences_v1', 'input_actions_v1',
     'hit_regions_v1', 'animation_ik_v1', 'animation_ik_clearance_v1', 'animation_root_motion_v1',
     'camera_lens_v1', 'character_stance_v1', 'animation_ik_end_orientation_v1', 'animation_grounding_control_v1', 'animation_rate_v1', 'camera_pose_v1', 'capsule_cast_v1', 'physical_rig_v1', 'physical_rig_drive_v1', 'physical_rig_animation_v1', 'physical_recovery_v1', 'item_attachment_v1',
-    'item_attachment_contact_v1', 'item_attachment_surface_v1', 'item_attachment_recovery_v1', 'item_attachment_release_v1', 'item_attachment_pickup_v1', 'item_attachment_pickup_clearance_v1', 'item_attachment_pickup_pose_v1', 'item_attachment_pickup_blend_v1', 'item_attachment_pickup_hand_fallback_v1', 'item_attachment_pickup_steering_v1', 'item_attachment_aim_v1', 'particle_burst_v1', 'surface_mark_v1', 'surface_mark_direction_v2', 'surface_mark_texture_v3', 'surface_mark_timed_v4', 'surface_wetness_v1', 'solar_lighting_v1', 'navigation_query_v1'))
+    'item_attachment_contact_v1', 'item_attachment_surface_v1', 'item_attachment_recovery_v1', 'item_attachment_release_v1', 'item_attachment_pickup_orientation_v1', 'item_attachment_pickup_v1', 'item_attachment_pickup_clearance_v1', 'item_attachment_pickup_pose_v1', 'item_attachment_pickup_blend_v1', 'item_attachment_pickup_hand_fallback_v1', 'item_attachment_pickup_steering_v1', 'item_attachment_aim_v1', 'particle_burst_v1', 'surface_mark_v1', 'surface_mark_direction_v2', 'surface_mark_texture_v3', 'surface_mark_timed_v4', 'surface_wetness_v1', 'solar_lighting_v1', 'navigation_query_v1'))
 NAVIGATION = 'navigation_query_v1'
 
 
@@ -64,7 +64,7 @@ def canonical(header):
     refs = ['baseline_feature', *re.findall(r'result\.features\.push_back\(([a-z_]+)\);', body)]
     need(len(refs) == len(set(refs)) and all(name in symbols for name in refs), 'Canonical native feature symbols are incomplete or duplicated.')
     features = [symbols[name] for name in refs]
-    need(set(features) == KNOWN_FEATURES and len(features) == 44 and refs.count('navigation_feature') == 1,
+    need(set(features) == KNOWN_FEATURES and len(features) == 45 and refs.count('navigation_feature') == 1,
          'Known native availability feature contract changed.')
     extents = re.findall(r'result\.services_bytes=([a-z_]+);', body)
     need(extents and extents[-1] == 'solar_lighting_services_bytes' and all(name in numbers for name in extents),
@@ -141,7 +141,7 @@ def self_test(header, cmake, stale_runtime=None):
         generated = copy.deepcopy(seed);generated['features']['navigation'] = navigation
         generated.update(generated_fields(cmake, navigation))
         result = validate(generated, header)
-        need(result['feature_count'] == (44 if navigation else 43), 'Generated descriptor has the wrong feature count.')
+        need(result['feature_count'] == (45 if navigation else 44), 'Generated descriptor has the wrong feature count.')
         cases += 1
     good = copy.deepcopy(seed);good.update(generated_fields(cmake, False))
     def reject(value):
@@ -184,7 +184,10 @@ def self_test(header, cmake, stale_runtime=None):
         candidate = copy.deepcopy(good)
         candidate['features'].update(flags)
         reject(candidate)
-    unnamed_584 = copy.deepcopy(good)
+    before_orientation = copy.deepcopy(good)
+    before_orientation['gameplay_features'].remove('item_attachment_pickup_orientation_v1')
+    reject(before_orientation)
+    unnamed_584 = copy.deepcopy(before_orientation)
     unnamed_584['gameplay_features'].remove('solar_lighting_v1')
     reject(unnamed_584)
     previous_576 = copy.deepcopy(unnamed_584)

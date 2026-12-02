@@ -49,7 +49,7 @@ std::string save_text(const SaveJson& v,std::size_t bound=256,bool empty=false) 
 }
 std::map<std::string,RuntimeAttachmentOutcome> read_attachment_outcomes(const SaveJson& data,std::uint64_t tick) {
     save_fields(data,{"version","tick","outcomes"});
-    const auto version=save_integer(data.at("version"),5);
+    const auto version=save_integer(data.at("version"),6);
     require(version>=1 && tick>0 && save_integer(data.at("tick"))==tick,
         "Saved attachment outcomes must match the committed tick.");
     const auto& rows=data.at("outcomes");
@@ -83,11 +83,30 @@ std::map<std::string,RuntimeAttachmentOutcome> read_attachment_outcomes(const Sa
                 *detail.rotation_error_deg>detail.rotation_limit_deg,"Saved frame outcome does not describe a miss.");
             outcome.detail=detail;
         } else if(status=="surface_miss") {
-            save_fields(row,{"entity","anchor","status","probe_index","target_triangle","distance_m","distance_limit_m"});
+            if(row.contains("orientation"))save_fields(row,
+                {"entity","anchor","status","probe_index","target_triangle","distance_m","distance_limit_m","orientation"});
+            else save_fields(row,{"entity","anchor","status","probe_index","target_triangle","distance_m","distance_limit_m"});
             RuntimeAttachmentSurfaceMiss detail{static_cast<std::size_t>(save_integer(row.at("probe_index"),max_attachment_surface_probes-1)),
                 static_cast<std::size_t>(save_integer(row.at("target_triangle"),UINT32_MAX)),
                 magnitude(row.at("distance_m"),4e12),magnitude(row.at("distance_limit_m"),1e9)};
-            require(detail.distance_m>detail.distance_limit_m,"Saved surface outcome does not describe a miss.");
+            if(row.contains("orientation")) {
+                using Kind=RuntimeAttachmentOrientationMiss::Kind;
+                const auto& orientation=row.at("orientation");
+                save_fields(orientation,{"failed_limit","value","limit"});
+                const auto field=save_text(orientation.at("failed_limit"),32);
+                const bool offset=field=="minimum_normal_offset_m";
+                require(offset || field=="maximum_normal_alignment","Unknown saved surface orientation limit.");
+                const auto bound=offset ? 1e9 : 1.;
+                const auto limit=save_number(orientation.at("limit"),bound);
+                std::optional<double> value;
+                if(!orientation.at("value").is_null())value=save_number(orientation.at("value"),offset ? 4e12 : 1.);
+                require(detail.distance_m<=detail.distance_limit_m &&
+                    (!value || (offset ? *value<limit : *value>limit)),
+                    "Saved surface orientation outcome does not describe a miss.");
+                detail.orientation=RuntimeAttachmentOrientationMiss{
+                    offset ? Kind::MinimumOffset : Kind::MaximumAlignment,value,limit};
+                witness_version=6;
+            } else require(detail.distance_m>detail.distance_limit_m,"Saved surface outcome does not describe a miss.");
             outcome.detail=detail;
         } else if(status=="release_blocked") {
             save_fields(row,{"entity","anchor","status","obstacle","penetration_m"});
@@ -542,9 +561,12 @@ std::string Runtime::save_snapshot(const std::string& content_sha256) const {
     if(s.attachment_outcomes) {
         auto rows=attachment_outcome_rows(*s.attachment_outcomes);
         unsigned version=1;
-        for(const auto& row:rows)if(row["status"]=="reach_blocked") {
-            const auto pose=row.value("pose","");
-            version=std::max(version,pose=="steered" ? 5u : pose=="blended" ? 4u : row.contains("pose") ? 3u : 2u);
+        for(const auto& row:rows) {
+            if(row.contains("orientation"))version=6;
+            else if(row["status"]=="reach_blocked") {
+                const auto pose=row.value("pose","");
+                version=std::max(version,pose=="steered" ? 5u : pose=="blended" ? 4u : row.contains("pose") ? 3u : 2u);
+            }
         }
         payload["attachment_outcomes"]={{"version",version},{"tick",s.tick},{"outcomes",std::move(rows)}};
     }

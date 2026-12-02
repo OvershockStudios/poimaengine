@@ -59,6 +59,7 @@ GAMEPLAY_IN_PREFIX_FEATURES = frozenset((
     'item_attachment_recovery_v1',
     'item_attachment_release_v1',
     'item_attachment_pickup_v1',
+    'item_attachment_pickup_orientation_v1',
     'item_attachment_aim_v1',
     'animation_ik_clearance_v1',
     'item_attachment_pickup_clearance_v1',
@@ -118,6 +119,8 @@ def generated_requirements(path):
         raise ValueError('Item release requires item_attachment_v1.')
     if 'item_attachment_pickup_v1' in features and 'item_attachment_recovery_v1' not in features:
         raise ValueError('Item pickup requires item_attachment_recovery_v1.')
+    if 'item_attachment_pickup_orientation_v1' in features and 'item_attachment_pickup_v1' not in features:
+        raise ValueError('Oriented pickup requires item_attachment_pickup_v1.')
     if 'item_attachment_pickup_clearance_v1' in features and 'item_attachment_pickup_v1' not in features:
         raise ValueError('Pickup clearance requires item_attachment_pickup_v1.')
     if 'item_attachment_pickup_pose_v1' in features and 'item_attachment_pickup_clearance_v1' not in features:

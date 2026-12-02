@@ -64,6 +64,7 @@ if(typeof(IItemPickupClearanceGame).IsAssignableFrom(game))features|=GameplayReq
 if(typeof(IItemPickupPoseGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.ItemPickupPose;
 if(typeof(IItemPickupBlendGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.ItemPickupBlend;
 if(typeof(IItemPickupSteeringGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.ItemPickupSteering;
+if(typeof(IItemPickupOrientationGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.ItemPickupOrientation;
 if(typeof(IItemPickupHandFallbackGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.ItemPickupHandFallback;
 if(typeof(IParticleBurstGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.ParticleBurst;
 if(typeof(ISurfaceMarkGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.SurfaceMark;

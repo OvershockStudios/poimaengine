@@ -147,8 +147,8 @@ continuous contact depend on other controls.
 Oriented misses include the supplied limits and `failed_limit` in the error
 data. For each probe, the check order is distance, normal offset, then normal
 alignment. An unavailable normal appears as `null` in the corresponding
-measurement. The compiled gameplay probe API continues to use the distance
-guard.
+measurement. Compiled gameplay can opt in to these limits for
+[released-item pickup](#require-facing-contact-from-gameplay).
 
 A surface miss returns `-32040` with the item and anchor IDs, zero-based
 `probe_index`, `distance_limit_m`, and a `surface` measurement in the same
@@ -447,6 +447,48 @@ and retries contact as the controller moves into range.
 The [Carry Props example](../examples/carry-props/README.md) combines that
 reach with a timed grip opening, blocked-release recovery and repeated use
 in a standalone game.
+
+### Require facing contact from gameplay
+
+Implement `IItemPickupOrientationGame` and call
+`AttemptOrientedItemPickup` from `Tick`. Wrap each ordinary sample in an
+`ItemOrientedSurfaceProbe`, setting either orientation limit on at least
+one sample.
+
+```csharp
+ReadOnlySpan<ItemOrientedSurfaceProbe> pads =
+[
+    new(new ItemSurfaceProbe(
+        new ItemSurfacePoint(handDrawable, padTriangle, new(.3, .6, .1)),
+        itemDrawable, .006, handleTriangles),
+        MinimumNormalOffsetM: -.001, MaximumNormalAlignment: -.95)
+];
+context.AttemptOrientedItemPickup(item, receivingHand, contact, pads);
+```
+
+The signed offset is positive along the wound target normal. An alignment
+near minus one means the wound pad and handle normals face each other.
+Select triangles on the intended face, and keep the distance cap to cover
+tangential separation near the edge. Vertex samples can use the offset
+limit. The alignment limit requires a triangle sample.
+
+A failed orientation check leaves the release body and its item binding
+live. The callback on the following tick can read the ordinary
+`SurfaceMiss` through `GetItemTransferOutcome`, supplemented by
+`GetItemPickupOrientationMiss` for the failed limit, measurement and bound.
+A missing required normal produces a null measurement. The orientation
+query returns null for a frame miss, distance miss, successful pickup, or
+a tick without an oriented refusal. A refusal remains available after
+saving and loading that committed tick.
+
+The runtime advertises `item_attachment_pickup_orientation_v1` with the
+existing epoch-7, 528-byte attachment services. The command uses version 12
+with a 280-byte envelope and 24-byte per-probe limit entries. The 72-byte
+version 6 query supplements the existing transfer outcome. The new command
+covers ordinary released-item pickup. The arm clearance and fallback
+overloads below continue to accept distance probes. The
+[compiled fixture](../tests/fixtures/item_pickup_orientation_gameplay/README.md)
+exercises the drop, curl and pickup actions.
 
 ### Recheck the arm after movement
 

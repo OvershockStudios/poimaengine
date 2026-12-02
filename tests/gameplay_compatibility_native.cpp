@@ -90,6 +90,7 @@ void policy() {
     std::erase(old_attachment_host.features,std::string(item_attachment_recovery_feature));
     std::erase(old_attachment_host.features,std::string(item_attachment_release_feature));
     std::erase(old_attachment_host.features,std::string(item_attachment_pickup_feature));
+    std::erase(old_attachment_host.features,std::string(item_pickup_orientation_feature));
     std::erase(old_attachment_host.features,std::string(item_attachment_aim_feature));
     std::erase(old_attachment_host.features,std::string(item_pickup_clearance_feature));
     std::erase(old_attachment_host.features,std::string(item_pickup_pose_feature));
@@ -269,6 +270,7 @@ void policy() {
     auto contact=attachment;contact.features.push_back(item_attachment_contact_feature);
     check(compatibility_error(contact,capable).empty(),"Contact requires no longer service table.");
     auto before_pickup=capable;std::erase(before_pickup.features,std::string(item_attachment_pickup_feature));
+    std::erase(before_pickup.features,std::string(item_pickup_orientation_feature));
     std::erase(before_pickup.features,std::string(item_pickup_clearance_feature));
     std::erase(before_pickup.features,std::string(item_pickup_pose_feature));
     std::erase(before_pickup.features,std::string(item_pickup_blend_feature));
@@ -336,6 +338,14 @@ void policy() {
     std::erase(final_pickup.features,std::string(item_attachment_pickup_feature));
     check(!compatibility_error(final_pickup,capable).empty() &&
         !compatibility_error(baseline,final_pickup).empty(),"Final pickup clearance requires sampled pickup support.");
+    auto orientation=pickup;orientation.features.push_back(item_pickup_orientation_feature);
+    auto before_orientation=capable;std::erase(before_orientation.features,std::string(item_pickup_orientation_feature));
+    check(compatibility_error(orientation,capable).empty() && compatibility_error(pickup,before_orientation).empty() &&
+        !compatibility_error(orientation,before_orientation).empty(),"Oriented pickup requires its named feature at the same extent.");
+    auto orientation_without_pickup=orientation;
+    std::erase(orientation_without_pickup.features,std::string(item_attachment_pickup_feature));
+    check(!compatibility_error(orientation_without_pickup,capable).empty() &&
+        !compatibility_error(baseline,orientation_without_pickup).empty(),"Oriented pickup requires pickup.");
     auto pickup_without_recovery=pickup;std::erase(pickup_without_recovery.features,std::string(item_attachment_recovery_feature));
     check(!compatibility_error(pickup_without_recovery,capable).empty() &&
         !compatibility_error(baseline,pickup_without_recovery).empty(),"Pickup requires recovery.");

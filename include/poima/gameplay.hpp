@@ -51,6 +51,7 @@ public:
     bool requires_item_attachment_recovery() const;
     bool requires_item_attachment_release() const;
     bool requires_item_attachment_pickup() const;
+    bool requires_item_pickup_orientation() const;
     bool requires_item_attachment_aim() const;
     bool requires_ik_clearance() const;
     bool requires_item_pickup_clearance() const;

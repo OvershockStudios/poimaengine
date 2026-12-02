@@ -199,6 +199,7 @@ public static unsafe class Entry
             if(typeof(IItemPickupPoseGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.ItemPickupPose;
             if(typeof(IItemPickupBlendGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.ItemPickupBlend;
             if(typeof(IItemPickupSteeringGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.ItemPickupSteering;
+            if(typeof(IItemPickupOrientationGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.ItemPickupOrientation;
             if(typeof(IItemPickupHandFallbackGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.ItemPickupHandFallback;
             if(typeof(IParticleBurstGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.ParticleBurst;
             if(typeof(ISurfaceMarkGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.SurfaceMark;

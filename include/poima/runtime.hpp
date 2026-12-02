@@ -87,9 +87,16 @@ struct RuntimeAttachmentFrameMiss {
     double position_error_m,position_limit_m,rotation_limit_deg;
     std::optional<double> rotation_error_deg;
 };
+struct RuntimeAttachmentOrientationMiss {
+    enum class Kind : std::uint32_t { MinimumOffset=1, MaximumAlignment=2 };
+    Kind kind;
+    std::optional<double> value;
+    double limit;
+};
 struct RuntimeAttachmentSurfaceMiss {
     std::size_t probe_index,target_triangle;
     double distance_m,distance_limit_m;
+    std::optional<RuntimeAttachmentOrientationMiss> orientation{};
 };
 struct RuntimeAttachmentReleased {};
 struct RuntimeAttachmentReleaseBlocked {
