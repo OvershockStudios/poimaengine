@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Run from a committed source checkout with .NET 10, Python 3, and Xvnc.
+# Run from a committed source checkout with .NET 10, Python 3, Xvnc, and xdpyinfo.
 set -euo pipefail
 if (( $# > 1 )); then
     printf 'Usage: %s [dotnet-executable]\n' "$0" >&2
@@ -23,21 +23,34 @@ project="$scratch/source/$fixture/Poima.CreatorControls.Contract.csproj"
 }
 cp "$scratch/source/$fixture/fake-provider.py" "$scratch/run/fake-provider"
 chmod 700 "$scratch/run/fake-provider"
-Xvnc -displayfd 7 -geometry 1360x1040 -depth 24 -rfbport -1 \
+# An explicit high display also works where the local X11 socket directory
+# is mounted by WSLg and Xvnc's automatic selection cannot bind.
+for _ in {1..20}; do
+    display_number=$((200 + RANDOM % 500))
+    if [[ ! -e "/tmp/.X${display_number}-lock" && ! -S "/tmp/.X11-unix/X$display_number" ]]; then
+        break
+    fi
+    display_number=
+done
+[[ -n "$display_number" ]]
+Xvnc ":$display_number" -geometry 1360x1040 -depth 24 -rfbport -1 \
     -rfbunixpath "$scratch/vnc.sock" -localhost -SecurityTypes None -nolisten tcp -ac \
-    7>"$scratch/display" >"$scratch/display.log" 2>&1 &
+    >"$scratch/display.log" 2>&1 &
 display_pid=$!
 trap 'kill "$display_pid" 2>/dev/null || true; wait "$display_pid" 2>/dev/null || true' EXIT
+display_ready=false
 for _ in {1..50}; do
-    [[ ! -s "$scratch/display" ]] || break
     kill -0 "$display_pid" 2>/dev/null || break
+    if DISPLAY=":$display_number" xdpyinfo >/dev/null 2>&1; then
+        display_ready=true
+        break
+    fi
     sleep .1
 done
-if [[ ! -s "$scratch/display" ]]; then
+if [[ "$display_ready" == false ]]; then
     cat "$scratch/display.log" >&2
     exit 1
 fi
-display_number=$(<"$scratch/display")
 env -u WAYLAND_DISPLAY DISPLAY=":$display_number" POIMA_FAKE_ROOT="$scratch/run" \
     POIMA_FAKE_LOG="$scratch/run/provider.jsonl" "$dotnet_command" \
     "$scratch/source/$fixture/bin/Release/net10.0/linux-x64/Poima.CreatorControls.Contract.dll" \
