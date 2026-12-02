@@ -1,0 +1,82 @@
+# Verify a Creator project without gameplay build tools
+
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+
+The Windows package can edit scene content and export a standalone game
+using its installed engine. Native AOT publishing of new C# gameplay
+requires the Microsoft tools listed in the [Windows setup guide](../WINDOWS_PREVIEW.md#build-c-gameplay).
+A creator who skips their installation still gets a profile for guarded
+gameplay checks, verified builds and retention.
+
+## Retained package baseline
+
+The original installed 0.0.505 package created a starter after **Create
+without build tools** on an inactive Windows desktop. The workflow had no
+profile for the new project. Its native agent requests to read and write
+a verification suite both returned `-32004`. A separate direct CLI
+cohort checkpointed and exported the same starter form, with its C#
+source present and no attached module. The cohort supplied a test suite
+and verified its relocated bundle with the authored project hidden.
+The controller reached 1.0008333 m on the scene Z axis after 15 input
+ticks. The package could already execute this check.
+
+Both cohorts ran on the development Windows host. The process PATH
+contained Windows and System32 only, and did not resolve .NET, MSVC,
+DXC, glslangValidator, CMake or Ninja. The isolated desktop cohort used
+a fixture-owned .NET executable copy held open without sharing to
+exercise discovery recovery. System installations and the graphics
+driver remained in place. The earlier
+[0.0.505 release test](m2-windows-creator-preview-505.md) provides the
+unmodified launcher install evidence separately.
+
+## Installed workspace overlay
+
+An isolated copy of the retained installation used the 0.0.505 source
+anchor `e18f79128cf3e4c4ba248d41bebb656d167d96ec` plus the feature
+overlay `ab07e6d12b151a4da2561707bb87b869ce5a4f64`. The overlay replaces
+the Editor assembly, native host bridge and CLI. The release launcher
+and bundled runtime used for verified export stayed byte-identical.
+The compile used the serial Ubuntu cross build slot and restored the
+sealed source anchor after a natural exit of zero.
+
+On a fresh inactive Windows desktop, the real Creator Home accepted
+**Create without build tools** and configured the compiler-free
+`creator` profile. A scripted local process called the packaged
+native MCP adapter, with no provider connection. The checks tool refused
+a stale suite hash, wrote the intended movement suite, and read the
+matching digest. The build tool refused C# compilation and Native AOT
+publication before admitting any jobs. The same tool ran a passing
+candidate, replayed its guarded receipt and retained the verified
+snapshot. The verification result and runtime bundle identify the
+same authored revision.
+
+After the fixture released the unavailable-tool condition, **Check
+again** found the existing Microsoft tools. **Reopen with build tools**
+enabled C# publishing, source access and native module attachment under
+a new profile fingerprint. A new agent owner read the original suite
+digest and real starter source. The detached game ran after moving the
+bundle and hiding both the original project and captured source tree.
+A fresh game owner observed the same forward movement and closed cleanly.
+
+The first recovery attempt exposed a test overlay mistake. The overlay
+hardlinked the authoring pack, which its native pinning rules reject.
+A retry copied the inventoried pack files as regular single-link files.
+The supported package validation stayed enabled. Baseline and failed
+fixture receipts were retained.
+
+| Artifact or receipt | SHA-256 |
+| --- | --- |
+| Baseline native verification report | `8d8a5e8f959bc558e7d06beb994bd668850081419599e918e6178d7c79568be0` |
+| Baseline no-profile refusals | `14af7981569aacf612e9793bad3009236adf58ee9d300978c9287c5fe2344276` |
+| Tested overlay Editor assembly | `3ff54b79545facc56d76ac4c08798a93b6af4a97fbf85a2f90c6dd1bab701924` |
+| Tested overlay native CLI | `5f9506d52d8918b1698e86e6fd85095c216a2b288d8dc347786abf9c3a18aff9` |
+| Tested overlay native desktop bridge | `283fc2c78e0f1340969aee40b7d0fc6ac74da171579ffd000699b52deb7d61f6` |
+| Installed workspace setup and reopen | `ad1f2698f5eb8ba1ab087b098ca5c585eee5b5a79ff46fc5b3564123ab97425e` |
+| Agent and detached game evidence | `6e22f6329e0488225dd840b4d6ccd33feadd0e5e1bcbe1f17f53a2fe871e1a96` |
+| Complete agent wire transcript | `fa4cf6f1e5cf07a4cf49b74a8df0f1d02efb2cd8a8c8e68abac721d6a43fb748` |
+
+This witness covers a masked process environment and controlled discovery
+failure on the existing Windows host. It covers actual precompiled
+verification and the authority restored by reopening with build tools.
+A fresh Windows machine, prerequisite installation, a new C# publish,
+hardware presentation and a connected provider were outside this run.
