@@ -46,6 +46,12 @@ the detailed API. A modified package under the expected hash was rejected,
 and restoring its exact bytes restored the original result. The larger
 fixture and timing table above describe the Ubuntu run.
 
+The Windows executable also staged and replayed the segmented grip through
+75 service requests. Seven sampled poses and two byte-identical archive
+pairs reproduced the [grip fixture](static-hand-grip.md). An initial
+wrapper invocation stopped before launching Poima because its staged tree
+lacked the expected CMake root marker. The rerun used the same executable.
+
 ## Artifact identities
 
 | Artifact | SHA-256 |
