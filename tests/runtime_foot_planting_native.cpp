@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <stdexcept>
 #include <span>
@@ -294,11 +295,65 @@ void native_moving_support_and_complete_cold(){
     const auto faded=retain("support-partial-policy-v10",warm.save_snapshot(content_hash));check(Json::parse(faded)["payload"]["animation"]["legacy_version"]==8,"Requested partial multiplier lost v8 backing profile.");auto faded_cold=Runtime::from_snapshot(d,content_hash,faded);check(retain("support-partial-cold",faded_cold->save_snapshot(content_hash))==faded,"Partial planting policy changed full cold state.");
     warm.step(1,{}, {}, {}, {}, {}, {}, {}, {}, {},{{id(1),1,true,1}});faded_cold->step(1,{}, {}, {}, {}, {}, {}, {}, {}, {},{{id(1),1,true,1}});check(retain("support-partial-warm-future",warm.save_snapshot(content_hash))==retain("support-partial-cold-future",faded_cold->save_snapshot(content_hash)),"Partial-to-full plant continuation changed complete cold state.");
 }
+void add_footstep_audio(RuntimeDefinition& d) {
+    const auto clips=std::filesystem::path(__FILE__).parent_path().parent_path()/"examples/relay-yard/audio";
+    RuntimeFootstepRoute route;
+    route.gain=.1f;
+    for(const auto* name:{"step-a.wav","step-b.wav"}) {
+        std::ifstream input(clips/name,std::ios::binary);
+        check(bool(input),"Checked-in CC0 concrete take missing.");
+        const std::string wave{std::istreambuf_iterator<char>(input),std::istreambuf_iterator<char>()};
+        const auto bytes=std::as_bytes(std::span(wave.data(),wave.size()));
+        RuntimeEntityDefinition node;node.id=id(301+static_cast<unsigned>(route.emitters.size()));
+        node.emitter=AudioEmitter{sha256(bytes),decode_wave(bytes)};
+        route.emitters.push_back(node.id);d.entities.push_back(std::move(node));
+    }
+    entity(d,100).collider->surface="concrete";
+    for(auto& foot:entity(d,1).animation_rig->ik) {
+        auto& profile=foot.footsteps.emplace();
+        profile.by_surface.emplace("concrete",route);
+    }
+}
+
+void native_footstep_budget_and_restore() {
+    auto d=definition();
+    add_footstep_audio(d);
+    Runtime saturated(d);
+    std::vector<SoundCommand> sounds(max_emitting_sound_voices,{false,id(301),0,1});
+    saturated.step(1,{}, {}, sounds);
+    for(unsigned slot=1;slot<=2;++slot) {
+        const auto* foot=saturated.footsteps(id(1),slot);
+        check(foot && foot->last_acquisition && foot->last_acquisition->tick==1 &&
+            foot->last_acquisition->reason=="voice_budget" && !foot->last_acquisition->voice &&
+            foot->selections.empty(),"A saturated voice pool changed contact outcome or take history.");
+    }
+    saturated.step(20,{});
+    check(saturated.sound_state().next_id()==65,"A held suppressed plant queued a deferred voice.");
+    Runtime warm(d);
+    warm.step(1,{});
+    const auto saved=retain("decimal-gain-footsteps",warm.save_snapshot(content_hash));
+    auto restored=Runtime::from_snapshot(d,content_hash,saved);
+    check(restored->save_snapshot(content_hash)==saved && restored->sound_state().voices().size()==2 &&
+        restored->sound_state().voices().front().gain==.1f,"Binary32 footstep gain or complete state changed on restore.");
+    for(const auto* name:{"unknown support","wrong surface"}) {
+        auto malformed=Json::parse(saved);
+        auto& event=malformed["payload"]["footsteps"]["feet"][0]["last_acquisition"];
+        if(std::string_view(name)=="unknown support")event["support"]=id(999);
+        else event["surface"]="wrong_surfaces";
+        const auto bad=retain("malformed-footstep-support",reseal(std::move(malformed)));
+        rejects([&]{(void)Runtime::from_snapshot(d,content_hash,bad);});
+    }
+    check(warm.save_snapshot(content_hash)==saved,"Footstep save refusal changed the warm owner.");
+}
+
 void native_second_tick_whole_rollback(){
-    auto d=definition();RuntimeEntityDefinition body;body.id=id(200);body.transform.position={3,5,0};body.collider=BoxCollider{};body.collider->motion=BodyMotion::Dynamic;d.entities.push_back(body);
+    auto d=definition();add_footstep_audio(d);RuntimeEntityDefinition body;body.id=id(200);body.transform.position={3,5,0};body.collider=BoxCollider{};body.collider->motion=BodyMotion::Dynamic;d.entities.push_back(body);
     Runtime value(d),witness(d);const auto original=retain("before-late-native-failure",value.save_snapshot(content_hash));const auto initial_body=value.entity(id(200)).world;AnimationCommand late{id(1),1,0,1,false,true};
-    witness.step(1,{}, {}, {},{late});locked(state(witness));check(witness.entity(id(200)).world!=initial_body,"Witness did not exercise actual physics before fault.");
-    rejects([&]{value.step(2,{}, {}, {},{late});});check(retain("after-late-native-failure",value.save_snapshot(content_hash))==original&&state(value).casts==0&&planted(state(value)).status=="uninitialized"&&value.entity(id(200)).world==initial_body,"Second-tick metric failure lost whole native rollback.");
+    witness.step(1,{}, {}, {},{late});locked(state(witness));
+    check(witness.sound_state().voices().size()==2,"First tick of the late-failure sequence did not produce two footstep onsets.");
+    check(witness.entity(id(200)).world!=initial_body,"Witness did not exercise actual physics before fault.");
+    rejects([&]{value.step(2,{}, {}, {},{late});});check(retain("after-late-native-failure",value.save_snapshot(content_hash))==original&&state(value).casts==0&&planted(state(value)).status=="uninitialized"&&value.entity(id(200)).world==initial_body &&
+        value.sound_state().next_id()==1 && !value.footsteps(id(1),1)->last_acquisition,"Second-tick metric failure lost whole native rollback.");
     value.step(1,{});locked(state(value));const auto committed=retain("committed-before-late-failure",value.save_snapshot(content_hash));
     rejects([&]{value.step(2,{}, {}, {},{late});});check(retain("committed-after-late-failure",value.save_snapshot(content_hash))==committed,"Second-tick failure lost a preexisting support anchor or physics state.");
 }
@@ -307,7 +362,7 @@ int main(int argc,char** argv){try{
     if(argc!=1){check(argc==3&&std::string(argv[1])=="--output","Use optional --output FRESH.");output=std::filesystem::absolute(argv[2]);check(!std::filesystem::exists(output)&&std::filesystem::is_directory(output.parent_path()),"Output must be fresh with existing parent.");check(std::filesystem::create_directory(output),"Cannot create checkpoint directory.");}
     portable_owner_barrier_and_queryless_restore();portable_release_latch_and_fade();strict_v10_and_legacy_profiles();
     if(!Runtime::available()){std::cout<<"3 portable foot-planting groups passed; native physics unavailable\n";return 0;}
-    native_wrapper_drift_positive_control();native_moving_support_and_complete_cold();native_second_tick_whole_rollback();
+    native_wrapper_drift_positive_control();native_moving_support_and_complete_cold();native_second_tick_whole_rollback();native_footstep_budget_and_restore();
     native_delayed_release_and_restore();
     std::cout<<"7 foot-planting groups passed (3 portable, 4 actual native physics)\n";return 0;
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

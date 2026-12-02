@@ -9,7 +9,6 @@ import math
 from pathlib import Path
 import struct
 import sys
-import time
 import traceback
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +18,7 @@ from knight_profile import SOURCE_SHA
 from poima_client import WorldClient
 from run import node_id, uid
 
-RIG, ACTOR, FLOOR, PAVERS, CAMERA = map(uid, (919, 920, 910, 914, 913))
+RIG, ACTOR, FLOOR, PAVERS, QUIET, CAMERA = map(uid, (919, 920, 910, 914, 915, 913))
 
 
 def sha(data):
@@ -97,11 +96,12 @@ class Replay:
         for entity, name, position in ((ACTOR, 'Contact actor', [0,0,0]),
                 (FLOOR, 'Moving concrete support', [0,-.15,0]),
                 (PAVERS, 'Concrete pavers with their own selection history', [1.25,-.15,0]),
+                (QUIET, 'Concrete pad without an audio route', [2.5,-.15,0]),
                 (CAMERA, 'Off-axis listening camera', [.55,1.1,1.4])):
             stage += [dict(op='entity.create', id=entity, name=name),
                       set_component(entity,'Transform',transform(position))]
         for entity, surface, half in ((ACTOR,'',[.05]*3),(FLOOR,'concrete',[.68,.2,3]),
-                                      (PAVERS,'pavers',[.5,.2,3])):
+                                      (PAVERS,'pavers',[.5,.2,3]),(QUIET,'unmapped',[.5,.2,3])):
             collider=dict(motion='kinematic', half_extents=half, mass=1, friction=.5, restitution=0)
             if surface:
                 collider['surface']=surface
@@ -114,6 +114,7 @@ class Replay:
         rig['playing']=False
         for chain in rig['ik']:
             routes=chain['footsteps']['by_surface']
+            routes['concrete']['gain']=.1
             routes['pavers']=dict(routes['concrete'],gain=.4)
         self.revision=self.txn(stage+authored)
         assert self.rpc('world.dependencies')['needs_planted_footsteps']
@@ -122,6 +123,7 @@ class Replay:
         self.session=self.id()
         self.rpc('runtime.start',dict(session_id=self.session, revision=self.revision))
         if configure:
+            self.saves.mkdir(exist_ok=True)
             self.rpc('save.configure',dict(request_id=self.id(), expected_generation=0, root=str(self.saves)))
         self.tick=0
 
@@ -183,18 +185,30 @@ class Replay:
         self.session=replacement
         self.tick=result['tick']
 
-    def acquired(self, support, surface, acquisition_tick):
+    def acquired(self, support, surface, acquisition_tick, reason='played'):
         rows=self.feet()
+        world=self.rpc('runtime.entity',dict(session_id=self.session,tick=self.tick,id=support))['world_matrix']
         events=[]
         for row in rows:
             plant=row['planting']['anchor']
             foot=row['footsteps']
             event=foot['last_acquisition']
             assert plant['acquired_tick']==event['tick']==acquisition_tick and plant['support']==event['support']==support
-            assert event['surface']==surface and event['reason']=='played' and not foot['acquired_now']
-            assert event['position_m']==row['grounding']['hit']['position'] or surface=='concrete'
+            assert event['surface']==surface and event['reason']==reason and not foot['acquired_now']
+            # Each acquired() call holds the support at its acquisition pose.
+            # Reconstruct the world contact from the anchor and rigid support.
+            local=plant['local_point']
+            predicted=[world[12+axis]+sum(world[4*i+axis]*local[i] for i in range(3)) for axis in range(3)]
+            assert max(abs(a-b) for a,b in zip(event['position_m'],predicted,strict=True))<2e-6
+            assert abs(event['position_m'][1]-.05)<2e-6
+            assert row['grounding']['hit']['entity']==support
+            if reason=='played':
+                assert event['voice'] and event['emitter']
+            else:
+                assert event['voice'] is None and event['emitter'] is None
             events.append(event)
-        assert events[0]['voice']+1==events[1]['voice']
+        if reason=='played':
+            assert events[0]['voice']+1==events[1]['voice']
         return events
 
     def branch(self, prefix, first):
@@ -204,8 +218,8 @@ class Replay:
         assert all(x==0 for x in held) and self.voices()[:2]==baseline[:2]
         held_rows=self.feet()
         assert all(row['planting']['anchor']['acquired_tick']==first[i]['tick'] for i,row in enumerate(held_rows))
-        assert any(abs(row['planting']['target_sole'][0]-first[i]['position_m'][0])>.1
-                   for i,row in enumerate(held_rows))
+        assert all(abs(row['planting']['target_sole'][0]-first[i]['position_m'][0])>.1 and
+                   row['footsteps']['last_acquisition']==first[i] for i,row in enumerate(held_rows))
         assert self.tick==held_tick+12
         self.ground(False,motions=[motion(ACTOR,[0,.9,0])])
         self.ground(True)
@@ -225,7 +239,14 @@ class Replay:
         assert all(abs(row['gain']-.4)<1e-5 for row in third)
         assert all([(route['surface'],route['plays']) for route in row['footsteps']['routes']]==
                    [('concrete',2),('pavers',1)] for row in self.feet())
-        self.report['observations'][prefix]=dict(initial=first,recontact=second,other_surface=third)
+        self.ground(False,motions=[motion(ACTOR,[2.5,.9,0])])
+        self.ground(True)
+        self.capture(prefix+'-wait-quiet',[dict(ticks=9)],0)
+        quiet_tick=self.tick+1
+        _, quiet=self.capture(prefix+'-unmapped',[dict(ticks=12,motions=[motion(ACTOR,[2.5,0,0])])],0)
+        assert all(x==0 for x in quiet)
+        silent=self.acquired(QUIET,'unmapped',quiet_tick,'unmapped_surface')
+        self.report['observations'][prefix]=dict(initial=first,recontact=second,other_surface=third,unmapped=silent)
         return next_wav,other_wav,self.feet(),self.save(prefix)
 
     def run(self):
@@ -236,6 +257,7 @@ class Replay:
             initial, pcm=self.capture('first',[dict(ticks=12)],2)
             assert max(map(abs,pcm))>1e-4 and all(x==0 for x in pcm[:1600])
             first=self.acquired(FLOOR,'concrete',1)
+            assert all(abs(row['gain']-.1)<1e-6 for row in first)
             self.save('contact')
             expected=self.branch('warm',first)
             assert initial!=expected[0]

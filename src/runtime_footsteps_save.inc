@@ -58,6 +58,15 @@ void Runtime::Impl::restore_footsteps(const SaveJson& extension) {
         event.support=save_text(event_row.at("support"));
         event.surface=save_text(event_row.at("surface"),32,true);
         require(event.surface.empty() || valid_collision_surface(event.surface),"Invalid saved footstep surface.");
+        if(const auto support=topology->definitions.find(event.support);support!=topology->definitions.end()) {
+            const auto* body=registry.try_get<Body>(find(event.support));
+            require(body && (body->motion==BodyMotion::Static || body->motion==BodyMotion::Kinematic) &&
+                footstep_surface(support->second)==event.surface,"Saved footstep support or collision surface differs.");
+        } else {
+            require(event.support.size()==32 && event.support.find_first_not_of("0123456789abcdef")==std::string::npos &&
+                entity_ids && entity_ids->allocated(gameplay_id(event.support)),
+                "Saved footstep support is outside the known entity lineage.");
+        }
         event.position=save_vector<3>(event_row.at("position_m"),1e6);
         event.reason=save_text(event_row.at("reason"),32);
         event.gain=static_cast<float>(save_number(event_row.at("gain"),4));

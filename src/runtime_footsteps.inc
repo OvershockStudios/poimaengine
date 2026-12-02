@@ -60,35 +60,48 @@
         value=(value^(value>>27))*0x94d049bb133111ebULL;
         return value^(value>>31);
     }
+    static std::string_view footstep_surface(const RuntimeEntityDefinition& support) {
+        if(support.mesh_collider)return support.mesh_collider->surface;
+        if(support.collider)return support.collider->surface;
+        return {};
+    }
     void step_footsteps() {
         if(footstep_profiles.empty())return;
-        const auto sample=tick*audio_tick_frames;
-        auto voice_count=static_cast<std::size_t>(std::ranges::count_if(sounds.voices(),[&](const auto& voice) {
-            return voice.emitting(sample);
-        }));
-        for(const auto& [key,profile]:footstep_profiles) {
-            const auto state=animations->ik_state(key.first,key.second);
-            if(!state || !state->grounding)continue;
-            const auto& g=*state->grounding;
-            if(g.decision_tick!=tick || !g.planting || !g.planting->anchor ||
+        std::array<RuntimeFootPlantObservation,64> storage{};
+        const auto observations=std::span(storage).first(animations->foot_plant_observations(storage));
+        std::optional<std::size_t> voice_count;
+        for(const auto& observation:observations) {
+            const auto& g=*observation.state;
+            if(g.decision_tick!=tick || g.status!="contact" || !g.hit || !g.planting ||
+                g.planting->status!="locked" || !g.planting->position_error || !g.planting->anchor ||
                 g.planting->anchor->acquired_tick!=tick)continue;
+            const FootstepKey key{std::string(observation.rig),observation.slot};
+            const auto authored=footstep_profiles.find(key);
+            if(authored==footstep_profiles.end())continue;
+            const auto& profile=authored->second;
             const auto& anchor=*g.planting->anchor;
-            require(g.hit && g.hit->entity==anchor.support,"A new foot plant requires its committed support hit.");
+            require(g.hit->entity==anchor.support,"A new foot plant requires its committed support hit.");
             auto& foot=footstep_states.at(key);
             if(foot.last_acquisition && foot.last_acquisition->tick==tick)continue;
-            const auto& support=topology->definitions.at(anchor.support);
-            const auto surface=support.collider ? support.collider->surface :
-                support.mesh_collider ? support.mesh_collider->surface : std::string{};
+            const auto surface=footstep_surface(topology->definitions.at(anchor.support));
             auto& event=foot.last_acquisition.emplace();
             event.tick=tick;event.support=anchor.support;event.surface=surface;event.position=g.hit->position;
             std::string route_key;
-            if(!surface.empty() && profile.by_surface.contains(surface))route_key=surface;
+            if(profile.by_surface.contains(surface))route_key=surface;
             const auto* route=footstep_route(profile,route_key);
             if(!route) {event.reason="unmapped_surface";continue;}
             if(g.weight<profile.min_weight || g.weight<=0) {event.reason="weight_below_threshold";continue;}
-            if(voice_count==max_emitting_sound_voices) {event.reason="voice_budget";continue;}
             const auto gain=static_cast<float>(route->gain*g.weight);
             if(gain<=0) {event.reason="weight_below_threshold";continue;}
+            if(!voice_count) {
+                const auto sample=tick*audio_tick_frames;
+                voice_count=static_cast<std::size_t>(std::ranges::count_if(sounds.voices(),[&](const auto& voice) {
+                    return voice.emitting(sample);
+                }));
+            }
+            if(*voice_count>=max_emitting_sound_voices || sounds.next_id()>=9007199254740991ULL) {
+                event.reason="voice_budget";continue;
+            }
             auto& selection=foot.selections[route_key];
             const auto count=route->emitters.size();
             auto selected=std::size_t{0};
@@ -101,7 +114,7 @@
             event.emitter=route->emitters[selected];
             event.voice=play_sound(*event.emitter,gain);
             event.reason="played";event.gain=gain;
-            selection.take=selected;++selection.plays;++voice_count;
+            selection.take=selected;++selection.plays;++*voice_count;
         }
     }
     nlohmann::json archive_footsteps() const;
