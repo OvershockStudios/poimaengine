@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.507
+
+- Particle collisions can leave timed marks that follow the surface they hit. An emitter can choose a mark by surface material and trigger a burst from the same impact. [Particle effects](docs/PARTICLES.md#place-a-timed-mark-from-the-same-impact)
+
 ## 0.0.506
 
 - Use a read-only Claude interview to refine the game brief. Approval opens a

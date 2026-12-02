@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.506**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.507**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+World-space emitters can leave [timed impact marks](PARTICLES.md#place-a-timed-mark-from-the-same-impact). The headless test inspected receiver-local placement, expiry and save continuation. Windows rendering of marks created by particles still needs qualification.
 
 A fresh Windows Creator project can start with a read-only Codex or Claude
 Code interview. Approval opens a new Claude Code authoring chat and waits
