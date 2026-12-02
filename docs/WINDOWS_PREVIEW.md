@@ -37,6 +37,8 @@ Poima or installing a separate .NET runtime.
 renderer fails during startup, the creator stops that preview and shows the
 driver error. `Poima.Editor.exe --software-ui` opens the home screen with
 software controls. Scene, Game and standalone play require Vulkan.
+The [embedded preview regression checks](evidence/m2-windows-creator-embedded-preview.md)
+track initial presentation and subsequent simulation in the same Play session.
 
 ## Build C# gameplay
 
