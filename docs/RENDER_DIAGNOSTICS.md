@@ -388,3 +388,9 @@ Keep the scene, shaders, driver and adapter fixed. Record the driver cache
 conditions separately. Measure individual Vulkan `vkCreate*Pipelines` API
 calls, cache startup I/O and time to first presented frame. Capture image
 checks and Vulkan validation apply independently of the timing comparison.
+
+For a controlled run, set `POIMA_VULKAN_PIPELINE_TRACE=1`. The NVRHI Vulkan
+compute and graphics calls emit a line to stderr with pipeline kind, native
+API wall nanoseconds, Vulkan result, feedback flags, and driver duration when
+feedback is valid. The application cache-hit flag comes directly from Vulkan.
+A missing flag alone cannot establish driver-cache state.

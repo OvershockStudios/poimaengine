@@ -21,6 +21,8 @@ include("${CMAKE_CURRENT_LIST_DIR}/nvrhi_vulkan_barriers.cmake")
 poima_batch_nvrhi_vulkan_barriers()
 include("${CMAKE_CURRENT_LIST_DIR}/nvrhi_vulkan_pipeline_cache.cmake")
 poima_expose_nvrhi_vulkan_pipeline_cache()
+poima_trace_nvrhi_vulkan_pipeline(compute 4cb17c59546f86084a7ff2227e0bf644559eb1335c6abaf088024744eebcebf0)
+poima_trace_nvrhi_vulkan_pipeline(graphics f684ea661ec469b5a7d8d60696d1ab2260a33d40b2ddedb3b8d0c0f01b25eb3c)
 
 set(SDL_SHARED OFF CACHE BOOL "" FORCE)
 set(SDL_STATIC ON CACHE BOOL "" FORCE)
