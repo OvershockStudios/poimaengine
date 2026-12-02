@@ -2161,7 +2161,7 @@ function Play-Preview($Revision) {
             $status = Find-ControlId 'preview-status'
             $diagnostic = Inspect-Desktop
             $report.checks.preview_failure = [ordered]@{
-                creator_status = if ($status) { $status.Current.Name }
+                creator_status = $(if ($status) { $status.Current.Name })
                 first_runtime = $first.runtime
                 first_game_view = $first.views.game
                 final_runtime = $diagnostic.runtime
