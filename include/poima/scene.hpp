@@ -345,11 +345,14 @@ struct SceneParticleSprite {
     float size_m=0;
     std::array<float,4> linear_rgba{};
     std::array<std::uint32_t,4> texel_rect{}; // Base mip x, y, width, height.
+    std::uint32_t spotlight=0; // One based in the live scene's light identities.
+    float spotlight_gain=0;
 };
 struct SceneParticleSprites {
     // Includes frozen root and template styles even with no live instances.
     std::vector<SceneParticleSpriteStyle> styles;
     std::vector<SceneParticleSprite> instances;
+    std::vector<std::string> spotlight_entities;
 };
 struct SceneWaterRipples {
     std::array<float,2> direction{1,0};

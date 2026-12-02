@@ -1629,6 +1629,31 @@ void setup_reconstructed_sprites(Fixture& fixture,bool upscale) {
     f.sprite_coverage=image(Format::r8_unorm,Use::clear_color);
 }
 
+void spotlit_sprite_contracts() {
+    for(bool temporal:{false,true}) {
+        auto settings=rich();
+        settings.reconstruction=temporal;
+        settings.products=temporal;
+        settings.deferred=temporal;
+        settings.sprite_spotlight=true;
+        Fixture fixture(settings);
+        if(temporal)setup_reconstructed_sprites(fixture,false);
+        else setup_particle_sprites(fixture);
+        auto& f=fixture.f;
+        f.resources[f.shadow].format=Format::depth32;
+        auto plan=fixture.plan();
+        plan.validate();
+        ++accepted;
+        for(const auto& [resource,use]:std::array{std::pair{f.frame,Use::constant},
+            std::pair{f.lights,Use::storage_read},std::pair{f.shadow,Use::sampled}}) {
+            check(access(plan,PassId::particle_sprites,resource,use),"Spotlit sprite input is missing");
+            auto bad=plan;
+            erase_access(bad,PassId::particle_sprites,resource,use);
+            rejects("spotlit sprites require prepared light input",[&]{bad.validate();});
+        }
+    }
+}
+
 void screen_diffuse_bounce_contracts() {
     for(unsigned path:{0u,1u,2u,3u,4u})for(unsigned temporal:{0u,1u,2u})for(bool sprites:{false,true})for(bool half:{false,true}) {
         auto settings=rich();
@@ -1826,16 +1851,18 @@ void half_resolution_diffuse_contracts() {
 }
 
 void reconstructed_sprite_contracts() {
-    for(bool temporal:{false,true})for(bool lit_foam:{false,true}) {
+    for(bool temporal:{false,true})for(bool lit_foam:{false,true})for(bool spot:{false,true}) {
         auto settings=rich();
         settings.height_fog=true;
         settings.products=settings.reconstruction=temporal;
         settings.water_shore_foam_sun=lit_foam;
+        settings.sprite_spotlight=spot;
         Fixture fixture(settings);
         if(temporal)setup_reconstructed_sprites(fixture,false);
         else setup_particle_sprites(fixture);
         environment_inputs(fixture,true);
         auto& f=fixture.f;
+        if(spot)f.resources[f.shadow].format=Format::depth32;
         f.water_columns=fixture.add(Kind::buffer,Lifetime::shared);
         f.resources[f.water_columns].bytes=8*water_column_bytes;
         auto plan=fixture.plan();
@@ -1845,8 +1872,8 @@ void reconstructed_sprite_contracts() {
               access(plan,sprite,f.frame,Use::constant) &&
               access(plan,sprite,f.ibl_specular,Use::sampled) &&
               access(plan,sprite,f.ibl_brdf,Use::sampled) &&
-              access(plan,sprite,f.lights,Use::storage_read)==lit_foam &&
-              access(plan,sprite,f.shadow,Use::sampled)==lit_foam,
+              access(plan,sprite,f.lights,Use::storage_read)==(lit_foam || spot) &&
+              access(plan,sprite,f.shadow,Use::sampled)==(lit_foam || spot),
               "Water sprite composition must declare its optical and active lighting resources.");
         auto missing=plan;
         erase_access(missing,sprite,f.water_columns,Use::storage_read);
@@ -1857,7 +1884,7 @@ void reconstructed_sprite_contracts() {
         missing=plan;
         erase_access(missing,sprite,f.ibl_brdf,Use::sampled);
         rejects("water sprites missing reflection response",[&]{missing.validate();});
-        if(lit_foam) {
+        if(lit_foam || spot) {
             missing=plan;
             erase_access(missing,sprite,f.shadow,Use::sampled);
             rejects("water sprites behind lit foam missing shadows",[&]{missing.validate();});
@@ -2467,4 +2494,4 @@ void visibility_contracts() {
 }
 }
 
-int main(){try{matrix();faults();products();motion_contracts();reconstruction_contracts();deferred_contracts();deferred_color_contracts();viewmodel_contracts();ambient_occlusion_contracts();masked_shadow_contracts();environment_contracts();bloom_contracts();post_effect_contracts();output_grade_contracts();aces2_table_contracts();shadow_reuse_contracts();displacement_contracts();immutable_geometry_contracts();streamed_geometry_contracts();mutable_geometry_contracts();particle_sprite_contracts();surface_mark_contracts();screen_reflection_contracts();screen_diffuse_bounce_contracts();half_resolution_diffuse_contracts();height_fog_contracts();depth_of_field_contracts();composed_reconstruction_contracts();reconstructed_sprite_contracts();spatial_aa_contracts();auto_exposure_contracts();atmosphere_contracts();visibility_contracts();std::cout<<"Production render schedule: "<<accepted<<" valid variants, "<<rejected<<" rejected contract mutations.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main(){try{matrix();faults();products();motion_contracts();reconstruction_contracts();deferred_contracts();deferred_color_contracts();viewmodel_contracts();ambient_occlusion_contracts();masked_shadow_contracts();environment_contracts();bloom_contracts();post_effect_contracts();output_grade_contracts();aces2_table_contracts();shadow_reuse_contracts();displacement_contracts();immutable_geometry_contracts();streamed_geometry_contracts();mutable_geometry_contracts();particle_sprite_contracts();spotlit_sprite_contracts();surface_mark_contracts();screen_reflection_contracts();screen_diffuse_bounce_contracts();half_resolution_diffuse_contracts();height_fog_contracts();depth_of_field_contracts();composed_reconstruction_contracts();reconstructed_sprite_contracts();spatial_aa_contracts();auto_exposure_contracts();atmosphere_contracts();visibility_contracts();std::cout<<"Production render schedule: "<<accepted<<" valid variants, "<<rejected<<" rejected contract mutations.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

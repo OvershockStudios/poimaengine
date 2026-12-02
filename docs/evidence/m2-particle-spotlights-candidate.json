@@ -1,0 +1,222 @@
+{
+  "format": "poima.particle-spotlights-qualification.v1",
+  "build_version": "0.0.486",
+  "scope": "Isolated candidate qualification for small texture-backed sprites receiving a single bound spotlight.",
+  "state": "candidate-correctness-pass",
+  "limitations": [
+    "No final numbered release executable or release identity was used in this candidate run.",
+    "Renderer cases use two or three live cards and do not establish performance for representative workloads.",
+    "Center-receiver sprite tint does not model general volume lighting or transparent shadow casters.",
+    "FSR retained-history frames were checked against the color oracle; the fresh/restored and relocated comparisons used matching histories."
+  ],
+  "windows": {
+    "renderer_executable_sha256": "d7f01c94f5f6f91342463fb66f10edc8d002f8e8a8770d4d1456187d10a66a21",
+    "runtime_descriptor_sha256": "2c4b4742fdf6eda96968cb33bceab5c96077973ca08c8be513e8633d41d4a6c7",
+    "native_fixture_executable_sha256": "3f8d194c46d8f7edbe76b34c13864ee95956b76e7d401387003e6eaecaa63e5c",
+    "rpc_fixture_sha256": "e1f6f99f98b17cdd7586e84a4e5f87d72b727e85bf06d9b81f16bd7b8bb937dc",
+    "native_fixture_sha256": "bcd88079df0b9023d0260106c997a54ea2b7b5c0d1553349310c343588fa3707",
+    "adapters": [
+      {
+        "adapter": "AMD Radeon(TM) Graphics",
+        "lighting_path": "forward",
+        "reconstruction": "none",
+        "rpc_report_sha256": "70bdf724d3d0ffe88cd76dd2648d20ae1dbbf2fdd9fc508e9ce120f0535a9c2d",
+        "native_report_sha256": "b93e3d48265abb0deee22ee8eb33e7da9f158a60d4a7ba23ebb597af5900eed3",
+        "closed_rpc_owners": 8,
+        "native_checks": {
+          "preview_fallback_exact": true,
+          "mixed_shared_texture_batch": true,
+          "distinct_color_bindings": true,
+          "active_light_ordinal_shift": true,
+          "images_sha256": {
+            "active-ordinal-shift.bmp": "b764d8eeb0bf6848001b6b4f5e06ce076d38407e34e03e383519a56e7be513ca",
+            "preview-no-bindings.bmp": "6b9e12c9337ca3b1294c972ed37b367dd54b6c7d40213f3ae24b2f040095e60d",
+            "preview-raw-two-spots.bmp": "6b9e12c9337ca3b1294c972ed37b367dd54b6c7d40213f3ae24b2f040095e60d",
+            "two-active-spots-mixed-same-texture.bmp": "b51551bbbd52f054beccb86971487cd4b1eea1eb64ec16b04d1f2ab98038ade6"
+          }
+        },
+        "occluded_hdr": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "unblocked_hdr": [
+          0.1729736328125,
+          0.14892578125,
+          0.136962890625
+        ],
+        "expected_unblocked_hdr": [
+          0.173,
+          0.149,
+          0.137
+        ],
+        "maximum_hdr_error": 7.421874999999356e-05,
+        "omitted_and_zero_bmp_sha256": "92ffb3bd7bc9be624d48bec0801b225626ce44dad8292e29c84e4735a6528107",
+        "relocated_checkpoint_bmp_sha256": "acd1b94ff96e1488c9ded0b5cad0fb41d0c54919ac90d494aa33a2e70b554753",
+        "prior_runtime_export_rejected": true,
+        "missing_feature_export_rejected": true,
+        "prior_cli_bundle_inspect_rejected": true
+      },
+      {
+        "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "lighting_path": "deferred",
+        "reconstruction": "fsr3_native",
+        "rpc_report_sha256": "70d9d86f2ff7119c09d1a3bfafa55d8d0c419e9a751115658d628e9116bd1984",
+        "native_report_sha256": "85859c23a0eea16b859f6d64bf4e42d2ba60dc30523da4b3ab5a56548e1fd28a",
+        "closed_rpc_owners": 8,
+        "native_checks": {
+          "preview_fallback_exact": true,
+          "mixed_shared_texture_batch": true,
+          "distinct_color_bindings": true,
+          "active_light_ordinal_shift": true,
+          "images_sha256": {
+            "active-ordinal-shift.bmp": "b764d8eeb0bf6848001b6b4f5e06ce076d38407e34e03e383519a56e7be513ca",
+            "preview-no-bindings.bmp": "e39fe31a4956da976612e5e927ccca0e8a3c04a8018b85b0a61d2f81e402f93a",
+            "preview-raw-two-spots.bmp": "e39fe31a4956da976612e5e927ccca0e8a3c04a8018b85b0a61d2f81e402f93a",
+            "two-active-spots-mixed-same-texture.bmp": "b51551bbbd52f054beccb86971487cd4b1eea1eb64ec16b04d1f2ab98038ade6"
+          }
+        },
+        "occluded_hdr": [
+          0.125,
+          0.125,
+          0.125
+        ],
+        "unblocked_hdr": [
+          0.1728515625,
+          0.1488037109375,
+          0.1368408203125
+        ],
+        "expected_unblocked_hdr": [
+          0.173,
+          0.149,
+          0.137
+        ],
+        "maximum_hdr_error": 0.00019628906249999356,
+        "omitted_and_zero_bmp_sha256": "a046c9bad2710d49ba7eb2148b537bbd9441817722b5b5121f7a5fedad5ae9a1",
+        "relocated_checkpoint_bmp_sha256": "b35c76d9233e6f71029fe228b8a6ae2c95ffe69ba62a9c170276eff1025479a4",
+        "prior_runtime_export_rejected": true,
+        "missing_feature_export_rejected": true,
+        "prior_cli_bundle_inspect_rejected": true
+      }
+    ]
+  },
+  "ubuntu": {
+    "executable_sha256": "340bf457a007140e4e7578131830ae40c48f2ae57b6c6b571a5b66ffb0ee2818",
+    "fixture_packet_sha256": "f5a8e2d9eaf15b16c54f47a5522acf3783aebbf8961673ee6699515a038373b7",
+    "ctest_report_sha256": "c4669cd43d13869eac8f93bd215a6a385cc48c7ae50be01a2622e79c4047c7db",
+    "tests": [
+      "world_particles_contract",
+      "sprite_particle_authoring_contract",
+      "render_schedule_native",
+      "world_templates_contract"
+    ],
+    "closed_fixture_owners": 4,
+    "native_rpc_replies": 33,
+    "checked": [
+      "local versus world motion",
+      "local template light remapping",
+      "detached unlit drain after fresh restore",
+      "active checkpoint restore",
+      "same-version earlier descriptor refusal"
+    ]
+  },
+  "retained_attempts": [
+    "The initial headless script omitted required null current-session, tick and gameplay guards for stopped-runtime save load. Corrected script ran against the same binary.",
+    "The first Windows native harness rejected before writing an image and retained only a generic error. The later harness normalizes the output path, records detailed render errors and passed both native profiles. The initial cause is unconfirmed.",
+    "Independent review found raw preview lighting can diverge from the uploaded active table. The pre-fix build was retained separately. The Windows evidence uses the corrected renderer and adds a two-spot native preview case."
+  ],
+  "gpu_performance": {
+    "scope": "One synthetic static matched pair on each adapter. 960x540, 2048 committed sprites, fixed overlapping projection, 16 warm frames, 128 profiled presentations and 120 retained samples per condition. The GPU total is the detailed graphics-schedule interval.",
+    "adapters": [
+      {
+        "count": 2048,
+        "high_overdraw": true,
+        "renderer": "AMD Radeon(TM) Graphics",
+        "control": {
+          "gpu.pass.particle_sprites.ns": {
+            "samples": 120,
+            "p50_ns": 248480,
+            "p95_ns": 476570
+          },
+          "gpu.render_schedule.total.ns": {
+            "samples": 120,
+            "p50_ns": 2025480,
+            "p95_ns": 2384490
+          }
+        },
+        "treatment": {
+          "gpu.pass.particle_sprites.ns": {
+            "samples": 120,
+            "p50_ns": 538410,
+            "p95_ns": 799160
+          },
+          "gpu.render_schedule.total.ns": {
+            "samples": 120,
+            "p50_ns": 2457910,
+            "p95_ns": 2718760
+          }
+        },
+        "delta_ns": {
+          "gpu.pass.particle_sprites.ns": {
+            "p50_ns": 289930,
+            "p95_ns": 322590
+          },
+          "gpu.render_schedule.total.ns": {
+            "p50_ns": 432430,
+            "p95_ns": 334270
+          }
+        },
+        "summary_sha256": "0286e16145343ce90438e5d1daad6d9b8b7041e0966ddc5850d8596ee35b9f6e",
+        "raw_cohort_sha256": {
+          "2048-high-off": "6edf6e89dc6e732b64475a838051dba31ce7c2e1c1d4c047b66590454a03ccf1",
+          "2048-high-on": "2810523ac2ae285dd2b2ba6dbb4aba5c283b7fd2ece1522225f669b4629a9483"
+        }
+      },
+      {
+        "count": 2048,
+        "high_overdraw": true,
+        "renderer": "NVIDIA GeForce RTX 4070 Laptop GPU",
+        "control": {
+          "gpu.pass.particle_sprites.ns": {
+            "samples": 120,
+            "p50_ns": 99328,
+            "p95_ns": 100352
+          },
+          "gpu.render_schedule.total.ns": {
+            "samples": 120,
+            "p50_ns": 588448,
+            "p95_ns": 606496
+          }
+        },
+        "treatment": {
+          "gpu.pass.particle_sprites.ns": {
+            "samples": 120,
+            "p50_ns": 101376,
+            "p95_ns": 101376
+          },
+          "gpu.render_schedule.total.ns": {
+            "samples": 120,
+            "p50_ns": 588864,
+            "p95_ns": 603360
+          }
+        },
+        "delta_ns": {
+          "gpu.pass.particle_sprites.ns": {
+            "p50_ns": 2048,
+            "p95_ns": 1024
+          },
+          "gpu.render_schedule.total.ns": {
+            "p50_ns": 416,
+            "p95_ns": -3136
+          }
+        },
+        "summary_sha256": "2b638809b1b835e9b79d82018ac9d139c9691daf6809e0cd693256c55eacc278",
+        "raw_cohort_sha256": {
+          "2048-high-off": "4167357dfad134b98f056ddf11d2c14bc62450cc3467dbbae5c680a9a6df2708",
+          "2048-high-on": "cb078a8b831ceaa1ece052a1da556f5050abc9e1e2750505119ed002e6b367ba"
+        }
+      }
+    ],
+    "limitations": "One pair per adapter with fixed workload. Separate warmed lifetimes, clock variance, and retained shadow reuse apply. GPU performance on representative gameplay remains unqualified."
+  }
+}

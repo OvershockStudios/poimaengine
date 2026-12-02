@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.488
+
+- Add opt-in spotlight illumination and shadows for small particle sprites.
+  Templates remap local light references when they spawn. Detached particles
+  return to their authored tint.
+  [Particle spotlight authoring](docs/PARTICLES.md#light-a-small-spray-or-dust-sprite)
+
 ## 0.0.487
 
 - Import static FBX meshes with spare UV sets when the material bindings use

@@ -156,7 +156,7 @@ struct Settings {
     bool viewmodel=false,viewmodel_clustered=false;
     std::uint32_t viewmodel_samples=1;
     bool bloom=false,post_effect=false;
-    bool particle_sprites=false;
+    bool particle_sprites=false,sprite_spotlight=false;
     bool screen_diffuse_bounce=false,screen_diffuse_half_resolution=false;
     bool screen_reflections=false,depth_of_field=false;
     bool height_fog=false,height_fog_spots=false;

@@ -24,6 +24,12 @@ Texture2DArray<float> shadow_map : register(t5);
 #include "water_optics.hlsli"
 #endif
 
+#ifdef POIMA_PARTICLE_SPRITE_SPOT
+#include "scene_frame.hlsli"
+Texture2DArray<float> shadow_map : register(t5);
+#include "sprite_spotlight.hlsli"
+#endif
+
 struct SpriteVertex {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0;
@@ -49,6 +55,15 @@ SpriteVertex vertex_main(uint vertex : SV_VertexID, uint instance : SV_InstanceI
     output.position.xy += asfloat(sprite_constants.first_and_reserved.yz) * output.position.w;
 #endif
     output.linear_rgba = sprite.linear_rgba;
+#ifdef POIMA_PARTICLE_SPRITE_SPOT
+    const uint ordinal = (uint)sprite.fade_and_reserved.z;
+    [branch] if (ordinal > 0u && ordinal <= light_count.x && sprite.fade_and_reserved.y > 0.0) {
+        const SceneLight light = lights[ordinal - 1u];
+        if (light.position_kind.w == 2.0) {
+            output.linear_rgba.rgb *= 1.0 + sprite.fade_and_reserved.y * sprite_spotlight(light,center);
+        }
+    }
+#endif
     output.depth_fade_m = sprite.fade_and_reserved.x;
     // A camera-aligned card has one view depth. Keep that exact value through
     // rasterization instead of reconstructing its distance from screen depth.

@@ -156,6 +156,62 @@ frozen world and are prepared even before an emitter's first burst. Up to 16
 distinct sprite images may be referenced by the world and its templates. Each
 image is at most 1024×1024, with a combined 16 MiB limit for the base levels.
 
+### Light a small spray or dust sprite
+
+A textured sprite can receive one existing spotlight. Set `spotlight.entity`
+to an authored spot `Light` and enable shadows on that light. Set
+`spotlight.gain` from 0 to 1. Height fog can be authored independently.
+
+```json
+{
+  "texture": "<cooked image SHA-256>",
+  "opacity": 0.5,
+  "spotlight": {"entity": "00000000000000000000000000000015", "gain": 0.4}
+}
+```
+
+The renderer samples the light cone, distance attenuation and its existing
+shadow map at the card's committed world center. It scales source RGB before
+premultiplied blending and water transfer. Depth fade and FSR coverage follow
+the original opacity. Center sampling best fits small sprites. One card can
+span multiple shadow regions at larger sizes.
+
+Omitting the profile, setting gain to zero, disabling the light or running
+without an active spot shadow view keeps the authored tint. Shadow visibility
+outside the available shadow projection is unoccluded. Invalid or non-spot
+entity references reject the authored change. A hierarchical template
+references a local spot in its own graph. Poima remaps the selector when it
+spawns that graph. Detached, draining world-space particles keep their
+trajectory and age and return to their authored tint.
+
+At committed ticks, an opted-in particle reports its authored binding in
+`presentation.spotlight`. Its position tracks local or world simulation using
+the existing emitter policy. This observation gives the binding and particle
+position. Use the rendered HDR probe and the shadowed and unblocked controls
+to inspect the resulting color. Profiled frames expose the number of active
+sprite-light candidates under `renderer.sprite_spotlight_candidates`.
+
+Projects with this binding report `needs_particle_spotlights` and require
+`features.scene_particle_spotlights` in the installed Vulkan runtime to export.
+The standalone witness compares a moving occluder, attached and detached
+simulation, omitted and zero gain, preview fallback and a fresh save resumed
+from a relocated bundle. [Candidate evidence](evidence/m2-particle-spotlights-candidate.json)
+
+To run the focused Windows witness from WSL, use a new output root and the
+same GPU lock path as other captures on the machine. The optional profiling
+script reports pass and total timing for 512 or 2,048 static sprites at two
+overdraw levels. Those measurements describe a bounded fixture.
+
+```sh
+python3 tests/spotlit_sprite_capture.py "$runtime/bin/poima.exe" \
+  --output "$capture_root" --windows-interop --render --gpu-lock "$shared_gpu_lock" \
+  --gpu 1 --lighting-path deferred --reconstruction fsr3_native \
+  --runtime-root "$runtime" --previous-runtime-root "$previous_runtime"
+python3 tests/profile_spotlit_sprites.py "$runtime/bin/poima.exe" \
+  --output "$cost_root" --gpu-lock "$shared_gpu_lock" --cards 2048 --fill high \
+  --gpu 1 --lighting-path deferred --reconstruction fsr3_native
+```
+
 ### See particles through water
 
 Translucent sprite emitters automatically use active [water optics](SHALLOW_WATER.md#author-transparent-water).

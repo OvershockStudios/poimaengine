@@ -867,6 +867,14 @@ struct Runtime::Impl {
                 const auto& target=d.camera->focus_target->entity;
                 require(target!=d.id && candidate->identities.contains(target),"Runtime camera focus target must reference another entity.");
             }
+            if(d.particle_emitter && d.particle_emitter->sprite) {
+                const auto& spotlight=d.particle_emitter->sprite->spotlight_entity;
+                if(!spotlight.empty()) {
+                    const auto found=candidate->identities.find(spotlight);
+                    const auto* light=found==candidate->identities.end() ? nullptr : registry.try_get<Light>(found->second);
+                    require(light && light->kind==LightKind::spot,"Runtime particle sprite must reference an existing spot Light.");
+                }
+            }
             if(d.environment) {
                 ++environments;shadow_resolution=d.environment->shadow_resolution;
                 const auto& sun=d.environment->sky.sun;
@@ -1610,6 +1618,14 @@ struct Runtime::Impl {
             if(d.audio_portal)++portals;
             if(d.light && d.light->enabled)++lights;
             if(d.light)shadows+=shadow_view_count(*d.light);
+            if(d.particle_emitter && d.particle_emitter->sprite) {
+                const auto& spotlight=d.particle_emitter->sprite->spotlight_entity;
+                if(!spotlight.empty()) {
+                    const auto found=candidate.definitions.find(spotlight);
+                    require(found!=candidate.definitions.end() && found->second.light &&
+                        found->second.light->kind==LightKind::spot,"Runtime particle sprite must reference a live spot Light.");
+                }
+            }
             if(d.environment) {
                 ++environments;resolution=d.environment->shadow_resolution;
                 if(!d.environment->sky.sun.empty()) {
@@ -2882,10 +2898,24 @@ void Runtime::append_particles(SceneSnapshot& scene) const {
     require(scene.particle_sprites.styles.empty() && scene.particle_sprites.instances.empty(), "Particle sprite scene batches already exist.");
     SceneParticleSprites sprites;
     sprites.styles=catalog.styles;
-    std::map<particles::EmitterId,std::pair<const RuntimeParticleSprite*,std::uint32_t>> styles_by_emitter;
+    struct SpriteBinding {
+        const RuntimeParticleSprite* sprite;
+        std::uint32_t style,spotlight;
+    };
+    std::map<particles::EmitterId,SpriteBinding> styles_by_emitter;
+    std::map<std::string,std::uint32_t> active_spotlights;
     for(const auto& [id,source]:impl_->particle_runtime->sources)if(source.definition.sprite) {
         const auto& sprite=*source.definition.sprite;
-        styles_by_emitter.emplace(id,std::pair(&sprite,catalog.indices.at({sprite.texture_sha256,sprite.depth_fade_m})));
+        std::uint32_t spotlight=0;
+        // Detached cards retain the texture and timing but never acquire a light
+        // with the same authored identity after the source graph is removed.
+        if(!source.draining && sprite.spotlight_gain>0 && !sprite.spotlight_entity.empty()) {
+            const auto next=static_cast<std::uint32_t>(sprites.spotlight_entities.size()+1);
+            const auto [entry,inserted]=active_spotlights.try_emplace(sprite.spotlight_entity,next);
+            if(inserted)sprites.spotlight_entities.push_back(sprite.spotlight_entity);
+            spotlight=entry->second;
+        }
+        styles_by_emitter.emplace(id,SpriteBinding{&sprite,catalog.indices.at({sprite.texture_sha256,sprite.depth_fade_m}),spotlight});
     }
     std::vector<particles::Instance> opaque;
     for(const auto& particle:instances) {
@@ -2894,12 +2924,13 @@ void Runtime::append_particles(SceneSnapshot& scene) const {
             opaque.push_back(particle);
             continue;
         }
-        const auto& [authored,index]=style->second;
+        const auto& [authored,index,spotlight]=style->second;
         const auto sample=particles::sample_sprite(particle,*authored,sprites.styles.at(index).texture->mips.front());
         if(sample.visible()) {
             auto color=particle.linear_rgba;
             color[3]=sample.opacity;
-            sprites.instances.push_back({particle.id,index,particle.position_m,sample.size_m,color,sample.texel_rect});
+            sprites.instances.push_back({particle.id,index,particle.position_m,sample.size_m,color,sample.texel_rect,
+                spotlight,spotlight ? authored->spotlight_gain : 0.f});
         }
     }
     particles::append_scene_particles(scene,opaque);

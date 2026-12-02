@@ -519,6 +519,14 @@ void Schedule::validate(bool before_acquire) const {
         for(auto id:{frame.reflection_roughness,frame.reflected_hdr,frame.fogged_hdr,frame.display_ldr})
             if(frame.composition_mask==id)fail(alias_error);
     } else if(frame.composition_mask!=none)fail("composition mask without reconstructed world effects");
+    if(settings.sprite_spotlight) {
+        if(!settings.particle_sprites || !settings.scene)fail("spotlit sprites require a scene sprite pass");
+        required(frame.lights);
+        const auto& shadow=resource(frame.shadow);
+        if(resource(frame.lights).kind!=Kind::buffer || shadow.kind!=Kind::texture ||
+            shadow.format!=Format::depth32 || shadow.samples!=1 || shadow.layers==0)
+            fail("invalid particle spotlight inputs");
+    }
     if(settings.particle_sprites) {
         if(!settings.scene || frame.color!=frame.hdr)
             fail("particle sprites require a single-sample scene");
@@ -977,9 +985,9 @@ void Schedule::validate(bool before_acquire) const {
         }
         if(pass.id==PassId::particle_sprites) {
             const bool water=water_filtered_sprites(frame,settings);
-            const bool sun=water && settings.water_shore_foam_sun;
-            const auto media_inputs=water ? (sun ? 6u : 4u)+(frame.water_reservoirs!=none ? 1u : 0u)+
-                (frame.water_sheets!=none ? 1u : 0u) : 0u;
+            const bool lit=settings.sprite_spotlight || (water && settings.water_shore_foam_sun);
+            const auto media_inputs=(lit ? 2u : 0u)+(water || lit ? 1u : 0u)+
+                (water ? 3u+(frame.water_reservoirs!=none ? 1u : 0u)+(frame.water_sheets!=none ? 1u : 0u) : 0u);
             if(!settings.particle_sprites || !sprites_uploaded || !world_opaque || (settings.deferred && !deferred_lit) ||
                 (settings.screen_diffuse_bounce && !diffuse_bounced) ||
                 (settings.screen_reflections && !screen_reflected) || (settings.height_fog && !world_fogged) || (settings.depth_of_field && !focused) ||
@@ -992,8 +1000,8 @@ void Schedule::validate(bool before_acquire) const {
                 fail("missing particle optical reservoirs");
             if(water && frame.water_sheets!=none && !has(frame.water_sheets,Use::storage_read))
                 fail("missing particle falling water input");
-            if(sun && (!has(frame.lights,Use::storage_read) || !has(frame.shadow,Use::sampled)))
-                fail("missing particle shore foam lighting inputs");
+            if(lit && (!has(frame.frame,Use::constant) || !has(frame.lights,Use::storage_read) || !has(frame.shadow,Use::sampled)))
+                fail("missing particle lighting inputs");
             if(reconstruct_sprites) {
                 const std::array prepare{
                     Access{world_hdr,Use::copy_source,false},
@@ -1580,17 +1588,18 @@ Schedule build(FrameResources frame,Settings settings) {
         } else add(sprites,world_radiance(f,settings),Use::color);
         add(sprites,f.depth,Use::sampled);add(sprites,f.sprite_instances,Use::storage_read);
         for(auto id:f.sprite_textures)add(sprites,id,Use::sampled);
-        if(water_filtered_sprites(f,settings)) {
-            add(sprites,f.frame,Use::constant);
+        const bool optical_water=water_filtered_sprites(f,settings);
+        if(optical_water || settings.sprite_spotlight)add(sprites,f.frame,Use::constant);
+        if(optical_water) {
             add(sprites,f.water_columns,Use::storage_read);
             add(sprites,f.water_reservoirs,Use::storage_read);
             add(sprites,f.water_sheets,Use::storage_read);
             add(sprites,f.ibl_specular,Use::sampled);
             add(sprites,f.ibl_brdf,Use::sampled);
-            if(settings.water_shore_foam_sun) {
-                add(sprites,f.lights,Use::storage_read);
-                add(sprites,f.shadow,Use::sampled);
-            }
+        }
+        if(settings.sprite_spotlight || (optical_water && settings.water_shore_foam_sun)) {
+            add(sprites,f.lights,Use::storage_read);
+            add(sprites,f.shadow,Use::sampled);
         }
     }
     if(settings.scene && f.color!=f.hdr) {auto& resolve=pass(PassId::resolve);add(resolve,f.color,Use::resolve_source);add(resolve,f.hdr,Use::resolve_destination,true);}

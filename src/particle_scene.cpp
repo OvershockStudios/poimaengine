@@ -145,6 +145,8 @@ SpriteCatalog build_sprite_catalog(const RuntimeDefinition& definition) {
         require(std::isfinite(opacity) && opacity >= 0 && opacity <= 1, "Particle sprite opacity must be 0..1.");
         require(std::isfinite(sprite.depth_fade_m) && sprite.depth_fade_m >= 0 && sprite.depth_fade_m <= 10,
             "Particle sprite depth fade must be 0..10 m.");
+        require(std::isfinite(sprite.spotlight_gain) && sprite.spotlight_gain >= 0 && sprite.spotlight_gain <= 1,
+            "Particle sprite spotlight gain must be 0..1.");
         validate_sprite_curve(sprite.size_over_life, 8);
         validate_sprite_curve(sprite.opacity_over_life, 1);
         const auto texture = textures.find(sprite.texture_sha256);

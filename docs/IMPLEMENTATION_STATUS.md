@@ -1,8 +1,18 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.487**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.488**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.488 adds [spotlight receivers for small particle sprites](PARTICLES.md#light-a-small-spray-or-dust-sprite).
+Each opted-in sprite samples its bound spot and existing shadow depth at the
+committed card center. An earlier .486 candidate matched independent HDR
+predictions under a moving occluder on AMD forward and NVIDIA deferred with
+FSR Native AA. Omitted and zero gain produced identical picture bytes, and
+fresh and relocated checkpoints reproduced the selected image. Synthetic cost
+measures static 2,048-card cases. The final .488 executable qualification is
+tracked separately from those candidate results.
+[Candidate results and measured scope](evidence/m2-particle-spotlights-candidate.json)
 
 Version 0.0.487 adds [primary UV selection for static FBX](FBX_IMPORT.md#import-static-meshes-with-spare-uv-sets).
 The importer retains the selected UV stream and reports which other sets it

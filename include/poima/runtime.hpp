@@ -448,6 +448,8 @@ struct RuntimeParticleFlipbook {
 struct RuntimeParticleSprite {
     std::string texture_sha256;
     float depth_fade_m=0;
+    std::string spotlight_entity;
+    float spotlight_gain=0;
     std::vector<RuntimeParticleCurveKnot> size_over_life{},opacity_over_life{};
     std::optional<RuntimeParticleFlipbook> flipbook{};
 };

@@ -101,6 +101,8 @@ std::vector<RuntimeEntityDefinition> runtime_template_entities(const RuntimeSpaw
         RuntimeEntityDefinition entity;entity.id=nodes.at(recipe.id);entity.transform=root_transform;
         entity.collider=recipe.collider;entity.mesh=recipe.mesh;entity.components=recipe.components;
         entity.particle_emitter=recipe.particle_emitter;
+        check(!entity.particle_emitter || !entity.particle_emitter->sprite ||
+            entity.particle_emitter->sprite->spotlight_entity.empty(),"Template particle spotlights require a local entity graph.");
         return {std::move(entity)};
     }
     std::map<std::string,const RuntimeEntityDefinition*> definitions;
@@ -118,6 +120,8 @@ std::vector<RuntimeEntityDefinition> runtime_template_entities(const RuntimeSpaw
         if(entity.camera && entity.camera->focus_target)remap(entity.camera->focus_target->entity);
         if(entity.particle_emitter && entity.particle_emitter->impact_burst)
             visit_impact_bursts(*entity.particle_emitter->impact_burst,[&](auto& burst){remap(burst.emitter);});
+        if(entity.particle_emitter && entity.particle_emitter->sprite)
+            remap(entity.particle_emitter->sprite->spotlight_entity);
         if(entity.rig_node)remap(entity.rig_node->rig);
         if(entity.animation_rig && entity.animation_rig->root_motion)remap(entity.animation_rig->root_motion->actor);
         if(entity.physical_rig && entity.physical_rig->controller_handoff) {
@@ -229,6 +233,12 @@ void validate_runtime_templates(const RuntimeDefinition& definition) {
                         !target->second->particle_emitter->rain, "Template impact burst needs another local world emitter.");
                     check(burst.count>=1 && burst.count<=max_particle_impact_burst,"Invalid template impact burst count.");
                 });
+            }
+            if(entity.particle_emitter && entity.particle_emitter->sprite) {
+                const auto& identity=entity.particle_emitter->sprite->spotlight_entity;
+                const auto target=graph.find(identity);
+                check(identity.empty() || (target!=graph.end() && target->second->light &&
+                    target->second->light->kind==LightKind::spot),"Template particle spotlight must target a local spot Light.");
             }
             if(entity.light)validate_light(*entity.light);
             if(entity.environment) {

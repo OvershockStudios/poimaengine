@@ -1164,6 +1164,10 @@ static void validate_template_graph(const Json& document,const Json& recipe,
         if(bag.contains("PhysicalRig") && bag.at("PhysicalRig").contains("controller_handoff"))
             local_reference(bag.at("PhysicalRig").at("controller_handoff").at("actor"),"CharacterController");
         if(bag.contains("SkinnedMesh"))local_reference(bag.at("SkinnedMesh").at("rig"),"AnimationRig");
+        if(bag.contains("ParticleEmitter") && bag.at("ParticleEmitter").contains("sprite")) {
+            const auto& sprite=bag.at("ParticleEmitter").at("sprite");
+            if(sprite.contains("spotlight"))local_reference(sprite.at("spotlight").at("entity"),"Light");
+        }
         if(bag.contains("LightingEnvironment")) {
             const auto& environment=bag.at("LightingEnvironment");
             if(environment.contains("sky"))local_reference(environment.at("sky").at("sun"),"Light");
@@ -1397,6 +1401,16 @@ void validate(const Json& doc) {
         if(components.contains("Camera") && components.at("Camera").contains("focus_target")) {
             const auto target=focus_target_value(components.at("Camera").at("focus_target"));
             require(target.entity!=id && entities.contains(target.entity),"Camera focus target must reference another authored entity.");
+        }
+        if(components.contains("ParticleEmitter") && components.at("ParticleEmitter").contains("sprite")) {
+            const auto& sprite=components.at("ParticleEmitter").at("sprite");
+            if(sprite.contains("spotlight")) {
+                const auto target=identifier(sprite.at("spotlight").at("entity"));
+                require(entities.contains(target),"Particle spotlight entity does not exist.");
+                const auto& light=entities.at(target).at("components");
+                require(light.contains("Light") && light.at("Light").at("kind")=="spot",
+                    "Particle spotlight requires an authored spot Light.");
+            }
         }
         if(components.contains("Light") && components.at("Light").at("enabled")==true)++light_count;
         if(components.contains("Light"))shadow_count+=shadow_view_count(light_value(components.at("Light")));

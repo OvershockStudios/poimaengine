@@ -48,6 +48,8 @@
 #include "poima/scene_products_vs.hpp"
 #include "poima/particle_sprite_vs.hpp"
 #include "poima/particle_sprite_ps.hpp"
+#include "poima/particle_sprite_spot_vs.hpp"
+#include "poima/particle_sprite_temporal_spot_vs.hpp"
 #include "poima/particle_sprite_temporal_vs.hpp"
 #include "poima/particle_sprite_temporal_ps.hpp"
 #include "poima/particle_sprite_water_ps.hpp"
@@ -312,8 +314,10 @@ struct Context {
     std::vector<SpriteBatch> sprite_batches;
     std::vector<nvrhi::TextureHandle> sprite_textures;
     nvrhi::FramebufferHandle sprite_framebuffer;
-    std::array<nvrhi::BindingLayoutHandle,2> sprite_layouts;
-    std::array<nvrhi::GraphicsPipelineHandle,4> sprite_pipelines;
+    std::array<nvrhi::BindingLayoutHandle,3> sprite_layouts;
+    std::array<nvrhi::GraphicsPipelineHandle,8> sprite_pipelines;
+    bool sprite_spotlight_active=false;
+    std::vector<std::uint32_t> sprite_spotlight_ordinals;
     render_sprite_targets::Targets sprite_targets;
     // Borrowed only during a player poll. Slots retain detached generation
     // tickets; the session recorder outlives renderer teardown.
@@ -2266,6 +2270,7 @@ struct Context {
                 (source.depth_span>0 && source.world_units_per_texel>0),"Directional contact shadows require actual light-depth span and texel scale.");
             view.splits[2]=number(source.depth_span);view.splits[3]=number(source.world_units_per_texel);
         }
+        prepare_sprite_spotlights(lighting);
         configure_light_assignment();
         prepare_height_fog(lighting,water_normal_mode);
         prepare_depth_of_field(lighting.environment.depth_of_field);
@@ -2933,6 +2938,7 @@ struct Context {
         settings.water_caustics=settings.height_fog && frame_constants.water_caustic_grid_light[2]!=0;
         settings.water_shore_foam_sun=settings.height_fog && frame_constants.water_shore_foam[3]>0;
         settings.particle_sprites=!sprite_instances.empty();
+        settings.sprite_spotlight=sprite_spotlight_active;
         settings.sky=scene && scene_visible && sky_pass.enabled();settings.products=bool(scene_normal);settings.products_debug=scene_debug_view!=SceneDebugView::color;settings.editor=editor;settings.capture=capture_frame;settings.reconstruction=pending_reconstruction.active;settings.deferred=deferred;settings.ambient_occlusion=ao_enabled;
         settings.volumetric_clouds=settings.sky && sky_pass.clouds_enabled();
         settings.cloud_shadows=settings.volumetric_clouds && sky_pass.cloud_shadows_enabled();
@@ -3245,11 +3251,11 @@ struct Context {
                         if(binding.slot==7)identity(f.water_columns,binding.resourceHandle);
                         if(binding.slot==10 && f.water_reservoirs!=rs::none)identity(f.water_reservoirs,binding.resourceHandle);
                         if(binding.slot==11 && f.water_sheets!=rs::none)identity(f.water_sheets,binding.resourceHandle);
-                        if(binding.slot==6 && plan.settings.water_shore_foam_sun)identity(f.lights,binding.resourceHandle);
+                        if(binding.slot==6 && (plan.settings.water_shore_foam_sun || plan.settings.sprite_spotlight))identity(f.lights,binding.resourceHandle);
                     } else if(binding.type==Type::Texture_SRV) {
                         if(binding.slot==1)identity(f.depth,binding.resourceHandle);
                         if(binding.slot==2)identity(f.sprite_textures[texture],binding.resourceHandle);
-                        if(binding.slot==5 && plan.settings.water_shore_foam_sun)identity(f.shadow,binding.resourceHandle);
+                        if(binding.slot==5 && (plan.settings.water_shore_foam_sun || plan.settings.sprite_spotlight))identity(f.shadow,binding.resourceHandle);
                         if(binding.slot==8)identity(f.ibl_specular,binding.resourceHandle);
                         if(binding.slot==9)identity(f.ibl_brdf,binding.resourceHandle);
                     }

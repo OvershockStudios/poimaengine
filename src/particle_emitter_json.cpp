@@ -193,7 +193,7 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     }
     if (value.contains("sprite")) {
         const auto& sprite = value.at("sprite");
-        fields(sprite, {"texture"}, {"opacity", "depth_fade_m", "size_over_life", "opacity_over_life", "flipbook"});
+        fields(sprite, {"texture"}, {"opacity", "depth_fade_m", "size_over_life", "opacity_over_life", "flipbook", "spotlight"});
         const auto& texture = sprite.at("texture");
         require(texture.is_string(), "Particle sprite texture must be a lowercase cooked image SHA-256.");
         const auto& digest = texture.get_ref<const std::string&>();
@@ -205,6 +205,16 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
             config.linear_rgba[3] = static_cast<float>(number(sprite.at("opacity"), 0, 1));
         if (sprite.contains("depth_fade_m"))
             style.depth_fade_m = static_cast<float>(number(sprite.at("depth_fade_m"), 0, 10));
+        if (sprite.contains("spotlight")) {
+            const auto& spotlight = sprite.at("spotlight");
+            fields(spotlight, {"entity", "gain"});
+            require(spotlight.at("entity").is_string(), "Particle spotlight requires an authored entity ID.");
+            style.spotlight_entity = spotlight.at("entity").get<std::string>();
+            require(style.spotlight_entity.size() == 32 &&
+                style.spotlight_entity.find_first_not_of("0123456789abcdef") == std::string::npos,
+                "Particle spotlight requires a lowercase authored entity ID.");
+            style.spotlight_gain = static_cast<float>(number(spotlight.at("gain"), 0, 1));
+        }
         if (sprite.contains("size_over_life")) style.size_over_life = parse_curve(sprite.at("size_over_life"), 8);
         if (sprite.contains("opacity_over_life")) style.opacity_over_life = parse_curve(sprite.at("opacity_over_life"), 1);
         if (sprite.contains("flipbook")) style.flipbook = parse_flipbook(sprite.at("flipbook"));
@@ -254,7 +264,8 @@ Json particle_emitter_schema() {
     flipbook["description"] = "Row-major frames from the top left. The frame range must fit in the grid, which must divide the cooked texture's base dimensions into positive whole texels.";
     auto sprite = object({{"texture", {{"type", "string"}, {"pattern", "^[0-9a-f]{64}$"}}},
         {"opacity", range("number", 0, 1)}, {"depth_fade_m", range("number", 0, 10)},
-        {"size_over_life", curve_schema(8)}, {"opacity_over_life", curve_schema(1)}, {"flipbook", std::move(flipbook)}}, {"texture"});
+        {"spotlight", object({{"entity", Json{{"type", "string"}, {"pattern", "^[0-9a-f]{32}$"}}},
+            {"gain", range("number", 0, 1)}}, {"entity", "gain"})}, {"size_over_life", curve_schema(8)}, {"opacity_over_life", curve_schema(1)}, {"flipbook", std::move(flipbook)}}, {"texture"});
     sprite["properties"]["opacity"]["default"] = 1;
     sprite["properties"]["depth_fade_m"]["default"] = 0;
     auto rain = object({{"nm_per_particle", range("integer", 1, wetness::max_rain_nm)},

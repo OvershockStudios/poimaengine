@@ -33,6 +33,12 @@
             (void)scene_assets.upload_texture(asset_upload(), style.texture);
         }
     }
+    std::size_t sprite_pipeline_index(bool temporal,bool water) const {
+        return (sprite_spotlight_active ? 4u : 0u)+(temporal ? 2u : 0u)+(water ? 1u : 0u);
+    }
+    std::size_t sprite_layout_index(bool water) const {
+        return water ? 1u : (sprite_spotlight_active ? 2u : 0u);
+    }
     void prepare_sprite_pipeline() {
         const bool temporal=temporal_sprites_active();
         auto* color=sprite_target();
@@ -45,12 +51,16 @@
             require(bool(sprite_framebuffer),"Particle sprite framebuffer creation failed.");
         }
         const bool optical_water=water_parameters.has_value();
-        auto& pipeline=sprite_pipelines[2*static_cast<std::size_t>(temporal)+static_cast<std::size_t>(optical_water)];
+        auto& pipeline=sprite_pipelines[sprite_pipeline_index(temporal,optical_water)];
         if(pipeline)return;
         auto vs_desc=nvrhi::ShaderDesc(nvrhi::ShaderType::Vertex).setEntryName("vertex_main");
         auto ps_desc=nvrhi::ShaderDesc(nvrhi::ShaderType::Pixel).setEntryName("pixel_main");
         auto vs=temporal ? create_embedded_shader(checked,vs_desc,poima_particle_sprite_temporal_vs) :
             create_embedded_shader(checked,vs_desc,poima_particle_sprite_vs);
+        if(sprite_spotlight_active) {
+            vs=temporal ? create_embedded_shader(checked,vs_desc,poima_particle_sprite_temporal_spot_vs) :
+                create_embedded_shader(checked,vs_desc,poima_particle_sprite_spot_vs);
+        }
         nvrhi::ShaderHandle ps;
         if(optical_water) {
             ps=temporal ? create_embedded_shader(checked,ps_desc,poima_particle_sprite_temporal_water_ps) :
@@ -59,18 +69,20 @@
             ps=temporal ? create_embedded_shader(checked,ps_desc,poima_particle_sprite_temporal_ps) :
                 create_embedded_shader(checked,ps_desc,poima_particle_sprite_ps);
         }
-        auto& sprite_layout=sprite_layouts[optical_water];
+        auto& sprite_layout=sprite_layouts[sprite_layout_index(optical_water)];
         if(!sprite_layout) {
             auto desc=nvrhi::BindingLayoutDesc().setVisibility(nvrhi::ShaderType::All)
                 .addItem(nvrhi::BindingLayoutItem::PushConstants(0,sizeof(SpriteConstants)))
                 .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(0))
                 .addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
                 .addItem(nvrhi::BindingLayoutItem::Texture_SRV(2));
-            if(optical_water) {
+            if(optical_water || sprite_spotlight_active) {
                 desc.addItem(nvrhi::BindingLayoutItem::ConstantBuffer(1))
                     .addItem(nvrhi::BindingLayoutItem::Texture_SRV(5))
-                    .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(6))
-                    .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(7))
+                    .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(6));
+            }
+            if(optical_water) {
+                desc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(7))
                     .addItem(nvrhi::BindingLayoutItem::Texture_SRV(8))
                     .addItem(nvrhi::BindingLayoutItem::Texture_SRV(9))
                     .addItem(nvrhi::BindingLayoutItem::Sampler(1))
@@ -102,12 +114,14 @@
             .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(0,slot.sprite_instances))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(1,depth))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(2,image,nvrhi::Format::UNKNOWN,nvrhi::TextureSubresourceSet(0,1,0,1)));
-        if(optical_water) {
-            const auto environment=environment_ibl.bound();
+        if(optical_water || sprite_spotlight_active) {
             desc.addItem(nvrhi::BindingSetItem::ConstantBuffer(1,frame_buffer))
                 .addItem(nvrhi::BindingSetItem::Texture_SRV(5,shadows.texture()))
-                .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(6,light_clusters.lights()))
-                .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(7,water_columns))
+                .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(6,light_clusters.lights()));
+        }
+        if(optical_water) {
+            const auto environment=environment_ibl.bound();
+            desc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(7,water_columns))
                 .addItem(nvrhi::BindingSetItem::Texture_SRV(8,environment.specular))
                 .addItem(nvrhi::BindingSetItem::Texture_SRV(9,environment.brdf))
                 .addItem(nvrhi::BindingSetItem::Sampler(1,environment.sampler))
@@ -116,11 +130,27 @@
         }
         return desc;
     }
+    void prepare_sprite_spotlights(const SceneLighting& active_lighting) {
+        const auto& identities=scene->particle_sprites.spotlight_entities;
+        sprite_spotlight_ordinals.assign(identities.size(),0);
+        for(std::size_t index=0;index<identities.size();++index) {
+            const auto& lights=active_lighting.lights;
+            const auto light=std::ranges::find(lights,identities[index],&SceneLight::entity_id);
+            if(light==lights.end() || !light->light.enabled ||
+                light->light.kind!=LightKind::spot || light->light.intensity<=0)continue;
+            const auto ordinal=static_cast<std::size_t>(light-lights.begin());
+            if(ordinal>=gpu_lights.size())continue;
+            const auto& uploaded=gpu_lights[ordinal];
+            if(uploaded.position_kind[3]==static_cast<float>(LightKind::spot) && uploaded.shadow[1]>0)
+                sprite_spotlight_ordinals[index]=static_cast<std::uint32_t>(ordinal+1);
+        }
+    }
     void prepare_sprite_frame(FrameSlot& slot) {
         require(!slot.occupied,"Particle sprites require a retired frame slot.");
         sprite_instances.clear();
         sprite_textures.clear();
         sprite_batches.clear();
+        sprite_spotlight_active=false;
         pending_draws.sprite_instances=0;
         pending_draws.sprite_batches=0;
         if(!scene || !scene_visible || scene->particle_sprites.instances.empty()) {
@@ -153,9 +183,18 @@
         std::sort(candidates.begin(),candidates.end(),[](const Candidate& left,const Candidate& right) {
             return left.depth==right.depth ? left.sprite->id<right.sprite->id : left.depth>right.depth;
         });
+        std::size_t spotlit_instances=0;
         for(const auto& candidate:candidates) {
             const auto& sprite=*candidate.sprite;
             const auto& style=layer.styles[sprite.style];
+            float spot_ordinal=0;
+            if(sprite.spotlight) {
+                require(sprite.spotlight<=layer.spotlight_entities.size() && std::isfinite(sprite.spotlight_gain) &&
+                    sprite.spotlight_gain>0 && sprite.spotlight_gain<=1,"Invalid particle spotlight instance.");
+                require(sprite.spotlight<=sprite_spotlight_ordinals.size(),"Unprepared particle spotlight.");
+                spot_ordinal=static_cast<float>(sprite_spotlight_ordinals[sprite.spotlight-1]);
+                spotlit_instances+=spot_ordinal>0;
+            }
             const auto& image=scene_assets.texture_for(style.texture.get());
             const auto& base=style.texture->mips.front();
             auto rect=sprite.texel_rect;
@@ -170,8 +209,9 @@
                 sprite_batches.push_back({static_cast<std::uint32_t>(sprite_instances.size()),0,texture});
             ++sprite_batches.back().count;
             sprite_instances.push_back({{static_cast<float>(sprite.position_m[0]),static_cast<float>(sprite.position_m[1]),
-                static_cast<float>(sprite.position_m[2]),sprite.size_m},sprite.linear_rgba,{style.depth_fade_m,0,0,0},rect});
+                static_cast<float>(sprite.position_m[2]),sprite.size_m},sprite.linear_rgba,{style.depth_fade_m,sprite.spotlight_gain,spot_ordinal,0},rect});
         }
+        sprite_spotlight_active=spotlit_instances>0;
         if(temporal_sprites_active()) {
             auto* world=world_radiance_texture();
             if(!sprite_targets.hdr()) {
@@ -212,7 +252,7 @@
                 const auto& previous=cached.bindings->getDesc()->bindings;
                 if(std::equal(previous.begin(),previous.end(),desc.bindings.begin(),desc.bindings.end()))continue;
             }
-            auto sprites_bound=checked->createBindingSet(desc,sprite_layouts[optical_water]);
+            auto sprites_bound=checked->createBindingSet(desc,sprite_layouts[sprite_layout_index(optical_water)]);
             require(bool(sprites_bound),"Particle sprite bindings failed.");
             cached={image,std::move(sprites_bound)};
         }
@@ -220,13 +260,14 @@
         pending_draws.sprite_batches=sprite_batches.size();
         profiling::counter("renderer.sprite_instances",pending_draws.sprite_instances);
         profiling::counter("renderer.sprite_batches",pending_draws.sprite_batches);
+        if(sprite_spotlight_active)profiling::counter("renderer.sprite_spotlight_candidates",spotlit_instances);
     }
     void render_particle_sprites(const FrameSlot& slot) {
         const bool temporal=temporal_sprites_active();
         if(temporal)sprite_targets.record_inputs(*commands.Get(),world_radiance_texture());
         nvrhi::GraphicsState state;
         const bool optical_water=water_parameters.has_value();
-        state.pipeline=sprite_pipelines[2*static_cast<std::size_t>(temporal)+static_cast<std::size_t>(optical_water)];
+        state.pipeline=sprite_pipelines[sprite_pipeline_index(temporal,optical_water)];
         state.framebuffer=sprite_framebuffer;
         state.viewport.addViewportAndScissorRect(raster_viewport());
         state.bindings.resize(1);
