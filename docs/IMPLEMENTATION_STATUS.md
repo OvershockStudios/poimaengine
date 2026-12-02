@@ -11,6 +11,11 @@ With the same eight-tick opening, peak rotation rose from 7.0° to 9.33°
 per tick. Extending the opening by two ticks restored the 7.0° peak.
 [Grip motion and save checks](evidence/interruptible-hand-grip.md)
 
+A standalone Windows NativeAOT build also resumed the interrupted grip
+after relocation, with the original project and publisher output unavailable.
+Two processes produced identical checkpoint and continuation saves.
+[Standalone export check](evidence/interruptible-hand-grip.md#windows-nativeaot-export)
+
 The creator guide also shows how to diagnose a failed Use action. A short
 ray tests the game's declared reach, a longer ray identifies the first
 collider along the aim direction, and a separate assertion checks what
