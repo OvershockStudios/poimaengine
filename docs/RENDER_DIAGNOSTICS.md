@@ -394,3 +394,7 @@ compute and graphics calls emit a line to stderr with pipeline kind, native
 API wall nanoseconds, Vulkan result, feedback flags, and driver duration when
 feedback is valid. The application cache-hit flag comes directly from Vulkan.
 A missing flag alone cannot establish driver-cache state.
+
+The [Windows qualification record](evidence/vulkan-pipeline-cache-windows.md)
+covers the 0.0.505 candidate on AMD and NVIDIA, including capture parity,
+cache recovery, and the scope of the startup measurements.
