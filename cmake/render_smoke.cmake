@@ -47,7 +47,13 @@ find_program(POIMA_DXC NAMES dxc
     HINTS "${CMAKE_SOURCE_DIR}/.cache/toolchains/dxc-v1.8.2505.1/bin"
     DOC "Host DXC executable with SPIR-V support" REQUIRED NO_CMAKE_FIND_ROOT_PATH)
 file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated/poima")
-foreach(shader_target smoke scene scene_products scene_deferred scene_deferred_color deferred_lighting deferred_lighting_ao deferred_lighting_color deferred_lighting_color_ao
+option(POIMA_WATER_RAY_PROBE "Build sparse GPU water ray diagnostics" OFF)
+set(poima_water_ray_shader)
+if(POIMA_WATER_RAY_PROBE)
+    set(poima_water_ray_shader water_ray_probe)
+    set_property(SOURCE src/render_smoke.cpp src/world_schema.cpp APPEND PROPERTY COMPILE_DEFINITIONS POIMA_WATER_RAY_PROBE=1)
+endif()
+foreach(shader_target ${poima_water_ray_shader} smoke scene scene_products scene_deferred scene_deferred_color deferred_lighting deferred_lighting_ao deferred_lighting_color deferred_lighting_color_ao
         deferred_lighting_reflection deferred_lighting_ao_reflection
         deferred_lighting_color_reflection deferred_lighting_color_ao_reflection
         deferred_lighting_donor deferred_lighting_ao_donor deferred_lighting_color_donor deferred_lighting_color_ao_donor
@@ -73,7 +79,7 @@ elseif(shader MATCHES "^particle_sprite.*_spot$")
     set(shader_stages vs)
 elseif(shader MATCHES "^displacement_")
     set(shader_stages ds)
-elseif(shader MATCHES "^(skinning|gpu_visibility|cluster_lights|temporal(_composed)?(_sprite)?_inputs|deferred_lighting.*|ambient_occlusion.*|screen_diffuse_bounce.*|screen_reflections|depth_of_field|height_fog.*|aerial_perspective|auto_exposure|atmosphere_density|atmosphere_sky_view|cloud_(noise|view|shadow))$")
+elseif(shader MATCHES "^(skinning|gpu_visibility|cluster_lights|temporal(_composed)?(_sprite)?_inputs|deferred_lighting.*|ambient_occlusion.*|screen_diffuse_bounce.*|screen_reflections|depth_of_field|height_fog.*|water_ray_probe|aerial_perspective|auto_exposure|atmosphere_density|atmosphere_sky_view|cloud_(noise|view|shadow))$")
     set(shader_stages cs)
 elseif(shader MATCHES "^(scene_output_grade|spatial_aa)" OR shader MATCHES "^scene_output.*_(exposure|aces2)$" OR shader MATCHES "^sky_(atmosphere|orbital|clouds)$" OR shader MATCHES "^particle_sprite.*_water$")
     set(shader_stages ps)
@@ -221,7 +227,7 @@ foreach(stage IN LISTS shader_stages)
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/water_ripple_normal.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/foliage_motion.hlsli" "${CMAKE_SOURCE_DIR}/shaders/surface_layer.hlsli")
     endif()
-    if(shader MATCHES "^(ambient_occlusion.*|deferred_lighting.*|scene_deferred.*|scene|scene_products|shadow|displacement_.*|cluster_lights|temporal(_composed)?(_sprite)?_inputs|sky(_atmosphere|_orbital|_clouds)?|screen_diffuse_bounce.*|screen_reflections|height_fog.*|aerial_perspective|cloud_view|particle_sprite.*_water)$")
+    if(shader MATCHES "^(ambient_occlusion.*|deferred_lighting.*|scene_deferred.*|scene|scene_products|shadow|displacement_.*|cluster_lights|temporal(_composed)?(_sprite)?_inputs|sky(_atmosphere|_orbital|_clouds)?|screen_diffuse_bounce.*|screen_reflections|height_fog.*|water_ray_probe|aerial_perspective|cloud_view|particle_sprite.*_water)$")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/scene_frame.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/water_constants.hlsli")
     endif()
@@ -231,10 +237,10 @@ foreach(stage IN LISTS shader_stages)
     if(shader MATCHES "^(aerial_perspective|height_fog.*_aerial)$")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/aerial_perspective_lookup.hlsli")
     endif()
-    if(shader MATCHES "^(height_fog.*|particle_sprite.*_water)$")
+    if(shader MATCHES "^(height_fog.*|water_ray_probe|particle_sprite.*_water)$")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/world_media_view.hlsli")
     endif()
-    if(shader MATCHES "^(height_fog_water|particle_sprite.*_water)")
+    if(shader MATCHES "^(height_fog_water|water_ray_probe|particle_sprite.*_water)")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/water_optics.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/water_atmosphere_reflection.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/atmosphere_lookup.hlsli"

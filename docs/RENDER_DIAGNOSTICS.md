@@ -138,6 +138,39 @@ can show the clear and each atlas layer separately. [Shadow view profiling](PROF
 
 The pinned NVRHI timer implementation reads 32-bit results. Poima uses its supported native-command-buffer access for these 64-bit query operations without changing NVRHI source or graphics binding state.
 
+## Opt-in GPU water rays
+
+Build the Vulkan renderer with `-DPOIMA_BUILD_RENDER_SMOKE=ON` and
+`-DPOIMA_WATER_RAY_PROBE=ON`. The water-ray build option defaults to off.
+A capable build lists the diagnostic in the `capture_diagnostics` section
+of `world.describe`. Set `POIMA_WATER_RAY_PROBES=1` in the native CLI
+process environment before opening the world. Keep the variable unset for
+ordinary captures. When launching the Windows CLI from WSL, include
+`POIMA_WATER_RAY_PROBES` without flags in `WSLENV`.
+
+Call `runtime.capture` with 1–64 existing `scene_product_probes`, one sample
+and reconstruction disabled. Leave `profile` false and stop any active
+profiler trace. The renderer gathers one result per pixel on the capture
+submission. Without the process opt-in or pixel requests, it adds no
+dispatch, probe resource allocation or readback.
+
+Read `render_diagnostics.scene_products.water_rays` in request order. Each
+row carries `x`, `y`, and a scope of `gpu_primary_visibility_segment`.
+For an active row, `direction` is a unit world-space ray, `limit_m` is its
+distance to opaque depth or the sky clip plane, and `water_m` is the
+cumulative distance in water over that segment. `first_interface` names
+the first selected optical crossing, with `enter` or `exit`, the interface
+kind (`grid`, `offshore`, `reservoir` or `sheet`), `distance_m` and
+`water_before_m`. A null interface can accompany a positive water distance,
+for example when the segment stays submerged or intersects a lateral
+boundary that does not furnish an optical surface. When the water composite
+is inactive, the row sets `active` false and the ray fields are null.
+
+The probe reuses the composite's GPU water traversal, depth and frame
+constants for the primary segment. The result does not describe a bent
+transmission ray, refraction acceptance or a complete sequence of
+boundaries. [Native control evidence](evidence/gpu-primary-water-ray-prototype.md)
+
 ## Rigid world asset uploads
 
 Vulkan preparation determines camera and shadow demand before acquiring

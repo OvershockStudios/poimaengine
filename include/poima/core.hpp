@@ -104,6 +104,11 @@ struct Fsr3HistorySample {
     std::uint64_t sdk_dispatch_sequence=0;
     std::array<std::uint32_t,4> sdk_resource_indices{};
 };
+struct SceneProductWaterRay {
+    std::uint32_t x=0, y=0, flags=0, interface_kind=0;
+    std::array<float,3> direction{};
+    float limit_m=0, water_m=0, interface_m=-1, water_before_interface_m=0;
+};
 struct SceneProductSample {
     std::uint32_t x=0,y=0;
     float depth=1;
@@ -198,6 +203,7 @@ struct SceneProductsDiagnostics {
     std::uint64_t motion_buffer_bytes=0,history_sequence=0;
     std::string history_reset_reason;
     std::vector<SceneProductSample> probes;
+    std::vector<SceneProductWaterRay> water_rays;
     std::uint64_t normal_buffer_bytes=0;
     SceneDebugView view=SceneDebugView::color;
 };

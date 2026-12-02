@@ -314,6 +314,22 @@ Json render_diagnostics(const RenderDiagnostics& d) {
         result["viewmodel"]={{"rendered",v.rendered},{"samples",v.samples},{"output_width",v.output_width},{"output_height",v.output_height},
             {"logical_bytes",v.logical_bytes},{"draws",draw_counts_json(v.draws)},{"light_assignment",light_assignment_json(v.light_assignment)}};
     }
+    if (!d.scene_products.water_rays.empty()) {
+        auto& water_rays=result["scene_products"]["water_rays"]=Json::array();
+        for (const auto& r:d.scene_products.water_rays) {
+            const bool active=(r.flags&1u)!=0, surface=(r.flags&2u)!=0, hit=(r.flags&4u)!=0;
+            const bool enters=(r.flags&8u)!=0;
+            const auto kind=r.interface_kind==4 ? "sheet" : r.interface_kind==3 ? "reservoir" :
+                r.interface_kind==2 ? "offshore" : "grid";
+            water_rays.push_back({{"x",r.x},{"y",r.y},{"scope","gpu_primary_visibility_segment"},
+                {"active",active},{"endpoint",active ? Json(surface ? "opaque" : "sky_limit") : Json(nullptr)},
+                {"direction",active ? Json(r.direction) : Json(nullptr)},
+                {"limit_m",active ? Json(r.limit_m) : Json(nullptr)},
+                {"water_m",active ? Json(r.water_m) : Json(nullptr)},
+                {"first_interface",hit ? Json{{"direction",enters ? "enter" : "exit"},
+                    {"kind",kind},{"distance_m",r.interface_m},{"water_before_m",r.water_before_interface_m}} : Json(nullptr)}});
+        }
+    }
     return result;
 }
 Json tracked_focus_json(const TrackedFocus& tracking) {

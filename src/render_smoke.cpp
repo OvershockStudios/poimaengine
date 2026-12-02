@@ -42,6 +42,9 @@
 #include "render_ambient_occlusion.hpp"
 #include "render_embedded_shader.hpp"
 #include "render_screen_reflections.hpp"
+#ifdef POIMA_WATER_RAY_PROBE
+#include "render_water_ray_probe.hpp"
+#endif
 #include "render_screen_diffuse_bounce.hpp"
 #include "render_depth_of_field.hpp"
 #include "render_height_fog.hpp"
@@ -399,6 +402,10 @@ struct Context {
     std::optional<AerialPerspectiveDiagnostics> pending_aerial_perspective;
     std::optional<CloudDiagnostics> pending_clouds;
     std::optional<CloudShadowDiagnostics> pending_cloud_shadows;
+#ifdef POIMA_WATER_RAY_PROBE
+    water_ray_probe::Probe water_ray;
+    const bool water_ray_requested=water_ray_probe::requested();
+#endif
     nvrhi::ITexture* diffuse_radiance_texture() const noexcept {
         return diffuse_bounce.radiance() ? diffuse_bounce.radiance() : scene_hdr.Get();
     }
@@ -539,6 +546,9 @@ struct Context {
         deferred_lighting.release_gpu();material_base=nullptr;material_surface=nullptr;material_correspondence=nullptr;
         temporal_inputs.release_gpu();
         depth_of_field={};fog={};reflections={};diffuse_bounce={};water_columns=nullptr;water_reservoirs=nullptr;water_sheets=nullptr;
+#ifdef POIMA_WATER_RAY_PROBE
+        water_ray={};
+#endif
         vertex_color_pipelines={};
         pipeline = nullptr; culled_pipeline=nullptr;
         displaced_pipeline=nullptr;displaced_culled_pipeline=nullptr;displacement_layout=nullptr;
@@ -2902,6 +2912,9 @@ struct Context {
         render_readback::read_product_probes(*checked.Get(),readback_samples,
             std::span(probe_staging).first(ao_enabled ? 8u : 6u),
             fsr3_history_probes ? fsr3_history_readback.Get() : nullptr,fsr3_probe_resources);
+#ifdef POIMA_WATER_RAY_PROBE
+        diagnostics.scene_products.water_rays=water_ray.read(*checked.Get(),readback_samples);
+#endif
         diagnostics.scene_products.probes=std::move(readback_samples);
     }
     void prepare_capture_staging() {
@@ -3720,6 +3733,15 @@ struct Context {
         slot.profile_schedule=profiling::gpu_passes_requested();
         slot.profiled_passes=0;
         const bool time_schedule=slot.profile_schedule && timestamps.recording();
+#ifdef POIMA_WATER_RAY_PROBE
+        const bool record_water_ray=water_ray_requested && capture_frame && !product_probes.empty();
+        if (record_water_ray) {
+            require(reconstruction_mode==ReconstructionMode::none && !diagnostics.profile_requested && !trace_active,
+                "Water ray probes require unreconstructed, untimed capture.");
+            water_ray.prepare(*checked.Get(),frame_buffer.Get(),depth.Get(),
+                water_columns.Get(),water_reservoirs.Get(),water_sheets.Get());
+        }
+#endif
         auto plan=make_schedule(capture_frame);
         plan.validate(true);
         const auto media_capture=render_media_timing::select(plan.settings.height_fog,plan.settings.aerial_perspective,
@@ -3969,6 +3991,18 @@ struct Context {
                         nvrhi::TextureSlice().setOrigin(point.x,point.y).setSize(1,1,1));
                 }
                 record_fsr3_history_probes();
+#ifdef POIMA_WATER_RAY_PROBE
+                if (record_water_ray) {
+                    const auto* water=plan.settings.height_fog && water_parameters ? &*water_parameters : nullptr;
+                    water_ray.record(*commands.Get(),product_probes,water);
+                    const auto object=water_ray.readback()->getNativeObject(nvrhi::ObjectTypes::VK_Buffer);
+                    require(object.pointer!=nullptr,"Water ray readback buffer unavailable.");
+                    const vk::BufferMemoryBarrier host(vk::AccessFlagBits::eTransferWrite,vk::AccessFlagBits::eHostRead,
+                        VK_QUEUE_FAMILY_IGNORED,VK_QUEUE_FAMILY_IGNORED,vk::Buffer(static_cast<VkBuffer>(object.pointer)),0,VK_WHOLE_SIZE);
+                    native_commands().pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,vk::PipelineStageFlagBits::eHost,
+                        {},0,nullptr,1,&host,0,nullptr,dispatch);
+                }
+#endif
                 break;
             case render_schedule::PassId::exposure_readback: {
                 auto* target=planned_buffer(resources.exposure_readback);

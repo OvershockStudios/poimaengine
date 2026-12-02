@@ -1118,6 +1118,14 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     result["invariants"].push_back("Capture/play post_aa is none (default) or fxaa. FXAA requires effective samples=1, scene_debug_view=color and reconstruction=none.");
     result["invariants"].push_back("A numeric geometry probe includes surface_mark_reactive:true on the accepted submission where a corresponding receiver's local surface marks changed. Geometric motion remains valid. FSR uses this signal alongside its invalid-correspondence fallback.");
     result["invariants"].push_back("Capture/play scene_debug_view is color, depth, shading_normal, motion, motion_validity or ambient_occlusion. Non-color views require samples=1 and bypass exposure/output tone mapping. Single-sample scene products contain device depth, final world-space shading normals and previous-minus-current UV motion with explicit validity. Up to 64 scene_product_probes return raw captured values; probes require samples=1 and a capture path. History advances on accepted per-view submission, independently of simulation tick; missing continuity, cuts and replaced objects invalidate correspondence.");
+#ifdef POIMA_WATER_RAY_PROBE
+    result["capture_diagnostics"]["water_rays"]={
+        {"scope","gpu_primary_visibility_segment"},
+        {"process_opt_in",{{"variable","POIMA_WATER_RAY_PROBES"},{"value","1"}}},
+        {"result_path","render_diagnostics.scene_products.water_rays"},
+        {"requirements",{{"scene_product_probes",{{"minItems",1},{"maxItems",64}}},{"samples",1},
+                         {"reconstruction","none"},{"profile",false},{"profiler_trace",false}}}};
+#endif
     result["invariants"].push_back("Capture/play frames_in_flight is 1 or 2, default 2. One selects serialized completion; two bounds outstanding graphics submissions. Frame execution diagnostics distinguish submission, completion and explicit waits; neither completion nor presentation-fence retirement proves monitor scanout.");
     result["invariants"].push_back("Capture/play draw_instancing defaults true. Adjacent visible objects share a command only with consecutive GPU object slots and identical geometry, previous-position stream, bindings and pipeline. camera_draws/shadow_draws retain object/view-instance counts; camera_batches/shadow_batches count geometry commands, excluding sky/composition/UI. The CPU path supports per-instance submission with draw_instancing=false. Opt-in gpu_visibility allows multiple indexed indirect commands in a compatible camera batch.");
     result["invariants"].push_back("Capture/play culling defaults true; camera and each shadow view cull independently. Profile defaults false. Render diagnostics report submitted draws and optional CPU/GPU intervals, not a qualified game frame time.");
