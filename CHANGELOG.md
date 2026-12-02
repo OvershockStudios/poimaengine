@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.514
+
+- C# gameplay can require a hand to approach an item from the correct side before picking it up and inspect why an attempt failed. [Pickup behavior and compatibility](docs/evidence/m2-compiled-oriented-pickup.md)
+
 ## 0.0.513
 
 - Diagnose a failed game check by replaying the exact build and removing inputs that have no effect on the observed failure. [Replay reduction](docs/GAME_VERIFICATION.md#reduce-a-failed-check-for-replay)
