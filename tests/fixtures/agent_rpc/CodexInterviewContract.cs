@@ -73,37 +73,103 @@ static class CodexInterviewContract
                 await AwaitCompleted(author, turn, cancellation);
             }
 
-            static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
-            var checkpoint = Path.Combine(directory.FullName, "checkpoint.json");
-            var report = Path.Combine(directory.FullName, "checks.json");
-            File.WriteAllText(checkpoint,
-                new JsonObject
-                {
-                    ["files"] = new JsonArray(new JsonObject
-                        { ["path"] = "source/" + CreatorBriefStore.SourceName, ["sha256"] = accepted })
-                }.ToJsonString());
-            File.WriteAllText(report, """{"passed":true}""");
-            var snapshot = Hash(Encoding.ASCII.GetBytes(Hash(File.ReadAllBytes(checkpoint)) + Hash(File.ReadAllBytes(report))));
-            Check(reopened.MatchesCheckpoint(checkpoint, report, snapshot), "Exact snapshot lost its approved brief.");
-            File.WriteAllText(report, """{"passed":false}""");
-            Check(!reopened.MatchesCheckpoint(checkpoint, report, snapshot), "Changed evidence relabeled the verified build.");
-            var source = Path.Combine(directory.FullName, CreatorBriefStore.SourceName);
-            File.WriteAllText(source, "Creator edit");
-            Check(reopened.AuthoringContext() is null, "Unapproved text took the place of the brief.");
-            var direct = new CreatorBriefStore(directory.FullName, conversation + ".direct", beginInterview: true);
-            direct.UseDirectBuild();
-            Check(!new CreatorBriefStore(directory.FullName, conversation + ".direct", false).Planning &&
-                direct.ApprovedHash is null, "Direct build incorrectly retained a brief requirement.");
+            VerifyRevisions(directory.FullName, conversation, accepted);
         }
         finally
         {
             Environment.SetEnvironmentVariable(ModeVariable, setting);
             directory.Delete(recursive: true);
         }
-        Console.WriteLine("Creator interview tool scope, question turn, same-chat approved authoring, direct choice and exact snapshot identity passed.");
+        Console.WriteLine("Creator interview tool scope, question turn, same-chat approved authoring, direct choice, stale brief recovery, re-approval and historical snapshot identity passed.");
 
         Task<CodexSession> OpenInterview() => CodexSession.ConnectInterviewAsync(client, client, "interview-fixture",
             directory.FullName, 7, cancellation);
+    }
+
+    private static void VerifyRevisions(string directory, string conversation, string accepted)
+    {
+        var checkpoint = Path.Combine(directory, "checkpoint.json");
+        var report = Path.Combine(directory, "checks.json");
+        var source = Path.Combine(directory, CreatorBriefStore.SourceName);
+        var oldSnapshot = Snapshot(accepted);
+        var current = Reopen();
+        Check(current.CheckpointBriefHash(checkpoint, report, oldSnapshot) == accepted,
+            "Exact snapshot lost its approved brief.");
+        File.WriteAllText(report, """{"passed":false}""");
+        Check(current.CheckpointBriefHash(checkpoint, report, oldSnapshot) is null,
+            "Changed evidence relabeled the verified build.");
+        oldSnapshot = Snapshot(accepted);
+
+        File.WriteAllText(source, "External draft\n");
+        current = Reopen();
+        NeedsReview(() => current.AuthoringContext(), "Externally changed text entered authoring.");
+        Check(current.BeginRevision() == "External draft\n", "Review must start from current saved text.");
+        Check(current.Planning && current.Revising && current.ApprovedHash is null,
+            "Review failed to retire the earlier active approval.");
+        File.WriteAllText(source, "New external text\n");
+        NeedsReview(() => current.Approve("Reviewed replacement"), "A concurrent external change was overwritten.");
+        Check(File.ReadAllText(source) == "New external text\n", "Rejected approval changed source bytes.");
+        current = Reopen();
+        Check(current.Revising && current.BeginRevision() == "New external text\n",
+            "Reopen must restore review state without restoring stale draft text.");
+
+        var replacement = current.Approve("Deliver the prop to the blue holder.");
+        current = Reopen();
+        Check(replacement != accepted && current.AuthoringContext()?.Contains(replacement, StringComparison.Ordinal) == true,
+            "A revised brief did not acquire its own authoring identity.");
+        Check(current.CheckpointBriefHash(checkpoint, report, oldSnapshot) == accepted,
+            "Re-approval relabeled or hid older verified evidence.");
+        var replacementSnapshot = Snapshot(replacement);
+        Check(current.CheckpointBriefHash(checkpoint, report, replacementSnapshot) == replacement &&
+            current.CheckpointBriefHash(checkpoint, report, oldSnapshot) is null,
+            "The previous report could identify the revised brief.");
+        var unknownSnapshot = Snapshot(new string('f', 64));
+        Check(current.CheckpointBriefHash(checkpoint, report, unknownSnapshot) is null,
+            "A valid snapshot alone cannot approve an unknown brief.");
+
+        File.Delete(source);
+        current = Reopen();
+        NeedsReview(() => current.AuthoringContext(), "Missing brief silently became writable chat.");
+        Check(current.BeginRevision() == "Deliver the prop to the blue holder.\n",
+            "Missing approved source had no recovery text.");
+        Check(current.Approve("Deliver the prop to the blue holder.") == replacement && File.Exists(source),
+            "Re-approving the recovered text did not restore the same identity.");
+
+        File.WriteAllText(source, "Unapproved changed scope\n");
+        current.UseDirectBuild();
+        current = Reopen();
+        Check(!current.Planning && current.ApprovedHash is null &&
+            current.AuthoringContext()?.Contains("continue directly", StringComparison.Ordinal) == true &&
+            File.ReadAllText(source) == "Unapproved changed scope\n",
+            "Explicit direct authoring retained approval or changed user text.");
+        Check(current.CheckpointBriefHash(checkpoint, report, Snapshot(accepted)) == accepted &&
+            current.CheckpointBriefHash(checkpoint, report, Snapshot(replacement)) == replacement,
+            "Continue directly lost old proof identities.");
+        var direct = new CreatorBriefStore(directory, conversation + ".direct", beginInterview: true);
+        direct.UseDirectBuild();
+        Check(!new CreatorBriefStore(directory, conversation + ".direct", false).Planning &&
+            direct.ApprovedHash is null, "Direct build incorrectly retained the first interview requirement.");
+
+        string Snapshot(string hash)
+        {
+            File.WriteAllText(checkpoint, new JsonObject
+            {
+                ["files"] = new JsonArray(new JsonObject
+                    { ["path"] = "source/" + CreatorBriefStore.SourceName, ["sha256"] = hash })
+            }.ToJsonString());
+            File.WriteAllText(report, """{"passed":true}""");
+            static string Hash(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+            return Hash(Encoding.ASCII.GetBytes(Hash(File.ReadAllBytes(checkpoint)) + Hash(File.ReadAllBytes(report))));
+        }
+
+        CreatorBriefStore Reopen() => new(directory, conversation, false);
+
+        static void NeedsReview(Action action, string message)
+        {
+            try { action(); }
+            catch (CreatorBriefNeedsReviewException) { return; }
+            throw new InvalidDataException(message);
+        }
     }
 
     private static async Task AwaitCompleted(CodexSession session, string turn, CancellationToken cancellation)

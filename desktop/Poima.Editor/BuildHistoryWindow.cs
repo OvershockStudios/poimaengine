@@ -27,6 +27,7 @@ internal sealed class BuildHistoryWindow : Window
 {
     private readonly Func<string?, CancellationToken, Task<JsonElement>> readPage;
     private readonly string? latestBuild;
+    private readonly Func<PlaytestAttempt, string?> approvedBrief;
     private readonly long latestRevision;
     private readonly CancellationTokenSource lifetime = new();
     private readonly Stack<string?> newerPages = new();
@@ -39,11 +40,13 @@ internal sealed class BuildHistoryWindow : Window
     private string? current, next;
     private bool loading;
 
-    public BuildHistoryWindow(Func<string?, CancellationToken, Task<JsonElement>> readPage, string? latestBuild, long latestRevision)
+    public BuildHistoryWindow(Func<string?, CancellationToken, Task<JsonElement>> readPage, string? latestBuild, long latestRevision,
+        Func<PlaytestAttempt, string?> approvedBrief)
     {
         this.readPage = readPage;
         this.latestBuild = latestBuild;
         this.latestRevision = latestRevision;
+        this.approvedBrief = approvedBrief;
         Title = "Build history";
         Width = 640; Height = 445; MinWidth = 430; MinHeight = 345;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -132,7 +135,8 @@ internal sealed class BuildHistoryWindow : Window
         {
             using var report = await entry.Attempt.ReadReportAsync();
             if (!token.IsCancellationRequested)
-                await new PlaytestResultsWindow(entry.Attempt, report.RootElement, latestBuild, latestRevision).ShowDialog(this);
+                await new PlaytestResultsWindow(entry.Attempt, report.RootElement, latestBuild, latestRevision,
+                    approvedBriefHash: approvedBrief(entry.Attempt)).ShowDialog(this);
         }
         catch (Exception failure) { if (!token.IsCancellationRequested) status.Text = failure.Message; }
         finally { loading = false; if (!token.IsCancellationRequested) UpdateControls(); }

@@ -43,7 +43,7 @@ internal sealed record PlaytestAttempt(string Report, string Sha256, string Buil
 internal sealed class PlaytestResultsWindow : Window
 {
     public PlaytestResultsWindow(PlaytestAttempt attempt, JsonElement report, string? workingBuild, long workingRevision,
-        bool approveBuild = false, bool canKeepBuild = false)
+        bool approveBuild = false, bool canKeepBuild = false, string? approvedBriefHash = null)
     {
         Title = "Playtest results";
         Width = 620;
@@ -61,6 +61,8 @@ internal sealed class PlaytestResultsWindow : Window
         header.Children.Add(new TextBlock { Text = "Playtest results", FontSize = 23, FontWeight = FontWeight.SemiBold });
         header.Children.Add(Text(attempt.Summary));
         header.Children.Add(Text($"Tested build {attempt.Build[..12]}", muted: true));
+        if (approvedBriefHash is not null)
+            header.Children.Add(Text($"Includes approved brief {approvedBriefHash[..12]}.", muted: true));
         if (approveBuild)
             header.Children.Add(Text(workingBuild is null
                 ? "Approve this build to make it playable from the creator."

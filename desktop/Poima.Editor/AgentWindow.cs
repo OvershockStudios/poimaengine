@@ -30,13 +30,17 @@ internal sealed class AgentChat : UserControl
         PlaceholderText = "Enter or edit the brief you want to build", MaxLength = 8000, MaxHeight = 100 };
     private readonly Button useLastReply = new() { Content = "Use last reply" };
     private readonly Button approveBrief = new() { Content = "Approve brief" };
+    private readonly Button reviseBrief = new() { Content = "Revise brief" };
     private readonly Button buildDirect = new() { Content = "Build without interview" };
     private readonly TextBlock briefMessage = new() { TextWrapping = TextWrapping.Wrap };
-    private string? completedBriefReply;
+    private string? completedBriefReply, briefProblem;
     private (string Turn, string Text)? pendingBriefReply;
     private const string InterviewContext = "Interview the creator about their first game. Ask one to three short questions at a time. " +
         "Summarize the agreed player goal and an observable first-play success condition when they are ready. " +
         "Tell them to select Use last reply, edit the brief if needed, then select Approve brief. This interview can only read Poima.";
+    private const string RevisionContext = "Help the creator revise their game brief. Treat earlier briefs as project history. " +
+        "Clarify what changes and how they can check it in play, then summarize the revised brief for explicit approval. " +
+        "This interview can only read Poima.";
     private readonly CreatorConversationStore? conversationStore;
     private readonly Func<CodexWorkerRequest, CancellationToken, Task<JsonObject>>? coordinateWorkers;
     private readonly CancellationTokenSource lifetime = new();
@@ -106,6 +110,7 @@ internal sealed class AgentChat : UserControl
         this.coordinateWorkers = coordinateWorkers;
         this.brief = brief;
         this.readPlanningRevision = readPlanningRevision;
+        CheckBriefSource(out _);
         if (conversationStore is not null)
         {
             try { thread.Text = rememberedThread = conversationStore.Read(); }
@@ -183,11 +188,12 @@ internal sealed class AgentChat : UserControl
         {
             var briefActions = new WrapPanel { ItemSpacing = 8, LineSpacing = 4 };
             briefActions.Children.Add(useLastReply); briefActions.Children.Add(approveBrief);
-            briefActions.Children.Add(buildDirect);
+            briefActions.Children.Add(reviseBrief); briefActions.Children.Add(buildDirect);
             briefPanel.Children.Add(briefMessage); briefPanel.Children.Add(briefDraft); briefPanel.Children.Add(briefActions);
             AutomationProperties.SetName(briefDraft, "Game brief");
             useLastReply.Click += (_, _) => { if (completedBriefReply is { } reply) briefDraft.Text = reply; };
             briefDraft.TextChanged += (_, _) => UpdateBriefControls();
+            reviseBrief.Click += async (_, _) => await (connectingTask = ReviseBrief());
             approveBrief.Click += async (_, _) => await (connectingTask = FinishInterview(useBrief: true));
             buildDirect.Click += async (_, _) => await (connectingTask = FinishInterview(useBrief: false));
         }
@@ -318,8 +324,11 @@ internal sealed class AgentChat : UserControl
         provider.SelectedIndex = draft.Provider;
         prompt.Text = draft.Text;
         prompt.CaretIndex = draft.Text?.Length ?? 0;
-        briefDraft.Text = draft.Brief;
-        completedBriefReply = draft.LastInterviewReply;
+        if (brief?.Planning == true)
+        {
+            briefDraft.Text = draft.Brief;
+            completedBriefReply = draft.LastInterviewReply;
+        }
         foreach (var image in draft.Images) AddImage(image);
         imageDelivery.SetRetry(draft.ImageRetry);
         status.Text = "Reconnect to your agent to continue.";
@@ -391,7 +400,8 @@ internal sealed class AgentChat : UserControl
         prompt.IsReadOnly = submitting;
         stop.IsEnabled = live && !cancelRequested && (activeTurn is not null || session is AcpSession && submitting);
         var interviewing = brief?.Planning == true;
-        connect.IsEnabled = !Busy && session is null && !closing && (!interviewing || ProviderName == "Codex");
+        connect.IsEnabled = !Busy && session is null && !closing && briefProblem is null &&
+            (!interviewing || ProviderName == "Codex");
         getAgent.IsEnabled = signIntoClaude.IsEnabled = connect.IsEnabled;
         signIntoAntigravity.IsEnabled = !Busy && !closing;
         disconnect.IsEnabled = live && !Busy;
@@ -413,26 +423,79 @@ internal sealed class AgentChat : UserControl
     }
     private void UpdateBriefControls()
     {
-        briefPanel.IsVisible = brief?.Planning == true;
+        var reviewing = brief?.Planning == true;
+        var revising = brief?.Revising == true;
+        var approved = brief?.ApprovedHash is not null;
+        briefPanel.IsVisible = reviewing || approved;
         if (!briefPanel.IsVisible) return;
         var canChoose = !closing && !Busy;
-        briefMessage.Text = brief?.InitializationError ?? (ProviderName == "Codex"
-            ? "Plan your game with Codex. Agent edits start after you approve a brief."
-            : "The guided interview uses Codex. Select Codex or build without an interview.");
+        briefMessage.IsVisible = reviewing || briefProblem is not null;
+        briefMessage.Text = briefProblem ?? brief?.InitializationError ?? (ProviderName == "Codex"
+            ? revising ? "Review the new scope. Agent edits resume after you approve the revised brief."
+                : "Plan your game with Codex. Agent edits start after you approve a brief."
+            : "The guided interview uses Codex. Select Codex or continue directly.");
+        briefDraft.IsVisible = useLastReply.IsVisible = approveBrief.IsVisible = reviewing;
         useLastReply.IsEnabled = canChoose && completedBriefReply is not null;
         briefDraft.IsReadOnly = !canChoose;
         approveBrief.IsEnabled = canChoose && ProviderName == "Codex" && !string.IsNullOrWhiteSpace(briefDraft.Text);
+        reviseBrief.IsVisible = approved || revising;
+        reviseBrief.Content = briefProblem is not null || revising ? "Review saved brief" : "Revise brief";
+        reviseBrief.IsEnabled = canChoose;
+        buildDirect.IsVisible = reviewing || approved;
+        buildDirect.Content = revising || approved ? "Continue without a brief" : "Build without interview";
         buildDirect.IsEnabled = canChoose;
+    }
+
+    private bool CheckBriefSource(out string? context)
+    {
+        try
+        {
+            context = brief?.AuthoringContext();
+            return true;
+        }
+        catch (CreatorBriefNeedsReviewException error)
+        {
+            briefProblem = error.Message;
+            context = null;
+            return false;
+        }
+    }
+
+    private async Task ReviseBrief()
+    {
+        if (brief is not { } currentBrief || Busy || closing) return;
+        try
+        {
+            var reconnect = session is CodexSession;
+            var draft = currentBrief.BeginRevision();
+            completedBriefReply = null;
+            pendingBriefReply = null;
+            briefDraft.Text = draft;
+            briefProblem = null;
+            if (session is { } current) await Retire(current, "Reviewing the brief.", keepDraftImages: true);
+            Controls();
+            if (!closing && reconnect && ProviderName == "Codex") await Connect();
+        }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        {
+            status.Text = error.Message;
+            Controls();
+        }
     }
 
     private async Task FinishInterview(bool useBrief)
     {
-        if (brief is not { Planning: true } currentBrief || Busy || closing) return;
+        if (brief is not { } currentBrief || Busy || closing ||
+            (!currentBrief.Planning && (useBrief || currentBrief.ApprovedHash is null))) return;
         try
         {
             if (useBrief) currentBrief.Approve(briefDraft.Text ?? "");
             else currentBrief.UseDirectBuild();
-            var continueChat = session is CodexSession;
+            briefProblem = null;
+            completedBriefReply = null;
+            pendingBriefReply = null;
+            briefDraft.Text = "";
+            var continueChat = session is not null;
             if (session is { } current) await Retire(current, "Interview finished.", keepDraftImages: true);
             if (closing) return;
             if (useBrief && string.IsNullOrWhiteSpace(prompt.Text)) prompt.Text = "Build the approved game brief.";
@@ -450,6 +513,7 @@ internal sealed class AgentChat : UserControl
     private async Task Connect(bool authenticateAntigravity = false)
     {
         if (brief?.Planning == true && ProviderName != "Codex") return;
+        if (!CheckBriefSource(out _)) { Controls(); return; }
         connecting = true; Controls();
         status.Text = "Connecting…";
         historyUnavailable = false;
@@ -725,7 +789,7 @@ internal sealed class AgentChat : UserControl
                     var kind = item["type"]?.GetValue<string>();
                     if (kind == "agentMessage" && item["text"]?.GetValue<string>() is { Length: > 0 } reply)
                     {
-                        if (brief?.Planning == true && recent[page]["status"]?.GetValue<string>() == "completed" &&
+                        if (brief is { Planning: true, Revising: false } && recent[page]["status"]?.GetValue<string>() == "completed" &&
                             reply.Length <= briefDraft.MaxLength) completedBriefReply = reply;
                         Append("\nCodex: ");
                         Append(reply, markdown: true);
@@ -740,6 +804,8 @@ internal sealed class AgentChat : UserControl
                     }).OfType<string>());
                     if (text.EndsWith("\n\n" + InterviewContext, StringComparison.Ordinal))
                         text = text[..^(InterviewContext.Length + 2)];
+                    if (text.EndsWith("\n\n" + RevisionContext, StringComparison.Ordinal))
+                        text = text[..^(RevisionContext.Length + 2)];
                     if (gameplayToolContext is not null && text.EndsWith("\n\n" + gameplayToolContext, StringComparison.Ordinal))
                         text = text[..^(gameplayToolContext.Length + 2)];
                     if (text.Length > 0) Append("\nYou: " + text + "\n");
@@ -887,6 +953,11 @@ internal sealed class AgentChat : UserControl
     private async Task Send()
     {
         if (!send.IsEnabled || session is not { } current || string.IsNullOrWhiteSpace(prompt.Text)) return;
+        if (!CheckBriefSource(out var acceptedBrief))
+        {
+            await Retire(current, briefProblem!, keepDraftImages: true);
+            return;
+        }
         completed.Clear();
         lastSuccessfulCodexTurn = null;
         var text = prompt.Text; submitting = true; cancelRequested = false;
@@ -894,20 +965,9 @@ internal sealed class AgentChat : UserControl
         Controls();
         var attachments = images.Select(entry => entry.Attachment.OutgoingImage).ToArray();
         var names = images.Count == 0 ? "" : "\nImages: " + string.Join(", ", images.Select(entry => entry.Attachment.Name));
-        string? context = null;
-        if (!sentGameplayContext)
-        {
-            if (brief?.Planning == true) context = InterviewContext;
-            else
-            {
-                try
-                {
-                    context = string.Join("\n\n", new[] { gameplayToolContext, brief?.AuthoringContext() }.OfType<string>());
-                }
-                catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
-                { status.Text = error.Message; submitting = false; Controls(); return; }
-            }
-        }
+        var context = sentGameplayContext ? null : brief?.Planning == true
+            ? brief.Revising ? RevisionContext : InterviewContext :
+            string.Join("\n\n", new[] { gameplayToolContext, acceptedBrief }.OfType<string>());
         var payload = string.IsNullOrEmpty(context) ? text : text + "\n\n" + context;
         var regions = string.Join('\n', images.Select((entry, index) => entry.Attachment.RegionNote(index)).OfType<string>());
         if (regions.Length != 0) payload += "\n\n" + regions;
@@ -1317,6 +1377,7 @@ internal sealed class AgentChat : UserControl
         ["status"] = status.Text, ["transcript"] = transcript.Text,
         ["approvals"] = approvals.Children.Count,
         ["brief_planning"] = brief?.Planning == true,
+        ["brief_needs_review"] = briefProblem is not null,
         ["approved_brief_sha256"] = brief?.ApprovedHash
     };
 }
