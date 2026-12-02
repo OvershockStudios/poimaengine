@@ -95,8 +95,9 @@ class Room(Qualification):
         operations=[dict(op='entity.create',id=identifier,name=name) for identifier,name in names.items()]
         for camera,eye in ((CAMERA,EYE),(AWAY,AWAY_EYE)):
             operations += [component(camera,'Transform',transform(eye)), component(camera,'Camera',LENS)]
-        operations += [component(CONTROLLER,'Transform',transform((0.,1.4,.6))),
-            component(CONTROLLER,'CharacterController',dict(radius=.25,height=1.6,speed=3.,jump_speed=0.,camera=CAMERA))]
+        operations += [component(CONTROLLER,'Transform',transform((0.,0.,0.))),
+            component(CONTROLLER,'CharacterController',dict(radius=.25,height=1.6,speed=3.,jump_speed=0.,camera=CAMERA)),
+            dict(op='entity.reparent',id=CAMERA,parent=CONTROLLER,mode='keep_local')]
         operations += [self.environment(),component(POINT,'Transform',transform((-3.,1.45,-1.9))),
             component(POINT,'Light',dict(kind='point',color=[1,1,1],intensity=12.,enabled=True,range=3.))]
         operations += box(DONOR,(-3.,1.45,-.97),(1.65,2.2,.12),RED)
