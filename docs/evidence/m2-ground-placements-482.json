@@ -1,0 +1,122 @@
+{
+  "format": "poima.ground-placement-qualification.v1",
+  "version": "0.0.482",
+  "status": "pass",
+  "scope": "Repository tool using the public world service and fixed-tick native collision queries. Full focused fixture against the retained Windows 0.0.480 and Linux 0.0.474 executables.",
+  "source_sha256": {
+    "tools/ground_placements.py": "5413f2d3914f273118f9052bc6e7662e2cf853ab93b4a695a696d19679c454b3",
+    "tests/ground_placements_contract.py": "ebb6f5c357eb16bcd37620ff936a300b131c015acfb855fe744730c516e3f798",
+    "tools/placement_audit.py": "569731d33041434c885698454f776cc36de449fa998df05789fa75d3e5c309d0",
+    "tests/placement_audit_contract.py": "926be79c2a86ec8bef9b02fccb0f55e8ffd36c903450e64894df1bf03e8ef5f4"
+  },
+  "native_tests": {
+    "windows": {
+      "version": "0.0.480",
+      "compiler": "Clang",
+      "compiler_version": "23.1.2",
+      "target_os": "Windows",
+      "target_arch": "x86_64",
+      "sha256": "ee2d370774d519cc3e733af8b3c7098ba2939cb3db04e66053a4691707af4d64"
+    },
+    "linux": {
+      "version": "0.0.474",
+      "compiler": "GNU",
+      "compiler_version": "15.2.0",
+      "target_os": "Linux",
+      "target_arch": "x86_64",
+      "sha256": "555ad0ecb5720bce13fbb214db7e0ae5f68f5eeef6f033aedb4116d0b56a6e8a"
+    }
+  },
+  "verified": [
+    "Proposal is read-only and computes bounded common world-Y shifts using selected native support contacts. Nonuniform, tilted parent conversion preserves local scale and rotation.",
+    "Guarded apply commits three reviewed transforms, verifies contact against the same support in a fresh runtime, and replays the exact receipt in another process.",
+    "Rollback restores the recorded prior transforms and replays its own receipt without changing world bytes again.",
+    "Changed-authored-revision, changed proposal and rehashed proposal attempts are refused. A mismatched native receipt replay is rejected.",
+    "A two-prop edit that changes later support commits and then fails remeasurement. Guarded compensation restores both prior transforms and preserves an unrelated authored edit."
+  ],
+  "limits": [
+    "Static leaf placement at authored tick zero. Verification covers selected contact samples and intended colliders, without measuring footprint-wide stability or rendered contact.",
+    "Rollback and compensation require a matching native receipt and the expected authored revision. Compensation is a separate transaction and advances history."
+  ],
+  "artifacts_sha256": {
+    "windows": {
+      "proposal.json": "1a14a4e8c80de1fb54d0cb4cbc122f9928f781d9e7264ce3eb5b23c1b2c9d9d1",
+      "apply.json": "5759445413ac57bc25d7a449ec9951b84d5120a06f706865cb8381819c2465f0",
+      "apply-fresh-replay.json": "0e064ce560d7cb31df2079c41fc89b3a198a433c635b8b580d9c1028057757b0",
+      "rollback.json": "f276bba43ad3943c7b9aa191167f21cb0d6a450c20cc9f7c74c25badb6b89cc4",
+      "rollback-fresh-replay.json": "1ea92d6d08874e96519833bff7177a2950fc30c4e397eacafe957a099607492b",
+      "guarded-compensation.json": "5eac90464c1d0df7db0fb1253313f58b1cd63fcb92a943f3c1689a676af883d5",
+      "world.json": "d5da5db8e5fa161cac262149a96df7de72588ea874e20d8c941a0809b3a66938",
+      "apply-wire/stdin.ndjson": "08c9522ee88d8223077426883b40b4ccef38e2717c2dcec06f67f75f59fc5478",
+      "apply-wire/stdout.ndjson": "98f6772ecd4971504592a983c5bd9f039cad6d5a685b0c8da5406c2862cccf2e",
+      "rollback-wire/stdin.ndjson": "90fdc1ff20fea850f5cea4e7d5a798a2067f24034d5672e2f0732750dfbf1adb",
+      "rollback-wire/stdout.ndjson": "fe83ba40ca42414e33f3492bbfd8f9132811be5607ecec365738cbeffcd57142",
+      "guarded-compensation-wire/stdin.ndjson": "168532a26ba7e72bfbf8fd965bbac595dc34ed0594dc3f38ea32dbae35a1b7d4",
+      "guarded-compensation-wire/stdout.ndjson": "b7ed63e67d6d097774382d354ebbdcf83185c12bcf842bed75af1e1c07a543be"
+    },
+    "linux": {
+      "proposal.json": "8b47c5f75eb64f890890ea655489db43997ff285f10a62720299f7690551108d",
+      "apply.json": "d5240444c423db98110f2989c7053e1d379cfaf0bd28a4d3809c5d59a653c288",
+      "apply-fresh-replay.json": "df612f857105cc11026eb8f3d5244f1afa67f65d58d708c8f5f4d5988e9068a4",
+      "rollback.json": "f276bba43ad3943c7b9aa191167f21cb0d6a450c20cc9f7c74c25badb6b89cc4",
+      "rollback-fresh-replay.json": "1ea92d6d08874e96519833bff7177a2950fc30c4e397eacafe957a099607492b",
+      "guarded-compensation.json": "fcb33f8fc3aac5427f62d447f46dff16667a1cb7cc72f0b089f15b05aae73606",
+      "world.json": "bb03881822296380658990281f9a583c40ac49a0744bcb4ae18c8aa725e30d01",
+      "apply-wire/stdin.ndjson": "f2e4f7638f33639e4dfee666edb37119f8abb0f5bf24da416eebcc6397115c46",
+      "apply-wire/stdout.ndjson": "819025abd31b9e8ef33cc13411249b531bfe74ba333696362c717923a3f1489d",
+      "rollback-wire/stdin.ndjson": "0249953ca14fbb0ff360b6119bb558f366cb02af999d4335b1a29cfdda5a941b",
+      "rollback-wire/stdout.ndjson": "ac5d623045ea2472170dd2ddc4385f25b8e8ed98137a79961fc0ed1653f2598e",
+      "guarded-compensation-wire/stdin.ndjson": "67f333416e79ff88e5cddce0d44363fecaff0f6642f80cce72d43bf9a3763ffc",
+      "guarded-compensation-wire/stdout.ndjson": "405f4fed1b2389783fb2f3dc8960ecc3aa691f5101d5ce4ff28a084cc91197d3"
+    }
+  },
+  "fixture_results_each_platform": {
+    "targets": 13,
+    "proposal_outcomes": {
+      "proposed": 3,
+      "unchanged": 1,
+      "refused": 9
+    },
+    "proposed_world_y_shifts_m": [
+      -0.07502002384185792,
+      0.07502002384185792,
+      -0.06501997377395631
+    ],
+    "transactions": {
+      "apply": {
+        "status": "verified",
+        "receipt_revision": 2,
+        "replayed": false
+      },
+      "apply-fresh-replay": {
+        "status": "verified",
+        "receipt_revision": 2,
+        "replayed": true
+      },
+      "rollback": {
+        "status": "restored",
+        "receipt_revision": 3,
+        "replayed": false
+      },
+      "rollback-fresh-replay": {
+        "status": "restored",
+        "receipt_revision": 3,
+        "replayed": true
+      },
+      "guarded-compensation": {
+        "status": "verification_failed_restored",
+        "receipt_revision": 6,
+        "replayed": false,
+        "commit_revision": 5
+      }
+    }
+  },
+  "linux_evidence_archive_sha256": "93bd61aa48a38e674f2efd3e7d6849cc103ec89276692d9471f537c8e3ecb73e",
+  "retained_failures": [
+    {
+      "stage": "Initial Linux staging capsule",
+      "reason": "The copied Python client omitted the core response schema file. Both fixture imports stopped before native queries. The complete staged client subsequently passed both checks.",
+      "log_sha256": "e064c3e0d3d3941b1628800d15941f93c3f5cf74718150188c770f6e53bd5029"
+    }
+  ]
+}

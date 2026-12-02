@@ -1,0 +1,129 @@
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+# Ground existing static props
+
+Use `tools/ground_placements.py` to propose and review small vertical
+corrections to existing scene dressing. It uses the authored world and the
+same contact points and native collider rays as the
+[placement audit](PLACEMENT_AUDIT.md). Use
+[foliage scatter](FOLIAGE_SCATTER.md) to plan new terrain instances from a pivot.
+
+## Propose
+
+Supply a [placement audit plan](PLACEMENT_AUDIT.md#run-a-headless-audit)
+with at least two distinct contact footprints for each grounded prop. Sample
+the actual underside and name the expected support colliders. Choose
+clearance and embed tolerances in meters for the prop and intended finish.
+An optional exposure point can give context about a visible edge.
+The tool uses explicit entity IDs and report fields from the native service.
+
+Use Python 3.11 or later and a native simulation-enabled Poima executable.
+Provide the world path in the executable's platform syntax. Use
+`--project PATH_TO_MANIFEST` in place of `--world PATH_TO_WORLD` to launch
+from a project manifest. Use the same executable and source path for all three
+commands.
+
+```sh
+python tools/ground_placements.py propose PATH_TO_POIMA contact-plan.json \
+  --world PATH_TO_WORLD --output grounding.json --trace-directory proposal-wire
+```
+
+The tool opens its own native writer and starts a frozen simulation at
+authored tick zero. Proposal mode leaves authored content unchanged. It
+retains the reviewed source, before measurements and shifted probe results.
+Each eligible entity has one outcome.
+
+| Outcome | Meaning |
+| --- | --- |
+| `proposed` | Known static contact rays admit a common bounded correction and still hit the same support after moving the probes. The report includes the original Transform, replacement Transform and signed world-Y shift. |
+| `unchanged` | All required contacts already meet tolerance. |
+| `refused` | An unsupported entity or contact, intentional overhang or span, incompatible tolerances, excessive movement, ambiguous evidence, or another reason recorded on the row. |
+
+For a measured signed gap `g`, the allowed vertical shift is
+`[-max_embed_m - g, max_clearance_m - g]`. The tool intersects the interval
+for every required contact and selects the smallest shift in the usable
+intersection. It leaves a 20 micrometer inset at each contact bound for
+numeric precision. The default correction cap is 0.15 m in either direction.
+Set `--max-shift-m` from 0.001 to 0.5 m to choose a different cap. A cap
+cannot force a correction that disagrees with the measurements.
+
+Candidates are static leaves with an ordinary static or primitive mesh.
+Static box and mesh collision are supported. Animated, dynamic, scripted and
+unknown owner components, moving support ancestry, targets named as support,
+entities with children, and plans that ignore external collider proxies are refused. The tool uses the full inverse parent
+linear transform to express world-up in local coordinates. World XZ, local
+rotation and local scale stay fixed. Local X or Z can change under a tilted
+parent. Singular or ill-conditioned conversions are refused.
+
+## Apply and verify
+
+Review the proposed targets and corrections first. Select a smaller batch by
+editing the contact plan and generating a fresh proposal. Keep the proposal
+file intact.
+
+```sh
+python tools/ground_placements.py apply PATH_TO_POIMA grounding.json \
+  --world PATH_TO_WORLD --output applied.json --trace-directory apply-wire
+```
+
+Apply starts a new native owner, rechecks the source revision, runtime
+content and original rays, and previews the transaction before committing. It
+publishes the reviewed corrections together in one transaction. The ordered
+transaction contains both the unchanged prior values and final values, so
+the exact native receipt also identifies the rollback poses. The report then
+records a second set of native measurements in a fresh runtime opened on the
+committed revision. `verified` means all required contacts are supported at
+the expected shifted positions and match the expected support entity and
+surface. The output includes the commit receipt and the verification report.
+
+If remeasurement fails, the tool attempts a guarded compensating transaction
+for the recorded targets. `verification_failed_restored` means the edit
+committed and the original Transform values were subsequently restored.
+`verification_failed_restore_unconfirmed` means the commit receipt is known
+and recovery needs inspection. Both return process status 2 and retain the
+original receipt and verification details. Review coupled props individually
+when an entire batch is restored. Compensation advances the authored
+revision and leaves history of both transactions.
+
+Use a new output and optional trace path for each invocation. The tool
+reserves the output path before native work, so a refused or interrupted
+operation can leave an empty file. Keep the proposal and original trace if a transport is interrupted. Re-run the exact
+apply against the same source with a fresh output path. At the original
+revision it rechecks the plan before submitting. At the expected committed
+revision it requires the exact persisted native receipt and remeasures.
+Further revisions or a missing matching receipt cause refusal. A replayed
+receipt by itself does not verify the current placement.
+
+## Restore
+
+```sh
+python tools/ground_placements.py rollback PATH_TO_POIMA grounding.json \
+  --world PATH_TO_WORLD --output restored.json --trace-directory restore-wire
+```
+
+Restore requires the exact committed apply receipt and its resulting revision.
+It writes only the recorded prior Transforms. It can replay its own receipt
+at the resulting restore revision. An intervening edit prevents restore.
+Inspect the new authored state and make a new reviewed edit in that case.
+The native [transaction receipt window](WORLD_SERVICE.md#iteration-conflicts-and-retries)
+bounds recovery. These commands use an exclusive authored world session;
+close any editor or owner already writing that world before starting.
+Attached runtime edits and progressed simulation are outside this tool's scope.
+
+## Qualification and limits
+
+Run the stock CLI fixture with a new output directory.
+
+```sh
+python tests/ground_placements_contract.py PATH_TO_POIMA --output NEW_DIRECTORY
+```
+
+From WSL against a Windows executable, add `--windows-interop`. The fixture
+retains the original native requests and replies for the float, embed, parent
+conversion, refusal, fresh-process receipt replay, tamper rejection, stale
+edit and recovery cases.
+
+The result applies to selected points and colliders. Spot checks don't
+establish footprint-wide support, volumetric collision, static stability, or
+rendered ground contact. Use the intended matching collider and render asset,
+and review the result from the player camera. Props with exact zero tolerance
+or query results on unstable collider boundaries may need manual editing.

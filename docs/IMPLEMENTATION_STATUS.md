@@ -1,8 +1,19 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.481**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.482**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Version 0.0.482 adds a [repository tool to ground existing props](GROUND_PLACEMENTS.md).
+It proposes bounded world-Y corrections for static leaf entities from
+selected native support contacts. Apply rechecks the reviewed plan and
+remeasures the committed placement in a fresh runtime. Restore requires
+the matching native receipt and authored revision. The Windows 0.0.480
+and Linux 0.0.474 fixtures verify three corrections, fresh-process replay,
+stale edit and tamper refusal, and compensation after one prop's move
+changes another prop's measured contacts. The measurements cover selected
+points and colliders.
+[Qualification results](evidence/m2-ground-placements-482.json)
 
 Version 0.0.481 adds a [continuous terrain traversal fixture](FRAME_PERFORMANCE.md#continuous-terrain-traversal)
 and records one outbound and return run per adapter on the stock 0.0.480

@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.482
+
+- Propose bounded vertical corrections for existing static props from
+  selected support contacts. Apply and remeasure reviewed corrections
+  through the native world service, with receipt-guarded restore.
+  [Ground existing props](docs/GROUND_PLACEMENTS.md)
+
 ## 0.0.481
 
 - Add a native player fixture that records continuous terrain traversal
