@@ -11,6 +11,7 @@ For a rendered grip or blocked reach, see [character motion review](character-mo
 | Plan a game from a description | [Game brief interview](../GAME_BRIEF.md) | Compare the first build with the creator’s agreed player experience and decisions. |
 | Camera and staging | [Authored lenses](../CAMERA_LENSES.md), [camera motion](../CAMERA_POSES.md), and [subject focus](../DEPTH_OF_FIELD.md#keep-a-moving-subject-in-focus) | Match framing, focus and input timing. Check that camera effects leave player aim and control intact. |
 | Interactions | [Input actions](../INPUT_ACTIONS.md) and [physics queries](../PHYSICS_INTERACTIONS.md) | Confirm the same input both changes the intended object and gives legible feedback. Check overlap, interruption, and save continuation where required. |
+| Check the first interaction at spawn | [Spawn affordance check](../../examples/spawn-affordance/README.md) | Check the initial camera, first collider hit and Use range. Then drive the real input and confirm the rendered prompt. |
 | Melee contact | [Blade sweeps](../MELEE_CONTACT.md) and [pose comparisons](../POSE_FRAME_COMPARISON.md) | Inspect the moving blade at the active ticks. Test a clear miss, a solid blocker and save continuation after first contact. |
 | Game UI | [Native UI authoring](../GAME_UI.md) and [presented UI inspection](../PLAYER_UI_OBSERVATION.md) | Check the creator's licensed artwork for a cohesive set of frames and icons. Verify the rendered layout, contrast, focus, clipping and navigation at the target resolutions and input modes. |
 
