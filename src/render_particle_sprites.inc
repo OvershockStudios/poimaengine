@@ -145,6 +145,41 @@
                 sprite_spotlight_ordinals[index]=static_cast<std::uint32_t>(ordinal+1);
         }
     }
+    static SpriteInstance pack_ribbon(const SceneParticleSprite& sprite, const SceneRibbonSegment& ribbon,
+        const Matrix4& camera, float fade) {
+        SpriteInstance packed{};
+        packed.size_or_phase=0x80000000u;
+        packed.linear_rgba=sprite.linear_rgba;
+        packed.linear_rgba[3]=fade;
+        for(std::size_t endpoint=0;endpoint<2;++endpoint) {
+            const float opacity=ribbon.opacity[endpoint],phase=ribbon.phase[endpoint];
+            require(opacity>=0 && opacity<=1 && phase>=0 && phase<=1,"Invalid ribbon opacity or phase.");
+            // A single record carries both endpoint values. The phase lanes
+            // use 15 bits so they share a word with the ribbon flag.
+            const auto shift=endpoint*16;
+            packed.size_or_phase|=static_cast<std::uint32_t>(std::lround(phase*32767.f))<<shift;
+            packed.ribbon_opacity|=static_cast<std::uint32_t>(std::lround(opacity*65535.f))<<shift;
+            const auto& left=ribbon.corners[endpoint*2];
+            const auto& right=ribbon.corners[endpoint*2+1];
+            auto& center=endpoint==0 ? packed.center : packed.fade_and_light_or_end;
+            std::array<double,2> side{};
+            for(std::size_t axis=0;axis<left.size();++axis) {
+                const double relative=std::midpoint(left[axis],right[axis])-camera[12+axis];
+                require(std::isfinite(relative) && std::abs(relative)<=std::numeric_limits<float>::max(),
+                    "Ribbon center exceeds float range.");
+                center[axis]=static_cast<float>(relative);
+                const double half_edge=(right[axis]-left[axis])*.5;
+                side[0]+=half_edge*camera[axis];
+                side[1]+=half_edge*camera[4+axis];
+            }
+            for(std::size_t axis=0;axis<side.size();++axis) {
+                require(std::isfinite(side[axis]) && std::abs(side[axis])<=std::numeric_limits<float>::max(),
+                    "Ribbon edge exceeds float range.");
+                packed.texels_or_edge[2*endpoint+axis]=std::bit_cast<std::uint32_t>(static_cast<float>(side[axis]));
+            }
+        }
+        return packed;
+    }
     void prepare_sprite_frame(FrameSlot& slot) {
         require(!slot.occupied,"Particle sprites require a retired frame slot.");
         sprite_instances.clear();
@@ -160,6 +195,11 @@
         const auto& layer=scene->particle_sprites;
         require(layer.instances.size()<=render_schedule::max_sprite_instances,"Too many live particle sprites.");
         const auto& camera=scene->camera_world;
+        const auto ribbon_count=static_cast<std::size_t>(std::ranges::count_if(layer.instances,
+            [](const auto& sprite) { return sprite.ribbon.has_value(); }));
+        require(ribbon_count<=render_schedule::max_ribbon_sprite_instances &&
+            layer.instances.size()-ribbon_count<=render_schedule::max_billboard_sprite_instances,
+            "Particle sprites exceed their billboard or ribbon budget.");
         struct Candidate {const SceneParticleSprite* sprite;double depth;};
         std::vector<Candidate> candidates;
         candidates.reserve(layer.instances.size());
@@ -208,24 +248,14 @@
             if(sprite_batches.empty() || sprite_batches.back().texture!=texture)
                 sprite_batches.push_back({static_cast<std::uint32_t>(sprite_instances.size()),0,texture});
             ++sprite_batches.back().count;
-            sprite_instances.push_back({{static_cast<float>(sprite.position_m[0]),static_cast<float>(sprite.position_m[1]),
-                static_cast<float>(sprite.position_m[2]),sprite.size_m},sprite.linear_rgba,{style.depth_fade_m,sprite.spotlight_gain,spot_ordinal,0},rect});
-            if(const auto& ribbon=sprite.ribbon) {
-                auto& instance=sprite_instances.back();
-                instance.fade_and_reserved[3]=1;
-                for(std::size_t corner=0;corner<ribbon->corners.size();++corner) {
-                    const auto& world=ribbon->corners[corner];
-                    auto& packed=instance.ribbon_corners[corner];
-                    for(std::size_t axis=0;axis<world.size();++axis) {
-                        require(std::isfinite(world[axis]) && std::abs(world[axis])<=std::numeric_limits<float>::max(),
-                            "Ribbon corner exceeds float range.");
-                        packed[axis]=static_cast<float>(world[axis]);
-                    }
-                    const auto endpoint=corner/2;
-                    const auto opacity=ribbon->opacity[endpoint],phase=ribbon->phase[endpoint];
-                    require(opacity>=0 && opacity<=1 && phase>=0 && phase<=1,"Invalid ribbon opacity or phase.");
-                    packed[3]=corner%2==0 ? opacity : phase;
-                }
+            if (const auto& ribbon=sprite.ribbon) {
+                require(!sprite.spotlight && rect==std::array{0u,0u,base.width,base.height},
+                    "Ribbons require unlit, full-texture sprites.");
+                sprite_instances.push_back(pack_ribbon(sprite,*ribbon,camera,style.depth_fade_m));
+            } else {
+                sprite_instances.push_back({{static_cast<float>(sprite.position_m[0]),static_cast<float>(sprite.position_m[1]),
+                    static_cast<float>(sprite.position_m[2])},std::bit_cast<std::uint32_t>(sprite.size_m),sprite.linear_rgba,
+                    {style.depth_fade_m,sprite.spotlight_gain,spot_ordinal},0,rect});
             }
         }
         sprite_spotlight_active=spotlit_instances>0;
@@ -246,7 +276,8 @@
         const auto size=sprite_instances.size()*sizeof(SpriteInstance);
         if(!slot.sprite_instances || slot.sprite_instances->getDesc().byteSize<size) {
             nvrhi::BufferDesc description;
-            description.byteSize=std::bit_ceil(sprite_instances.size())*sizeof(SpriteInstance);
+            description.byteSize=std::min(std::bit_ceil(sprite_instances.size()),
+                render_schedule::max_sprite_instances)*sizeof(SpriteInstance);
             description.structStride=sizeof(SpriteInstance);
             description.initialState=nvrhi::ResourceStates::ShaderResource;
             description.keepInitialState=true;
@@ -296,6 +327,8 @@
         }
         constants.right_and_near[3]=static_cast<float>(scene->near_plane);
         constants.up_and_far[3]=static_cast<float>(scene->far_plane);
+        const float projection_z=static_cast<float>(scene->far_plane*scene->near_plane/(scene->near_plane-scene->far_plane));
+        constants.first_and_reserved[3]=std::bit_cast<std::uint32_t>(projection_z);
         if(temporal) {
             constants.first_and_reserved[1]=std::bit_cast<std::uint32_t>(2.f*frame_constants.temporal_jitter[0]/frame_constants.cluster_viewport[2]);
             constants.first_and_reserved[2]=std::bit_cast<std::uint32_t>(-2.f*frame_constants.temporal_jitter[1]/frame_constants.cluster_viewport[3]);

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 struct GpuSprite {
-    float4 center_and_size;
+    float3 center;
+    uint size_or_phase;
     float4 linear_rgba;
-    float4 fade_and_reserved;
-    uint4 texel_rect;
-    float4 ribbon_corners[4];
+    float3 fade_and_light_or_end;
+    uint ribbon_opacity;
+    uint4 texels_or_edge;
 };
 struct SpriteConstants {
     column_major float4x4 view_projection;
@@ -49,37 +50,48 @@ SpriteVertex vertex_main(uint vertex : SV_VertexID, uint instance : SV_InstanceI
     const GpuSprite sprite = sprites[sprite_constants.first_and_reserved.x + instance];
     SpriteVertex output;
     output.uv = corners[vertex];
-    const float2 offset = float2(output.uv.x - .5, .5 - output.uv.y) * sprite.center_and_size.w;
-    const float3 center = sprite.center_and_size.xyz;
-    float3 world = center + sprite_constants.right_and_near.xyz * offset.x
-        + sprite_constants.up_and_far.xyz * offset.y;
-    output.ribbon = sprite.fade_and_reserved.w;
-    output.ribbon_opacity = 1.0;
+    output.linear_rgba = sprite.linear_rgba;
+    output.ribbon = (sprite.size_or_phase & 0x80000000u) != 0 ? 1.0 : 0.0;
     [branch] if (output.ribbon > 0.0) {
-        const uint edge = uint(output.uv.y) * 2u;
-        world = sprite.ribbon_corners[edge + uint(output.uv.x)].xyz;
-        output.ribbon_opacity = sprite.ribbon_corners[edge].w;
-        output.uv.y = sprite.ribbon_corners[edge + 1u].w;
+        const uint endpoint = uint(output.uv.y);
+        const uint shift = endpoint * 16u;
+        const uint edge = endpoint * 2u;
+        const float2 side = asfloat(uint2(sprite.texels_or_edge[edge], sprite.texels_or_edge[edge + 1u]));
+        const float3 center = endpoint == 0 ? sprite.center : sprite.fade_and_light_or_end;
+        const float3 offset = sprite_constants.right_and_near.xyz * side.x + sprite_constants.up_and_far.xyz * side.y;
+        // Endpoints are submitted relative to the camera. Apply rotation and
+        // projection without the world translation, then restore lens Z bias.
+        const float3 relative = center + (2.0 * output.uv.x - 1.0) * offset;
+        output.position = mul(sprite_constants.view_projection, float4(relative, 0));
+        output.position.z += asfloat(sprite_constants.first_and_reserved.w);
+        output.ribbon_opacity = float((sprite.ribbon_opacity >> shift) & 0xffffu) * (1.0 / 65535.0);
+        output.uv.y = float((sprite.size_or_phase >> shift) & 0x7fffu) * (1.0 / 32767.0);
+        output.depth_fade_m = sprite.linear_rgba.a;
+        output.view_distance_m = 0.0;
+        output.texel_rect = uint4(0, 0, 0, 0);
+    } else {
+        const float2 offset = float2(output.uv.x - .5, .5 - output.uv.y) * asfloat(sprite.size_or_phase);
+        const float3 world = sprite.center + sprite_constants.right_and_near.xyz * offset.x
+            + sprite_constants.up_and_far.xyz * offset.y;
+        output.position = mul(sprite_constants.view_projection, float4(world, 1));
+#ifdef POIMA_PARTICLE_SPRITE_SPOT
+        const uint ordinal = (uint)sprite.fade_and_light_or_end.z;
+        [branch] if (ordinal > 0u && ordinal <= light_count.x && sprite.fade_and_light_or_end.y > 0.0) {
+            const SceneLight light = lights[ordinal - 1u];
+            if (light.position_kind.w == 2.0) {
+                output.linear_rgba.rgb *= 1.0 + sprite.fade_and_light_or_end.y * sprite_spotlight(light,sprite.center);
+            }
+        }
+#endif
+        output.depth_fade_m = sprite.fade_and_light_or_end.x;
+        // Keep the single camera-aligned depth through rasterization.
+        output.view_distance_m = mul(sprite_constants.view_projection, float4(sprite.center, 1)).w;
+        output.texel_rect = sprite.texels_or_edge;
+        output.ribbon_opacity = 0.0;
     }
-    output.position = mul(sprite_constants.view_projection, float4(world, 1));
 #ifdef POIMA_PARTICLE_SPRITE_TEMPORAL
     output.position.xy += asfloat(sprite_constants.first_and_reserved.yz) * output.position.w;
 #endif
-    output.linear_rgba = sprite.linear_rgba;
-#ifdef POIMA_PARTICLE_SPRITE_SPOT
-    const uint ordinal = (uint)sprite.fade_and_reserved.z;
-    [branch] if (ordinal > 0u && ordinal <= light_count.x && sprite.fade_and_reserved.y > 0.0) {
-        const SceneLight light = lights[ordinal - 1u];
-        if (light.position_kind.w == 2.0) {
-            output.linear_rgba.rgb *= 1.0 + sprite.fade_and_reserved.y * sprite_spotlight(light,center);
-        }
-    }
-#endif
-    output.depth_fade_m = sprite.fade_and_reserved.x;
-    // A camera-aligned card has one view depth. Keep that exact value through
-    // rasterization instead of reconstructing its distance from screen depth.
-    output.view_distance_m = mul(sprite_constants.view_projection, float4(center, 1)).w;
-    output.texel_rect = sprite.texel_rect;
     return output;
 }
 
@@ -123,8 +135,14 @@ float4 particle_color(SpriteVertex input) {
             visibility = saturate(gap / input.depth_fade_m);
         }
     }
-    const float4 sampled = sample_sprite(input.uv, input.texel_rect);
-    float4 color = sampled * float4(input.linear_rgba.rgb, 1) * (input.linear_rgba.a * visibility * input.ribbon_opacity);
+    uint4 rect = input.texel_rect;
+    float opacity = input.linear_rgba.a;
+    [branch] if (input.ribbon > 0.0) {
+        sprite_atlas.GetDimensions(rect.z, rect.w);
+        opacity = input.ribbon_opacity;
+    }
+    const float4 sampled = sample_sprite(input.uv, rect);
+    float4 color = sampled * float4(input.linear_rgba.rgb, 1) * (opacity * visibility);
 #ifdef POIMA_PARTICLE_SPRITE_WATER
     [branch] if (color.a > 0.0) {
         const float2 uv = (input.position.xy - cluster_viewport.xy - temporal_jitter.xy) / cluster_viewport.zw;

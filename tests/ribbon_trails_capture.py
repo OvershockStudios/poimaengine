@@ -13,11 +13,12 @@ from world_particles_contract import ParticleContract, component, transform
 from world_terrain_contract import error, file_hash, rpc, success, uid
 
 
-DRIVER, TRAIL, CAMERA, OCCLUDER, BACKDROP, LAMP, TEMPLATE = (uid(i) for i in range(101, 108))
+DRIVER, TRAIL, CAMERA, OCCLUDER, BACKDROP, LAMP, TEMPLATE, CARD = (uid(i) for i in range(101, 109))
 LENS = dict(vertical_fov=90, near=1, far=8)
 PATH = [(-1.6, 0, -2), (-1.22, 0, -2), (-.84, 0, -2), (-.46, .05, -2),
         (-.08, .17, -2), (.3, .36, -2), (.68, .55, -2), (.70, .56, -2),
-        (-1, -.75, -2), (-.65, -.75, -2), (.2, -.1, -1.3), (.35, -.08, -.8)]
+        (-.57, -.46, -2), (-.65, -.75, -2), (.2, -.1, -1.3), (.35, -.08, -.8)]
+DRAIN_ORIGIN, DRAIN_NEXT = (-.45, .2, -1.5), (-.85, .25, -1.5)
 SPACING, BREAK, LIMIT, LIFETIME = .05, .9, 8, 12
 SIZE = 256
 BODY = dict(motion='kinematic', half_extents=[.03]*3, mass=1, friction=.5, restitution=0)
@@ -75,13 +76,20 @@ class RibbonContract(ParticleContract):
                     component(identity, 'MeshRenderer', dict(primitive='box', albedo=[0]*3, visible=True,
                                                              cast_shadows=False, receive_shadows=False)),
                     component(identity, 'PbrMaterial', dict(base_color=[0]*3, emissive=rgb, metallic=0,
-                                                            roughness=1))]
+                                                            roughness=1, double_sided=True))]
         start = self.world_call('world.inspect')['revision']
         revision = self.world_call('world.transact', request_id=uid(4020), base_revision=start, ops=ops)['revision']
         self.omission(revision)
         ribbon_ops = [component(TRAIL, 'ParticleEmitter', effect),
                       dict(op='template.set', id=TEMPLATE, name='Detachable ribbon marker',
-                           components=dict(Transform=transform(PATH[0]), ParticleEmitter=effect))]
+                           components=dict(Transform=transform(DRAIN_ORIGIN), ParticleEmitter=effect))]
+        if self.args.mixed:
+            # Same full texture, a fixed center away from the ribbon, and a
+            # distinct red color for an independent fragment witness.
+            card = dict(omitted, size_m=.4, linear_rgb=[1, .08, .08])
+            ribbon_ops.extend([dict(op='entity.create', id=CARD, name='Red beacon status sprite'),
+                               component(CARD, 'Transform', transform([1.35, -.7, -2])),
+                               component(CARD, 'ParticleEmitter', card)])
         revision = self.world_call('world.transact', request_id=uid(4021), base_revision=revision, ops=ribbon_ops)['revision']
         valid = self.world.read_bytes()
         for i, bad in enumerate((
@@ -154,7 +162,13 @@ class RibbonContract(ParticleContract):
 
     def trail(self, client, session, tick, entity=TRAIL):
         state = self.observed(client, session, tick)
-        assert not state['particles'] and not state['counts']['spawned'], state
+        if self.args.mixed:
+            billboard = next(row for row in state['sources'] if row['entity'] == CARD)
+            assert 'ribbon' not in billboard and state['counts']['spawned'] == tick
+            assert len(state['particles']) == min(tick, LIFETIME)
+            assert all(row['emitter'] == billboard['id'] for row in state['particles'])
+        else:
+            assert not state['particles'] and not state['counts']['spawned'], state
         source = next(row for row in state['sources'] if row['entity'] == entity)
         return source['ribbon']['samples']
 
@@ -192,14 +206,14 @@ class RibbonContract(ParticleContract):
         spawn = client.call('runtime.structure.transact', dict(session_id=session, request_id=uid(4150),
             expected_tick=12, expected_structure_revision=0, spawns=[dict(template_id=TEMPLATE)]))
         entity, = spawn['spawned']
-        self.move(client, session, 12, PATH[0], 4151, structure=1)
+        self.move(client, session, 12, DRAIN_ORIGIN, 4151, structure=1)
         first = self.trail(client, session, 13, entity)
         assert len(first) == 1 and first[0]['tick'] == 13
         client.call('runtime.attachment.apply', dict(session_id=session, request_id=uid(4152),
             expected_tick=13, expected_structure_revision=1, commands=[dict(entity=entity, mode='snap',
                 anchor=DRIVER, offset=transform([0, 0, 0]))]))
         assert self.trail(client, session, 13, entity) == first
-        self.move(client, session, 13, PATH[1], 4153, structure=2)
+        self.move(client, session, 13, DRAIN_NEXT, 4153, structure=2)
         second = self.trail(client, session, 14, entity)
         assert second[:-1] == first and second[-1]['tick'] == 14 and not second[-1]['starts_strip']
         vanished = client.call('runtime.structure.transact', dict(session_id=session, request_id=uid(4154),
@@ -232,7 +246,8 @@ class RibbonContract(ParticleContract):
                 assert max(abs(a-b) for a,b in zip(sample, expected)) < 2e-5, (sample, expected)
             end = self.save_ribbon(client, saves, session, 12, 'end', request=4091)
             assert checkpoint != end
-            clipped = self.capture_ribbon(client, session, 12, name+'-clipped', 5) if self.args.capture else None
+            card_count = LIFETIME if self.args.mixed else 0
+            clipped = self.capture_ribbon(client, session, 12, name+'-clipped', 5+card_count) if self.args.capture else None
             if clipped:
                 image, base = pixels(clipped), pixels(closed)
                 # One segment crosses the near plane. Its in-front middle
@@ -240,7 +255,7 @@ class RibbonContract(ParticleContract):
                 assert image[139][158][1] > base[139][158][1] + 20
                 assert image[139][174] == base[139][174]
                 # This pixel lies between strips, where a teleport bridge would cross.
-                assert image[134][118] == base[134][118]
+                assert image[125][132] == base[125][132]
             if not game:
                 entity = self.lifecycle(client, session)
                 self.save_ribbon(client, saves, session, 14, 'draining', structure=3, request=4092)
@@ -251,16 +266,19 @@ class RibbonContract(ParticleContract):
             assert self.load(client, revision, active, restored, 'checkpoint', 7, 4094) == 0
             assert self.trail(client, restored, 7) == early[7]
             if self.args.capture:
-                image = self.capture_ribbon(client, restored, 7, name+'-sweep', 6)
+                image = self.capture_ribbon(client, restored, 7, name+'-sweep', 13 if self.args.mixed else 6)
                 bmp, base = pixels(image), pixels(closed)
                 # World-space trail center, foreground support, and open air beyond the sweep.
                 assert bmp[128][52][1] > base[128][52][1] + 20
                 assert bmp[128][79] == base[128][79]
                 assert bmp[160][116] == base[160][116]
+                if self.args.mixed:
+                    red, green, blue = bmp[172][214]
+                    assert red > max(green, blue)+40 and red > base[172][214][0]+40, bmp[172][214]
             assert self.branch(client, restored, 7, 12) == tail
             assert self.save_ribbon(client, saves, restored, 12, 'replayed', request=4095) == end
             if clipped:
-                second = self.capture_ribbon(client, restored, 12, name+'-clipped-restored', 5)
+                second = self.capture_ribbon(client, restored, 12, name+'-clipped-restored', 5+card_count)
                 assert second.read_bytes() == clipped.read_bytes()
         if not game:
             with self.owner(name+' cold drain', saves=saves) as (client, _):
@@ -298,6 +316,7 @@ def main():
     parser.add_argument('--legacy-binary', type=Path, help='Compare omitted ribbon against a prior native binary.')
     parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--capture', action='store_true')
+    parser.add_argument('--mixed', action='store_true', help='Render a regular sprite and the ribbon together.')
     parser.add_argument('--gpu', type=int, default=0)
     parser.add_argument('--lighting-path', choices=['forward', 'deferred'], default='forward')
     args = parser.parse_args()

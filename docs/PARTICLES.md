@@ -730,7 +730,11 @@ skips segments parallel to the camera axis and clips visible crossings against
 the active lens. Segments blend in back-to-front midpoint order with the
 sprite pass's per-fragment opaque depth and HDR color. Intersecting
 translucent surfaces inherit the limits of segment-level sorting. Ribbon
-presentation uses the single-sample Vulkan sprite pass.
+presentation uses the single-sample Vulkan sprite pass. Billboards retain
+their 64-byte GPU record and independent 4,096-card limit. Up to 1,008
+ribbon segments share the sorted pass and the frame-slot allocation, which
+is capped at 319 KiB. Ribbon endpoints use camera-relative float positions,
+with 16-bit endpoint opacity and 15-bit normalized texture age.
 
 `runtime.particles.inspect` returns ordered points on each ribbon source,
 including its tick, world position and strip start flag. Billboard counts and

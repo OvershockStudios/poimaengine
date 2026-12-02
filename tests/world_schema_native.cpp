@@ -148,8 +148,13 @@ int main(int argc,char** argv) {
                     pbr_properties.at("opacity").at("default")==1 && pbr_properties.at("opacity").at("maximum")==1 &&
                     pbr_properties.at("alpha_cutoff").at("default")==.5 && pbr_properties.at("alpha_cutoff").at("minimum")==0 && pbr_properties.at("alpha_cutoff").at("maximum")==1e6,
                     "Material alpha defaults/domains must remain explicit and optional.");
-                need(full.at("live_materials").at("fields")==Json::array({"base_color","emissive","metallic","roughness","alpha_mode","opacity","alpha_cutoff"}),
-                    "Live material discovery must include the independent alpha fields.");
+                const auto& transmission=pbr_properties.at("diffuse_transmission");
+                need(transmission.at("type")=="number" && transmission.at("minimum")==0 &&
+                    transmission.at("maximum")==1 && transmission.at("default")==0,
+                    "Thin-surface diffuse transmission must remain optional and bounded.");
+                need(full.at("live_materials").at("fields")==Json::array(
+                    {"base_color","emissive","metallic","roughness","alpha_mode","opacity","alpha_cutoff","diffuse_transmission"}),
+                    "Live material discovery must include independent alpha and diffuse transmission fields.");
                 need(full.at("schema_revision").get<unsigned>()>=115,"Expected capsule query/clearance discovery.");
                 const auto& capsule=full.at("methods").at("runtime.capsule_cast");
                 need(capsule.at("additionalProperties")==false && capsule.at("required")==Json::array({"session_id","tick","position","rotation","radius","half_height","direction","distance"}) &&

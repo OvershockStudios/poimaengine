@@ -34,6 +34,7 @@
 #include "attachment_outcome_json.hpp"
 #include "particle_state_json.hpp"
 #include "particle_scene.hpp"
+#include "poima/render_schedule.hpp"
 #include "water_region_scene.hpp"
 #include "solar_lighting_json.hpp"
 #include "poima/profiler.hpp"
@@ -2894,6 +2895,8 @@ SceneSnapshot Runtime::snapshot(const std::string& camera) const {
     append_particles(result);
     return result;
 }
+static_assert(runtime_particle_limits.particles==render_schedule::max_billboard_sprite_instances &&
+    runtime_particle_limits.emitters*(max_ribbon_samples-1)==render_schedule::max_ribbon_sprite_instances);
 void Runtime::append_particles(SceneSnapshot& scene) const {
     if(!impl_->particle_runtime)return;
     const auto instances=impl_->particle_instances();

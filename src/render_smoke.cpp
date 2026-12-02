@@ -90,6 +90,7 @@
 #include <algorithm>
 #include <atomic>
 #include <bit>
+#include <numeric>
 #include <cstring>
 #include <cmath>
 #include <chrono>
@@ -185,9 +186,14 @@ static_assert(offsetof(FrameConstants,water_ripple_shape)==1600 && offsetof(Fram
     offsetof(FrameConstants,water_sun_shafts)==1936 && offsetof(FrameConstants,screen_contact_shadows)==1952 &&
     offsetof(FrameConstants,material_filtering)==1968);
 struct SpriteInstance {
-    std::array<float,4> center_and_size,linear_rgba,fade_and_reserved;
-    std::array<std::uint32_t,4> texel_rect;
-    std::array<std::array<float,4>,4> ribbon_corners{};
+    // Both variants occupy the original four 16-byte lanes. Bit 31 of size_or_phase
+    // distinguishes ribbons from positive billboard widths.
+    std::array<float,3> center;
+    std::uint32_t size_or_phase;
+    std::array<float,4> linear_rgba;
+    std::array<float,3> fade_and_light_or_end;
+    std::uint32_t ribbon_opacity;
+    std::array<std::uint32_t,4> texels_or_edge;
 };
 struct SpriteConstants {
     std::array<float,16> view_projection;
@@ -195,6 +201,9 @@ struct SpriteConstants {
     std::array<std::uint32_t,4> first_and_reserved;
 };
 static_assert(sizeof(SpriteInstance)==render_schedule::sprite_instance_stride && sizeof(SpriteConstants)==112);
+static_assert(offsetof(SpriteInstance,size_or_phase)==12 && offsetof(SpriteInstance,linear_rgba)==16 &&
+    offsetof(SpriteInstance,fade_and_light_or_end)==32 && offsetof(SpriteInstance,ribbon_opacity)==44 &&
+    offsetof(SpriteInstance,texels_or_edge)==48);
 static_assert(max_scene_particle_sprite_textures<=render_schedule::max_sprite_textures);
 struct SpriteBatch {
     std::uint32_t first,count,texture;
