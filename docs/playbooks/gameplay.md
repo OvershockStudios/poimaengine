@@ -15,6 +15,15 @@ For a rendered grip or blocked reach, see [character motion review](character-mo
 | Melee contact | [Blade sweeps](../MELEE_CONTACT.md) and [pose comparisons](../POSE_FRAME_COMPARISON.md) | Inspect the moving blade at the active ticks. Test a clear miss, a solid blocker and save continuation after first contact. |
 | Game UI | [Native UI authoring](../GAME_UI.md) and [presented UI inspection](../PLAYER_UI_OBSERVATION.md) | Check the creator's licensed artwork for a cohesive set of frames and icons. Verify the rendered layout, contrast, focus, clipping and navigation at the target resolutions and input modes. |
 
+## Direct a camera through timed compositions
+
+Use the optional [cinematic camera source](../../packages/camera/README.md)
+for an agent-authored shot on a dedicated camera. Author the keys in metres
+relative to its fixed authored pose and use the game callback to drive the
+path clock. The segment eases to rest at each key. Compare committed world
+poses and forward vectors at the joins, then seek back to selected ticks and
+check the same compositions before rendering the shot.
+
 ## Start with a complete example
 
 Collection Room's development directory is not an exported game
