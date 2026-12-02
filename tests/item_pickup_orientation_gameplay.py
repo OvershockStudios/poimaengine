@@ -24,8 +24,8 @@ VALUES = dict(Item=ITEM, Holder=HOLDER, Pad=SKIN, Handle=TARGET, Rig=native.RIG,
               Actor=ACTOR, ReleaseTemplate=str(int(BOX,16)))
 
 
-def author(owner):
-    revision=configure(owner,pad_approach=True)
+def author(owner, *, clear_edge=False):
+    revision=configure(owner,pad_approach=True,clear_edge=clear_edge)
     scale=(.02,)*3
     ops=[
         dict(op='entity.create',id=HOLDER,name='Receiving hand'),

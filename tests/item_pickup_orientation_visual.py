@@ -24,8 +24,8 @@ HINGE, TIP = native.node(2), native.node(1)
 STILLS = {0, 30, 60, 90, 120}
 
 
-def review_scene(owner):
-    revision = author(owner)
+def review_scene(owner, *, clear_edge):
+    revision = author(owner,clear_edge=clear_edge)
     # Flatten camera ownership for a four-camera geometry review. The original
     # compiled parity fixture retains its authored player-only CameraDraw.
     ops = [dict(op='component.remove',id=TARGET,type='CameraDraw'),
@@ -67,14 +67,31 @@ def direct_pickup(game, *, miss):
     return response
 
 
+def projected_clearance(hinge, handle, normal):
+    # The analytic rig has no changing bind offset. These four local corners
+    # cover the posed pad, and the handle's X axis bounds the complete face.
+    def dot(a,b):
+        return sum(x*y for x,y in zip(a,b))
+
+    width = math.hypot(*handle[:3])
+    lateral = [x/width for x in handle[:3]]
+    corners = [[hinge[i]*x+hinge[i+4]*y+hinge[i+12]-handle[i+12] for i in range(3)]
+               for x in (-.5,.5) for y in (0,2)]
+    x = [dot(corner,lateral) for corner in corners]
+    z = [dot(corner,normal) for corner in corners]
+    return max(min(x)-width/2,-width/2-max(x),min(z),-max(z))
+
+
 def record(game, args, report, phase, index, still):
     ids = [*CAMERAS.values(), HINGE, TIP, HOLDER, ITEM, TARGET]
     observed = game.call('runtime.observe',tick=game.tick,structure_revision=game.structure,
                          ids=ids,entity_fields=['world_matrix','local_transform'])['entities']
     sample = measure(game)
+    frames = {row['id']:row['state'] for row in observed}
+    clearance = projected_clearance(frames[HINGE]['world_matrix'],frames[TARGET]['world_matrix'],sample['target']['normal'])
     report['poses'].append(dict(phase=phase,tick=game.tick,offset=sample['normal_offset_m'],
         alignment=sample['normal_alignment'],distance=sample['distance_m'],surface=sample,
-        frame={row['id']:row['state'] for row in observed}))
+        projected_clearance_m=clearance,frame=frames))
     if args.gpu is None:
         return
     cameras = CAMERAS if still else (('right',) if args.motion and index % 2 == 0 else ())
@@ -99,9 +116,10 @@ def run(args):
     saves = args.output/'saves'
     saves.mkdir()
     owner = native.Session(args.output/'author')
-    report = dict(passed=False,engine_sha256=sha(args.binary),compiled=compiled,poses=[],captures={})
+    report = dict(passed=False,engine_sha256=sha(args.binary),compiled=compiled,
+                  edge_route=not args.through_face,poses=[],captures={})
     try:
-        revision = review_scene(owner)
+        revision = review_scene(owner,clear_edge=not args.through_face)
         report['world_sha256'] = sha(owner.world)
         report['authored_models'] = {p.name:sha(p) for p in sorted(owner.directory.glob('*.glb'))}
         game = Run(owner,revision,saves,settings,bool(args.descriptor))
@@ -150,8 +168,10 @@ def run(args):
         if args.gpu is not None:
             game.call('runtime.capture.release')
         assert sha(owner.world)==report['world_sha256']
-        report['surface_crossed'] = min(abs(row['offset']) for row in report['poses'] if row['phase']=='curl')
-        assert math.isfinite(report['surface_crossed'])
+        route = [row for row in report['poses'] if row['phase']=='curl']
+        report['minimum_projected_clearance_m'] = min(row['projected_clearance_m'] for row in route)
+        if not args.through_face:
+            assert report['minimum_projected_clearance_m']>.001
         owner.close()
         report['passed']=True
     except BaseException as error:
@@ -167,6 +187,7 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parameters(parser)
     parser.add_argument('--gpu',type=int)
+    parser.add_argument('--through-face',action='store_true',help='Reproduce the original pure hinge curl.')
     parser.add_argument('--motion',action='store_true',help='Record the right review camera at 30 fps.')
     args=parser.parse_args()
     if args.motion and args.gpu is None:

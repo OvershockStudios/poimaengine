@@ -32,7 +32,7 @@ def accessor(document, blob, payload, shape, component_type, count):
     return index
 
 
-def geometry(session, *, pad_approach=False):
+def geometry(session, *, pad_approach=False, clear_edge=False):
     def import_model(label, content, binary):
         path = session.directory/f'{label}.glb'
         path.write_bytes(glb(content, bytes(binary)))
@@ -48,13 +48,34 @@ def geometry(session, *, pad_approach=False):
     if pad_approach:
         # Curl the pad around the root hinge. At the grip fixture's scale,
         # the probe is 34 mm from the hinge in Y and sweeps through +/-5 mm in Z.
-        half_angle = math.asin(.005/.034)/2
+        lift = .0015 if clear_edge else 0
+        half_angle = math.asin((.005-lift)/.034)/2
         x, w = math.sin(half_angle), math.cos(half_angle)
-        output = accessor(document, blob, struct.pack('<8f', x,0,0,w,-x,0,0,w), 'VEC4', 5126, 2)
         approach = copy.deepcopy(document['animations'][0])
         approach.update(name='Pad curls toward the handle')
-        approach['samplers'][0]['output'] = output
         approach['channels'][0]['target'].update(node=2,path='rotation')
+        if clear_edge:
+            times = accessor(document, blob, struct.pack('<4f',0,2/3,4/3,2),'SCALAR',5126,4)
+            document['accessors'][times].update(min=[0],max=[2])
+
+            def spline(rows):
+                width = len(rows[0])
+                zero = (0,) * width
+                payload = [component for row in rows for part in (zero,row,zero) for component in part]
+                return accessor(document, blob, struct.pack(f'<{len(payload)}f',*payload),
+                                f'VEC{width}',5126,3*len(rows))
+
+            rotations = [(x,0,0,w)]*2+[(-x,0,0,w)]*2
+            # The 24 mm wrist translation clears both 20 mm wide strips
+            # before changing sides. The 1.5 mm lift keeps the hinge off the face.
+            local_lift = lift/.02
+            positions = [(0,0,local_lift),(1.2,0,local_lift),(1.2,0,-local_lift),(0,0,-local_lift)]
+            approach['samplers'] = [dict(input=times,output=spline(rows),interpolation='CUBICSPLINE')
+                                    for rows in (rotations,positions)]
+            approach['channels'].append(dict(sampler=1,target=dict(node=2,path='translation')))
+        else:
+            output = accessor(document, blob, struct.pack('<8f',x,0,0,w,-x,0,0,w),'VEC4',5126,2)
+            approach['samplers'][0]['output'] = output
         document['animations'].append(approach)
     skin = import_model('skinned', document, blob)
 

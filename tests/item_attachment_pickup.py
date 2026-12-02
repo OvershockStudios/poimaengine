@@ -29,8 +29,8 @@ INPUT=[dict(entity=ACTOR,actions=[dict(name='pickup',held=False,pressed=True,rel
 APPLY='runtime.attachment.apply'
 
 
-def configure(owner, *, pad_approach=False):
-    revision=geometry(owner, pad_approach=pad_approach)
+def configure(owner, *, pad_approach=False, clear_edge=False):
+    revision=geometry(owner, pad_approach=pad_approach, clear_edge=clear_edge)
     ops=[]
     for identity,label in ((ITEM,'Released prop'),(START,'Starting hand'),(WITNESS,'Proxy dependent')):
         ops.extend([dict(op='entity.create',id=identity,name=label),
