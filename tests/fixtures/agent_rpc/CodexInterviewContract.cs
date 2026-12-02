@@ -74,13 +74,14 @@ static class CodexInterviewContract
             }
 
             VerifyRevisions(directory.FullName, conversation, accepted);
+            VerifySharedState(directory.CreateSubdirectory("shared").FullName);
         }
         finally
         {
             Environment.SetEnvironmentVariable(ModeVariable, setting);
             directory.Delete(recursive: true);
         }
-        Console.WriteLine("Creator interview tool scope, question turn, same-chat approved authoring, direct choice, stale brief recovery, re-approval and historical snapshot identity passed.");
+        Console.WriteLine("Creator interview tool scope, question turn, same-chat approved authoring, direct choice, stale brief recovery, re-approval and historical snapshot identity and concurrent state admission passed.");
 
         Task<CodexSession> OpenInterview() => CodexSession.ConnectInterviewAsync(client, client, "interview-fixture",
             directory.FullName, 7, cancellation);
@@ -169,6 +170,60 @@ static class CodexInterviewContract
             try { action(); }
             catch (CreatorBriefNeedsReviewException) { return; }
             throw new InvalidDataException(message);
+        }
+    }
+
+    private static void VerifySharedState(string directory)
+    {
+        var conversation = Path.Combine(directory, "state", "codex.txt");
+        CreatorBriefStore Open(bool begin = false) => new(directory, conversation, begin);
+        var first = Open(begin: true);
+        var stalePlanning = Open();
+        var original = first.Approve("Carry the red prop.");
+        var staleAuthor = Open();
+
+        first.BeginRevision(); // The approved source bytes have not changed.
+        var staleReview = Open();
+        var blocked = new List<bool>();
+        IsBlocked(() => staleAuthor.AuthoringContext());
+        IsBlocked(() => staleAuthor.UseDirectBuild());
+        IsBlocked(() => stalePlanning.Approve("Carry the red prop."));
+        // Deterministically record every admission result without allowing one
+        // stale write in the old implementation to mask the other failures.
+        var oldAttemptResults = blocked.ToArray();
+        Check(oldAttemptResults.All(result => result),
+            "Stale send, direct, and approval admission must all fail: " + string.Join(", ", oldAttemptResults));
+        Check(Open().Revising, "A stale window changed the current review.");
+
+        var revised = first.Approve("Carry the blue prop.");
+        Check(revised != original && Open().ApprovedHash == revised, "Winning re-approval was lost.");
+        IsBlocked(() => staleReview.UseDirectBuild());
+        IsBlocked(() => staleReview.Approve("Carry the blue prop."));
+        Check(blocked.TakeLast(2).All(result => result) && Open().ApprovedHash == revised,
+            "An older review changed the winning approval.");
+
+        first.BeginRevision();
+        var staleIdenticalReview = Open();
+        first.Approve("Carry the blue prop.");
+        first.BeginRevision(); // Same mode, prior hash and source guard again.
+        IsBlocked(() => staleIdenticalReview.Approve("This draft belongs to an older review."));
+        Check(blocked[^1] && Open().Revising, "An identical-looking later review reused an older draft.");
+        first.Approve("Carry the blue prop.");
+        Check(first.AuthoringContext()?.Contains(revised, StringComparison.Ordinal) == true,
+            "The current creator could not resume unchanged approved authoring.");
+
+        using (var held = new FileStream(conversation + ".brief.lock", FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var denied = false;
+            try { first.BeginRevision(); }
+            catch (IOException) { denied = true; }
+            Check(denied && Open().ApprovedHash == revised, "A second Creator writer passed the active lock.");
+        }
+
+        void IsBlocked(Action action)
+        {
+            try { action(); blocked.Add(false); }
+            catch (CreatorBriefNeedsReviewException error) { blocked.Add(error.RequiresReopen); }
         }
     }
 

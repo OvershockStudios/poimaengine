@@ -34,6 +34,7 @@ internal sealed class AgentChat : UserControl
     private readonly Button buildDirect = new() { Content = "Build without interview" };
     private readonly TextBlock briefMessage = new() { TextWrapping = TextWrapping.Wrap };
     private string? completedBriefReply, briefProblem;
+    private bool briefReopenRequired;
     private (string Turn, string Text)? pendingBriefReply;
     private const string InterviewContext = "Interview the creator about their first game. Ask one to three short questions at a time. " +
         "Summarize the agreed player goal and an observable first-play success condition when they are ready. " +
@@ -426,7 +427,7 @@ internal sealed class AgentChat : UserControl
         var reviewing = brief?.Planning == true;
         var revising = brief?.Revising == true;
         var approved = brief?.ApprovedHash is not null;
-        briefPanel.IsVisible = reviewing || approved;
+        briefPanel.IsVisible = reviewing || approved || briefProblem is not null;
         if (!briefPanel.IsVisible) return;
         var canChoose = !closing && !Busy;
         briefMessage.IsVisible = reviewing || briefProblem is not null;
@@ -434,14 +435,14 @@ internal sealed class AgentChat : UserControl
             ? revising ? "Review the new scope. Agent edits resume after you approve the revised brief."
                 : "Plan your game with Codex. Agent edits start after you approve a brief."
             : "The guided interview uses Codex. Select Codex or continue directly.");
-        briefDraft.IsVisible = useLastReply.IsVisible = approveBrief.IsVisible = reviewing;
+        briefDraft.IsVisible = useLastReply.IsVisible = approveBrief.IsVisible = reviewing && !briefReopenRequired;
         useLastReply.IsEnabled = canChoose && completedBriefReply is not null;
         briefDraft.IsReadOnly = !canChoose;
         approveBrief.IsEnabled = canChoose && ProviderName == "Codex" && !string.IsNullOrWhiteSpace(briefDraft.Text);
-        reviseBrief.IsVisible = approved || revising;
+        reviseBrief.IsVisible = (approved || revising) && !briefReopenRequired;
         reviseBrief.Content = briefProblem is not null || revising ? "Review saved brief" : "Revise brief";
         reviseBrief.IsEnabled = canChoose;
-        buildDirect.IsVisible = reviewing || approved;
+        buildDirect.IsVisible = (reviewing || approved) && !briefReopenRequired;
         buildDirect.Content = revising || approved ? "Continue without a brief" : "Build without interview";
         buildDirect.IsEnabled = canChoose;
     }
@@ -455,7 +456,8 @@ internal sealed class AgentChat : UserControl
         }
         catch (CreatorBriefNeedsReviewException error)
         {
-            briefProblem = error.Message;
+            briefProblem = status.Text = error.Message;
+            briefReopenRequired = error.RequiresReopen;
             context = null;
             return false;
         }
@@ -472,14 +474,14 @@ internal sealed class AgentChat : UserControl
             pendingBriefReply = null;
             briefDraft.Text = draft;
             briefProblem = null;
+            briefReopenRequired = false;
             if (session is { } current) await Retire(current, "Reviewing the brief.", keepDraftImages: true);
             Controls();
             if (!closing && reconnect && ProviderName == "Codex") await Connect();
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            status.Text = error.Message;
-            Controls();
+            await ReportBriefActionFailure(error);
         }
     }
 
@@ -492,6 +494,7 @@ internal sealed class AgentChat : UserControl
             if (useBrief) currentBrief.Approve(briefDraft.Text ?? "");
             else currentBrief.UseDirectBuild();
             briefProblem = null;
+            briefReopenRequired = false;
             completedBriefReply = null;
             pendingBriefReply = null;
             briefDraft.Text = "";
@@ -505,9 +508,20 @@ internal sealed class AgentChat : UserControl
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            status.Text = error.Message;
-            Controls();
+            await ReportBriefActionFailure(error);
         }
+    }
+
+    private async Task ReportBriefActionFailure(Exception error)
+    {
+        status.Text = error.Message;
+        if (error is CreatorBriefNeedsReviewException { RequiresReopen: true })
+        {
+            briefProblem = error.Message;
+            briefReopenRequired = true;
+            if (session is { } current) await Retire(current, error.Message, keepDraftImages: true);
+        }
+        Controls();
     }
 
     private async Task Connect(bool authenticateAntigravity = false)

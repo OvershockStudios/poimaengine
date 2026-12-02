@@ -82,3 +82,9 @@ agent turn. **Review saved brief** loads the current text or recovers the last
 approved text when the file is missing. Approve the revised text or choose
 **Continue without a brief**. Earlier tested builds keep their brief and
 playtest evidence.
+
+If another Creator window changes the review or approval, reopen the project
+before continuing in an older window. Creator coordinates its own brief
+updates. For a file edited externally, it checks the observed bytes at the
+next connection or message and checks the saved text again before publishing
+a reviewed draft.

@@ -5,7 +5,10 @@ using System.Text.Json;
 
 namespace Poima.Editor;
 
-internal sealed class CreatorBriefNeedsReviewException(string message) : IOException(message);
+internal sealed class CreatorBriefNeedsReviewException(string message, bool requiresReopen = false) : IOException(message)
+{
+    public bool RequiresReopen { get; } = requiresReopen;
+}
 
 internal sealed class CreatorBriefStore
 {
@@ -21,7 +24,8 @@ internal sealed class CreatorBriefStore
     public string? ApprovedHash => IsHash(State) ? State : null;
     private string? PriorHash => Revising ? State.Split(' ')[1] : ApprovedHash;
     private string? ReviewGuard => Revising && State.Split(' ')[2] is { } value && value != "-" ? value : null;
-    private string State { get; set; }
+    private string observedState = "";
+    private string State => Mode(observedState);
 
     public CreatorBriefStore(string root, string conversationPath, bool beginInterview)
     {
@@ -29,12 +33,17 @@ internal sealed class CreatorBriefStore
         sourcePath = Path.Combine(root, SourceName);
         try
         {
-            State = ReadState();
-            if (State.Length == 0 && beginInterview) SetState("planning");
+            observedState = ReadState();
+            if (State.Length == 0 && beginInterview)
+            {
+                using var writer = OpenStateWriter();
+                observedState = ReadState();
+                if (State.Length == 0) SetState("planning");
+            }
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
         {
-            State = "planning";
+            observedState = "planning";
             InitializationError = "Poima couldn’t save or read the interview state. " + error.Message;
         }
     }
@@ -43,6 +52,8 @@ internal sealed class CreatorBriefStore
     // editable draft. After reopening, the creator must explicitly load text.
     public string BeginRevision()
     {
+        using var writer = OpenStateWriter();
+        RequireCurrentState();
         if (PriorHash is not { } prior) throw new InvalidOperationException("There is no earlier approved brief to revise.");
         var source = ReadSource();
         var hash = source is null ? null : Hash(source);
@@ -54,6 +65,8 @@ internal sealed class CreatorBriefStore
 
     public string Approve(string brief)
     {
+        using var writer = OpenStateWriter();
+        RequireCurrentState();
         if (!Planning) throw new InvalidOperationException("Open a game interview before approving a brief.");
         var content = Encoding.UTF8.GetBytes(brief.Trim() + "\n");
         if (content.Length > MaximumBytes || string.IsNullOrWhiteSpace(brief))
@@ -76,6 +89,8 @@ internal sealed class CreatorBriefStore
 
     public void UseDirectBuild()
     {
+        using var writer = OpenStateWriter();
+        RequireCurrentState();
         if (PriorHash is { } previous)
         {
             var source = TryReadSource();
@@ -86,10 +101,12 @@ internal sealed class CreatorBriefStore
 
     public string? AuthoringContext()
     {
+        RequireCurrentState();
         if (State == "direct")
             return "The creator chose to continue directly. Follow their current request. Earlier briefs are project history.";
         if (ApprovedHash is not { } expected) return null;
         var text = TryReadSource();
+        RequireCurrentState();
         if (text is null)
             throw new CreatorBriefNeedsReviewException($"Poima can’t read '{SourceName}'. Review the brief or continue without it.");
         if (Hash(text) != expected)
@@ -157,19 +174,47 @@ internal sealed class CreatorBriefStore
     private string ReadState()
     {
         if (!File.Exists(statePath)) return "";
-        var bytes = ReadRegular(statePath, 144);
-        var state = Encoding.ASCII.GetString(bytes);
-        if (state is "planning" or "direct" || IsHash(state)) return state;
+        var bytes = ReadRegular(statePath, 192);
+        var saved = Encoding.ASCII.GetString(bytes);
+        var state = Mode(saved);
+        if (state is "planning" or "direct" || IsHash(state)) return saved;
         if (state.Split(' ') is ["review", var previous, var guard] && IsHash(previous) && (guard == "-" || IsHash(guard)))
-            return state;
+            return saved;
         throw new InvalidDataException("The saved interview state is invalid.");
+    }
+
+    private static string Mode(string saved) =>
+        saved.Length > 33 && saved[32] == '\n' && Guid.TryParseExact(saved.AsSpan(0, 32), "N", out _)
+            ? saved[33..] : saved; // Older Creator versions wrote the mode alone.
+
+    private void RequireCurrentState()
+    {
+        string saved;
+        try { saved = ReadState(); }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
+        { throw new CreatorBriefNeedsReviewException("Poima can’t read the saved brief state. Reopen this project before continuing.", requiresReopen: true); }
+        if (saved != observedState)
+            throw new CreatorBriefNeedsReviewException("Another Creator window changed this brief. Reopen this project before continuing.", requiresReopen: true);
+    }
+
+    // Only participating Creator windows hold this handle, including across
+    // processes. External editors of the Markdown are still optimistic.
+    private FileStream OpenStateWriter()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
+        var path = statePath + ".lock";
+        if (File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("The brief state lock path is a link.");
+        try { return new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None); }
+        catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33)
+        { throw new CreatorBriefNeedsReviewException("Another Creator window is updating this brief. Try again."); }
     }
 
     private void SetState(string state)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(statePath)!);
-        WriteAtomic(statePath, Encoding.ASCII.GetBytes(state), overwrite: true);
-        State = state;
+        var saved = Guid.NewGuid().ToString("N") + "\n" + state;
+        WriteAtomic(statePath, Encoding.ASCII.GetBytes(saved), overwrite: true);
+        observedState = saved;
     }
 
     private static bool IsHash(string? value) => value is { Length: 64 } &&
@@ -179,7 +224,7 @@ internal sealed class CreatorBriefStore
     {
         if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
             throw new IOException("The game brief path is a link.");
-        using var input = File.OpenRead(path);
+        using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         if (input.Length == 0 && !allowEmpty || input.Length > limit)
             throw new InvalidDataException("The game brief exceeds its saved size limit.");
         var bytes = new byte[(int)input.Length];
