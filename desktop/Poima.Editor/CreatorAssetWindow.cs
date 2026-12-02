@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 using System.Collections.ObjectModel;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using Avalonia;
 using Avalonia.Automation;
@@ -46,9 +47,11 @@ internal sealed class CreatorAssetWindow : Window
     private readonly Button more = new() { Content = "Load more" };
     private readonly TextBox search = new() { PlaceholderText = "Search assets by name", MaxLength = 128 };
     private readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private readonly CancellationTokenSource catalogLifetime = new();
     private string activeName = "";
     private string? nextPage;
-    private bool busy, closed;
+    private int queryGeneration;
+    private bool busy, closed, reading, pendingReset;
 
     public CreatorAssetWindow(NativeHost host)
     {
@@ -72,7 +75,7 @@ internal sealed class CreatorAssetWindow : Window
         searchTimer.Tick += (_, _) =>
         {
             searchTimer.Stop();
-            ReadPage(reset: true);
+            RequestPage(reset: true);
         };
         AutomationProperties.SetAutomationId(status, "creator-import-status");
         assets.ContainerPrepared += (_, args) =>
@@ -85,9 +88,9 @@ internal sealed class CreatorAssetWindow : Window
             }
         };
         pick.Click += async (_, _) => await PickAsync();
-        Opened += (_, _) => ReadPage(reset: true);
-        refresh.Click += (_, _) => ReadPage(reset: true);
-        more.Click += (_, _) => ReadPage(reset: false);
+        Opened += (_, _) => RequestPage(reset: true);
+        refresh.Click += (_, _) => RequestPage(reset: true);
+        more.Click += (_, _) => RequestPage(reset: false);
         assets.SelectionChanged += (_, _) => UpdateControls();
         use.Click += (_, _) =>
         {
@@ -95,7 +98,13 @@ internal sealed class CreatorAssetWindow : Window
         };
         var done = new Button { Content = "Done", IsCancel = true };
         done.Click += (_, _) => Close();
-        Closed += (_, _) => { closed = true; searchTimer.Stop(); };
+        Closed += (_, _) =>
+        {
+            closed = true;
+            searchTimer.Stop();
+            catalogLifetime.Cancel();
+            if (!reading && !busy) catalogLifetime.Dispose();
+        };
 
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto"), RowSpacing = 12, Margin = new Thickness(20) };
         layout.Children.Add(new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { kind, pick, refresh, more } });
@@ -114,6 +123,8 @@ internal sealed class CreatorAssetWindow : Window
         var current = search.Text?.Trim() ?? "";
         if (current == activeName) return;
         activeName = current;
+        ++queryGeneration;
+        pendingReset = false;
         nextPage = null;
         imported.Clear();
         searchTimer.Stop();
@@ -122,34 +133,71 @@ internal sealed class CreatorAssetWindow : Window
         UpdateControls();
     }
 
-    private void ReadPage(bool reset)
+    private void RequestPage(bool reset)
     {
-        if (busy || closed || (!reset && nextPage is null)) return;
-        searchTimer.Stop();
+        if (busy || closed) return;
+        if (reset)
+        {
+            ++queryGeneration;
+            searchTimer.Stop();
+            nextPage = null;
+            pendingReset = true;
+            status.Text = "Searching assets…";
+        }
+        if (reading || (!reset && nextPage is null))
+        {
+            UpdateControls();
+            return;
+        }
+        _ = ReadPageAsync(reset);
+    }
+
+    private async Task ReadPageAsync(bool reset)
+    {
+        reading = true;
+        pendingReset = false;
+        var generation = queryGeneration;
+        UpdateControls();
         try
         {
-            var request = reset ? new JsonObject() : new JsonObject { ["after"] = nextPage };
-            if (activeName.Length != 0)
-            {
-                if (Encoding.UTF8.GetByteCount(activeName) > 128)
-                    throw new ArgumentException("Shorten the asset search to 128 UTF-8 bytes.");
-                request["name"] = activeName;
-            }
-            var result = host.Call("asset.catalog", request);
-            var entries = result["entries"]!.AsArray().Select(value =>
-            {
-                var id = value!["asset"]!.GetValue<string>();
-                return new CreatorAsset(value["label"]?.GetValue<string>() ?? id[..12], id, value["kind"]!.GetValue<string>());
-            }).ToArray();
-            nextPage = result["next_after"]?.GetValue<string>();
-            if (reset) imported.Clear();
-            foreach (var entry in entries) Include(entry);
-            status.Text = imported.Count > 0 ? "Select assets to add to your chat draft."
-                : activeName.Length > 0 ? "No assets match this name."
-                : "Choose local files to use in this project.";
+            var result = await FetchPageAsync(reset ? null : nextPage);
+            if (closed || generation != queryGeneration) return;
+            ApplyPage(result, reset);
         }
-        catch (Exception error) { status.Text = error.Message; }
-        UpdateControls();
+        catch (Exception error)
+        {
+            if (!closed && generation == queryGeneration) status.Text = error.Message;
+        }
+        finally
+        {
+            reading = false;
+            if (closed) catalogLifetime.Dispose();
+            else if (pendingReset) _ = ReadPageAsync(reset: true);
+            else UpdateControls();
+        }
+    }
+
+    private Task<JsonElement> FetchPageAsync(string? after)
+    {
+        if (Encoding.UTF8.GetByteCount(activeName) > 128)
+            throw new ArgumentException("Shorten the asset search to 128 UTF-8 bytes.");
+        return ProjectFiles.ReadAssetCatalogAsync(host.WorldPath, activeName.Length == 0 ? null : activeName, after,
+            catalogLifetime.Token);
+    }
+
+    private void ApplyPage(JsonElement result, bool reset)
+    {
+        var entries = result.GetProperty("entries").EnumerateArray().Select(value =>
+        {
+            var id = value.GetProperty("asset").GetString()!;
+            return new CreatorAsset(value.GetProperty("label").GetString() ?? id[..12], id, value.GetProperty("kind").GetString()!);
+        }).ToArray();
+        nextPage = result.GetProperty("next_after").GetString();
+        if (reset) imported.Clear();
+        foreach (var entry in entries) Include(entry);
+        status.Text = imported.Count > 0 ? "Select assets to add to your chat draft."
+            : activeName.Length > 0 ? "No assets match this name."
+            : "Choose local files to use in this project.";
     }
 
     private CreatorAsset Include(CreatorAsset entry)
@@ -163,7 +211,7 @@ internal sealed class CreatorAssetWindow : Window
 
     private async Task PickAsync()
     {
-        if (busy || kind.SelectedItem is not SourceKind selected) return;
+        if (busy || reading || searchTimer.IsEnabled || kind.SelectedItem is not SourceKind selected) return;
         busy = true;
         UpdateControls();
         try
@@ -208,8 +256,14 @@ internal sealed class CreatorAssetWindow : Window
             {
                 activeName = "";
                 search.Text = "";
-                busy = false;
-                ReadPage(reset: true);
+                try
+                {
+                    var result = await FetchPageAsync(null);
+                    if (closed) return;
+                    ApplyPage(result, reset: true);
+                }
+                catch (Exception error) when (!closed) { failures.Add(error.Message); }
+                if (closed) return;
             }
             foreach (var asset in added) Include(asset);
             assets.SelectedItems?.Clear();
@@ -217,16 +271,21 @@ internal sealed class CreatorAssetWindow : Window
             status.Text = failures.Count == 0 ? "Files are ready to use in this project." : string.Join('\n', failures);
         }
         catch (Exception error) { if (!closed) status.Text = error.Message; }
-        finally { busy = false; if (!closed) UpdateControls(); }
+        finally
+        {
+            busy = false;
+            if (closed) catalogLifetime.Dispose();
+            else UpdateControls();
+        }
     }
 
     private void UpdateControls()
     {
         kind.IsEnabled = assets.IsEnabled = search.IsEnabled = !busy;
-        pick.IsEnabled = !busy && !searchTimer.IsEnabled;
+        pick.IsEnabled = !busy && !reading && !searchTimer.IsEnabled;
         refresh.IsEnabled = !busy;
         more.IsVisible = nextPage is not null;
-        more.IsEnabled = !busy && nextPage is not null;
+        more.IsEnabled = !busy && !reading && nextPage is not null;
         use.IsEnabled = !busy && assets.SelectedItems?.Count > 0;
     }
 }

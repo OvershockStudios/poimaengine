@@ -65,6 +65,17 @@ internal static class ProjectFiles
     public static Task<JsonElement> Command(CancellationToken cancellation, params string[] arguments) =>
         RunCommand(Path.Combine(AppContext.BaseDirectory, "poima.exe"), ["project", .. arguments], cancellation: cancellation);
 
+    internal static Task<JsonElement> ReadAssetCatalogAsync(string world, string? name, string? after,
+        CancellationToken cancellation)
+    {
+        var parameters = new Dictionary<string, string>();
+        if (name is not null) parameters["name"] = name;
+        if (after is not null) parameters["after"] = after;
+        var request = JsonSerializer.Serialize(new { jsonrpc = "2.0", id = 1, method = "asset.catalog", @params = parameters });
+        return RunCommand(Path.Combine(AppContext.BaseDirectory, "poima.exe"), ["world", world],
+            cancellation: cancellation, rpcRequest: request);
+    }
+
     internal static Task<JsonElement> InspectGameAsync(string manifest, string bundle, CancellationToken cancellation) =>
         RunCommand(Path.Combine(AppContext.BaseDirectory, "poima.exe"),
             ["game", "inspect", manifest, "--expected-bundle-sha256", bundle], cancellation: cancellation);
@@ -109,26 +120,36 @@ internal static class ProjectFiles
 
     private static async Task<JsonElement> RunCommand(string executable, string[] arguments,
         bool allowFailedVerification = false, CancellationToken cancellation = default, VerifiedPlayback? playback = null,
-        Action? launched = null)
+        Action? launched = null, string? rpcRequest = null)
     {
-        var info = StartInfo(executable, playback is null ? null : Encoding.UTF8, arguments);
+        cancellation.ThrowIfCancellationRequested();
+        var info = StartInfo(executable, playback is null && rpcRequest is null ? null : Encoding.UTF8, arguments);
+        info.RedirectStandardInput = rpcRequest is not null;
         if (playback is not null) info.Environment["POIMA_VERIFIED_PLAY_SHA256"] = playback.BundleHash;
         using var process = Launch(info);
         playback?.Started(process.Id);
         launched?.Invoke();
         var output = playback is null ? process.StandardOutput.ReadToEndAsync() : ReadPlaybackOutput(process.StandardOutput, playback);
         var error = process.StandardError.ReadToEndAsync();
-        try { await process.WaitForExitAsync(cancellation); }
+        try
+        {
+            if (rpcRequest is not null)
+            {
+                await process.StandardInput.WriteLineAsync(rpcRequest.AsMemory(), cancellation).ConfigureAwait(false);
+                process.StandardInput.Close();
+            }
+            await process.WaitForExitAsync(cancellation).ConfigureAwait(false);
+        }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
             catch (InvalidOperationException) when (process.HasExited) { }
-            await process.WaitForExitAsync();
-            await Task.WhenAll(output, error);
+            await process.WaitForExitAsync().ConfigureAwait(false);
+            await Task.WhenAll(output, error).ConfigureAwait(false);
             throw;
         }
-        var body = await output;
-        var stderr = await error;
+        var body = await output.ConfigureAwait(false);
+        var stderr = await error.ConfigureAwait(false);
         var code = unchecked((uint)process.ExitCode);
         if (string.IsNullOrWhiteSpace(body))
             throw InvalidResult(code, stderr, "Poima returned no result.");
@@ -136,6 +157,8 @@ internal static class ProjectFiles
         {
             using var response = JsonDocument.Parse(body);
             var root = response.RootElement;
+            if (rpcRequest is not null && root.TryGetProperty("error", out var rpcError))
+                throw new NativeCommandFailure("command", code, $"{rpcError.GetProperty("message").GetString()} ({rpcError.GetProperty("code")})");
             var result = root.GetProperty("result");
             if (code != 0 && !(allowFailedVerification && code == 4 &&
                 result.ValueKind == JsonValueKind.Object && result.GetProperty("passed").ValueKind == JsonValueKind.False))

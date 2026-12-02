@@ -6,9 +6,29 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type @'
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 public static class AssetSearchTestWindow {
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
+    private delegate bool WindowCallback(IntPtr window, IntPtr context);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, IntPtr context);
+    [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
+    private static extern int GetWindowText(IntPtr window, StringBuilder text, int capacity);
+
+    public static IntPtr FindDialog(IntPtr parent, string title) {
+        IntPtr match = IntPtr.Zero;
+        EnumWindows((window, _) => {
+            if (GetWindow(window, 4) != parent || !IsWindowVisible(window)) return true;
+            var text = new StringBuilder(256);
+            GetWindowText(window, text, text.Capacity);
+            if (text.ToString() != title) return true;
+            match = window;
+            return false;
+        }, IntPtr.Zero);
+        return match;
+    }
 }
 '@
 
@@ -90,7 +110,16 @@ try {
     $window = Wait-AssetCondition 'Creator' { Find-AssetWindow 'Asset Search Contract*Poima Creator' }
     $imports = Wait-AssetCondition 'the import window action' { Find-AssetControl $window ('Import assets' + [char]0x2026) }
     Invoke-AssetButton $imports
-    $dialog = Wait-AssetCondition 'the asset window' { Find-AssetWindow 'Import assets' }
+    $creatorHandle = [IntPtr]$window.Current.NativeWindowHandle
+    $dialogHandle = Wait-AssetCondition 'the owned asset window' {
+        $handle = [AssetSearchTestWindow]::FindDialog($creatorHandle, 'Import assets')
+        if ($handle -ne [IntPtr]::Zero) { $handle }
+    }
+    $dialog = [Windows.Automation.AutomationElement]::FromHandle($dialogHandle)
+    $null = Wait-AssetCondition 'the unfiltered initial catalog' {
+        $button = Find-AssetControl $dialog ('Choose files' + [char]0x2026)
+        if ($button -and $button.Current.IsEnabled) { $button }
+    }
     $search = Wait-AssetCondition 'the native search text box' { Find-AssetControl $dialog 'Search assets by name' }
     $value = $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
     $value.SetValue('SHELF')
@@ -100,7 +129,10 @@ try {
     }
     if (Find-AssetControl $dialog 'Shelf Zulu (image)') { throw 'The tail was made visible before continuing.' }
     Invoke-AssetButton $more
-    $null = Wait-AssetCondition 'the last filtered page' { !(Find-AssetControl $dialog 'Load more') }
+    $null = Wait-AssetCondition 'the last filtered page' {
+        $button = Find-AssetControl $dialog ('Choose files' + [char]0x2026)
+        $button -and $button.Current.IsEnabled -and !(Find-AssetControl $dialog 'Load more')
+    }
     $value.SetValue('Shelf Zulu')
     $match = Wait-AssetCondition 'the sole matching image' { Find-AssetControl $dialog 'Shelf Zulu (image)' }
     if ($match.Current.HelpText -cne $ids[64]) { throw 'The visible label did not preserve its cooked asset identity.' }
@@ -118,7 +150,10 @@ try {
     $value.SetValue('')
     $null = Wait-AssetCondition 'the unfiltered continuation' { Find-AssetControl $dialog 'Load more' }
     Invoke-AssetButton (Find-AssetControl $dialog 'Done')
-    if (![AssetSearchTestWindow]::PostMessage([IntPtr]$window.Current.NativeWindowHandle,0x0010,[IntPtr]::Zero,[IntPtr]::Zero) -or
+    $null = Wait-AssetCondition 'return to Creator after closing the asset dialog' {
+        [AssetSearchTestWindow]::FindDialog($creatorHandle, 'Import assets') -eq [IntPtr]::Zero
+    }
+    if (![AssetSearchTestWindow]::PostMessage($creatorHandle,0x0010,[IntPtr]::Zero,[IntPtr]::Zero) -or
         !$owner.WaitForExit(20000) -or $owner.ExitCode -ne 0) { throw 'Creator did not close naturally.' }
     $report.passed = $true
 }
