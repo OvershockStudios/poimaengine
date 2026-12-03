@@ -22,8 +22,11 @@ In the [schema 280 Linux headless trial](evidence/m2-foliage-weather-wind-headle
 world-space particles and a rotated, nonuniformly scaled plant responded to the
 same committed weather sample. Reversing the gust reversed the plant’s bend.
 Direct control and compiled CoreCLR weather each reproduced their own final
-save after a fresh-process restore. Six focused CTests passed. Rendering,
-shadow motion and draw culling under weather wind still need a Vulkan run.
+save after a fresh-process restore. Six focused CTests passed. The separate
+[installed Windows 0.0.602 Vulkan run](evidence/m2-foliage-weather-wind-vulkan-602.json)
+presented five held-camera frames. Gust reversal moved the foliage shadow,
+brought an offscreen blade into view and produced motion vectors from the
+previous accepted pose. All five bitmaps matched the earlier 0.0.578 run.
 
 In [Underwater School](evidence/m2-underwater-school.md), five swimmers made four coordinated turns at solid walls in a surveyed basin. A mid-turn checkpoint reproduced 27 sampled observations through tick 720 in a fresh process. The habitat uses fixed water bounds. [Optional imported swimmers](../examples/underwater-school/README.md#optional-animated-swimmers) follow the same steered bodies. On Windows Vulkan, a skinned GLB with an in-place swim clip rendered at the same three camera poses as the diagnostic markers. The steering observations matched across 42 sampled ticks.
 

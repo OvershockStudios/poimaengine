@@ -1,0 +1,212 @@
+{
+  "format": "poima.m2-foliage-weather-wind-vulkan.replay.v1",
+  "passed": true,
+  "engine_version": "0.0.602",
+  "source": "a2068caf176766751a5c5837d174a2468f50e838",
+  "discovery_revision": 282,
+  "executable": {
+    "bytes": 45884416,
+    "sha256": "9c94931ab4a65fb2dee3f0de874307be712d3945bbdd7e419ffc9aaadea0602e"
+  },
+  "runtime_descriptor": {
+    "bytes": 4893,
+    "sha256": "06629816e795e84aeaa24c4525ddb5861ffc95b6ce6d31c2425424de3ba01dd1"
+  },
+  "capture_fixture": {
+    "bytes": 10808,
+    "sha256": "8609d90b2a69b76cc9cdd80166c2716af2f67c658aa1279caa16d85dbae1f3f3"
+  },
+  "render": {
+    "backend": "Vulkan",
+    "renderer": "installed public runtime",
+    "lighting_path": "deferred",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "gpu_index": 1,
+    "width": 640,
+    "height": 360,
+    "samples": 1,
+    "presented_frames": 5,
+    "native_owners_closed": 2,
+    "nvrhi_errors": 0
+  },
+  "witnesses": {
+    "analytic_reference": {
+      "bytes": 570,
+      "sha256": "c519e55d40fb91dfd06ca27d8f0ce343789080b048440ae8a34ba7a06a5dec8e"
+    },
+    "gust_m_s": [
+      12,
+      0
+    ],
+    "reversal_m_s": [
+      -12,
+      0
+    ],
+    "frustum_probe_pixel": [
+      634,
+      135
+    ],
+    "shadow_receiver_pixels": {
+      "positive": [
+        308,
+        187
+      ],
+      "negative": [
+        266,
+        186
+      ],
+      "lit": [
+        338,
+        200
+      ]
+    }
+  },
+  "phases": {
+    "omitted": {
+      "tick": 0,
+      "bmp": {
+        "bytes": 921738,
+        "sha256": "618b5f7210ab8a2a317c14d3d39bb5f11cf6fd3ad8b134485891f74815fcb821"
+      },
+      "presents": 1,
+      "camera_culled": 1,
+      "shadow_draws": 9,
+      "central_motion_uv": [
+        0.0,
+        0.0
+      ],
+      "central_motion_valid": false,
+      "edge_motion_uv": [
+        0.0,
+        0.0
+      ],
+      "edge_motion_valid": false,
+      "edge_hdr_g": 0.03497314453125,
+      "shadow_receivers_hdr_r": {
+        "positive": 0.4169921875,
+        "negative": 0.417236328125,
+        "lit": 0.416748046875
+      }
+    },
+    "calm": {
+      "tick": 0,
+      "bmp": {
+        "bytes": 921738,
+        "sha256": "618b5f7210ab8a2a317c14d3d39bb5f11cf6fd3ad8b134485891f74815fcb821"
+      },
+      "presents": 1,
+      "camera_culled": 1,
+      "shadow_draws": 9,
+      "central_motion_uv": [
+        0.0,
+        0.0
+      ],
+      "central_motion_valid": false,
+      "edge_motion_uv": [
+        0.0,
+        0.0
+      ],
+      "edge_motion_valid": false,
+      "edge_hdr_g": 0.03497314453125,
+      "shadow_receivers_hdr_r": {
+        "positive": 0.4169921875,
+        "negative": 0.417236328125,
+        "lit": 0.416748046875
+      }
+    },
+    "gust": {
+      "tick": 2,
+      "bmp": {
+        "bytes": 921738,
+        "sha256": "e4eab6c0d55929d35d4066fbc6da2c9166ce40964cce47b2dada0a40050cb2a9"
+      },
+      "presents": 1,
+      "camera_culled": 2,
+      "shadow_draws": 9,
+      "central_motion_uv": [
+        -0.042308975011110306,
+        2.7310385064538423e-09
+      ],
+      "central_motion_valid": true,
+      "edge_motion_uv": [
+        0.0,
+        0.0
+      ],
+      "edge_motion_valid": false,
+      "edge_hdr_g": 0.03497314453125,
+      "shadow_receivers_hdr_r": {
+        "positive": 0.01299285888671875,
+        "negative": 0.417236328125,
+        "lit": 0.416748046875
+      }
+    },
+    "reverse": {
+      "tick": 3,
+      "bmp": {
+        "bytes": 921738,
+        "sha256": "01e7e95f08ed32b36d05d7d65250b4e9b5de2d0f85f808752e1a48af105da988"
+      },
+      "presents": 1,
+      "camera_culled": 1,
+      "shadow_draws": 9,
+      "central_motion_uv": [
+        0.0859377384185791,
+        -8.52963033537435e-10
+      ],
+      "central_motion_valid": true,
+      "edge_motion_uv": [
+        0.15581704676151276,
+        2.9100242215918115e-09
+      ],
+      "edge_motion_valid": true,
+      "edge_hdr_g": 0.83984375,
+      "shadow_receivers_hdr_r": {
+        "positive": 0.4169921875,
+        "negative": 0.01299285888671875,
+        "lit": 0.416748046875
+      }
+    },
+    "paused": {
+      "tick": 3,
+      "bmp": {
+        "bytes": 921738,
+        "sha256": "01e7e95f08ed32b36d05d7d65250b4e9b5de2d0f85f808752e1a48af105da988"
+      },
+      "presents": 1,
+      "camera_culled": 1,
+      "shadow_draws": 9,
+      "central_motion_uv": [
+        4.390033225831758e-09,
+        -8.52963033537435e-10
+      ],
+      "central_motion_valid": true,
+      "edge_motion_uv": [
+        1.203895294565882e-08,
+        2.9100242215918115e-09
+      ],
+      "edge_motion_valid": true,
+      "edge_hdr_g": 0.83984375,
+      "shadow_receivers_hdr_r": {
+        "positive": 0.4169921875,
+        "negative": 0.01299285888671875,
+        "lit": 0.416748046875
+      }
+    }
+  },
+  "controls": {
+    "omitted_profile_matches_calm_bitmap": true,
+    "paused_matches_reverse_bitmap": true,
+    "all_five_bitmaps_and_recorded_render_probes_match_0_0_578": true,
+    "paused_max_abs_foliage_motion_uv": 1.203895294565882e-08,
+    "off_camera_burst_x_velocity_m_s": {
+      "gust": 0.4,
+      "reverse": 0.0,
+      "paused": 0.0
+    }
+  },
+  "retained_original_wire_and_frames": {
+    "bytes": 29438,
+    "sha256": "b5618da09f8ec719e2f85d94f5e741b9b520a0b27937ea5b6284506fdcd3cb80"
+  },
+  "scope": "One fixed-camera authored analytic scene and one Windows Vulkan adapter. Cold restore was covered separately on Linux; this replay did not configure a save root."
+}
