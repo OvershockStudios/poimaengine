@@ -115,9 +115,10 @@ def main():
     parser.add_argument('--trace-directory', type=Path)
     parser.add_argument('--windows-interop', action='store_true')
     args = parser.parse_args()
-    if (not 0 <= args.tick <= 3600 or not 0 < args.ray_length_m <= 10000 or
-        not all(math.isfinite(v) and abs(v) <= 1e6 for v in (args.ray_top_m,args.query_y_m))):
-        parser.error('Use tick 0–3600, bounded finite heights, and a ray of at most 10,000 m.')
+    heights=(args.ray_top_m,args.ray_top_m-args.ray_length_m,args.query_y_m)
+    if (not 0 <= args.tick <= 3600 or not .001 <= args.ray_length_m <= 10000 or
+        not all(math.isfinite(v) and abs(v) <= 1e6 for v in heights)):
+        parser.error('Use tick 0–3600, a ray length of 0.001–10,000 m, and heights within ±1,000,000 m.')
     args.world = args.world.resolve()
     args.binary = args.binary.resolve()
     original = args.world.read_bytes()
