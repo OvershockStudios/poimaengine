@@ -243,6 +243,8 @@ Native tests cover motion/character continuation, interrupted animation, sound, 
 
 ### Contact-preserving checkpoints
 
+In the [starter character replay](evidence/m2-rigid-character-logical-checkpoint.md), this profile preserved complete save bytes through movement after both a single load and repeated loads. With ordinary logical saves, the first height difference appeared on the tick after restoration.
+
 Send this operation in a guarded `world.transact` to make the joined physics
 profile part of that world's frozen content.
 
