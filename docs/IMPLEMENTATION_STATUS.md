@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.526**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.527**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Flat-base terrain contact planning uses a selected rigid primitive and explicit support colliders. A Windows native fixture verified two corrections on a slope and preserved a third prop’s intentional 0.20 m clearance. [Ground placement workflow and mesh limits](GROUND_PLACEMENTS.md)
 
 The joint twist reviewer observed a complete turn over three 120° steps in a native fixture. With only the endpoints, it reported that the same observations could represent −360°, 0° or +360° under the fixture's stated travel bound. Applying a bound requires independent knowledge of how the joint moves between observations. [Joint pose checks](JOINT_POSE_CHECKS.md)
 

@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.527
+
+- Agents can derive terrain contact points from a rigid prop’s flat base, including meshes with an offset origin. The grounding tool reports how far to raise or lower each selected prop and preserves intentional clearance within the supplied tolerance. [Terrain contact planning](docs/GROUND_PLACEMENTS.md)
+
 ## 0.0.526
 
 - Agents can review joint rotation across simulation ticks. The report flags large turns, recognizes angle wraparound, and shows when sparse samples leave multiple possible turns. [Joint pose checks](docs/JOINT_POSE_CHECKS.md)
