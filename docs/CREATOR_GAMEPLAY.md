@@ -186,8 +186,10 @@ export separately to inspect the visible message.
 [Native goal label behavior](GAME_UI.md#show-a-goal-message-without-gameplay-code)
 
 The course regression reads the exact edit and checks above and sends them
-over stdio MCP. Pass `--runtime` for a matching game-UI-enabled distribution
-to run the same saved suite from its standalone exported executable.
+over stdio MCP. Pass a matching CMake-generated `runtime.json` with
+`--runtime-descriptor` for authored-world checks. Pass `--runtime` for a matching
+game-UI-enabled distribution to run the same saved suite from its standalone
+exported executable.
 Pass `--legacy` with an older host to check the discovery fallback on an
 unchanged starter. [Course regression](../tests/creator_goal_course.py) ·
 [Native MCP goal course evidence](evidence/m2-compiler-free-goal-course.md)

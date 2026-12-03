@@ -42,14 +42,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', required=True, type=Path)
     parser.add_argument('--output', required=True, type=Path)
-    parser.add_argument('--runtime', type=Path, help='Optional compatible game-UI-enabled distribution for standalone verification.')
+    runtime_options = parser.add_mutually_exclusive_group()
+    runtime_options.add_argument('--runtime', type=Path, help='Matching game-UI-enabled distribution for standalone verification.')
+    runtime_options.add_argument('--runtime-descriptor', type=Path, help='Matching native runtime.json for authored-world checks only.')
     parser.add_argument('--legacy', action='store_true', help='Require an older host without goal discovery.')
     parser.add_argument('--windows-interop', action='store_true')
     args = parser.parse_args()
     if not __debug__:
         parser.error('The course checks require Python assertions.')
-    if args.legacy and args.runtime:
-        parser.error('--legacy checks discovery without exporting a game.')
+    if args.legacy:
+        if args.runtime or args.runtime_descriptor:
+            parser.error('--legacy checks discovery without a runtime profile.')
+    elif not (args.runtime or args.runtime_descriptor):
+        parser.error('Choose --runtime or --runtime-descriptor for goal-enabled authoring.')
     args.output.mkdir()
     args.output = args.output.resolve()
     binary = args.binary.resolve()
@@ -73,6 +78,19 @@ def main():
         assert proc.returncode == 0, (name, proc.stdout, proc.stderr)
         return json.loads(proc.stdout)['result']
 
+    descriptor_path = descriptor_bytes = runtime = version = None
+    if not args.legacy:
+        version = cli('version', '--version')
+        descriptor_path = (args.runtime.resolve()/'runtime.json' if args.runtime
+                           else args.runtime_descriptor.resolve())
+        assert descriptor_path.name == 'runtime.json', 'Choose the generated native runtime.json.'
+        runtime = descriptor_path.parent
+        descriptor_bytes = descriptor_path.read_bytes()
+        descriptor = json.loads(descriptor_bytes)
+        assert descriptor['format'] == 'poima.runtime' and descriptor['version'] == 1
+        assert all(descriptor[descriptor_key] == version[native_key] for descriptor_key, native_key in (
+            ('engine_version', 'version'), ('target_os', 'target_os'), ('target_arch', 'target_arch'))), (
+                'Runtime descriptor does not match the authoring executable.', descriptor_path, version)
     project = args.output/'Course'
     cli('create', 'project', 'create', native(project), '--name', 'Verified Goal Course', '--gameplay')
     manifest = project/'project.poimaproject'
@@ -83,20 +101,16 @@ def main():
     profiles = None
     selector = {'profile': 'creator', 'project': manifest.name}
     if not args.legacy:
-        # This profile admits the saved check file. Standalone export below uses
-        # an actual distribution only when one has been supplied.
+        # An authoring-only descriptor does not establish a deployable runtime.
         products = args.output/'products'
         products.mkdir()
-        runtime = args.runtime.resolve() if args.runtime else args.output/'authoring-only'
-        if not args.runtime:
-            runtime.mkdir()
-            (runtime/'runtime.json').write_text('{}', encoding='utf-8')
         profiles = args.output/'profiles.json'
         profiles.write_text(json.dumps(dict(format='poima.development-profiles', version=1,
             profiles=[dict(name='creator', project_root=native(project), output_root=native(products),
                 runtime_root=native(runtime), exporter=native(binary), environment=[],
-                precompiled_only=True, target_rid='win-x64' if args.windows_interop or
-                binary.suffix.lower()=='.exe' else 'linux-x64')])), encoding='utf-8')
+                precompiled_only=True,
+                target_rid='win-x64' if version['target_os']=='Windows' else 'linux-x64')])),
+            encoding='utf-8')
 
     client = Client(project=manifest, profiles=profiles)
     try:
@@ -191,8 +205,10 @@ def main():
             assert all(source[key] == exported[key] for key in ('tick', 'label', 'method'))
             assert equal_scalar(source['actual'], exported['actual']), (source, exported)
         receipt('standalone', result)
+    assert descriptor_path.read_bytes() == descriptor_bytes
     receipt('qualification', dict(native_mcp=True, authored_checks=len(observed),
-                                  runtime_supplied=args.runtime is not None,
+                                  standalone_verified=args.runtime is not None,
+                                  runtime_descriptor_sha256=hashlib.sha256(descriptor_bytes).hexdigest(),
                                   suite_sha256=hashlib.sha256(suite_path.read_bytes()).hexdigest()))
 
 
