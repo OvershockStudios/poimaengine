@@ -265,6 +265,20 @@ color images before replacing an existing take. Report capture readback
 separately from rendering passes. GPU timestamp durations and an encoded
 video’s playback rate do not measure sustained game FPS.
 
+In a bounded Windows 0.0.602 underwater replay on RTX 4070 Laptop GPU,
+six matched 960 × 540 pictures kept two submissions per tick. The fresh
+and retained modes both reproduced all six original BMP hashes. For the
+five requests after the first, median capture-call wall time was
+1,082 ms with a fresh renderer and 46 ms with one retained renderer.
+The fresh and retained cohorts ran in sequence, with no encoder.
+
+Three detailed captures per mode separated the first submission from the
+held second submission. The world media composite took 2.02–2.23 ms and
+was the largest interval on all twelve traced submissions. The final
+submission also performed the capture readback at 0.15–0.28 ms. The
+retained mode removes repeated startup and asset preparation. It still
+renders the moving scene and runs the media composite.
+
 ### Compare moving-capture arms
 
 Use saved native capture receipts to compare a stock, candidate, candidate,
