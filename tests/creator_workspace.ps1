@@ -3108,6 +3108,16 @@ try {
         Invoke-Control 'Open selected project'
     }
     $window = Wait-For 'the reopened creator' { Find-Window "$name*Poima Creator" }
+    if ($CodexBrief) {
+        $briefFile = Join-Path (Split-Path -Parent $manifest) 'Game brief.md'
+        $briefHash = (Get-FileHash -LiteralPath $briefFile -Algorithm SHA256).Hash.ToLowerInvariant()
+        Invoke-Control 'Use approved brief'
+        if ((Get-ControlText 'Agent prompt') -cne 'Build the approved game brief.' -or
+            $briefHash -cne $report.checks.codex_brief.approved_brief_sha256) {
+            throw 'Reopening the approved brief did not restore a usable request for the same approval.'
+        }
+        $report.checks.codex_brief.reopened_prompt_prepared = $true
+    }
     if ($WithWorkerQueue) {
         $checks = $report.checks.lead_workers
         $round = Get-Content -LiteralPath $checks.queue_ledger -Raw | ConvertFrom-Json

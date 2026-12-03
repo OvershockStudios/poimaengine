@@ -31,6 +31,8 @@ internal sealed class AgentChat : UserControl
         PlaceholderText = "Enter or edit the brief you want to build", MaxLength = 8000, MaxHeight = 100 };
     private readonly Button useLastReply = new() { Content = "Use last reply" };
     private readonly Button approveBrief = new() { Content = "Approve brief" };
+    private readonly Button useApprovedBrief = new() { Content = "Use approved brief" };
+    private const string ApprovedBriefPrompt = "Build the approved game brief.";
     private readonly Button reviseBrief = new() { Content = "Revise brief" };
     private readonly Button buildDirect = new() { Content = "Build without interview" };
     private readonly TextBlock briefMessage = new() { TextWrapping = TextWrapping.Wrap };
@@ -205,11 +207,24 @@ internal sealed class AgentChat : UserControl
         {
             var briefActions = new WrapPanel { ItemSpacing = 8, LineSpacing = 4 };
             briefActions.Children.Add(useLastReply); briefActions.Children.Add(approveBrief);
-            briefActions.Children.Add(reviseBrief); briefActions.Children.Add(buildDirect);
+            briefActions.Children.Add(useApprovedBrief); briefActions.Children.Add(reviseBrief); briefActions.Children.Add(buildDirect);
             briefPanel.Children.Add(briefMessage); briefPanel.Children.Add(briefDraft); briefPanel.Children.Add(briefActions);
             AutomationProperties.SetName(briefDraft, "Game brief");
             useLastReply.Click += (_, _) => { if (completedBriefReply is { } reply) briefDraft.Text = reply; };
             briefDraft.TextChanged += (_, _) => UpdateBriefControls();
+            prompt.TextChanged += (_, _) => UpdateBriefControls();
+            useApprovedBrief.Click += (_, _) =>
+            {
+                if (!useApprovedBrief.IsEnabled || !string.IsNullOrWhiteSpace(prompt.Text)) return;
+                if (!CheckBriefSource(out var context) || context is null)
+                {
+                    Controls();
+                    return;
+                }
+                prompt.Text = ApprovedBriefPrompt;
+                prompt.CaretIndex = ApprovedBriefPrompt.Length;
+                prompt.Focus();
+            };
             reviseBrief.Click += async (_, _) => await (connectingTask = ReviseBrief());
             approveBrief.Click += async (_, _) => await (connectingTask = FinishBriefPlanning(useBrief: true));
             buildDirect.Click += async (_, _) => await (connectingTask = FinishBriefPlanning(useBrief: false));
@@ -487,6 +502,8 @@ internal sealed class AgentChat : UserControl
         useLastReply.IsEnabled = canChoose && completedBriefReply is not null;
         briefDraft.IsReadOnly = !canChoose;
         approveBrief.IsEnabled = canChoose && !string.IsNullOrWhiteSpace(briefDraft.Text);
+        useApprovedBrief.IsVisible = approved && !briefReopenRequired && briefProblem is null;
+        useApprovedBrief.IsEnabled = useApprovedBrief.IsVisible && canChoose && string.IsNullOrWhiteSpace(prompt.Text);
         reviseBrief.IsVisible = (approved || revising) && !briefReopenRequired;
         reviseBrief.Content = briefProblem is not null || revising ? "Review saved brief" : "Revise brief";
         reviseBrief.IsEnabled = canChoose;
@@ -550,7 +567,7 @@ internal sealed class AgentChat : UserControl
             var continueChat = session is not null;
             if (session is { } current) await Retire(current, "Brief planning finished.", keepDraftImages: true);
             if (closing) return;
-            if (useBrief && string.IsNullOrWhiteSpace(prompt.Text)) prompt.Text = "Build the approved game brief.";
+            if (useBrief && string.IsNullOrWhiteSpace(prompt.Text)) prompt.Text = ApprovedBriefPrompt;
             if (!useBrief && !continueChat && priorBriefProblem is not null && status.Text == priorBriefProblem)
                 status.Text = "Ready to connect without a brief.";
             Controls();

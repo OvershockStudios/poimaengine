@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.586
+
+- In a reopened Creator project, **Use approved brief** prepares the saved game brief for the selected agent. You can review the request before sending it.
+
 ## 0.0.585
 
 - The optional AI package lets pedestrians yield to a moving obstacle at an authored crossing. In [Cart Crossing](examples/cart-crossing/README.md), three pedestrians wait through a cart’s stop and continue to their original destinations when it clears.
