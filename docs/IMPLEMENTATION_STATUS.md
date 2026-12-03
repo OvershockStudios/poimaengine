@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.532**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.533**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The optional WAV import crossfade reduced the largest stereo sample step at three repeat boundaries from 0.548 to 0.00206 in a native Linux fixture. Playback matched an independently constructed reference and resumed at the same samples after loading a save in a fresh process. [Import settings and test](AUDIO.md)
 
 [Routine Yard](../examples/routine-yard/README.md) uses authored daily hours
 and a temporary reassignment to route a keeper among four stations. Windows
