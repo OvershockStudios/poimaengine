@@ -471,8 +471,9 @@ python3 tests/sole_stride_plan.py --binary /path/to/poima \
 ```
 
 Select `--gpu 0 --windows-interop` when running the Windows Vulkan CLI from
-WSL to retain the matched side frames. The fixture keeps its prepared
-profile and command plan alongside the original native wire logs.
+WSL to retain the matched side frames. These diagnostic views hide the rigid
+swords and shields to show both legs. The fixture keeps its prepared profile
+and command plan alongside the original native wire logs.
 
 ## Verify the Kenney profile headlessly
 

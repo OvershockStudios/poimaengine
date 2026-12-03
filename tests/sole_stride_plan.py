@@ -3,6 +3,7 @@
 """Plan and replay a continuous short procedural stride on the original Knight."""
 
 import argparse
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -59,14 +60,25 @@ def author(session, source, oracle, raised, capture=False):
     if capture:
         operations.extend([
             dict(op="entity.create", id=CAMERA, name="Matched stride camera"),
-            native.component(CAMERA, "Transform", dict(position=[4.55, 1.06, 1.53],
-                rotation=rotation(yaw=math.degrees(math.atan2(4.55, 1.43)), pitch=0), scale=[1, 1, 1])),
+            native.component(CAMERA, "Transform", dict(position=[4.55, .86, .99],
+                rotation=rotation(yaw=math.degrees(math.atan2(4.55, .89)), pitch=0), scale=[1, 1, 1])),
             native.component(CAMERA, "Camera", dict(near=.05, far=20, vertical_fov=43)),
             dict(op="entity.create", id=GROUND_VISUAL, name="Stride floor"),
             native.component(GROUND_VISUAL, "Transform", dict(position=[0, -.06, 0],
                 rotation=[0, 0, 0, 1], scale=[3, .12, 3])),
             native.component(GROUND_VISUAL, "MeshRenderer", dict(primitive="box", visible=True, albedo=[.38,.40,.42])),
         ])
+        # Preserve the original skinned rig and hide only its rigid equipment
+        # in the matched diagnostic views so the boots and knees are visible.
+        scene = oracle.document["scenes"][oracle.document.get("scene", 0)]
+        visible = list(scene["nodes"])
+        for node in visible:
+            visible.extend(oracle.nodes[node].get("children", []))
+        for node in (0, 1, 2, 3, 4, 10, 11):
+            if node in visible:
+                draw = hashlib.sha256(f"poima.instance.v1/{RIG}/node/{node}/primitive/0".encode()).hexdigest()[:32]
+                operations.append(native.component(draw, "StaticMesh",
+                    dict(asset=asset, primitive=oracle.nodes[node]["mesh"], visible=False)))
     revision = native.transact(session, operations, 0)["revision"]
     return revision, boot_probes(session, asset, oracle)
 
