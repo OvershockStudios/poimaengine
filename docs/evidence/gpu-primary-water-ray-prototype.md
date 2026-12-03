@@ -1,4 +1,35 @@
-# Primary water ray diagnostic prototype
+# Primary water ray diagnostic qualification
+
+## Final developer build
+
+Two Windows Vulkan binaries were linked from candidate tree
+`6bf7eb9c53f4184d059130c981ad992518bea75a` on 0.0.512 source
+`882a306e5cb00d30565b07ea3e82d1fdf55bf456`. With the CMake option
+unset, the cache selected OFF. The default executable omitted the section
+from the discovery catalog and rejected its focused lookup with
+`POIMA_WATER_RAY_PROBES=1` explicitly set. The ON executable exposed
+the documented focused section and its capture restrictions.
+
+The ON build passed the cell-slab check on an NVIDIA GeForce RTX 4070
+Laptop GPU using deferred rendering. Across ticks 0 and 2 it reported six
+entrances, eight exits, eleven dry rays and 45 wet rays without a selected
+optical crossing. The two BMPs and existing scene-product data matched
+exactly with the process opt-in disabled or enabled. A profiled capture
+was rejected without writing a file. The same native session completed
+the next valid capture and then omitted water rays from a capture with
+no coordinates. Each of the five successful captures reported two
+presented frames and zero NVRHI errors. Both qualification runs and the
+native owners closed with exit 0.
+
+| Final evidence | SHA-256 |
+|---|---|
+| Default Windows executable | `0a76c15f7eaabe6aff5c7b78e2f821fac3bb5e806e20de40188a5332c5e9df4b` |
+| Enabled Windows executable | `6b3e623e5ec08acf0834c230178ac9211af10cdbeaab73a4c361678c1a02baf5` |
+| Default discovery receipts | `8ef3bf17df4c1eea328875fd9d07537928c268905f1c2c7b5ca5ce5925c3ade7` |
+| Enabled discovery and capture receipts | `eaaa53ef298545b31e50cd4fc8fbfcaa1e507f4ffce238dbdec24a2786f10c04` |
+| Water ray shader SPIR-V | `ad03312c0d84df37c5bd57d06d6e0b3043abc1745a97cf0123133c2882c59ef0` |
+
+## Earlier combined prototype
 
 An isolated Windows Vulkan build based on 0.0.507 exercised the diagnostic
 alongside a candidate air/water transport change. The native candidate tree
