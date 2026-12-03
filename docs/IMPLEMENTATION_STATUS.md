@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.521**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.522**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Foliage-driven audio gain passed a native Linux offline stereo check. An independent calculation matched 192,000 sample values to within 2.6 × 10⁻⁷. Device playback and listening quality remain unqualified. [Rustle controls](AUDIO_EVENTS.md#drive-a-continuous-rustle-from-local-wind)
+
+The grip reviewer distinguishes separation, penetration, partial contact and invalid surface normals across selected samples. An original mesh fixture exercised the classifications in two Windows native sessions. Whole-hand visual fit still needs footage. [Grip review](SURFACE_MEASUREMENTS.md#classify-a-sampled-contact-patch)
 
 On a coastal scene with four directional shadow cascades, grouping opaque instances reduced 1,729–1,733 shadow submissions to 295. The matched Windows RTX 4070 Laptop GPU runs averaged 2.13 ms and 1.37 ms for the two variants’ median CPU command-recording times. Shadow GPU time was essentially unchanged. [Image comparisons and profiling conditions](evidence/m2-shadow-instance-groups.md)
 

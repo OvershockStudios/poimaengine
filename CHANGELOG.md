@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.522
+
+- A looping audio emitter can follow wind motion from one to four nearby plants. Agents can inspect each plant’s speed and the gain applied to the existing voice. [Foliage rustle](docs/AUDIO_EVENTS.md#drive-a-continuous-rustle-from-local-wind)
+- Grip review can group surface samples by finger or palm region and report contact, gaps and penetration through a movement. [Contact patches](docs/SURFACE_MEASUREMENTS.md#classify-a-sampled-contact-patch)
+
 ## 0.0.521
 
 - The Vulkan renderer groups repeated opaque shadow casters that share geometry and visibility. The profiler reports shadow commands and extra instance-upload bytes. [Shadow measurements](docs/evidence/m2-shadow-instance-groups.md)
