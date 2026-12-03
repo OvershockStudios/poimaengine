@@ -425,6 +425,23 @@ from 0 to 8 and opacity multipliers from 0 to 1. An omitted curve supplies 1.
 A particle with zero displayed size or opacity still ages and counts toward
 the simulation limit.
 
+Billboards can also add a linear RGB tint curve such as
+`"tint_over_life": [[0, [1, 0.7, 0.18]], [0.5, [0.7, 0.2, 0.04]],
+[1, [0.15, 0.025, 0.01]]]`. The same phase and knot bounds apply. Each
+channel is a multiplier from 0 to 1 on the emitter's birth `linear_rgb`.
+Use white birth color to author the tint directly. The sprite shader still
+combines the result with its texture and existing opacity. Local and world
+particles use the same age, including detached sprites restored from saves.
+The gradient is available for billboards. Ribbon color stays constant.
+
+With a gradient, `runtime.particles.inspect` reports the evaluated
+`presentation.linear_rgb` before texture and spotlight contributions.
+The particle's `linear_rgba` remains its birth value. Omission keeps the
+previous presentation. Exports require `features.scene_particle_tint_gradients`.
+Use the [Cooling embers recipe](../examples/vfx/cooling-embers.json) or
+run `tests/sprite_lifetime_capture.py --tint-gradient` with the usual
+runtime and output arguments to verify authoring and native continuation.
+
 Sprite-sheet frames are numbered from zero, left to right and then top to
 bottom. The source image must divide evenly into the grid, which can have up
 to 32 columns and 32 rows. `first_frame` defaults to 0. The active range must

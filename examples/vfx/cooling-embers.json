@@ -1,0 +1,49 @@
+{
+  "format": "poima.vfx-burst",
+  "version": 1,
+  "name": "Cooling embers",
+  "action": "release-embers",
+  "layers": [
+    {
+      "key": "embers",
+      "count": 5,
+      "emitter": {
+        "spawn_space": "local",
+        "simulation_space": "world",
+        "seed": "0000000000000147",
+        "lifetime_ticks": 36,
+        "live_limit": 15,
+        "size_m": 0.16,
+        "linear_rgb": [1, 1, 1],
+        "velocity_m_s": {"minimum": [-0.6, 0.75, -0.32], "maximum": [0.6, 1.35, 0.32]},
+        "acceleration_m_s2": [0, -1.8, 0],
+        "sprite": {
+          "texture": "soft-disc",
+          "size_over_life": [[0, 0.8], [0.24, 1], [1, 0.35]],
+          "opacity_over_life": [[0, 1], [0.6, 0.9], [1, 0]],
+          "tint_over_life": [[0, [1, 0.85, 0.48]], [0.3, [1, 0.3, 0.045]], [1, [0.33, 0.045, 0.015]]]
+        }
+      }
+    },
+    {
+      "key": "haze",
+      "count": 2,
+      "emitter": {
+        "spawn_space": "local",
+        "simulation_space": "local",
+        "seed": "0000000000000283",
+        "lifetime_ticks": 48,
+        "live_limit": 6,
+        "size_m": 0.36,
+        "linear_rgb": [0.48, 0.51, 0.59],
+        "velocity_m_s": {"minimum": [-0.12, 0.35, -0.08], "maximum": [0.12, 0.53, 0.08]},
+        "sprite": {
+          "texture": "soft-disc",
+          "size_over_life": [[0, 0.6], [1, 1.6]],
+          "opacity_over_life": [[0, 0], [0.25, 0.32], [1, 0]],
+          "tint_over_life": [[0, [1, 0.54, 0.28]], [0.7, [0.43, 0.57, 0.82]], [1, [0.29, 0.38, 0.64]]]
+        }
+      }
+    }
+  ]
+}

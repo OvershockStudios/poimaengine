@@ -4,6 +4,7 @@
 import argparse
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import traceback
 
@@ -26,6 +27,9 @@ FRAME_TEXELS = ((RED, RED), (GREEN, CYAN), (BLUE, BLUE), (YELLOW, YELLOW))
 FRAME_RECTS = ([0, 0, 2, 2], [2, 0, 2, 2], [0, 2, 2, 2], [2, 2, 2, 2])
 LOOP = dict(columns=2, rows=2, first_frame=1, frame_count=3, ticks_per_frame=2)
 HOLD = dict(columns=2, rows=2, frame_count=2, ticks_per_frame=1, loop=False)
+TINT_CURVE = [[0, [1, 1, .5]], [.5, [.5, .5, 1]], [1, [.25, 0, .5]]]
+TINT_AT_AGE = ((1, 1, .5), (.875, .875, .625), (.75, .75, .75), (.625, .625, .875),
+               (.5, .5, 1), (.4375, .375, .875), (.375, .25, .75), (.3125, .125, .625))
 SIZE_CURVE = [[0, 1], [.25, .5], [.5, 1], [.625, 0], [.75, .5], [1, 1]]
 OPACITY_CURVE = [[0, .5], [.5, 1], [1, .5]]
 HOLD_OPACITY = [[0, 1], [.125, .75], [.25, .5], [.5, 0], [.625, .25], [.75, .5], [.875, .75], [1, 1]]
@@ -54,22 +58,28 @@ def lifetime(name, age):
     return (LOOP_LIFE if name == 'loop' else HOLD_LIFE)[age]
 
 
-def sprite_presentation(texture, name, age):
+def sprite_presentation(texture, name, age, tint=False):
     frame, size, opacity = lifetime(name, age)
     rect = [0, 0, 4, 4] if frame is None else FRAME_RECTS[frame]
-    return dict(texture=texture, size_m=size, opacity=opacity, texel_rect=rect, frame=frame,
-                visible=size > 0 and opacity > 0)
+    result = dict(texture=texture, size_m=size, opacity=opacity, texel_rect=rect, frame=frame,
+                  visible=size > 0 and opacity > 0)
+    if tint and name == 'loop':
+        result['linear_rgb'] = list(TINT_AT_AGE[age])
+    return result
 
 
 def blend(rgb, opacity):
     return tuple(color*opacity + background*(1-opacity) for color, background in zip(rgb, BASE, strict=True))
 
 
-def probe_points(age):
+def probe_points(age, tint=False):
     active = 0 <= age < LIFETIME
     loop_frame, size, loop_opacity = LOOP_LIFE[age] if active else (1, BASE_SIZE, 0)
     hold_frame, _, hold_opacity = HOLD_LIFE[age] if active else (0, BASE_SIZE, 0)
     loop_left, loop_right = FRAME_TEXELS[loop_frame]
+    if tint and active:
+        loop_left, loop_right = [tuple(a*b for a,b in zip(rgb,TINT_AT_AGE[age],strict=True))
+                                 for rgb in (loop_left,loop_right)]
     loop_middle = tuple((a+b)/2 for a, b in zip(loop_left, loop_right, strict=True))
     hold_left, hold_right = FRAME_TEXELS[hold_frame]
     hold_middle = tuple((a+b)/2 for a, b in zip(hold_left, hold_right, strict=True))
@@ -125,6 +135,8 @@ class SpriteLifetimeCapture(ParticleContract):
                       hold=dict(texture=self.texture, opacity=.5, flipbook=HOLD,
                                 size_over_life=[[0, 1], [1, 1]], opacity_over_life=HOLD_OPACITY),
                       static=dict(texture=self.texture))
+        if self.args.tint_gradient:
+            styles['loop']['tint_over_life'] = TINT_CURVE
         self.entities, effects = {}, {}
         for index, (name, pixel) in enumerate(EMITTERS.items()):
             self.entities[name] = entity = uid(100+index)
@@ -153,6 +165,7 @@ class SpriteLifetimeCapture(ParticleContract):
                       success(json.loads(self.cli('project', 'inspect', self.native(self.manifest))))):
             assert owner['revision'] == revision and owner['assets'] == closure, owner
             assert owner['needs_particles'] is True and owner['needs_sprite_particles'] is True, owner
+            assert owner.get('needs_particle_tint_gradients', False) is self.args.tint_gradient, owner
         return revision
 
     def check_admission(self, revision, effect):
@@ -167,6 +180,22 @@ class SpriteLifetimeCapture(ParticleContract):
             dict(columns=0), dict(rows=0), dict(first_frame=-1), dict(frame_count=0), dict(frame_count=4),
             dict(ticks_per_frame=0), dict(ticks_per_frame=1.5), dict(loop=1), dict(unrecognized=True),
         ))
+        if self.args.tint_gradient:
+            white = [1, 1, 1]
+            invalid.extend(dict(tint_over_life=curve) for curve in (
+                [], [[0, white]], [[i/8, white] for i in range(9)],
+                [[.25, white], [1, white]], [[0, white], [.75, white]],
+                [[0, white], [.5, white], [.5, white], [1, white]],
+                [[0, white], [1, 1]], [[0, [1, .5]], [1, white]],
+                [[0, [True, 1, 1]], [1, white]],
+                [[0, [1.125, 1, 1]], [1, white]], [[0, [-.125, 1, 1]], [1, white]],
+            ))
+            ribbon = {k:v for k,v in effect.items() if k != 'burst'}
+            ribbon['sprite'] = {k:v for k,v in effect['sprite'].items() if k != 'flipbook'}
+            ribbon['ribbon'] = dict(sample_limit=8,min_spacing_m=.05,break_distance_m=1)
+            reply, = self.world_calls(rpc('world.transact',request_id=uid(1049),base_revision=revision,
+                ops=[component(self.entities['loop'],'ParticleEmitter',ribbon)]))
+            assert 'billboard' in error(reply,-32602)['message']
         entity = self.entities['loop']
         requests = [rpc('world.transact', request_id=uid(1010+index), base_revision=revision,
                         ops=[component(entity, 'ParticleEmitter', effect | dict(sprite=effect['sprite'] | patch))])
@@ -212,7 +241,7 @@ class SpriteLifetimeCapture(ParticleContract):
                                     position_m=point(EMITTERS[name], DEPTH), velocity_m_s=[0, 0, 0], size_m=BASE_SIZE,
                                     linear_rgba=list(BLUE)+[1] if name == 'opaque' else [1, 1, 1, 1 if name == 'static' else .5])
                 if name != 'opaque':
-                    present = sprite_presentation(self.texture, name, age)
+                    present = sprite_presentation(self.texture, name, age, self.args.tint_gradient)
                     expected_row['presentation'] = present
                     actual = row['presentation']
                     assert actual['visible'] is present['visible'] and type(actual['frame']) is type(present['frame']), row
@@ -222,7 +251,7 @@ class SpriteLifetimeCapture(ParticleContract):
 
     def capture(self, client, state, age, revision, output):
         session, tick = state['session_id'], state['tick']
-        witnesses = probe_points(age)
+        witnesses = probe_points(age, self.args.tint_gradient)
         report = client.call('runtime.capture', dict(session_id=session, tick=tick, structure_revision=0,
             camera=CAMERA, path=self.native(output), width=WIDTH, height=HEIGHT, samples=1, gpu=self.args.gpu,
             frames_in_flight=2, lighting_path=self.args.lighting_path, reconstruction='none', capture_frames=2,
@@ -315,7 +344,7 @@ class SpriteLifetimeCapture(ParticleContract):
             self.step(client, session, 0, 1202, expected_structure_revision=1, inputs=inputs(TEMPLATE_BURST, pressed=True))
             born = self.observed(client, session, 1)
             birth, = born['particles']
-            assert birth['presentation'] == sprite_presentation(self.texture, 'loop', 0), birth
+            assert birth['presentation'] == sprite_presentation(self.texture, 'loop', 0, self.args.tint_gradient), birth
             removed = client.call('runtime.structure.transact', dict(session_id=session, request_id=uid(1203),
                 expected_tick=1, expected_structure_revision=1, despawns=[entity]))
             structure = removed['structure_revision']
@@ -328,7 +357,7 @@ class SpriteLifetimeCapture(ParticleContract):
             self.step(client, session, 1, 1205, ticks=FINAL, expected_structure_revision=structure)
             continued = expected[FINAL] = self.observed(client, session, FINAL+1)
             future, = continued['particles']
-            assert future == dict(birth, age_ticks=FINAL, presentation=sprite_presentation(self.texture, 'loop', FINAL)), future
+            assert future == dict(birth, age_ticks=FINAL, presentation=sprite_presentation(self.texture, 'loop', FINAL, self.args.tint_gradient)), future
             archive = self.save(client, saves, 'continued', session, FINAL+1, 1206, structure=structure)
             self.step(client, session, FINAL+1, 1207, ticks=LIFETIME-FINAL, expected_structure_revision=structure)
             expired = expected[LIFETIME] = self.observed(client, session, LIFETIME+1)
@@ -362,6 +391,19 @@ class SpriteLifetimeCapture(ParticleContract):
             return
 
         output = self.root/'Initial sprite export'
+        if self.args.tint_gradient:
+            admission = self.root/'Sprite runtime without lifetime tint'
+            admission.mkdir()
+            descriptor = json.loads((self.args.runtime_root/'runtime.json').read_bytes())
+            assert descriptor['features'].pop('scene_particle_tint_gradients') is True
+            (admission/'runtime.json').write_text(json.dumps(descriptor),encoding='utf-8')
+            command = [str(self.args.binary.resolve()),'project','build',self.native(self.manifest),
+                       '--output',self.native(output),'--runtime',self.native(admission)]
+            rejected = subprocess.run(command,text=True,capture_output=True,timeout=60)
+            self.measurements['missing_tint_feature'] = dict(command=command,exit=rejected.returncode,
+                stdout=rejected.stdout,stderr=rejected.stderr)
+            assert rejected.returncode == 4 and not output.exists(),rejected
+            assert 'lifetime tint' in json.loads(rejected.stdout)['diagnostics'][0]['message']
         success(json.loads(self.cli('project', 'build', self.native(self.manifest), '--output', self.native(output),
                                    '--runtime', self.native(self.args.runtime_root))))
         bundle, detached = self.root/'Relocated Sprite Game', self.root/'Unavailable authoring project'
@@ -377,6 +419,7 @@ class SpriteLifetimeCapture(ParticleContract):
             (self.texture+'.pimage', self.texture)]
         info = success(json.loads(self.cli('game', 'inspect', self.native(gameset))))
         assert info['revision'] == revision, info
+        assert info.get('needs_particle_tint_gradients', False) is self.args.tint_gradient, info
         self.measurements['bundle'] = dict(manifest=str(gameset), inventory=frozen, detached_source=authored)
         self.exercise(revision, external, game=gameset)
         assert tree_hashes(bundle) == frozen and tree_hashes(detached) == authored
@@ -391,6 +434,7 @@ def main():
     mode.add_argument('--runtime-root', type=Path, help='Matching installed Windows runtime for relocated Vulkan capture.')
     parser.add_argument('--output', '--capture-output', type=Path, required=True)
     parser.add_argument('--windows-interop', action='store_true')
+    parser.add_argument('--tint-gradient', action='store_true')
     parser.add_argument('--gpu', type=int, default=0)
     parser.add_argument('--lighting-path', choices=('forward', 'deferred'), default='forward')
     args = parser.parse_args()
