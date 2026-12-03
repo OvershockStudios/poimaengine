@@ -96,6 +96,10 @@ replacement, the tool restores its sole recovery copy on the next read when
 the source path is empty. If both files exist, it keeps both and asks you to
 reconcile their contents before continuing.
 
+For a shell-based agent working in the project folder, the package includes
+`poima-starter.cmd`. It uses the same guarded starter source, compiler and
+headless player. [Run starter previews from a Windows shell](https://github.com/OvershockStudios/poimaengine/blob/main/docs/AGENT_CLIENTS.md#build-and-playtest-starter-c-from-a-windows-shell)
+
 Use **Set up gameplay builds** to install MSVC and a Windows SDK when you
 want to publish new C# gameplay for standalone export. The full build tools
 profile also enables agent C# source editing and attachment of published

@@ -8,6 +8,13 @@ namespace Poima.Editor;
 internal sealed record ManagedPreviewIdentity(string ProjectId, long Revision, string ManifestSha256,
     string WorldSha256, string SourceSha256)
 {
+    internal JsonObject BuildReceipt(string assemblySha256) => new()
+    {
+        ["state"] = "built", ["source_sha256"] = SourceSha256, ["assembly_sha256"] = assemblySha256,
+        ["project_id"] = ProjectId, ["revision"] = Revision, ["manifest_sha256"] = ManifestSha256,
+        ["world_sha256"] = WorldSha256, ["playtest"] = "not_run"
+    };
+
     public void RequireCurrent(ProjectLocation project)
     {
         if (project.ProjectId != ProjectId || project.Revision != Revision ||

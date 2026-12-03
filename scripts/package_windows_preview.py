@@ -82,7 +82,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
     desktop_manifest = json.loads((desktop/MANIFEST).read_text(encoding='utf-8'))
     if desktop_manifest.get('native_version') != version:
         raise ValueError('The desktop build must match the selected engine version.')
-    if any(name.split('/')[0] in ('samples', 'START.md', 'authoring', 'publisher-python', 'reference', 'diagnostics') for name in files):
+    if any(name.split('/')[0] in ('samples', 'START.md', 'authoring', 'publisher-python', 'reference', 'diagnostics', 'poima-starter.cmd') for name in files):
         raise ValueError('The desktop input already includes preview content.')
     manifest = json.loads((sample/'game.json').read_text(encoding='utf-8'))
     if (manifest.get('format') != 'poima.game' or manifest.get('name') != 'Collection Room' or
@@ -126,6 +126,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
                         for name, checksum in auth_files.items()})
         readme_files.update({f'{prefix}/reference/{name}': (docs/name).read_bytes() for name in CREATOR_REFERENCE})
         readme_files.update({f'{prefix}/{name}': data for name, data in replay_diagnostic_files(python_files).items()})
+        readme_files[f'{prefix}/poima-starter.cmd'] = Path(__file__).with_name('poima-starter.cmd').read_bytes()
     with tempfile.TemporaryDirectory(prefix='.poima-preview-', dir=output.parent) as directory:
         staged = Path(directory)/'preview.zip'
         with ZipFile(staged, 'x', compression=ZIP_DEFLATED, compresslevel=6) as archive:

@@ -47,18 +47,8 @@ internal sealed class CreatorWindow : Window
     private ManagedPreviewIdentity? agentManagedPreviewSource;
     private bool SupportsAgentManagedPreview => options is
         { InstalledManagedPreviewSdk: not null, DevelopmentProfiles: null } &&
-        File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject)) && CanEditStarterSource(project);
+        File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject)) && ManagedPreviewSource.CanEdit(project);
 
-    private static bool CanEditStarterSource(ProjectLocation current)
-    {
-        var source = Path.GetFullPath(ManagedPreviewSource.RelativePath, current.Root);
-        var directory = Path.GetDirectoryName(source)! + Path.DirectorySeparatorChar;
-        return !current.World.StartsWith(directory, StringComparison.OrdinalIgnoreCase) &&
-            (current.InputProfile is null || !current.InputProfile.StartsWith(directory, StringComparison.OrdinalIgnoreCase)) &&
-            (current.Gameplay is not { } gameplay ||
-                !Path.GetFullPath(gameplay.GetProperty("descriptor").GetString()!, current.Root)
-                    .StartsWith(directory, StringComparison.OrdinalIgnoreCase));
-    }
     private readonly Button setupBuilds = new() { Content = "Set up gameplay builds", IsVisible = false };
     private readonly Button projectSettings = new() { Content = EditorIcons.Make("settings") };
     private readonly Button importAssets = new() { Content = "Import assets…" };
@@ -469,7 +459,7 @@ internal sealed class CreatorWindow : Window
         try
         {
             var current = await OpenCurrentProject();
-            if (!CanEditStarterSource(current))
+            if (!ManagedPreviewSource.CanEdit(current))
                 throw new InvalidOperationException("The starter source directory overlaps saved project content.");
             var identity = new ManagedPreviewIdentity(current.ProjectId, current.Revision, current.ManifestSha256,
                 current.WorldSha256, currentSource.Sha256);
@@ -485,13 +475,7 @@ internal sealed class CreatorWindow : Window
             if (previous is not null && configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly)
                 host.Call("desktop.gameplay.configure", new() { ["request_id"] = EditorModel.NewId(),
                     ["expected_generation"] = configured["generation"]!.DeepClone(), ["profile"] = null });
-            var receipt = new JsonObject
-            {
-                ["state"] = "built", ["source_sha256"] = currentSource.Sha256,
-                ["assembly_sha256"] = candidate.Sha256, ["project_id"] = current.ProjectId,
-                ["revision"] = current.Revision, ["manifest_sha256"] = current.ManifestSha256,
-                ["world_sha256"] = current.WorldSha256, ["playtest"] = "not_run"
-            };
+            var receipt = identity.BuildReceipt(candidate.Sha256);
             compiledPreview = candidate;
             candidate = null;
             agentManagedPreviewSource = identity;

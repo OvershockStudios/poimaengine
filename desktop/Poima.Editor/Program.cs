@@ -84,6 +84,8 @@ internal static class Program
         try
         {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("This desktop prototype currently targets Windows.");
+            if (args.Length != 0 && args[0] == "--starter-preview")
+                return StarterPreviewCli.RunAsync(args[1..]).GetAwaiter().GetResult();
             if (args.Length != 0 && args[0] is "--projects" or "--development-profiles" or "--software-ui")
             {
                 for (var i = 0; i < args.Length;)

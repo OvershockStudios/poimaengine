@@ -186,6 +186,47 @@ Claude Code accepts a server definition in a JSON configuration file:
 
 Launch the official CLI with `--mcp-config PATH`. For an isolated test, `--strict-mcp-config` restricts servers to that configuration, and `--allowedTools mcp__poima__poima_discover,mcp__poima__poima_call` pre-authorizes Poima's tools. These options do not sign the user in; use the provider's normal authentication flow separately. Use an executable built for the platform running it, especially when switching between WSL and Windows.
 
+### Build and playtest starter C# from a Windows shell
+
+From the folder containing the starter project's `project.poimaproject`,
+call `poima-starter.cmd` from the installed Windows Creator package with
+the authoring pack. Codex, Claude Code and Antigravity can use it through
+their local Windows shell permissions. Creator can be closed. Use
+`poima-starter.cmd --describe` to discover the Windows x64 command and
+its bounded JSON parameters. Builds and playtests use the installed x64
+.NET 10 SDK. Playtests run headlessly with your Windows account permissions.
+
+Pass a UTF-8 JSON request file. The command prints one JSON reply and exits
+zero when the action completes. A failure returns diagnostics and exits 4.
+`read` returns the starter source and its digest. To replace it, use
+`write` with `expected_source_sha256` and `text`. The command selects
+`gameplay-src/Game.cs` and the installed starter target. A successful build
+prepares the assembly for subsequent commands and reports `playtest: not_run`.
+
+```powershell
+$tool = 'C:\Poima\poima-starter.cmd'
+$request = [IO.Path]::GetTempFileName()
+@{ action = 'read' } | ConvertTo-Json -Compress | Set-Content -Encoding utf8 $request
+$source = (& $tool $request | ConvertFrom-Json).result
+@{ action = 'build'; expected_source_sha256 = $source.source_sha256 } |
+  ConvertTo-Json -Compress | Set-Content -Encoding utf8 $request
+$build = (& $tool $request | ConvertFrom-Json).result
+@{ action = 'playtest'; expected_assembly_sha256 = $build.assembly_sha256
+   steps = @(@{ ticks = 15; move = @(0, 1); use = $true }) } |
+  ConvertTo-Json -Depth 6 -Compress | Set-Content -Encoding utf8 $request
+& $tool $request
+Remove-Item -LiteralPath $request
+```
+
+The prepared assembly and its receipt live in the project's sibling
+`.poima-build/<project-id>/starter-preview` directory. A failed compile
+leaves the previous preparation available. Playtest requires the selected
+assembly digest and the original saved source and project identity. It
+reports observed values and player positions separately from compilation.
+For standalone delivery use the [Native AOT workflow](CREATOR_GAMEPLAY.md).
+The [Windows command regression](../tests/starter_preview_cli.py) runs an
+installed `poima-starter.cmd` with `--launcher` and a new `--output` directory.
+
 ## Claude Code in Poima
 
 Select **Claude Code** in the Windows creator or the editor’s Agent window

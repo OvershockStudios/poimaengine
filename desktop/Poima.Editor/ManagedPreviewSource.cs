@@ -13,6 +13,17 @@ internal sealed record ManagedPreviewSource(string Text, string Sha256)
     internal const string RelativePath = "gameplay-src/Game.cs";
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
+    internal static bool CanEdit(ProjectLocation current)
+    {
+        var source = Path.GetFullPath(ManagedPreviewSource.RelativePath, current.Root);
+        var directory = Path.GetDirectoryName(source)! + Path.DirectorySeparatorChar;
+        return !current.World.StartsWith(directory, StringComparison.OrdinalIgnoreCase) &&
+            (current.InputProfile is null || !current.InputProfile.StartsWith(directory, StringComparison.OrdinalIgnoreCase)) &&
+            (current.Gameplay is not { } gameplay ||
+                !Path.GetFullPath(gameplay.GetProperty("descriptor").GetString()!, current.Root)
+                    .StartsWith(directory, StringComparison.OrdinalIgnoreCase));
+    }
+
     internal static ManagedPreviewSource Read(string projectRoot, bool recoverInterrupted = true)
     {
         var source = Path.GetFullPath(RelativePath, projectRoot);
