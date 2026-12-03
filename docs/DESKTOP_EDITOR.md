@@ -223,8 +223,11 @@ The test grants the scoped preview permission, compiles with a deliberately
 invalid import in the authored project, and edits the saved C# after build A.
 A native observation checks that the stale preview stayed stopped with zero
 presented frames. After build B, the runner checks the source and manifest
-hashes and verifies that the native player presented and loaded B's exact
-assembly. The scratch directory retains the wire transcript, build receipts,
+hashes. It runs two headless playtests against that exact assembly: 16 idle
+ticks and 16 ticks with movement and Use inputs. It checks the controller
+positions and gameplay counts, then confirms that the desktop is still
+stopped with zero presented frames. Finally it opens B in the native player
+and checks its presented frames and loaded assembly. The scratch directory retains the wire transcript, build receipts,
 native replies, and `report.json`.
 
 ## C# gameplay iteration

@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.546
+
+- The Native AOT publisher accepts games that declare the reservoir exchange service. The Windows Creator [regression scenario](docs/DESKTOP_EDITOR.md) also exercises headless and visible playback of the same edited game.
+
 ## 0.0.545
 
 - Compiled gameplay can transfer water between finite reservoirs. In [Water Carry](examples/water-carry/README.md), a player fills a vessel, saves during the trip and pours into a trough that accepts only the volume it can hold.
