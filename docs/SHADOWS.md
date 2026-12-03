@@ -314,6 +314,10 @@ Directional lights partition the camera depth interval into four practical split
 
 Directional depth bounds extend toward the light by the configured shadow distance beyond the receiver sphere, allowing relevant offscreen casters. Casters outside these bounds cannot contribute; there is no scene-wide caster-bound analysis yet.
 
+Local lights use a perspective depth map: one cone for a spot, or +X/−X/+Y/−Y/+Z/−Z views for a point. Point selection uses the dominant direction axis of the normal-biased receiver relative to the light. Percentage-closer filtering averages depth comparisons. Each tap uses an analytic receiver-plane depth adjustment, so a sloping unoccluded surface does not shadow itself merely because adjacent texels store different depths. The triangle plane is derived from world-position derivatives before divergent light/cascade branches; smoothed vertex normals and normal maps affect shading, not this depth plane. A normal map does not change caster geometry.
+
+Point-face filter taps clamp to the current face at its edges. Cross-face filtering is not seamless, and complex silhouettes crossing cube edges can show discontinuities. The tests cover six orientations and one seam-spanning blocker, not every seam configuration. Local-light filtering remains fixed-width; the directional option below does not add point/spot area-light penumbrae. Bias can trade acne for detached shadows, especially with large near/far ratios or fine geometry. Floating-point precision at extreme scales remains unqualified.
+
 ### Deferred receiver depth
 
 Single-sample deferred lighting reconstructs receiver positions from
@@ -332,7 +336,14 @@ false-shadow pixels in the affected ridge crop. All 45 matched probes
 retained their exact device-depth, shading-normal, motion and validity
 values. Core and synchronization validation reported no warnings or errors
 in the headland captures. The close-contact fixture retained nine expected
-shadowed probes and twelve unchanged controls.
+shadowed probes and twelve unchanged controls. Rebuilding the 24 affected
+shader variants from the updated source reproduced the tested SPIR-V bytes.
+
+The same overlay also presented matching 320 × 240 deferred player captures
+on AMD Radeon Graphics, with and without two numeric probes. The color
+BMPs were byte-identical. Diagnostics confirmed the 24-byte-per-pixel lean
+geometry path and the 32-byte-per-pixel path with scene products. Core and
+synchronization validation reported no warnings or errors.
 
 To check an installed Windows runtime from the repository root, use a
 Vulkan-capable desktop and select the adapter with `--gpu`. The fixtures report
@@ -347,11 +358,6 @@ For a suspected false shadow in your own project, capture the same camera
 pose at one sample in both `deferred` and `forward`, with reconstruction
 disabled. Pick probes inside and beside the patch. Compare device depth and
 raw HDR while keeping the light, materials and camera settings fixed.
-
-
-Local lights use a perspective depth map: one cone for a spot, or +X/−X/+Y/−Y/+Z/−Z views for a point. Point selection uses the dominant direction axis of the normal-biased receiver relative to the light. Percentage-closer filtering averages depth comparisons. Each tap uses an analytic receiver-plane depth adjustment, so a sloping unoccluded surface does not shadow itself merely because adjacent texels store different depths. The triangle plane is derived from world-position derivatives before divergent light/cascade branches; smoothed vertex normals and normal maps affect shading, not this depth plane. A normal map does not change caster geometry.
-
-Point-face filter taps clamp to the current face at its edges. Cross-face filtering is not seamless, and complex silhouettes crossing cube edges can show discontinuities. The tests cover six orientations and one seam-spanning blocker, not every seam configuration. Local-light filtering remains fixed-width; the directional option below does not add point/spot area-light penumbrae. Bias can trade acne for detached shadows, especially with large near/far ratios or fine geometry. Floating-point precision at extreme scales remains unqualified.
 
 ### Filter selection
 
