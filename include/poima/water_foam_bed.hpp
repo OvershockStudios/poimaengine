@@ -62,12 +62,12 @@ inline double sample_foam_bed(const FoamBed& bed, double x_m, double z_m, double
     const auto ix=static_cast<std::uint32_t>(x),iz=static_cast<std::uint32_t>(z);
     const auto first=iz*bed.samples_x+ix;
     const auto height=[&](std::uint32_t index){ return bed.heights_mm[index]*.001; };
-    const double near=std::lerp(height(first),height(first+1),x-ix);
-    const double far=std::lerp(height(first+bed.samples_x),height(first+bed.samples_x+1),x-ix);
+    const double near_height=std::lerp(height(first),height(first+1),x-ix);
+    const double far_height=std::lerp(height(first+bed.samples_x),height(first+bed.samples_x+1),x-ix);
     const double t=std::min(1.0,edge*bed.spacing_m/bed.fade_m);
     const double blend=t*t*(3-2*t);
     if (weight) *weight=blend;
-    return std::lerp(coarse_height_m,std::lerp(near,far,z-iz),blend);
+    return std::lerp(coarse_height_m,std::lerp(near_height,far_height,z-iz),blend);
 }
 
 }
