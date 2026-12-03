@@ -633,6 +633,7 @@ class WaterContract(TerrainContract):
                 del features[FOAM_BED_FEATURE]
             else:
                 features[FOAM_BED_FEATURE] = False
+            # Scene feature checks run before opening any runtime payload file.
             (runtime/'runtime.json').write_text(encode(dict(descriptor, features=features)), encoding='utf-8')
             command = [str(self.args.binary.resolve()), 'project', 'build', self.native(self.manifest),
                        '--output', self.native(output), '--runtime', self.native(runtime)]
@@ -649,20 +650,26 @@ class WaterContract(TerrainContract):
         external.mkdir()
         frozen, authored = tree_hashes(bundle), tree_hashes(detached)
         assert not self.project.exists() and not (detached/'Water bed.json').exists()
-        session = uid(899)
+        source = self.measurements['authored_foam_bed']
         with WorldClient.open_game(executable, self.native(game), cwd=external,
                                    trace_directory=external/'wire', trace_limit_bytes=1024*1024) as client:
-            assert client.call('runtime.start', dict(session_id=session, revision=revision))['started']
-            params = dict(session_id=session, tick=0, segments=FOAM_BED_SEGMENTS)
+            status = client.call('runtime.status')
+            assert status['active'] is True and status['authored_revision'] == revision and status['tick'] == 0, status
+            session = status['session_id']
+            assert isinstance(session, str) and len(session) == 32 and session != source['session_id'], status
+            assert all(char in '0123456789abcdef' for char in session), status
+            params = dict(session_id=session, tick=status['tick'], segments=FOAM_BED_SEGMENTS)
             plain = client.call('runtime.water.inspect', params)
             visual = client.call('runtime.water.inspect', dict(params, visual_foam=True))
             self.foam_bed_observation(plain, visual, self.plan['plan_sha256'])
-            assert visual == self.measurements['authored_foam_bed'], visual
+            assert plain['session_id'] == visual['session_id'] == session
+            assert visual == dict(source, session_id=session), visual
             assert client.call('runtime.stop', dict(session_id=session))['stopped']
             assert client.call('session.close')['closed']
         assert client.transport.returncode == 0
         assert tree_hashes(bundle) == frozen and tree_hashes(detached) == authored
         self.measurements['relocated_foam_bed'] = visual
+        self.measurements['relocated_foam_bed_status'] = status
 
     def run_foam_bed(self):
         recipe, _, revision = self.arm_terrain()
@@ -695,11 +702,15 @@ class WaterContract(TerrainContract):
         assert project['needs_'+FOAM_BED_FEATURE] is True
         session = uid(899)
         params = dict(session_id=session, tick=0, segments=FOAM_BED_SEGMENTS)
-        source = self.cases(('start', self.start(session, revision)),
+        source = self.cases(('start', self.start(session, revision)), ('status', rpc('runtime.status')),
             ('plain', rpc('runtime.water.inspect', **params)),
             ('visual', rpc('runtime.water.inspect', **params, visual_foam=True)), ('close', rpc('session.close')))
+        status = source['status']
+        assert status['active'] is True and status['authored_revision'] == revision and status['tick'] == 0, status
+        assert source['plain']['session_id'] == source['visual']['session_id'] == status['session_id'] == session
         self.foam_bed_observation(source['plain'], source['visual'], pin)
         self.measurements['authored_foam_bed'] = source['visual']
+        self.measurements['authored_foam_bed_status'] = status
         recipe.rename(self.root/'Retained original bed.json')
         self.export(revision)
 
