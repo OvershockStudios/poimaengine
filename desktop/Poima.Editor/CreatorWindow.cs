@@ -32,6 +32,7 @@ internal sealed class CreatorWindow : Window
     private readonly Button showExport = new() { Content = "Open build folder", IsVisible = false };
     private readonly Button shareExport = new() { Content = "Save game ZIP", IsVisible = false };
     private readonly Button showSharedZip = new() { IsVisible = false };
+    private readonly Button checkWithoutGraphics = new() { Content = "Check game without graphics", IsVisible = false };
     private readonly Button showChecks = new() { Content = "View playtest results", IsVisible = false };
     private readonly Button keepTestedBuild = new() { Content = "Keep tested build", IsVisible = false };
     private readonly Button buildHistory = new() { Content = "Build history", IsVisible = false };
@@ -75,6 +76,7 @@ internal sealed class CreatorWindow : Window
         IsHitTestVisible = false
     };
     private bool starting, waitingForPreviewFrame, playingKept, exporting, closeRequested, verifiedPlayActive, closing, allowClose;
+    private bool canCheckAfterPreviewFailure;
     private bool agentWasBusy, toolsReadyForReopen, ownerDisposed;
     private (ProjectLocation Project, LaunchOptions Options)? reopen;
     private string? exportedFolder, verifiedCheckpoint, verifiedBundleHash, recoveredManifest;
@@ -187,6 +189,7 @@ internal sealed class CreatorWindow : Window
         managedPreview.Click += async (_, _) => await BuildAndPlayAsync();
         stop.Click += (_, _) => ExecuteStop();
         export.Click += async (_, _) => await ExportAsync();
+        checkWithoutGraphics.Click += async (_, _) => await ExportAsync(requireVerification: true);
         playVerified.Click += async (_, _) => await PlayVerifiedAsync();
         showExport.Click += (_, _) => OpenExportItem(exportedFolder, Directory.Exists);
         shareExport.Click += async (_, _) => await ShareVerifiedAsync();
@@ -371,6 +374,7 @@ internal sealed class CreatorWindow : Window
         AutomationProperties.SetAutomationId(verifiedPlayStatus, "verified-play-status");
         var result = new StackPanel { Spacing = 8 };
         result.Children.Add(status);
+        result.Children.Add(checkWithoutGraphics);
         result.Children.Add(playVerified);
         result.Children.Add(exportDevelopment);
         result.Children.Add(showDevelopment);
@@ -576,7 +580,7 @@ internal sealed class CreatorWindow : Window
     private async Task PlayAsync(WindowsManagedPreview? preview = null)
     {
         if (!play.IsEnabled) return;
-        starting = true; error = null; UpdateControls();
+        starting = true; canCheckAfterPreviewFailure = false; error = null; UpdateControls();
         string? started = null;
         try
         {
@@ -695,7 +699,12 @@ internal sealed class CreatorWindow : Window
         var view = host.State["views"]?["game"];
         if (view?["graphics_error"]?.GetValue<string>() is { } fault)
         {
-            AbandonPreview(session, "Couldn’t start the Vulkan game preview. Check your graphics driver and try again. " + fault);
+            canCheckAfterPreviewFailure = activeDevelopmentPreview is null && export.IsVisible &&
+                File.Exists(Path.Combine(project.Root, ProjectFiles.VerificationSuiteName));
+            var next = canCheckAfterPreviewFailure
+                ? "You can run the saved gameplay checks without opening a game window. "
+                : "";
+            AbandonPreview(session, "Couldn’t start the Vulkan game preview. Check your graphics driver and try again. " + next + fault);
             return;
         }
         if (view?["presented_tick"] is null) return;
@@ -817,10 +826,11 @@ internal sealed class CreatorWindow : Window
         });
     }
 
-    private async Task ExportAsync()
+    private async Task ExportAsync(bool requireVerification = false)
     {
-        if (!export.IsEnabled || !export.IsVisible) return;
-        await ProjectWork("Exporting the saved project…", async () =>
+        if (!export.IsEnabled || !export.IsVisible || requireVerification && !checkWithoutGraphics.IsEnabled) return;
+        await ProjectWork(requireVerification ? "Preparing the saved game for headless checks…" :
+            "Exporting the saved project…", async () =>
         {
             var current = await OpenCurrentProject();
             host.RefreshState();
@@ -846,6 +856,8 @@ internal sealed class CreatorWindow : Window
                 suite = Path.Combine(Path.GetDirectoryName(manifest)!, ProjectFiles.VerificationSuiteName);
                 folder = Path.Combine(checkpoint, "game");
             }
+            else if (requireVerification)
+                throw new InvalidOperationException("The saved gameplay checks are missing. Restore game.verify.json to run them.");
             else folder = Path.Combine(ProjectParent(), $"{name} - Build {DateTime.Now:yyyy-MM-dd HHmmss} {suffix}");
             if (closeRequested) return;
             var result = await ProjectFiles.Command("build", manifest, "--output", folder, "--runtime", ProjectFiles.PreviewRuntime);
@@ -873,6 +885,7 @@ internal sealed class CreatorWindow : Window
             if (latestAttempt is null || latestAttempt.Passed != verification.GetProperty("passed").GetBoolean() ||
                 !string.Equals(Path.GetFullPath(latestAttempt.Report), Path.GetFullPath(report), StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("The exported game's results could not be paired with its source checkpoint.");
+            canCheckAfterPreviewFailure = false;
         });
     }
 
@@ -1276,6 +1289,8 @@ internal sealed class CreatorWindow : Window
         emptyPreview.IsVisible = previewSession is null && !starting;
         managedPreview.IsEnabled = play.IsEnabled;
         export.IsEnabled = play.IsEnabled;
+        checkWithoutGraphics.IsVisible = canCheckAfterPreviewFailure;
+        checkWithoutGraphics.IsEnabled = canCheckAfterPreviewFailure && export.IsEnabled && export.IsVisible;
         exportDevelopment.IsVisible = StarterPreviewSourceIsCurrent && compiledPreview is not null &&
             ReferenceEquals(testedDevelopmentPreview?.Build, compiledPreview);
         exportDevelopment.IsEnabled = play.IsEnabled && exportDevelopment.IsVisible;

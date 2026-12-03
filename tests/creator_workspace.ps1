@@ -2201,11 +2201,21 @@ function Play-Preview($Revision) {
 }
 
 function Check-UnavailablePreview($Project, $Phase) {
+    if (Find-Control 'Check game without graphics' -Enabled) {
+        throw 'The graphics recovery action is already enabled before Play.'
+    }
     Invoke-Control 'Play project'
     $message = Wait-For 'a driver diagnostic with Play available again' {
         $control = Find-ControlId 'preview-status'
         if ($control -and $control.Current.Name -like '*start the Vulkan game preview*graphics driver*' -and
             (Find-Control 'Play project' -Enabled)) { $control.Current.Name }
+    }
+    $suite = Join-Path (Split-Path -Parent $manifest) 'game.verify.json'
+    $runtime = Join-Path $package 'samples\Collection Room\runtime\runtime.json'
+    $canCheckHeadlessly = (Test-Path -LiteralPath $suite -PathType Leaf) -and
+        (Test-Path -LiteralPath $runtime -PathType Leaf)
+    if ([bool](Find-Control 'Check game without graphics' -Enabled) -ne $canCheckHeadlessly) {
+        throw 'Headless recovery availability did not match the saved suite and packaged runtime.'
     }
     $state = Inspect-Desktop
     $current = Inspect-Project
@@ -2215,7 +2225,7 @@ function Check-UnavailablePreview($Project, $Phase) {
     }
     $state | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath (Join-Path $run "$Phase-no-graphics-state.json") -Encoding UTF8
     return [ordered]@{ diagnostic = $message; runtime_active = $state.runtime.active; game_attached = $state.views.game.attached;
-        frames_presented = $state.views.game.frames_presented; unchanged_project = $true }
+        frames_presented = $state.views.game.frames_presented; unchanged_project = $true; headless_recovery = $canCheckHeadlessly }
 }
 
 function Export-Project($Project) {

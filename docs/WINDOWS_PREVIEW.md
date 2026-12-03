@@ -55,6 +55,12 @@ software controls. Scene, Game and standalone play require Vulkan.
 The [embedded preview regression checks](evidence/m2-windows-creator-embedded-preview.md)
 track initial presentation and subsequent simulation in the same Play session.
 
+If the first frame fails and the saved project has a check suite, choose
+**Check game without graphics**. Creator builds a checkpoint of the saved
+project and runs its suite headlessly. Open **View playtest results** to see
+which checks passed or failed. Use **Play** to try the rendered preview again
+after restoring Vulkan support. [Windows recovery trial](evidence/m2-creator-first-play-headless.md)
+
 ## Verify the starter
 
 New projects made from Creator Home or `poima project create` include

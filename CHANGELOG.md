@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.598
+
+- If the Windows preview cannot start Vulkan, Creator can run the saved gameplay checks and show their results. [First-play recovery](docs/evidence/m2-creator-first-play-headless.md)
+
 ## 0.0.597
 
 - [Capsule sweeps](docs/CAPSULE_QUERIES.md) skip farther contacts once they find a closer surface. Fish steering now clears the original dense cove boulder while preserving the source triangle of the nearest hit.
