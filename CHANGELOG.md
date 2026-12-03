@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.516
+
+- Audio emitters can turn down a named bus during playback. Overlapping dialogue can lower ambience together, and agents can inspect the active voices and applied gain. [Dialogue ducking](docs/AUDIO_EVENTS.md#dialogue-ducking)
+
 ## 0.0.515
 
 - The Windows Creator preview packager includes the replay reducer and its Python interpreter, so agents can investigate a failed game check from an installed workspace. [Installed replay workflow](docs/GAME_VERIFICATION.md#reduce-a-failed-check-for-replay)
