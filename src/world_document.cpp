@@ -912,7 +912,7 @@ wetness::Profile surface_wetness_value(const Json& value) {
     return profile;
 }
 FoliageMotion foliage_motion_value(const Json& value) {
-    fields(value,{"root_y","tip_y","wind","touch"},{"root_y","tip_y"});
+    fields(value,{"root_y","tip_y","wind","touch","current"},{"root_y","tip_y"});
     const auto number=[](const Json& field) {
         require(field.is_number() && std::isfinite(field.get<double>()),"Foliage motion requires finite numbers.");
         return field.get<double>();
@@ -935,6 +935,12 @@ FoliageMotion foliage_motion_value(const Json& value) {
         fields(touch,{"actor","radius_m","tip_m"},{"actor","radius_m","tip_m"});
         motion.touch=FoliageTouchMotion{identifier(touch.at("actor")),number(touch.at("radius_m")),number(touch.at("tip_m"))};
     }
+    if(value.contains("current")) {
+        const auto& current=value.at("current");
+        fields(current,{"sample_y","response_s","max_tip_m"},{"sample_y","response_s","max_tip_m"});
+        motion.current=FoliageCurrentMotion{number(current.at("sample_y")),
+            number(current.at("response_s")),number(current.at("max_tip_m"))};
+    }
     component_checked([&]{validate_foliage_motion(motion);});
     return motion;
 }
@@ -952,7 +958,8 @@ static void validate_template_foliage_motion(const Json& components) {
         require(!components.at("AudioEmitter").contains("foliage_rustle"),
             "Foliage rustle requires an authored world emitter outside the spawn catalog.");
     const auto* motion=authored_foliage_motion(components);
-    require(!motion || !motion->contains("touch"),"Foliage touch requires an authored world drawable outside the spawn catalog.");
+    require(!motion || (!motion->contains("touch") && !motion->contains("current")),
+        "Foliage touch and water current require authored world drawables outside the spawn catalog.");
 }
 FocusTarget focus_target_value(const Json& value) {
     fields(value,{"entity","local_offset_m"},{"entity"});

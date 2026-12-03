@@ -2338,7 +2338,17 @@ struct Runtime::Impl {
                 }
             }
             require(!result.mutable_geometry,"Foliage motion requires an immutable mesh.");
-            result.foliage_motion=sample_foliage_motion(*motion,result.world,tick,actor);
+            std::array<double,3> water_velocity{};
+            if(motion->current && water_region && water_region->currents()) {
+                const double y=motion->current->sample_y;
+                const double x_world=result.world[4]*y+result.world[12];
+                const double y_world=result.world[5]*y+result.world[13];
+                const double z_world=result.world[6]*y+result.world[14];
+                const auto column=water_region->sample_world(x_world,z_world);
+                if(column && column->submersion_at(y_world)>0)
+                    water_velocity=water_region->current_at(column->cell,x_world,z_world);
+            }
+            result.foliage_motion=sample_foliage_motion(*motion,result.world,tick,actor,water_velocity);
         }
         if(attachment_graph && !attachment_graph->world_draws.empty() && attachment_graph->world_draws.contains(node.id))
             result.camera_draw.reset();

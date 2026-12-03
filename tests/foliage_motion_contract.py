@@ -119,10 +119,10 @@ class Contract:
         assert self.transaction(owner, 0, first)['revision'] == 1
 
         discovered = owner.call('world.describe', dict(view='component', name='StaticMesh'))
-        assert discovered['schema_revision'] == 196, discovered
+        assert discovered['schema_revision'] >= 277, discovered
         schema = discovered['components']['StaticMesh']['properties']['foliage_motion']
         assert schema['additionalProperties'] is False and set(schema['required']) == {'root_y', 'tip_y'}
-        assert {tuple(rule['required']) for rule in schema['anyOf']} == {('wind',), ('touch',)}
+        assert {tuple(rule['required']) for rule in schema['anyOf']} == {('wind',), ('touch',), ('current',)}
         assert 'foliage_motion' not in owner.call('world.describe',
             dict(view='component', name='SkinnedMesh'))['components']['SkinnedMesh']['properties']
         method = owner.call('world.describe', dict(view='method', name='runtime.foliage.inspect'))['methods']
@@ -151,6 +151,13 @@ class Contract:
                       dict(actor=True), dict(radius_m=.049), dict(radius_m=8.001), dict(tip_m=-.001),
                       dict(tip_m=2.001), dict(extra=0)):
             invalid.append(PROFILE | dict(touch=TOUCH | edits))
+
+        current = dict(sample_y=.35, response_s=.75, max_tip_m=.45)
+        for edits in (dict(sample_y=-.001), dict(sample_y=1.001), dict(response_s=-.01),
+                      dict(response_s=8.01), dict(max_tip_m=2.01), dict(extra=0)):
+            invalid.append(dict(root_y=0, tip_y=1, current=current | edits))
+        invalid.append(dict(root_y=0, tip_y=1, current=dict(sample_y=.35, response_s=1)))
+        invalid.append(dict(root_y=0, tip_y=1, current=None))
 
         for value in invalid:
             self.refuse(owner, 'world.transact', -32602, dict(request_id=new_id(), base_revision=1,

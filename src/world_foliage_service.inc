@@ -11,9 +11,11 @@
         const auto object=runtime_->indexed_drawable(id);
         require(object && object->foliage_motion,"Visible foliage drawable does not exist.",-32004);
         const auto& motion=*object->foliage_motion;
-        return {{"session_id",runtime_id_},{"tick",tick},{"structure_revision",structure},{"entity",id},
+        Json result={{"session_id",runtime_id_},{"tick",tick},{"structure_revision",structure},{"entity",id},
             {"tip_local_xz",{motion.deformation[0],motion.deformation[1]}},
             {"tip_world_offset_m",motion.world_tip_offset_m},{"touch_weight",motion.touch_weight}};
+        if(motion.water_velocity_m_s)result["water_velocity_m_s"]=*motion.water_velocity_m_s;
+        return result;
     }
 // Included in World. Plan rows can be applied with normal guarded operations.
     Json foliage_plan(const Json& params) const {

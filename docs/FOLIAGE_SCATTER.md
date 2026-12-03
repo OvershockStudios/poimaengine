@@ -183,12 +183,24 @@ full offset. Use the same heights and pivot for every authored detail tier.
 }
 ```
 
-Supply either profile or both. Root and tip must be in `[-1024, 1024]`
+Supply one or more profiles. Root and tip must be in `[-1024, 1024]`
 with a height difference of 0.05 to 128 local units. Wind direction is a
 nonzero world XZ vector with coefficients in `[-1, 1]`. The period is an
 integer from 2 to 3,600 committed ticks and the wavelength is 0.5 to 256
 metres. Both tip amplitudes accept 0 to 2 metres. Touch has a radius from
 0.05 to 8 metres and names a distinct authored character controller.
+
+For an aquatic plant, add `"current": {"sample_y": 0.35, "response_s": 0.75,
+"max_tip_m": 0.45}` inside `foliage_motion`. The engine transforms the
+local stem point at `sample_y` into world space and reads the committed
+depth-averaged XZ velocity from a water region with `currents` enabled.
+Place the sample between `root_y` and `tip_y` and above the bed. A dry
+sample, still water, or water without a current field gives zero current
+bend. `response_s` multiplies velocity into tip displacement and accepts
+0 to 8 seconds. `max_tip_m` clamps the current contribution to 0 to 2
+metres. The combined bend from current, wind, and touch stays within 4
+metres. Authored previews show zero current and runtime saves recover it
+from the restored water state.
 
 Wind travels across the world using the plant's root position and the
 committed simulation tick. Touch uses the world-space feet and current
@@ -203,18 +215,23 @@ The authored preview samples tick zero. A runtime save restores the tick
 and character state used to reproduce the pose. `runtime.foliage.inspect`
 takes `session_id`, `tick`, `entity` and optional `structure_revision`.
 It reports the local XZ and world-space tip offsets plus the touch weight.
+With a current profile it also reports the sampled `water_velocity_m_s`,
+which can be compared with `runtime.water.inspect` at the same stem point
+and tick.
 Use the session and tick from the corresponding render capture. Runtime
 queries use the frozen world even if authoring changes the profile later.
 
 The bend is visual. Keep a rigid collider where the plant needs physical
 contact. The character response follows the current pose continuously.
 Spawn templates accept wind profiles. The touch target belongs to the
-authored world. Camera-routed drawables, bound water tiles and deformable
+authored world, as does a current profile. Camera-routed drawables, bound water tiles and deformable
 snow tiles reject foliage motion.
 
 Exports report `needs_foliage_motion` when the world or a spawn template
 contains a profile. Build and bundle verification check
-`features.foliage_motion` in the installed runtime descriptor.
+`features.foliage_motion` in the installed runtime descriptor. A current
+profile adds `needs_foliage_water_current` and requires
+`features.foliage_water_current`.
 
 Run `python3 tests/foliage_motion_contract.py POIMA --output DIRECTORY`
 for the headless checks. Run

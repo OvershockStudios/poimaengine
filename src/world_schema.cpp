@@ -114,13 +114,17 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     const Json foliage_touch=object_schema({
         {"actor",id},{"radius_m",{{"type","number"},{"minimum",.05},{"maximum",8}}},{"tip_m",foliage_tip}},
         {"actor","radius_m","tip_m"});
+    const Json foliage_current=object_schema({
+        {"sample_y",foliage_height},{"response_s",{{"type","number"},{"minimum",0},{"maximum",8}}},
+        {"max_tip_m",foliage_tip}},{"sample_y","response_s","max_tip_m"});
     auto foliage_motion=object_schema({{"root_y",foliage_height},{"tip_y",foliage_height},
-        {"wind",foliage_wind},{"touch",foliage_touch}},{"root_y","tip_y"});
-    foliage_motion["anyOf"]=Json::array({Json{{"required",{"wind"}}},Json{{"required",{"touch"}}}});
-    foliage_motion["description"]="Optional deformation for a rigid world drawable. Local tip_y must exceed root_y by 0.05..128 m. Wind direction uses XZ coefficients with length at least 0.0001. Touch requires a distinct authored CharacterController. CameraDraw and snow or water terrain tiles are excluded.";
+        {"wind",foliage_wind},{"touch",foliage_touch},{"current",foliage_current}},{"root_y","tip_y"});
+    foliage_motion["anyOf"]=Json::array({Json{{"required",{"wind"}}},Json{{"required",{"touch"}}},Json{{"required",{"current"}}}});
+    foliage_motion["description"]="Optional deformation for a rigid world drawable. Local tip_y must exceed root_y by 0.05..128 m. Wind direction uses XZ coefficients with length at least 0.0001. Touch requires a distinct authored CharacterController. Current samples committed water velocity at the submerged local stem sample_y between root_y and tip_y. CameraDraw and snow or water terrain tiles are excluded.";
     auto template_foliage_motion=foliage_motion;
     template_foliage_motion.erase("anyOf");
     template_foliage_motion["properties"].erase("touch");
+    template_foliage_motion["properties"].erase("current");
     template_foliage_motion["required"].push_back("wind");
     template_foliage_motion["description"]="Wind-only deformation for a rigid spawned drawable. Local tip_y must exceed root_y by 0.05..128 m. Wind direction uses XZ coefficients with length at least 0.0001.";
     auto displacement=object_schema({{"texture",asset_id},{"height_m",{{"type","number"},{"minimum",0},{"maximum",4}}},
@@ -534,7 +538,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"then",Json{{"required",Json::array({"revision"})}}}
     });
     references_schema["description"]="Read current authored typed asset references without package I/O. Asset and owner filters are exclusive; continuation requires the returned revision. This evolving API is outside authoring-core v1.";
-    Json result = {{"protocol_version", 1}, {"schema_revision", 276}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
+    Json result = {{"protocol_version", 1}, {"schema_revision", 277}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
         {"methods", {
             {"world.describe", {{"type","object"},{"description","Full discovery by default; catalog lists names, while method/component/section retrieves one entry and mutation selects transaction operation schemas. Read the invariants section before mutations."},{"oneOf",Json::array({
                 object_schema({{"view",{{"enum",{"full","catalog"}},{"default","full"}}}}),
@@ -1138,7 +1142,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     result["invariants"].push_back("Capture/play draw_instancing defaults true. Adjacent camera and foreground instances share a command only with consecutive GPU object slots and identical geometry, previous-position stream, bindings and pipeline. Opaque rigid indexed shadow casters can group across other draws if geometry, refreshed view masks and index ranges agree. camera_draws/shadow_draws retain object/view-instance counts; camera_batches/shadow_batches count geometry commands, excluding sky/composition/UI. The CPU path supports per-instance submission with draw_instancing=false. Opt-in gpu_visibility allows multiple indexed indirect commands in a compatible camera batch.");
     result["invariants"].push_back("Capture/play culling defaults true; camera and each shadow view cull independently. Profile defaults false. Render diagnostics report submitted draws and optional CPU/GPU intervals, not a qualified game frame time.");
     result["invariants"].push_back("Kinematic targets begin on the first tick of step/replay segments and persist across batches. Targets must be unique roots, normalized, at most 100 m/s and 20 rad/s. Raycasts query physics, including hidden colliders; ties use stable IDs. Primitive origin-inside hits have no surface normal; mesh hits retain triangle winding normals.");
-    result["invariants"].push_back("StaticMesh.foliage_motion optionally adds local-height wind and touch deformation. The profile can coexist with rigid LOD and collision proxies, which continue to use the authored collision shape. CameraDraw, snow tiles and terrain tiles bound to water cannot use it. A touch actor is a distinct authored CharacterController. Spawn templates support wind profiles only.");
+    result["invariants"].push_back("StaticMesh.foliage_motion optionally adds local-height wind, touch and water current deformation. The profile can coexist with rigid LOD and collision proxies, which continue to use the authored collision shape. CameraDraw, snow tiles and terrain tiles bound to water cannot use it. A touch actor is a distinct authored CharacterController. Spawn templates support wind profiles only.");
     result["invariants"].push_back("StaticMesh.lods optionally declares one to four indexed rigid primitives with increasing min_distance_m thresholds and decreasing triangle counts. Camera distance from the object's world origin or transformed lod_anchor selects the same tier for camera and shadows. LOD0 retains material ownership and physics/navigation use their authored colliders. Completed draw diagnostics report selected tiers for LOD-enabled objects.");
     result["invariants"].push_back("MeshCollider is an explicit static indexed model primitive, independent of rendering visibility. It cannot combine with BoxCollider/CharacterController or inherit moving/animation-owned transforms. Physics contacts use triangle front faces; rays query both sides and return the source triangle ordinal (null for non-mesh hits), retaining winding normals. No convexification, texture-cutout collision or deforming meshes. Limits: 100000 triangles/300000 vertices per body and 250000 triangles/750000 vertices per world. Geometry/material/transform validation runs at runtime preparation and export; malformed or degenerate geometry rejects.");
     result["invariants"].push_back("Managed gameplay is optional trusted project code. One module per runtime; typed native state is inspected/edited separately from authoring. Load/edit use tick/revision guards and shared retry receipts. Use input is a first-tick edge. Gameplay updates and queued motion join physics batch rollback.");
@@ -1252,6 +1256,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"max_bodies",water::max_buoyant_bodies},{"runtime_feature","water_buoyancy"},{"observation","runtime.water.inspect"}};
     result["water_currents"]={{"available",Runtime::available()},{"profile","world.water.plan.currents"},
         {"runtime_feature","water_currents"},{"observation","runtime.water.inspect"}};
+    result["foliage_water_current"]={{"available",Runtime::available()},
+        {"profile","StaticMesh.foliage_motion.current"},{"runtime_feature","foliage_water_current"},
+        {"observation","runtime.foliage.inspect"}};
     result["water_surface_wakes"]={{"available",Runtime::available()},{"profile","world.water.plan.surface_wakes"},
         {"runtime_feature","water_surface_wakes"},{"observation","runtime.water.inspect"}};
     result["water_body_displacement"]={{"available",Runtime::available()},{"profile","world.water.plan.body_displacement"},

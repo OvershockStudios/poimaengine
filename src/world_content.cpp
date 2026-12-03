@@ -317,8 +317,10 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
         for(const auto* type:{"StaticMesh","SkinnedMesh","AnimationRig","MeshCollider"})if(components.contains(type)) {
             const auto& ref=components.at(type);
             const auto value=model(ref.at("asset").get<std::string>());
-            if(type==std::string_view("StaticMesh") && ref.contains("foliage_motion"))
+            if(type==std::string_view("StaticMesh") && ref.contains("foliage_motion")) {
                 result.needs_foliage_motion=true;
+                result.needs_foliage_water_current|=ref.at("foliage_motion").contains("current");
+            }
             if(type==std::string_view("StaticMesh") && ref.contains("displacement")) {
                 const auto height=image(ref.at("displacement").at("texture").get<std::string>());
                 require(!height->srgb,"Displacement requires a linear height texture.",-32050);

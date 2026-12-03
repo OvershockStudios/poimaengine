@@ -438,6 +438,7 @@ Json project_summary(const Project& p) {
         result["needs_screen_diffuse_bounce_half_resolution"]=true;
     if(p.content.needs_depth_of_field)result["needs_depth_of_field"]=true;
     if(p.content.needs_foliage_motion)result["needs_foliage_motion"]=true;
+    if(p.content.needs_foliage_water_current)result["needs_foliage_water_current"]=true;
     if(p.content.needs_height_fog)result["needs_height_fog"]=true;
     if(p.content.needs_snow_water)result["needs_snow_water"]=true;
     if(p.content.needs_snow_material_displacement)result["needs_snow_material_displacement"]=true;
@@ -552,6 +553,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Half-resolution screen diffuse bounce requires a compatible Vulkan runtime.");
     require(!content.needs_foliage_motion || runtime.at("features").value("foliage_motion", false),
         "Foliage motion requires a compatible Vulkan runtime.");
+    require(!content.needs_foliage_water_current || runtime.at("features").value("foliage_water_current",false),
+        "Current-driven foliage requires a compatible simulation and Vulkan runtime.");
     require(!content.needs_depth_of_field || runtime.at("features").value("depth_of_field",false),
         "Depth of field requires a compatible Vulkan runtime.");
     require(!content.needs_height_fog || runtime.at("features").value("height_fog", false),
@@ -703,7 +706,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","audio_foliage_rustle","audio_rain_gain","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
         "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
-        "particle_velocity_inheritance","particle_emission_toggle","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","cloud_depth_composition","screen_reflections","depth_of_field","foliage_motion",
+        "particle_velocity_inheritance","particle_emission_toggle","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","cloud_depth_composition","screen_reflections","depth_of_field","foliage_motion","foliage_water_current",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
         "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images","model_vertex_colors"},
@@ -785,6 +788,9 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require(!features.value("water_currents",false) ||
         (features.at("simulation")==true && features.value("water_regions",false)),
         "Runtime currents require simulation and water regions.");
+    require(!features.value("foliage_water_current",false) ||
+        (features.value("foliage_motion",false) && features.value("water_currents",false)),
+        "Runtime current-driven foliage requires foliage motion and water currents.");
     require(!features.value("water_surface_wakes",false) ||
         (features.at("simulation")==true && features.value("water_terrain_fit",false)),
         "Runtime surface wakes require simulation and fitted water.");
@@ -905,6 +911,7 @@ struct VerifiedGame {
     bool needs_screen_diffuse_bounce_half_resolution=false;
     bool needs_depth_of_field=false;
     bool needs_foliage_motion=false;
+    bool needs_foliage_water_current=false;
     bool needs_model_vertex_colors=false;
     bool needs_bc7_material_images=false;
     bool needs_height_fog=false;
@@ -1025,6 +1032,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.needs_screen_diffuse_bounce_half_resolution=content.needs_screen_diffuse_bounce_half_resolution;
     result.needs_depth_of_field=content.needs_depth_of_field;
     result.needs_foliage_motion=content.needs_foliage_motion;
+    result.needs_foliage_water_current=content.needs_foliage_water_current;
     result.needs_model_vertex_colors=content.needs_model_vertex_colors;
     result.needs_bc7_material_images=content.needs_bc7_material_images;
     result.needs_height_fog=content.needs_height_fog;
@@ -1665,6 +1673,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.needs_model_vertex_colors)result["needs_model_vertex_colors"]=true;
         if(game.needs_bc7_material_images)result["needs_bc7_material_images"]=true;
         if(game.needs_foliage_motion)result["needs_foliage_motion"]=true;
+        if(game.needs_foliage_water_current)result["needs_foliage_water_current"]=true;
         if(game.needs_height_fog)result["needs_height_fog"]=true;
         if(game.needs_snow_water)result["needs_snow_water"]=true;
         if(game.needs_snow_material_displacement)result["needs_snow_material_displacement"]=true;
