@@ -54,12 +54,15 @@ def relocated_standalone(project, bundle, expected_suite_sha256):
     with detached_suite.open('xb') as target:
         target.write(suite_bytes)
     bundle.rename(relocated)
-    project.rename(unavailable)
     try:
-        assert not project.exists() and not project.is_symlink()
-        yield relocated, detached_suite
+        project.rename(unavailable)
+        try:
+            assert not project.exists() and not project.is_symlink()
+            yield relocated, detached_suite
+        finally:
+            unavailable.rename(project)
     finally:
-        unavailable.rename(project)
+        relocated.rename(bundle)
 
 
 def main():
@@ -253,7 +256,7 @@ def main():
             assert hashlib.sha256(game.read_bytes()).hexdigest() == bundle_sha256
             assert hashlib.sha256(detached_suite.read_bytes()).hexdigest() == saved_suite['sha256']
             receipt('standalone-relocation', dict(
-                original_project=str(project), relocated_game=str(game), detached_suite=str(detached_suite),
+                original_project=str(project), original_bundle=str(bundle), relocated_game=str(game), detached_suite=str(detached_suite),
                 bundle_sha256=bundle_sha256, suite_sha256=saved_suite['sha256']))
             result = cli('game-verify', 'game', 'verify', native(game), '--suite', native(detached_suite),
                          '--report', native(report), '--expected-suite-sha256', saved_suite['sha256'],
