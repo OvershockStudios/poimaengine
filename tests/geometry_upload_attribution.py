@@ -3,7 +3,9 @@
 """Measure exact named geometry uploads across a retained Vulkan camera path."""
 
 import argparse
+from contextlib import contextmanager
 import json
+import os
 from pathlib import Path
 import struct
 import tempfile
@@ -12,8 +14,38 @@ import uuid
 
 from rigid_visibility_residency import CAMERA, ResidencyFixture, WorldClient, digest, transform
 from rigid_mesh_lod_capture import BASE_INDICES, BASE_POINTS
+from poima_client import transport
 from solar_lighting_contract import VALIDATION_FAILURES, VALIDATION_LAYER
 from vertex_color_contract import POLICY, make_glb
+
+
+@contextmanager
+def validation_announcement(log_path):
+    if log_path is None:
+        yield
+        return
+    prefix = b'Validation Layer Info - Logging validation error to '
+    announcement = prefix + os.environ['VK_KHRONOS_VALIDATION_LOG_FILENAME'].encode()
+    marker = object()
+    parse = transport._strict_json
+    accept = transport.JsonRpcProcess._accept_response
+
+    def parse_frame(frame):
+        return marker if frame.removesuffix(b'\r') == announcement else parse(frame)
+
+    def accept_frame(owner, frame):
+        if frame is not marker:
+            accept(owner, frame)
+
+    # The transport traces stdout before parsing. Only the SDK's exact log
+    # destination announcement bypasses JSON-RPC parsing in this fixture.
+    transport._strict_json = parse_frame
+    transport.JsonRpcProcess._accept_response = accept_frame
+    try:
+        yield
+    finally:
+        transport._strict_json = parse
+        transport.JsonRpcProcess._accept_response = accept
 
 
 def primitive_bytes(path, index):
@@ -138,6 +170,13 @@ class UploadFixture(ResidencyFixture):
             row['prepare_ns'] = [e['duration_ns'] for e in events if e['name'] == 'renderer.prepare']
         if self.args.gpu is not None:
             assert self.call(client, 'runtime.capture.release', session_id=self.session)['released']
+            if self.args.validation_log is not None:
+                # The next renderer opens this path again. Save the previous
+                # renderer's messages before the SDK truncates its log.
+                layer_log = self.args.validation_log.read_bytes()
+                (self.root / f'{prefix}-validation.log').write_bytes(layer_log)
+                assert b'  - Synchronization' in layer_log
+                assert all(marker.encode() not in layer_log for marker in VALIDATION_FAILURES)
         self.call(client, 'runtime.stop', session_id=self.session)
 
     def run(self):
@@ -165,13 +204,21 @@ def main():
     parser.add_argument('--gpu', type=int, help='Omit to exercise authoring and simulation only.')
     parser.add_argument('--lighting-path', choices=('forward', 'deferred'), default='deferred')
     parser.add_argument('--windows-interop', action='store_true')
+    parser.add_argument('--validation-log', type=Path,
+                        help='Retain each renderer’s routed Khronos SDK validation log.')
     args = parser.parse_args()
     if not __debug__:
         parser.error('Run with assertions enabled.')
     root = Path(tempfile.mkdtemp(prefix='geometry-upload-', dir=args.output.resolve()))
     evidence = dict(passed=False, gpu=args.gpu, requests=[], captures={}, executable_sha256=digest(args.binary))
     try:
-        UploadFixture(args, root, evidence).run()
+        fixture = UploadFixture(args, root, evidence)
+        if args.validation_log is not None:
+            assert args.gpu is not None, '--validation-log requires --gpu.'
+            assert os.environ.get('VK_KHRONOS_VALIDATION_LOG_FILENAME') == fixture.native(args.validation_log), (
+                'VK_KHRONOS_VALIDATION_LOG_FILENAME must be the native path of --validation-log.')
+        with validation_announcement(args.validation_log):
+            fixture.run()
         evidence['passed'] = True
     except BaseException:
         evidence['failure'] = traceback.format_exc()

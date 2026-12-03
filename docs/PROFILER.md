@@ -295,6 +295,9 @@ clock and does not report acceptance latency. Missing acceptance leaves the batc
 Copy counters measure the logical transfer payload. Geometry pages, driver
 allocation and hardware residency have separate measures.
 
+The Windows fixture reproduces cold camera and shadow copies, an LOD reveal,
+and a warm return. [Capture results and reproduction](evidence/m2-geometry-upload-attribution.md)
+
 ## Native worker events
 
 Worker callbacks never bind or write a Recorder. Submission captures a detached
