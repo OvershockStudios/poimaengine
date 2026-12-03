@@ -57,7 +57,10 @@ python examples/water-carry/run.py \
   --project build/my-water-yard --verify
 ```
 
-Omit `--verify` to open the Windows Vulkan player. To include the Native AOT
+Omit `--verify` to open the Windows Vulkan player. On a Windows Vulkan build
+with game UI, add `--present --gpu 1` to a verified run to check the actual
+player window and save a matching trough view before and after pouring.
+Choose the GPU index for your machine. To include the Native AOT
 rollback case in a verified run, publish the fault project with type
 `Poima.Verification.ReservoirExchangeFault` and pass its descriptor with
 `--fault-descriptor`. Each Native AOT image gets its own native process.
@@ -88,5 +91,5 @@ rejection, then runs the same operation successfully.
 
 The [CoreCLR qualification](../../docs/evidence/m2-water-carry.md) records
 first-tick rollback and retained save comparison. The separate
-[Linux Native AOT replay](../../docs/evidence/m2-water-carry-native-aot.md)
-records same- and fresh-process continuation with both published images.
+[Native AOT record](../../docs/evidence/m2-water-carry-native-aot.md)
+includes Linux and Windows continuation and the presented Windows replay.

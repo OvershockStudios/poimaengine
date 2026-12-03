@@ -6,6 +6,7 @@ from contextlib import contextmanager
 import hashlib
 import json
 import math
+import struct
 from pathlib import Path
 import sys
 import threading
@@ -81,7 +82,7 @@ def author(yard):
         box(220 + n * 4, "Basin base", [0, .55, z], [.72, 1.1, .72], color, solid=True)
         for j, x in enumerate((-.34, .34)):
             box(221 + n * 4 + j, "Basin side", [x, 1.2, z], [.08, .2, .72], color)
-        box(223 + n * 4, "Basin lip", [0, 1.19, z + .34], [.72, .18, .08], color)
+        box(223 + n * 4, "Basin lip", [0, 1.14, z + .34], [.72, .08, .08], color)
 
     entity(40, "Ambient daylight", [0, 0, 0])
     component(40, "LightingEnvironment", ambient=[.55, .56, .57], exposure=1)
@@ -338,6 +339,74 @@ def fault_replay(yard):
     yard.evidence["observations"]["accepted_batch_retry"] = after
 
 
+def bmp_patch(path, center, size):
+    image = path.read_bytes()
+    assert image[:2] == b"BM"
+    offset, = struct.unpack_from("<I", image, 10)
+    width, signed_height, planes, bits = struct.unpack_from("<iiHH", image, 18)
+    assert (width, abs(signed_height)) == size and planes == 1 and bits in (24, 32)
+    height = abs(signed_height)
+    stride = (width * bits + 31) // 32 * 4
+    x, y = center
+    assert 3 <= x < width - 3 and 3 <= y < height - 3
+    pixels = []
+    for row in range(y - 3, y + 4):
+        row_start = offset + (height - 1 - row if signed_height > 0 else row) * stride
+        for column in range(x - 3, x + 4):
+            start = row_start + column * (bits // 8)
+            pixels.append(list(image[start:start + 3]))
+    return pixels
+
+
+def visible_replay(yard, attempt):
+    yard.start()
+    requested_size = (960, 540)
+
+    def play(name, sequence):
+        path = attempt / (name + ".bmp")
+        expected = yard.tick + sum(segment["ticks"] for segment in sequence)
+        report = yard.call("runtime.play", session_id=yard.session, request_id=ticket(), expected_tick=yard.tick,
+                           expected_structure_revision=yard.inspect()["structure_revision"], controller=uid(PLAYER),
+                           camera=uid(CAMERA), mode="replay", sequence=sequence, width=requested_size[0], height=requested_size[1],
+                           gpu=yard.args.gpu, samples=1, path=str(path))
+        assert report["success"] and report["stop_reason"] == "replay_complete", report
+        assert report["hardware"] and report["capture_written"] and report["nvrhi_errors"] == 0, report
+        assert report["frames_presented"] > 0
+        yard.tick = yard.inspect()["tick"]
+        assert yard.tick == expected
+        dimensions = (report["width"], report["height"])
+        yard.evidence["presented"][name] = dict(sha256=digest(path), tick=yard.tick, size=dimensions,
+                                              frames=report["frames_presented"], gpu=report["gpu"])
+        return path, dimensions
+
+    # Stop at the receiving trough with a full carried vessel. Hold the view
+    # still before sampling so the second capture differs at the water plane.
+    before, size = play("trough-before", [
+        dict(ticks=1, use=True), dict(ticks=36, move=[-1, 0]), dict(ticks=1, use=True),
+        dict(ticks=36, move=[-1, 0]), dict(ticks=186, move=[0, 1]), dict(ticks=36, move=[1, 0]), dict(ticks=24),
+    ])
+    expect(yard, "presented_carry", (.008, .004, 0), 4, 1)
+    eye_before = yard.observe("runtime.entity", id=uid(CAMERA))["world_matrix"]
+    after, wet_size = play("trough-after", [dict(ticks=1, use=True)])
+    assert wet_size == size
+    expect(yard, "presented_pour", (.008, 0, .004), 5, 2)
+    eye_after = yard.observe("runtime.entity", id=uid(CAMERA))["world_matrix"]
+    assert max(abs(a-b) for a, b in zip(eye_before, eye_after)) < 1e-4
+
+    # A point over the authored basin bottom is clear of the HUD and carried
+    # vessel. Project it from the committed, perspective player camera.
+    target = (0, 1.108, WATER_TARGETS["trough"] - .1)
+    relative = [target[i] - eye_after[12+i] for i in range(3)]
+    right, up, backward = (sum(m*d for m, d in zip(eye_after[i:i+3], relative)) for i in (0, 4, 8))
+    assert backward < 0
+    focal = size[1] / (2 * math.tan(math.radians(75 / 2)))
+    center = (round(size[0] / 2 - focal * right / backward), round(size[1] / 2 + focal * up / backward))
+    dry, wet = bmp_patch(before, center, size), bmp_patch(after, center, size)
+    changed = sum(max(abs(a-b) for a, b in zip(x, y)) >= 8 for x, y in zip(dry, wet))
+    yard.evidence["liquid_pixels"] = dict(center=center, changed=changed, before=dry, after=wet)
+    assert changed >= 16, yard.evidence["liquid_pixels"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("binary", "project"):
@@ -345,10 +414,13 @@ def main():
     for name in ("bridge", "hostfxr", "assembly", "descriptor", "fault-assembly", "fault-descriptor"):
         parser.add_argument("--" + name, type=Path)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--present", action="store_true", help="Verify a Windows Vulkan replay and liquid readback.")
     parser.add_argument("--gpu", type=int, default=0)
     args = parser.parse_args()
     if not __debug__ or (args.verify and args.project.exists()):
         parser.error("Use Python assertions, and choose a fresh project for verification.")
+    if args.present and not args.verify:
+        parser.error("--present requires --verify.")
     coreclr = (args.bridge, args.hostfxr, args.assembly)
     if (args.descriptor and any(coreclr)) or (not args.descriptor and not all(coreclr)):
         parser.error("Supply --descriptor or all three CoreCLR paths (--bridge, --hostfxr, --assembly).")
@@ -367,7 +439,7 @@ def main():
     args.project.mkdir(parents=True, exist_ok=True)
     attempt = args.project / ("replay" if args.verify else f"play-{ticket()}")
     attempt.mkdir()
-    evidence = dict(passed=False, backend=args.backend, owners=[], calls=[], observations={}, sha256=files)
+    evidence = dict(passed=False, backend=args.backend, owners=[], calls=[], observations={}, presented={}, sha256=files)
     try:
         with Yard(args, attempt, evidence, "first").own() as yard:
             yard.start()
@@ -387,6 +459,9 @@ def main():
         if args.fault_assembly or args.fault_descriptor:
             with Yard(args, attempt, evidence, "fault").own() as fault:
                 fault_replay(fault)
+        if args.present:
+            with Yard(args, attempt, evidence, "window").own() as window:
+                visible_replay(window, attempt)
         evidence["passed"] = True
     except Exception:
         evidence["error"] = traceback.format_exc()
