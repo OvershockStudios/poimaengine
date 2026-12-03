@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.610
+
+- [Flood Crossing](packages/ai/WATER_CROSSING.md) samples water along a route so a courier can detect deep water between shallow banks. Separate closing and reopening depths keep a route choice stable as water recedes.
+
 ## 0.0.609
 
 - After brief approval, the Windows Creator shows which gameplay work is available with the installed tools and where to enable C# builds. Opening and closing setup preserves the brief and pending request. [Windows trial](docs/evidence/m2-creator-approved-brief-build-tools.md)

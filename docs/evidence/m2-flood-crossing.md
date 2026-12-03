@@ -68,3 +68,37 @@ the full encounter require separate checks.
 | Managed bridge | `6508dbe9d6a7569f4b1333bddd84ef4918760a51273ee8add0204c955d2fff37` |
 | Dry frame | `70434f1180b81aff3761482144f2266731981b88c826779f0dd197965f4d3353` |
 | Rising-water frame | `92295bfd8c1039323492f17796b648729f202bbfda34ebab77d601d477eddeaa` |
+
+## Bounded route probes and hysteresis
+
+The updated fixture samples the full authored ford and checks the bank
+before committing to a detour. The retained Linux water-capable runtime
+ran four variants across 3,547 RPCs and six normal process exits.
+
+| Variant | Two edge readings at the fork | Maximum path depth at the fork | Route |
+|---|---:|---:|---|
+| Dry control | 0.012 m, 0.012 m | 0.012 m | Ford |
+| Rising reservoir | 0.264 m, 0.247 m | 0.264 m | Bank |
+| Deep interior patch | 0.012 m, 0.012 m | 0.230 m | Bank |
+| Receding interior patch | 0.012 m, 0.012 m | 0.090 m | Bank |
+
+The example spent 16 reads on the ford and 31 more on the bank when
+required. In the receding case, the depth crossed above the closing
+threshold before the decision. At tick 49 the ford remained blocked in
+the hysteresis band and no route had been chosen. A fresh process restored
+that latch, chose the same route at tick 55 and matched 27 selected
+observations through tick 300. The rising case also reproduced its earlier
+mid-detour checkpoint and 14 selected observations. The independent
+Filling Habitat committed-water replay still passed with the updated
+managed assembly.
+
+The managed fixture checks interior spacing, boundary depths, malformed
+inputs, untouched output on exhausted budgets and refusal of incomplete
+navigation results. Native qualification of Flood Crossing uses authored
+polylines and native controller movement. Use the complete-path overload
+with a bound navigation runtime to assess Detour corners.
+[Helper contract and managed command](../../packages/ai/WATER_CROSSING.md)
+
+The updated managed assembly SHA-256 is
+`6a92acdf28c773f294fb99e8c4d172cc6f0bb835e20327804310c09bc596f46d`.
+The Windows frames above used the earlier assembly.

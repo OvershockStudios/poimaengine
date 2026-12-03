@@ -4,13 +4,13 @@
 import argparse
 import json
 import math
-import subprocess
 from pathlib import Path
-from run import Habitat, WorldClient, ticket
+from run import Habitat, ticket
 
 ACTOR, PLAYER, CAMERA = 40, 50, 51
-CHECKPOINT, END = 175, 300
-PROBES = [[.5, 0, .5], [1.5, 0, .5]]
+CHECKPOINT, EARLY_CHECKPOINT, END = 175, 49, 300
+PROBES = [[-.65 + 3.75 * i / 15, 0, .5] for i in range(16)]
+EDGE_PROBES = [[.25, 0, .5], [1.75, 0, .5]]
 BANK_HEIGHT = .35
 
 
@@ -20,27 +20,18 @@ def uid(value):
 
 class Crossing(Habitat):
     def __init__(self, args, world, label):
-        self.args = args
-        self.session = ticket()
-        self.tick = 0
-        self.owner = WorldClient.open(str(args.binary), self.native(world / "world.json"),
-                                      trace_directory=str(args.output / label), close_timeout=10)
-
-    def native(self, path):
-        if self.args.windows_interop:
-            return subprocess.check_output(["wslpath", "-w", str(path)], text=True, timeout=10).strip()
-        return str(path)
+        self.world = world
+        super().__init__(args, world, label)
 
     def configure_saves(self):
-        saves = self.args.output / "saves"
+        saves = self.world / "saves"
         saves.mkdir(exist_ok=True)
         return self.call("save.configure", request_id=ticket(), expected_generation=0, root=self.native(saves))["generation"]
 
     def module(self, kind="FloodCrossingGame"):
-        return dict(hostfxr=self.native(self.args.hostfxr), bridge=self.native(self.args.bridge),
-                    assembly=self.native(self.args.assembly), type="Poima.Examples." + kind)
+        return super().module(kind)
 
-    def author(self, rising):
+    def author(self, scenario):
         heights = [bed(z) for z in range(-4, 4) for _ in range(10)]
         recipe = json.dumps(dict(format="poima.terrain.heightfield", version=1, samples_x=10, samples_z=8,
                                  tile_cells=16, origin_m=[-4, 0, -4], spacing_m=[1, 1], heights_m=heights))
@@ -93,12 +84,20 @@ class Crossing(Habitat):
                      initial_depths_m=[.012, .012],
                      optics=dict(follow_terrain=True, extinction_per_m=[.42, .20, .14],
                                  scattered_radiance=[.06, .20, .24]))
-        if rising:
+        if scenario == "rising":
             water["storage"] = dict(
                 reservoirs=[dict(id="upstream", floor_height_m=.45, area_m2=1, capacity_m3=.6,
                                  initial_volume_m3=.55)],
                 ports=[dict(id="inlet", **{"from": dict(reservoir="upstream"), "to": dict(cell=[0, 0])},
                             sill_height_m=0, conductance_m2_s=3, max_flow_m3_s=.65, openness=1)])
+        if scenario in ("interior", "receding"):
+            depth = .23 if scenario == "interior" else .156
+            water["grid"].update(cells_x=4, cells_z=2, cell_size_m=.5)
+            water["initial_depths_m"] = [.012, depth, depth, .012] * 2
+            water["faces"] = [dict(cell=[x, z], axis="x", openness=0) for x in (0, 2) for z in range(2)]
+            if scenario == "receding":
+                water["exchanges"] = [dict(cell=[x, z], source_m3_per_second=0, drain_m3_per_second=.018)
+                                      for x in (1, 2) for z in range(2)]
         plan = self.call("world.water.plan", **water)
         assert self.call("world.water.cook", **water, expected_plan_sha256=plan["plan_sha256"]) == plan
         self.transact(dict(op="water.set", asset=plan["plan_sha256"]))
@@ -111,20 +110,22 @@ class Crossing(Habitat):
         pose = self.pose()
         return dict(state=state, matrix=pose["world_matrix"], velocity=pose["velocity"])
 
-    def restore_crossing(self):
+    def restore_crossing(self, checkpoint):
         restored = self.call("save.load", request_id=ticket(), configuration_generation=self.configure_saves(),
                              slot="filling-habitat", expected_generation=1, revision=self.call("world.inspect")["revision"],
                              expected_session_id=None, expected_tick=None, expected_gameplay_revision=None,
                              new_session_id=self.session, gameplay=self.module())
         self.tick = restored["tick"]
-        assert self.tick == CHECKPOINT, restored
+        assert self.tick == checkpoint, restored
 
 
 def bed(z):
     return BANK_HEIGHT * min(1, max(0, -z, z - 1))
 
 
-def replay(run, rising, reference=None):
+def replay(run, scenario, reference=None):
+    detour = scenario != "dry"
+    checkpoint = {"rising": CHECKPOINT, "receding": EARLY_CHECKPOINT}.get(scenario)
     observations = {}
     previous = run.pose()["world_matrix"][12:15]
     initial_depth = None
@@ -132,11 +133,12 @@ def replay(run, rising, reference=None):
     minimum_clearance = float("inf")
     maximum_foot_gap = 0
     if reference is None:
-        initial_depth = ford_depth(run)
+        initial_depth, _ = ford_depth(run)
     while run.tick < END:
         approaching_fork = reference is None and decision is None and math.hypot(previous[0] + .65, previous[2] - .5) < .06
         if approaching_fork:
-            decision = dict(tick=run.tick, depth=ford_depth(run))
+            depth, edges = ford_depth(run)
+            decision = dict(tick=run.tick, depth=depth, edges=edges)
         run.step()
         pose = run.pose()
         x, y, z = pose["world_matrix"][12:15]
@@ -144,36 +146,49 @@ def replay(run, rising, reference=None):
         assert foot_gap < .035 and math.dist(previous, [x, y, z]) < .081, (foot_gap, pose)
         maximum_foot_gap = max(maximum_foot_gap, foot_gap)
         previous = [x, y, z]
-        if rising:
+        if detour:
             margin = math.hypot(max(0, -x, x - 2), max(0, -z, z - 1)) - .26
             assert margin > .30, (margin, pose)
             minimum_clearance = min(minimum_clearance, margin)
-        if not rising:
+        if not detour:
             assert abs(z - .5) < .025, pose
-        if run.tick == CHECKPOINT or run.tick % 10 == 0:
+        if run.tick == checkpoint or run.tick % 10 == 0:
             sample = run.snapshot()
             observations[run.tick] = sample
             if reference is not None:
                 assert sample == reference[run.tick], (run.tick, sample, reference[run.tick])
-        if run.tick == CHECKPOINT and rising and reference is None:
+        if run.tick == checkpoint and reference is None:
             sample = observations[run.tick]
-            assert sample["state"]["Route"] == 2 and sample["state"]["Arrived"] == 0, sample
+            assert sample["state"]["Route"] == (2 if scenario == "rising" else 0), sample
+            assert sample["state"]["Arrived"] == 0 and sample["state"]["FordBlocked"] == 1, sample
+            if scenario == "receding":
+                depth, _ = ford_depth(run)
+                assert .07 < depth <= .1, depth
             run.save()
     assert math.dist(previous, [3.1, 0, .5]) < .08, previous
     final = observations[END]["state"]
-    assert final["Arrived"] == 1 and final["Route"] == (2 if rising else 1), final
-    assert (final["FordDepthAtDecision"] > .1) == rising, final
+    assert final["Arrived"] == 1 and final["Route"] == (2 if detour else 1), final
+    assert final["FordReads"] == len(PROBES) and (final["BankReads"] > 0) == detour, final
+    assert final["FordReads"] + final["BankReads"] <= 64, final
+    if scenario == "receding":
+        assert .07 < final["FordDepthAtDecision"] <= .1 and final["FordBlocked"] == 1, final
+    else:
+        assert (final["FordDepthAtDecision"] > .1) == detour, final
     if reference is None:
-        assert initial_depth <= .1 and decision == dict(tick=int(final["DecisionTick"]), depth=final["FordDepthAtDecision"])
+        assert decision["tick"] == int(final["DecisionTick"])
+        assert math.isclose(decision["depth"], final["FordDepthAtDecision"], abs_tol=1e-12), (decision, final)
+        if scenario in ("interior", "receding"):
+            assert max(decision["edges"]) <= .02, decision
     return observations, dict(initial_depth_m=initial_depth, decision=decision,
-                             minimum_capsule_to_ford_m=minimum_clearance if rising else None,
+                             minimum_capsule_to_ford_m=minimum_clearance if detour else None,
                              maximum_foot_to_terrain_gap_m=maximum_foot_gap)
 
 
 def ford_depth(run):
-    water = run.call("runtime.water.inspect", session_id=run.session, tick=run.tick, points=PROBES)
-    assert water["active"] and all(row["column"]["cell"] is not None for row in water["points"]), water
-    return max(row["submersion_m"] for row in water["points"])
+    water = run.call("runtime.water.inspect", session_id=run.session, tick=run.tick, points=PROBES + EDGE_PROBES)
+    assert water["active"], water
+    depths = [row["submersion_m"] for row in water["points"]]
+    return max(depths[:len(PROBES)]), depths[len(PROBES):]
 
 
 def main():
@@ -182,17 +197,18 @@ def main():
         parser.add_argument("--" + field, required=True, type=lambda value: Path(value).resolve())
     parser.add_argument("--play", action="store_true")
     parser.add_argument("--windows-interop", action="store_true")
+    parser.set_defaults(native_descriptor=None)
     args = parser.parse_args()
     if not __debug__:
         parser.error("Verification requires Python assertions.")
     args.output.mkdir()
-    worlds = [("rising", True)] if args.play else [("rising", True), ("dry", False)]
+    worlds = ["rising"] if args.play else ["rising", "dry", "interior", "receding"]
     evidence = {}
-    for label, rising in worlds:
+    for label in worlds:
         world = args.output / (label + "-world")
         world.mkdir()
         with Crossing(args, world, label) as run:
-            run.author(rising)
+            run.author(label)
             run.start_runtime()
             run.load_game("FloodCrossingGame")
             if args.play:
@@ -200,13 +216,14 @@ def main():
                     expected_tick=0, controller=uid(PLAYER), camera=uid(CAMERA), mode="interactive",
                     width=1280, height=720, gamepad={"mode": "disabled"}), timeout=86400)
                 return 0 if report["success"] else 1
-            observations, clearance = replay(run, rising)
+            observations, clearance = replay(run, label)
             evidence[label] = dict(observations=observations, clearance=clearance)
-        if rising:
-            with Crossing(args, world, "cold") as run:
-                run.restore_crossing()
-                assert run.snapshot() == observations[CHECKPOINT]
-                replay(run, rising, observations)
+        checkpoint = {"rising": CHECKPOINT, "receding": EARLY_CHECKPOINT}.get(label)
+        if checkpoint is not None:
+            with Crossing(args, world, label + "-cold") as run:
+                run.restore_crossing(checkpoint)
+                assert run.snapshot() == observations[checkpoint]
+                replay(run, label, observations)
     (args.output / "crossing-summary.json").write_text(json.dumps(evidence, indent=2) + "\n")
     return 0
 

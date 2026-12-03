@@ -6,4 +6,7 @@
   <ItemGroup Condition="'$(PoimaGameplayAssembly)' != ''">
     <Reference Include="Poima.Gameplay"><HintPath>$(PoimaGameplayAssembly)</HintPath><Private>true</Private></Reference>
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../packages/ai/WaterCrossing.cs" Link="WaterCrossing.cs" />
+  </ItemGroup>
 </Project>

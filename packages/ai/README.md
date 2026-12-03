@@ -1,5 +1,8 @@
 # Poima AI gameplay helpers
 
+[Assess water along a route](WATER_CROSSING.md) with bounded gameplay queries before committing to a crossing.
+
+
 This optional compiled C# package provides [behavior trees](BEHAVIOR_TREE.md),
 bounded sight cones, line-of-sight through the native `Raycast` service,
 explicit last-seen target memory and acceleration-limited yaw steering.

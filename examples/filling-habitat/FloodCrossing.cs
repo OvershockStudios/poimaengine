@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 using Poima;
+using Poima.Ai;
 
 namespace Poima.Examples;
 
 public struct FloodCrossingState
 {
-    public int Route, Waypoint, Arrived;
+    public int Route, Waypoint, Arrived, FordBlocked, FordReads, BankReads;
     public long DecisionTick;
     public double FordDepthAtDecision;
 }
@@ -17,7 +18,9 @@ public sealed class FloodCrossingGame : Game<FloodCrossingState>, IWaterSampleGa
     private static readonly Vector3d Fork = new(-.65, 0, .5);
     private static readonly Vector3d Delivery = new(3.1, 0, .5);
     private static readonly Vector3d[] Ford = [Delivery];
-    private static readonly Vector3d[] Bank = [new(-.65, 0, -1), new(2.65, 0, -1), new(2.65, 0, .5), Delivery];
+    private static readonly Vector3d[] Bank = [new(-.65, .35, -1), new(2.65, .35, -1), new(2.65, 0, .5), Delivery];
+    private static readonly Vector3d[] FordRoute = [Fork, Delivery];
+    private static readonly Vector3d[] BankRoute = [Fork, .. Bank];
     private const double MaximumFordDepth = .10;
 
     public override void Initialize(ref FloodCrossingState state) => state = default;
@@ -27,14 +30,34 @@ public sealed class FloodCrossingGame : Game<FloodCrossingState>, IWaterSampleGa
         var pose = context.Get(Courier).Transform;
         if (state.Route == 0)
         {
+            if (pose.Position.X < -1.3)
+            {
+                Walk(context, pose, Fork);
+                return;
+            }
+
+            var ford = WaterCrossing.Evaluate(context, FordRoute, .25, 20, state.FordBlocked != 0, .07, MaximumFordDepth);
+            if (ford.Status is WaterCrossingStatus.Passable or WaterCrossingStatus.Blocked)
+                state.FordBlocked = ford.Status == WaterCrossingStatus.Blocked ? 1 : 0;
             if (Walk(context, pose, Fork))
                 return;
-            var west = context.SampleWater(new(.5, 0, .5));
-            var east = context.SampleWater(new(1.5, 0, .5));
-            state.FordDepthAtDecision = Math.Max(west.SubmersionMeters, east.SubmersionMeters);
+
+            state.FordDepthAtDecision = ford.MaximumDepthMeters;
+            state.FordReads = ford.Reads;
+            if (ford.Status == WaterCrossingStatus.Passable)
+                state.Route = 1;
+            else
+            {
+                var bank = WaterCrossing.Evaluate(context, BankRoute, .25, 35, false, .07, MaximumFordDepth);
+                state.BankReads = bank.Reads;
+                if (bank.Status != WaterCrossingStatus.Passable)
+                {
+                    context.SetCharacterInput(Courier, 0, 0);
+                    return;
+                }
+                state.Route = 2;
+            }
             state.DecisionTick = (long)context.Tick;
-            state.Route = west.Column?.Kind == WaterColumnKind.Grid && east.Column?.Kind == WaterColumnKind.Grid &&
-                          state.FordDepthAtDecision <= MaximumFordDepth ? 1 : 2;
         }
 
         Vector3d[] waypoints = state.Route == 1 ? Ford : Bank;

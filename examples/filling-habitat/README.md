@@ -56,16 +56,20 @@ CoreCLR game types in the earlier invocation.
 
 ## Flood Crossing
 
-Watch a courier approach a low ford. At the fork, the courier samples both
-ford cells. If either is more than 10 cm deep, the courier takes the raised
-bank trail and delivers to the same landing. The bank rises 35 cm above the
-ford. A finite upstream reservoir supplies the ford through an authored inlet.
+Watch a courier approach a low ford. The courier starts sampling along the
+route before reaching the fork. More than 10 cm of water at any probe closes
+the ford. The ford reopens when every probe measures 7 cm or less. If the
+ford is blocked, the courier checks the raised bank trail and takes it to
+the same landing. The bank rises 35 cm above the ford. A finite upstream
+reservoir supplies the ford through an authored inlet.
+[Water crossing helper](../../packages/ai/WATER_CROSSING.md)
 
 Reuse the options above with `crossing.py` and a fresh output directory. Headless
-verification compares the dry and rising-water cases, checks capsule clearance
-and heights against the authored terrain, and resumes a new process from
-a checkpoint on the bank. The route decision and waypoint live in saved
-gameplay state. The two paths are authored waypoints followed with native
+verification compares dry and rising water, a deep interior patch with
+shallow edge samples, and a receding patch within the hysteresis band. It
+checks capsule clearance and terrain heights. Fresh processes resume from
+checkpoints during the detour and before route selection, with the ford
+already blocked. The two paths are authored waypoints followed with native
 character movement, so the example needs no navigation bake.
 
 Add `--play` with a renderer-enabled CoreCLR runtime. Use the keyboard and mouse to walk the bank or
