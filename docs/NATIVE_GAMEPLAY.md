@@ -312,3 +312,42 @@ The [0.0.58 compiled-layer record](evidence/m2-managed-animation-layers.json) ad
 To reproduce that actual native fixture, publish `tests/fixtures/gameplay_layers/Poima.LayerGameplay.csproj` with type `Poima.Verification.LayerGame` through the command above. Then run `tests/runtime_gameplay_layers_native.py` with `--binary`, the resulting `--descriptor`, a separately preserved pre-layer `--legacy-binary` and a new `--output`; add `--windows-interop` when launching Windows from WSL. The verifier consumes a published artifact and does not perform publication itself.
 
 The [0.0.64 runtime-navigation record](evidence/m2-runtime-navigation.json) records the separately published [navigation follower fixture](../tests/managed_navigation_gameplay/README.md) executing as Native AOT on Linux and Windows. Linux passes ten checks over 1,009 RPCs with five clean owner exits; Windows passes nine checks over 998 RPCs with four clean exits. The additional Linux check uses a navigation-disabled simulation host. Both check a real native cover detour and arrival, Tick quota/reset and failed-attempt accounting, rollback, save/fresh continuation and immediate replan; replacement rejects. CoreCLR has separate route runs and compatible-reload checks on both operating systems. This does not establish in-player navigation/save UX, general raw Runtime ABI validation, crowds, dynamic obstacles, GUI/GPU behavior, performance or clean-machine deployment.
+
+
+### Windows service projection follow-up
+
+On Windows x64, focused PE test executables built from Poima 0.0.541
+(`eabbec2bd52dec2c6e266166069a1d581962256b`) passed the service contract,
+compatibility policy, and all 1,024 service projection cases. The same host ran
+Tick and Control with the original 0.0.39 Native AOT descriptor and DLL and
+with the original 0.0.39 CoreCLR bridge, SDK, and game
+(`bdf73214cbc0353eabe90a7ea00165c81dbe87d4`). Windows host tracing confirmed
+CoreCLR 10.0.15. All 20 files in those retained closures matched their recorded
+lengths and SHA-256 hashes before and after execution. [Original fixture identities](evidence/m2-gameplay-compatibility.json)
+
+To repeat the ABI checks, configure the Windows x64 LLVM-MinGW toolchain with
+`RelWithDebInfo` (`-O2 -g`), enable tests, simulation, Native AOT and CoreCLR
+gameplay, and set `POIMA_DOTNET_HOST_HEADERS` to the installed .NET 10 host
+headers. The recorded test build had navigation, audio, and Vulkan disabled.
+Build `poima-gameplay-service-contract-test`,
+`poima-gameplay-service-projection-test`, and
+`poima-gameplay-compatibility-test`. On Windows, run the service contract
+executable and pass the built projection fixture DLL path to the projection
+executable. Run the compatibility executable with no arguments, then with
+`--native DESCRIPTOR` and finally with `HOSTFXR BRIDGE ASSEMBLY`, using the
+retained files above. Record both retained closures' hashes again. The recorded
+run linked the relevant production objects into the focused harnesses. No full
+Windows engine package was built for this follow-up.
+
+A separate Windows-target comparison used LLVM-MinGW 23.1.2 with the 0.0.528
+(`c5ab5e01`) `gameplay.cpp` Ninja recipe at `-O1 -DNDEBUG`, with both
+gameplay loaders disabled. Replay the command printed by
+`ninja -t commands CMakeFiles/poima_core.dir/src/gameplay.cpp.obj` using the
+same compiler and include paths. Use the 0.0.541 source for the second compile
+and direct its object and dependency outputs to a separate path. Compare
+elapsed time, file size, and `llvm-nm --defined-only -C` output. The measured
+compile fell from 113.009 s to 7.737 s and the COFF object from 9,714,595 to
+746,306 bytes. Prefix projection text symbols fell from 512 to one and all
+51 strong external Poima definitions matched. This timing covers one C++
+translation unit. The runs provide no measurement of C# reload or full
+Windows build time.
