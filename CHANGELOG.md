@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.552
+
+- Creators with the full Windows C++ toolchain can opt into starter C# playtesting while retaining their Native AOT publishing workflow.
+- The [Water Carry verifier](examples/water-carry/README.md#native-aot) can drive the Windows Vulkan player and check the visible trough before and after a pour.
+
 ## 0.0.551
 
 - Windows Creator can [export a tested C# starter](docs/WINDOWS_PREVIEW.md#build-c-gameplay) for someone else to play. The recipient runs `Play.cmd` with the x64 .NET 10 runtime and a compatible Vulkan driver. Creator checks that the saved game, source and input bindings still match the tested preview before exporting.
