@@ -134,6 +134,12 @@ blend. Use [grounding observations](../FOOT_PLANTING.md) for planted contacts an
 [physical pose diagnostics](../PHYSICAL_POSE_DIAGNOSTICS.md) for joint-angle limits.
 
 
+### Diagnose a boot that clips a stair
+
+Inspect the heel, center and toe on the same committed pose. A center probe can land beyond the stair edge while the heel still intersects the tread. Feed the sampled joints, weighted boot markers and support triangles into the [sole placement fitter](../../examples/locomotion-yard/README.md#fit-a-manual-sole-placement). Inspect its rejected placements for a reach limit, a joint limit, or a marker outside the allowed clearance. Change the landing site or body position when the requested pose exceeds the rig’s limits.
+
+For a returned fit, apply the IK entry to the sampled pose and measure the three skinned markers again. Then replay the approach and release at normal speed: a valid landing pose alone says nothing about whether the boot clears the step during the swing or the other leg supports the body.
+
 ### Compare walking contacts through a stop
 
 Use a calibrated rig with `plant_lock` enabled on the foot slots. Keep the
