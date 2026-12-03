@@ -520,3 +520,69 @@ existing static-grip compatibility checks and returns a separate masked
 override layer at weight zero. The recipe rejects a compatible clip that
 keys translation or scale on any selected joint. Use
 `--windows-interop` when running a Windows binary from WSL.
+
+## Probe a fingertip against a planar handle
+
+`probe_fingertip.py` selects a candidate pad from a cooked skinned mesh. Give
+it a wrist, a distal joint below that wrist, and a reference pose with the
+pad's outward direction. It keeps faces whose three vertices each meet the
+declared distal influence threshold and whose winding falls within 60 degrees
+of that direction. It starts at the retained face with the farthest centroid
+along the parent-to-distal axis and follows shared cooked edges within
+`tip_depth` of that centroid. Split index seams can limit the patch. Review
+the returned face ordinals before using a patch for grip authoring.
+
+Write a JSON profile with the cooked asset identity and the selected node and
+primitive. Use exact joint names or cooked joint indices. In both the
+`reference` and `pose` objects, give a time in seconds and optionally a clip
+name or index. Use `{"time": 0}` for model rest.
+
+```json
+{
+  "asset": "<replace with the cooked SHA-256>",
+  "mesh": {"node": 52, "primitive": 0},
+  "wrist": "hand.L",
+  "distal": "index3.L",
+  "reference": {"time": 0},
+  "pose": {"time": 0},
+  "facing": [0, -1, 0],
+  "minimum_weight": 0.65,
+  "tip_depth": 0.008,
+  "handle": {
+    "center": [-0.117, -0.2003, -0.563],
+    "normal": [0, 1, 0],
+    "tangent": [1, 0, 0],
+    "half_extents": [0.012, 0.012],
+    "tolerance": 0.00025
+  }
+}
+```
+
+```sh
+python3 examples/hand-grip/probe_fingertip.py --binary /path/to/poima \
+  --world /path/to/world.json --profile fingertip.json
+```
+
+The handle is a finite rectangular face in the sampled model coordinate
+system. Its first half extent follows the tangent and its second follows the
+cross product of the outward normal and tangent. Distances are in metres.
+The selection stays fixed across sampled poses. Each face reports nine
+deterministic barycentric samples, including vertices, edge midpoints and the
+centroid. Samples whose perpendicular projections miss the face report
+`outside_face`. Samples on the face apply the declared tolerance to the
+signed gap. `overlap` means a sampled point fell behind the outward plane.
+The counts cover this selected patch and give no whole-hand or closed-mesh
+penetration verdict.
+
+For a committed comparison, pass these triangle ordinals and barycentric
+coordinates to [`runtime.surface.measure`](../../docs/SURFACE_MEASUREMENTS.md)
+at the matching tick with the live drawable and handle IDs. The repeatable
+native fixture checks positive, zero and negative signed gaps and compares
+the same indexed points against actual committed skinning.
+
+```sh
+python3 tests/hand_fingertip_patch.py --binary /path/to/poima \
+  --output /path/to/new-check-directory
+```
+
+Add `--windows-interop` when invoking a Windows binary from WSL.

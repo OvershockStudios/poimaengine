@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.614
+
+- [Fingertip probes](examples/hand-grip/README.md#probe-a-fingertip-against-a-planar-handle) select a connected patch from imported skin weights and measure where its samples touch or cross a finite handle face. Windows authoring packages expose the probe through `poima-hand.cmd probe`.
+
 ## 0.0.613
 
 - The optional AI package now lists [water-crossing guidance](packages/ai/WATER_CROSSING.md) under the MCP reference ID `ai-water-crossing`. Windows authoring packages include the same guide beside the C# helper.

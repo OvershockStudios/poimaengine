@@ -82,6 +82,26 @@ then returns the new cooked model digest and clip index. Supplying
 `compatible_clips` with base clip indices also returns a masked layer.
 Apply the returned model and layer separately to update the scene.
 
+## Probe a fingertip against a planar handle
+
+Run `probe` with a fingertip profile naming the cooked skinned mesh,
+wrist, distal joint, reference pose and sampled pose. Supply the outward
+facing direction, minimum distal skin weight and patch depth. The
+profile's handle is a finite rectangular face in model coordinates.
+See the [fingertip probe profile](https://github.com/OvershockStudios/poimaengine/tree/main/examples/hand-grip#probe-a-fingertip-against-a-planar-handle)
+for the exact fields.
+
+```powershell
+& 'D:\Poima\poima-hand.cmd' probe --world 'D:\Project\world.json' --profile 'D:\Project\fingertip.json'
+```
+
+The JSON report keeps the reference patch's cooked face ordinals fixed
+across poses. It reports signed gaps for points projected inside the
+handle face and counts missed projections as `outside_face`. An
+`outside_face` sample remains in the report and carries no signed gap.
+Use this report to review the selected patch and its coverage before
+running committed runtime surface measurements.
+
 ## Stage a grip or fit a planar handle
 
 `stage` takes an existing calibrated grip profile with explicit node
