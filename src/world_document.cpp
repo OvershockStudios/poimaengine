@@ -1456,7 +1456,16 @@ void validate(const Json& doc) {
     if(doc.contains("asset_provenance"))component_checked([&]{provenance::validate_bindings(doc.at("asset_provenance"));return true;});
     const auto schemas=authored_component_schemas(doc);
     if(user_interface) {
-        component_checked([&]{return ui::parse_definition(doc.at("ui").dump());});
+        const auto ui_definition=component_checked([&]{return ui::parse_definition(doc.at("ui").dump());});
+        const auto& authored_entities=doc.at("entities");
+        for(const auto& label:ui_definition)if(label.use_goal) {
+            const auto target=authored_entities.find(label.use_goal->target);
+            require(target!=authored_entities.end() && target->is_object() && target->contains("components"),
+                "Use goal target must be an authored collider entity.");
+            const auto& bag=target->at("components");
+            require(bag.contains("BoxCollider") || bag.contains("MeshCollider"),
+                "Use goal target requires a BoxCollider or MeshCollider.");
+        }
         require(doc.at("retired_ui_ids").is_array(),"Invalid retired UI identities.");std::set<std::string> retired;
         for(const auto& value:doc.at("retired_ui_ids")) {const auto id=identifier(value);require(id!=std::string(32,'0') && !doc.at("ui").contains(id) && retired.insert(id).second,"Reused or duplicate retired UI identity.");}
     }

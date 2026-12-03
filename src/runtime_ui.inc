@@ -4,16 +4,46 @@
     void clear_ui_commands() noexcept {
         ui_commands.clear();ui_modal.reset();ui_calls=ui_text_bytes=0;
     }
-    void reveal_ui_goals() {
-        if(!ui_model->has_pending_goals())return;
+    std::optional<RuntimeRayHit> use_goal_hit(const RuntimeInput& input,double reach) const {
+        const auto actor=topology->identities.find(input.entity);
+        if(actor==topology->identities.end())return {};
+        const auto& controller=registry.get<Controller>(actor->second);
+        if(controller.settings.camera.empty() || controller.character->IsSuppressed())return {};
+        const auto& view=registry.get<Node>(find(controller.settings.camera)).world;
+        RuntimeRay query{{view[12],view[13],view[14]},{-view[8],-view[9],-view[10]},reach,{input.entity}};
+        // Truncate rays at the native query boundary. A short Use edge near the
+        // boundary can still reach a nearer target and must never fail the step.
+        const double length=std::hypot(query.direction[0],query.direction[1],query.direction[2]);
+        if(length<1e-12)return {};
+        for(std::size_t i=0;i<3;++i) {
+            if(std::abs(query.origin[i])>1e6)return {};
+            const auto direction=query.direction[i]/length;
+            if(direction!=0) {
+                const auto boundary=std::copysign(1e6,direction);
+                const auto limit=(boundary-query.origin[i])/direction;
+                if(limit<=query.distance)query.distance=std::nextafter(limit,0.);
+            }
+        }
+        if(query.distance<.001)return {};
+        return physics_raycast(query);
+    }
+    void reveal_ui_goals(std::span<const RuntimeInput> edges) {
+        const bool zones=ui_model->has_pending_goals();
+        const auto reach=edges.empty() ? 0. : ui_model->pending_use_goal_reach();
+        if(!zones && reach==0)return;
         std::vector<std::array<double,3>> players;
-        for(const auto entity:topology->characters) {
+        if(zones)for(const auto entity:topology->characters) {
             const auto& controller=registry.get<Controller>(entity);
             if(controller.settings.camera.empty() || controller.character->IsSuppressed())continue;
             const auto position=controller.character->GetPosition();
             players.push_back({position.GetX(),position.GetY(),position.GetZ()});
         }
-        const auto reveals=ui_model->goal_reveals(players);
+        std::vector<ui::UseGoalHit> hits;
+        if(reach>0)for(const auto& input:edges)if(input.use) {
+            const auto hit=use_goal_hit(input,reach);
+            if(hit)hits.push_back({hit->entity,hit->distance});
+        }
+        const auto reveals=ui_model->goal_reveals(players,hits);
         if(reveals.empty())return;
         auto next=std::make_shared<ui::Model>(*ui_model);
         next->edit(ui_model->revision(),reveals);

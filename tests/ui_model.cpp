@@ -98,6 +98,29 @@ void goals() {
     invalid([](auto& j){j[c]["goal"]["max"][0]=1e7;});
     invalid([](auto& j){j[c]["goal"]["min"].push_back(0);});
 }
+void use_goals() {
+    auto d=fixture();d[2].visible=false;d[2].use_goal=UseGoal{a,2.5};
+    const auto bytes=definition_json(d);
+    check(definition_json(parse_definition(bytes))==bytes,"Use goal changed on roundtrip.");
+    Model model(d);
+    const std::array wrong{UseGoalHit{b,1},UseGoalHit{a,2.51}};
+    check(model.pending_use_goal_reach()==2.5 && model.goal_reveals({},wrong).empty(),
+        "Wrong or distant hits qualified.");
+    const std::array match{UseGoalHit{a,2.5}};
+    const auto reveal=model.goal_reveals({},match);
+    check(reveal.size()==1 && reveal[0].id==c,"An exact reach hit failed.");
+    model.edit(0,reveal);
+    check(model.pending_use_goal_reach()==0 && model.goal_reveals({},match).empty(),
+        "Completed Use goal offered another edit.");
+    auto malformed=Json::parse(bytes);
+    malformed[c]["use_goal"]["target"]=std::string(32,'0');
+    rejects([&]{parse_definition(malformed.dump());});
+    malformed=Json::parse(bytes);
+    malformed[c]["use_goal"]["reach"]=0;
+    rejects([&]{parse_definition(malformed.dump());});
+    d[2].goal=GoalZone{{0,0,0},{1,1,1}};
+    rejects([&]{validate_definition(d);});
+}
 void diagnostics() {
     auto authored=Json::parse(definition_json(fixture()));
     auto expect=[&](const Json& input,const std::string& element,const std::string& path,
@@ -149,4 +172,4 @@ void diagnostics() {
     check(definition_json(parse_definition(authored.dump()))==authored.dump(),"Diagnostics changed successful canonical bytes.");
 }
 }
-int main() {try{validation();metadata();state();goals();diagnostics();std::cout<<"Logical UI definition, frozen typed layout/style, goal bounds, modal eligibility, atomic edits, UTF-8 budgets, strict snapshots and bounded diagnostics passed.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main() {try{validation();metadata();state();goals();use_goals();diagnostics();std::cout<<"Logical UI definition, frozen typed layout/style, goal bounds, modal eligibility, atomic edits, UTF-8 budgets, strict snapshots and bounded diagnostics passed.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
