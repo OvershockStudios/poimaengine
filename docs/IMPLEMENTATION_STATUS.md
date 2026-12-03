@@ -4,7 +4,9 @@ Updated 2026-12-03 for **0.0.599**. Capability discovery reports what is availab
 
 ## Current limits
 
-An opt-in listener-depth gain on audio emitters follows the committed water depth. In the Linux headless audio trial, dry spans matched the surface mix byte for byte and a fresh attachment after restoring mid-transition reproduced the continuation WAV and final save. Native audio behavior was tested before the discovery revision advanced to 281. [Emitter setup and qualification command](AUDIO_EVENTS.md#fade-in-a-submerged-ambience-layer)
+C# gameplay can query committed water at a world position during a tick. The Linux [Filling Habitat trial](evidence/m2-gameplay-water-sample.md) tracked a rising basin and reproduced eleven sampled states after loading a checkpoint in a fresh process. The Windows Native AOT module compiled. Execution of its water callback on a compatible Windows host is pending.
+
+An opt-in listener-depth gain on audio emitters follows the committed water depth. In the Linux headless audio trial, dry spans matched the surface mix byte for byte and a fresh attachment after restoring mid-transition reproduced the continuation WAV and final save. The listener-depth fixture also passed on the Linux water-sampling host at discovery revision 282. [Emitter setup and qualification command](AUDIO_EVENTS.md#fade-in-a-submerged-ambience-layer)
 
 Through a configured MCP connection, an agent listed and installed the optional C# AI and weather sources without a shell. The installer published each package directory atomically, recognized identical existing sources and rejected conflicting files. The native project-tool trial used a Linux 0.0.572 host with the updated catalog and package code. The [initial package comparison](evidence/m2-source-package-authoring-parity.json) covered the 13 sources then available. The [Cart Crossing comparison](evidence/m2-cart-crossing.md) covered its additional AI helper and verified rejection of the older package digest on a fresh project. See the [creator gameplay guide](CREATOR_GAMEPLAY.md#use-the-optional-ai-and-weather-sources).
 
