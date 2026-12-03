@@ -210,8 +210,9 @@ or network requests.
 ## Publish and attach
 
 Use `poima_call` to inspect `development.profiles`. With the creator's
-automatic profile, select `creator`. The profile's project root is the open
-project directory. In a trusted Codex project, **Allow gameplay builds in this
+automatic profile, select `creator` and confirm it reports `publish: true`.
+The profile's project root is the open project directory. For a compiler-free
+profile or an empty profile list, see [Check the playable build](#check-the-playable-build). In a trusted Codex project, **Allow gameplay builds in this
 session** authorizes the configured build tools and artifact attachment for
 that connection. A typical request to `poima_build` is:
 
@@ -245,13 +246,48 @@ project's selected tools.
 
 ## Check the playable build
 
-Use `poima_checks` to write a [verification suite](GAME_VERIFICATION.md) as
-`game.verify.json` beside the project manifest. Use the game's normal input
-and include both an expected success and a failure or boundary case from the
-brief. Verify the results with native observations and keep the report tied
-to the exact export. Agents can [build and retain a passing candidate](GAME_VERIFICATION.md#run-and-inspect)
-and read its verdict in chat. The creator can also export the current project
-after the preview stops. Use **View playtest results** to inspect the named checks.
+Call `development.profiles` through `poima_call` with empty `params`. Inspect
+the current project's `creator` entry for `verification_suite` and `candidate`.
+
+- With `precompiled_only: true`, check scene edits, native controls and any
+  compatible gameplay already attached to the project. A starter with only
+  C# source has no compiled game module to test. To test new C# behavior, use
+  **Set up gameplay builds**, then **Reopen with build tools** when tools
+  are ready. Reconnect and check the new profile before publishing.
+- With the full tools profile, [publish and attach](#publish-and-attach) any
+  new C# behavior before checking the playable build. Use the checks
+  flow below when `verification_suite` and `candidate` are available.
+- On the original 0.0.505 preview, **Create without build tools** can leave
+  the profile list empty. Ask the creator to stop Play and **Export build**,
+  then save the suite separately and run the verifier inside the exported
+  bundle. This path needs no profile or compiler.
+
+  ```powershell
+  .\Export\runtime\bin\poima.exe game verify .\Export\game.json --suite .\game.verify.json --report .\export.checks.json
+  ```
+
+  Use the actual export path and a new report path outside the bundle.
+  Record the verdict and bundle and suite hashes. This command writes the
+  report separately from Creator's verified build history.
+
+For a profile that supports suite editing and candidates, read
+`project.verification.read` through `poima_call` with `profile` and the
+project-relative manifest as `project`. Call `project.verification.write`
+through `poima_checks` with the same selectors, the suite JSON as `text`,
+and the digest from the read as `expected_sha256`. Use null for a new suite.
+Use the game's normal input and include an expected success and a failure
+or boundary case from the brief. In Codex, use **Allow gameplay check edits
+in this session** for suite writes and **Allow gameplay builds in this session**
+for candidate jobs.
+
+Run `development.candidate` through `poima_build` with the same profile and
+project, a fresh lowercase 32-hex `request_id`, and the saved suite digest
+as `expected_suite_sha256`. Poll `development.inspect` with the returned
+`job_id`. Keep the report for the exact export. When the completed result
+has `passed: true`, call `project.candidate.retain` through `poima_build`
+with that profile, project and job ID. See [suite format and result fields](GAME_VERIFICATION.md#run-and-inspect).
+Use **View playtest results** to inspect the named checks.
+
 The revision and short build ID beside **Play verified build** identify the
 retained build, including after a later playtest fails or you reopen Poima.
 To edit a passing version, restore it as a copy. **Build history** lets you
