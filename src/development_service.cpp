@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "development_service.hpp"
 #include "development_diagnostics.hpp"
+#include "game_verification_observers.hpp"
 #include "poima/project.hpp"
 #include <algorithm>
 #include <cctype>
@@ -665,7 +666,8 @@ Json Service::schemas() {
         {"project.verification.read",object({{"profile",profile},{"project",portable}},{"profile","project"})},
         {"project.verification.write",object({{"profile",profile},{"project",portable},
             {"expected_sha256",{{"type",{"string","null"}},{"pattern","^[0-9a-f]{64}$"}}},
-            {"text",{{"type","string"},{"maxLength",1024*1024},{"description","Complete JSON text for the project's game.verify.json, using poima.game-verification version 1. Use runtime.audio.voices for logical sound observations."}}}},
+            {"text",{{"type","string"},{"maxLength",1024*1024},{"description","Complete JSON text for the project's game.verify.json, using poima.game-verification version 1."},
+                {"x-observation-methods",game_verification_observers}}}},
             {"profile","project","expected_sha256","text"})},
         {"project.inspect",object({{"profile",profile},{"project",portable}},{"profile","project"})},
         {"project.gameplay.adopt",object({{"profile",profile},{"project",portable},{"artifact",portable},{"request_id",receipt},

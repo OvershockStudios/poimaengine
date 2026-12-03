@@ -20,6 +20,11 @@ Read the file again if a concurrent edit changes its hash. In the creator,
 Codex's **Allow gameplay check edits in this session** authorizes these
 writes. Run **Export build** to execute the saved suite.
 
+Use `poima_discover` with `{"view":"method","name":"project.verification.write"}`.
+When present, `properties.text.x-observation-methods` lists the current
+owner's allowed `expect.method` values. The suite still goes in `text` as
+a complete JSON string. Use the matching installed runtime when exporting.
+
 Fresh projects created by Creator Home or `poima project create` include
 a starter suite for native landing, idle position, movement and jump.
 Update the suite when changing the spawn, controller or game rules.

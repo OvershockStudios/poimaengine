@@ -563,6 +563,35 @@ class McpContract(unittest.TestCase):
         os.link(checks_path, alias)
         client.world('project.verification.read', selectors, error=-32091)
         alias.unlink()
+        method = 'project.verification.write'
+        schema = client.tool('poima_discover', {'view': 'method', 'name': method})['methods'][method]
+        text = schema['properties']['text']
+        self.assertEqual(text['type'], 'string')
+        observers = text['x-observation-methods']
+        expected = {
+            'runtime.inspect', 'runtime.entity', 'runtime.gameplay.inspect', 'runtime.ui.inspect',
+            'runtime.component.get', 'runtime.raycast', 'runtime.water.inspect', 'runtime.snow.inspect',
+            'runtime.wetness.inspect', 'runtime.particles.inspect', 'runtime.audio.voices',
+        }
+        self.assertEqual(set(observers), expected)
+        self.assertEqual(len(observers), len(expected))
+
+        def check_observers(methods):
+            return json.dumps(dict(format='poima.game-verification', version=1, groups=[
+                dict(name='Advertised observations', sequence=[
+                    dict(expect=dict(label=observer, method=observer, path='', equals=None))
+                    for observer in methods])]))
+
+        observer_suite = check_observers(observers)
+        current_suite = client.world('project.verification.read', selectors)
+        written = put_checks(dict(selectors, text=observer_suite, expected_sha256=current_suite['sha256']))
+        self.assertTrue(written['changed'])
+        for forbidden in ('runtime.audio.replay', 'runtime.audio.capture', 'runtime.gameplay.edit'):
+            failure = put_checks(dict(selectors, text=check_observers([*observers, forbidden]),
+                                      expected_sha256=written['sha256']), error=-32602)
+            self.assertIn('Unsupported verification observation: ' + forbidden, failure['message'])
+        self.assertEqual(checks_path.read_text(encoding='utf-8'), observer_suite)
+
         catalog = {row['id']: row for row in client.world('project.package.list')['packages']}
         inspected = client.world('project.inspect', selectors)
         project_guards = dict(expected_project_sha256=inspected['manifest_sha256'],
