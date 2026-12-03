@@ -186,7 +186,7 @@ struct AudioStream::Impl {
             stats.ducking.at(name).active_triggers.clear();
         }
         for(const auto& voice:states) {
-            if(!voice.sound.ducking)continue;
+            if(voice.presentation_suppressed || !voice.sound.ducking)continue;
             const auto begin=std::max(cursor,voice.start_tick*audio_tick_frames);
             const auto end=std::min(cursor+frames,voice.end_sample());
             if(begin>=end)continue;
@@ -233,6 +233,7 @@ struct AudioStream::Impl {
         std::array<std::array<float,audio_block>,max_audio_room_sends> excitation{};
         const auto frames=samples.size()/2;
         for(const auto& voice:states) {
+            if(voice.presentation_suppressed)continue;
             const auto begin=voice.start_tick*audio_tick_frames;
             const auto end=voice.end_sample();
             if(end<=first_sample || begin>=first_sample+frames)continue;
@@ -346,6 +347,11 @@ struct AudioStream::Impl {
         for(const auto& state:states) {
             if(auto found=voices.find(state.id);found!=voices.end()) { found->second->state=state;continue; }
             if(state.id<=seen)continue;
+            if(state.presentation_suppressed) {
+                if(state.start_tick*audio_tick_frames>=start || state.end_sample()>start)
+                    ++stats.voices_suppressed_by_emitter_limit;
+                continue;
+            }
             const auto& current=path(state.emitter);
             auto delay=current.propagation_delay_samples;
             if(current.reflection)delay=std::max(delay,current.reflection->propagation_delay_samples);

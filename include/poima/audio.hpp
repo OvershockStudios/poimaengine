@@ -56,6 +56,7 @@ struct AudioEmitter {
     std::optional<AudioRainGain> rain_gain{};
     std::optional<AudioListenerDepthGain> listener_depth_gain{};
     std::optional<AudioListenerRoomGain> listener_room_gain{};
+    std::uint8_t max_presented_voices=0; // Zero keeps legacy presentation.
     bool has_gain_modulation() const { return water_flow || foliage_rustle || rain_gain || listener_depth_gain || listener_room_gain; }
 };
 struct AcousticGeometry {
@@ -200,6 +201,7 @@ bool audio_available();
 AudioReport observe_audio(const AudioSnapshot& snapshot,std::uint32_t frames=0);
 inline constexpr std::uint64_t audio_tick_frames=audio_rate/60;
 inline constexpr std::size_t max_emitting_sound_voices=64;
+inline constexpr unsigned max_audio_emitter_concurrency=8;
 struct SoundCommand { bool stop=false;std::string emitter;std::uint64_t voice=0;float gain=1; };
 struct SoundVoice {
     std::uint64_t id=0,start_tick=0;
@@ -207,6 +209,7 @@ struct SoundVoice {
     std::string emitter;
     AudioEmitter sound;
     float gain=1;
+    bool presentation_suppressed=false;
     std::uint64_t end_sample() const;
     bool emitting(std::uint64_t sample) const;
 };
@@ -237,6 +240,7 @@ struct AudioStreamStats {
     double peak=0,dsp_ms=0;
     std::uint64_t over_range_samples=0;
     std::uint64_t reflection_handoffs=0;
+    std::uint64_t voices_suppressed_by_emitter_limit=0;
     std::uint64_t room_transitions=0;
     bool room_reverb_used=false;
     std::uint64_t room_return_route_changes=0;

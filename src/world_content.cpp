@@ -384,6 +384,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
             result.needs_audio_rain_gain|=emitter.contains("rain_gain");
             result.needs_audio_listener_depth_gain|=emitter.contains("listener_depth_gain");
             result.needs_audio_listener_room_gain|=emitter.contains("listener_room_gain");
+            result.needs_audio_emitter_concurrency|=emitter.contains("max_presented_voices");
             if (emitter.contains("water_flow"))
                 audio_water_ports.insert(emitter.at("water_flow").at("port").get<std::string>());
             const auto id=emitter.at("asset").get<std::string>();

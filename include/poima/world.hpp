@@ -29,6 +29,7 @@ struct WorldPackageContent {
     bool needs_audio_rain_gain=false;
     bool needs_audio_listener_depth_gain=false;
     bool needs_audio_listener_room_gain=false;
+    bool needs_audio_emitter_concurrency=false;
     bool needs_navigation=false;
     bool needs_particles=false;
     bool needs_sprite_particles=false;

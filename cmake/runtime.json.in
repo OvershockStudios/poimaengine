@@ -49,6 +49,7 @@
     "audio_rain_gain": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_listener_depth_gain": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_listener_room_gain": @POIMA_RUNTIME_SIMULATION_AUDIO@,
+    "audio_emitter_concurrency": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "scene_particles": @POIMA_RUNTIME_SIMULATION@,
     "particle_velocity_inheritance": @POIMA_RUNTIME_SIMULATION@,
     "particle_emission_toggle": @POIMA_RUNTIME_SIMULATION@,

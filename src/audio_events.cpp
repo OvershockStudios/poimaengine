@@ -14,8 +14,9 @@ using Json=nlohmann::json;
 constexpr std::uint64_t safe_integer=9007199254740991ULL;
 constexpr std::size_t save_limit=512*1024;
 void check(bool valid,const char* message) { if(!valid)throw std::runtime_error(message); }
-void fields(const Json& object,std::initializer_list<const char*> names) {
-    check(object.is_object() && object.size()==names.size(),"Invalid sound save object fields.");
+void fields(const Json& object,std::initializer_list<const char*> names,const char* optional=nullptr) {
+    const auto extra=optional && object.contains(optional) ? 1u : 0u;
+    check(object.is_object() && object.size()==names.size()+extra,"Invalid sound save object fields.");
     for(const auto* name:names)check(object.contains(name),"Missing sound save field.");
 }
 std::uint64_t integer(const Json& value,std::uint64_t maximum=safe_integer) {
@@ -53,9 +54,11 @@ SavedSound decode_state(const Json& value,std::uint64_t tick,const std::map<std:
     const auto& voices=value.at("voices");check(voices.is_array() && voices.size()<=256,"Sound save exceeds 256 retained voices.");
     std::uint64_t previous=0,previous_start=0;
     std::vector<std::pair<std::uint64_t,int>> events;events.reserve(voices.size()*2);
+    struct EmitterIntervals { unsigned limit; std::vector<std::pair<std::uint64_t,int>> events; };
+    std::map<std::string,EmitterIntervals> admitted;
     result.voices.reserve(voices.size());
     for(const auto& item:voices) {
-        fields(item,{"id","emitter","asset","clip_sha256","clip_frames","emitter_gain","loop","start_tick","stop_sample","gain"});
+        fields(item,{"id","emitter","asset","clip_sha256","clip_frames","emitter_gain","loop","start_tick","stop_sample","gain"},"presentation_suppressed");
         SoundVoice voice;voice.id=integer(item.at("id"));voice.start_tick=integer(item.at("start_tick"));voice.emitter=text(item.at("emitter"));
         check(voice.id>previous && voice.id<result.next,"Sound voice IDs must be unique, increasing and below the allocator.");
         check(voice.start_tick>=previous_start && voice.start_tick<=tick,"Invalid sound voice start chronology.");
@@ -66,6 +69,14 @@ SavedSound decode_state(const Json& value,std::uint64_t tick,const std::map<std:
         (void)gain(item.at("emitter_gain"));
         check(item.at("emitter_gain").get<double>()==static_cast<double>(voice.sound.gain),"Sound save emitter gain differs.");
         check(item.at("loop").is_boolean() && item.at("loop").get<bool>()==voice.sound.loop,"Sound save loop setting differs.");
+        const auto limit=voice.sound.max_presented_voices;
+        const auto suppression=item.find("presentation_suppressed");
+        check(bool(limit)==(suppression!=item.end()),"Sound save emitter concurrency policy differs.");
+        if(limit) {
+            check(limit<=max_audio_emitter_concurrency && suppression->is_boolean(),
+                  "Invalid sound save presentation admission.");
+            voice.presentation_suppressed=suppression->get<bool>();
+        }
         voice.gain=gain(item.at("gain"));
         if(!item.at("stop_sample").is_null()) {
             const auto stopped=sample_index(item.at("stop_sample"));
@@ -73,7 +84,13 @@ SavedSound decode_state(const Json& value,std::uint64_t tick,const std::map<std:
             voice.stop_sample=stopped;
         }
         const auto start=voice.start_tick*audio_tick_frames,end=voice.end_sample();
-        if(end>start) { events.emplace_back(start,1);events.emplace_back(end,-1); }
+        if(end>start) {
+            events.emplace_back(start,1);events.emplace_back(end,-1);
+            if(limit && !voice.presentation_suppressed) {
+                auto& intervals=admitted.try_emplace(voice.emitter,limit).first->second.events;
+                intervals.emplace_back(start,1);intervals.emplace_back(end,-1);
+            }
+        }
         result.voices.push_back(std::move(voice));previous=result.voices.back().id;previous_start=result.voices.back().start_tick;
     }
     // Retired emitters remove their complete history, including the newest or
@@ -85,6 +102,16 @@ SavedSound decode_state(const Json& value,std::uint64_t tick,const std::map<std:
     // when an older voice stops, including zero-length play/stop commands.
     std::sort(events.begin(),events.end());int active=0;
     for(const auto& [sample,delta]:events) { (void)sample;active+=delta;check(active>=0 && active<=64,"Sound save exceeds 64 simultaneous voices."); }
+    for(auto& [emitter,entry]:admitted) {
+        (void)emitter;
+        std::sort(entry.events.begin(),entry.events.end());
+        int count=0;
+        for(const auto& [sample,delta]:entry.events) {
+            (void)sample;
+            count+=delta;
+            check(count>=0 && count<=static_cast<int>(entry.limit),"Sound save exceeds emitter presentation concurrency.");
+        }
+    }
     return result;
 }
 }
@@ -99,12 +126,22 @@ std::uint64_t SoundState::play(const std::string& emitter,const AudioEmitter& so
     if(next_>=9007199254740991ULL)throw std::runtime_error("Sound voice identity limit reached.");
     const auto sample=tick*audio_tick_frames;
     if(std::count_if(voices_.begin(),voices_.end(),[&](const auto& v){return v.emitting(sample);})>=max_emitting_sound_voices)throw std::runtime_error("At most 64 emitting sound voices.");
+    const auto presentation_limit=sound.max_presented_voices;
+    check(presentation_limit<=max_audio_emitter_concurrency,
+          "Invalid sound emitter concurrency policy.");
     if(voices_.size()==256) {
         const auto old=std::find_if(voices_.begin(),voices_.end(),[&](const auto& v){return !v.emitting(sample);});
         if(old==voices_.end())throw std::runtime_error("Sound history capacity reached.");
         voices_.erase(old);
     }
-    const auto id=next_;voices_.push_back({id,tick,{},emitter,sound,gain});++next_;return id;
+    bool suppressed=false;
+    if(presentation_limit) {
+        const auto admitted_now=std::count_if(voices_.begin(),voices_.end(),[&](const auto& voice) {
+            return voice.emitter==emitter && !voice.presentation_suppressed && voice.emitting(sample);
+        });
+        suppressed=admitted_now>=presentation_limit;
+    }
+    const auto id=next_;voices_.push_back({id,tick,{},emitter,sound,gain,suppressed});++next_;return id;
 }
 void SoundState::stop(std::uint64_t voice,std::uint64_t tick) {
     const auto found=std::find_if(voices_.begin(),voices_.end(),[&](const auto& v){return v.id==voice;});
@@ -125,6 +162,7 @@ std::string SoundState::save_state(std::uint64_t tick) const {
         value["voices"].push_back({{"id",voice.id},{"emitter",voice.emitter},{"asset",voice.sound.asset},{"clip_sha256",hash},
             {"clip_frames",voice.sound.clip->samples.size()},{"emitter_gain",voice.sound.gain},{"loop",voice.sound.loop},
             {"start_tick",voice.start_tick},{"stop_sample",voice.stop_sample ? Json(std::to_string(*voice.stop_sample)) : Json(nullptr)},{"gain",voice.gain}});
+        if(voice.sound.max_presented_voices)value["voices"].back()["presentation_suppressed"]=voice.presentation_suppressed;
     }
     (void)decode_state(value,tick,emitters,hashes);
     auto encoded=value.dump();check(encoded.size()<=save_limit,"Sound save exceeds 512 KiB.");return encoded;
