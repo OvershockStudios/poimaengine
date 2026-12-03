@@ -2,6 +2,7 @@
 #pragma once
 #include "asset_store.hpp"
 #include <nlohmann/json.hpp>
+#include <memory>
 
 namespace poima::asset_catalog {
 namespace fs=std::filesystem;
@@ -44,7 +45,43 @@ inline bool plain_directory(const fs::path& directory) {
     return true;
 }
 
+#ifdef _WIN32
+inline std::string read_label_bytes(const fs::path& directory,const std::string& id,const Kind& kind) {
+    if(!valid_asset_id(id))throw std::runtime_error("Invalid cooked asset ID.");
+    if(!plain_directory(directory))throw std::runtime_error("Asset store must be a regular directory, not a link.");
+    const auto path=project_detail::project_io_path(directory/(id+kind.label));
+    const auto file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,
+        nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr);
+    if(file==INVALID_HANDLE_VALUE)throw std::runtime_error("Could not open the asset label.");
+    const std::unique_ptr<void,decltype(&CloseHandle)> handle(file,CloseHandle);
+    BY_HANDLE_FILE_INFORMATION info{};
+    if(GetFileType(file)!=FILE_TYPE_DISK || !GetFileInformationByHandle(file,&info) ||
+        (info.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)))
+        throw std::runtime_error("Asset label must be an ordinary file.");
+    if(info.nNumberOfLinks!=1)throw std::runtime_error("Asset label cannot be linked.");
+    if(info.nFileSizeHigh || info.nFileSizeLow==0 || info.nFileSizeLow>label_file_limit)
+        throw std::runtime_error("Invalid asset label size.");
+
+    // Read one extra byte to detect growth, as in the stream path.
+    std::string bytes(static_cast<std::size_t>(info.nFileSizeLow)+1,'\0');
+    DWORD read=0;
+    while(read<bytes.size()) {
+        DWORD count=0;
+        if(!ReadFile(file,bytes.data()+read,static_cast<DWORD>(bytes.size()-read),&count,nullptr))
+            throw std::runtime_error("Could not read the asset label.");
+        if(!count)break;
+        read+=count;
+    }
+    if(read!=info.nFileSizeLow)throw std::runtime_error("Could not read the asset label.");
+    bytes.resize(read);
+    return bytes;
+}
+#endif
+
 inline std::string read_label(const fs::path& directory,const std::string& id,const Kind& kind) {
+#ifdef _WIN32
+    const auto bytes=read_label_bytes(directory,id,kind);
+#else
     const auto path=asset_package_path(directory,id,kind.label);
     if(fs::hard_link_count(path)!=1)throw std::runtime_error("Asset label cannot be linked.");
     const auto length=fs::file_size(path);
@@ -53,6 +90,7 @@ inline std::string read_label(const fs::path& directory,const std::string& id,co
     std::ifstream file(path,std::ios::binary);
     if(!file.read(bytes.data(),static_cast<std::streamsize>(bytes.size())) || file.peek()!=std::char_traits<char>::eof())
         throw std::runtime_error("Could not read the asset label.");
+#endif
     const auto parsed=Json::parse(bytes,nullptr,false);
     if(!parsed.is_string() || !valid_label(parsed.get_ref<const std::string&>()))throw std::runtime_error("Invalid asset label.");
     return parsed.get<std::string>();

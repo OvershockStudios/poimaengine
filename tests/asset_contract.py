@@ -5,6 +5,7 @@ import argparse
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -155,6 +156,54 @@ class Assets(unittest.TestCase):
         self.assertEqual(catalog({}), original)
         self.assertEqual({path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in folder.iterdir()}, snapshot)
         self.assertFalse(self.world.exists())
+
+    def test_catalog_fresh_label_bytes_and_link_count(self):
+        asset = '1'*64
+        store = Path(str(self.world)+'.assets')
+        store.mkdir()
+        package = store/(asset+'.pimage')
+        package.write_bytes(b'Catalog candidate; no package decoding.')
+        sidecar = store/(package.name+'.label')
+        sidecar.write_bytes(b'"Rarest"')
+        empty = {'entries': [], 'next_after': None}
+
+        with subprocess.Popen([BINARY, 'world', self.native(self.world)], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, text=True, encoding='utf-8') as owner:
+            def catalog(name=None):
+                params = {'kind': 'image'}
+                if name is not None:
+                    params['name'] = name
+                owner.stdin.write(json.dumps({**rpc('asset.catalog', params), 'id': 1})+'\n')
+                owner.stdin.flush()
+                return self.result(json.loads(owner.stdout.readline()))
+
+            def listed(label):
+                return {'entries': [{'asset': asset, 'kind': 'image', 'label': label}], 'next_after': None}
+
+            try:
+                self.assertEqual(catalog('rArE'), listed('Rarest'))
+                stamp = sidecar.stat()
+                sidecar.write_bytes(b'"Common"')
+                os.utime(sidecar, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+                replaced = sidecar.stat()
+                self.assertEqual((replaced.st_size, replaced.st_mtime_ns), (stamp.st_size, stamp.st_mtime_ns))
+                self.assertEqual(catalog('rare'), empty)
+                self.assertEqual(catalog('common'), listed('Common'))
+                alias = self.root/'external label link'
+                os.link(sidecar, alias)
+                self.assertEqual(catalog('common'), empty)
+                self.assertEqual(catalog(), listed(None))
+                alias.unlink()
+                self.assertEqual(catalog('common'), listed('Common'))
+                for malformed in (b'', b'"Common"'+b' '*2043, b'42', b'"Common/alias"', b'"\xff"'):
+                    sidecar.write_bytes(malformed)
+                    self.assertEqual(catalog(), listed(None))
+                    self.assertEqual(catalog('common'), empty)
+                sidecar.write_bytes(b'"Common"'+b' '*2042)
+                self.assertEqual(catalog('common'), listed('Common'))
+            finally:
+                owner.stdin.close()
+                self.assertEqual(owner.wait(timeout=30), 0)
 
     def test_glb_external_data_uri_and_shipping_package(self):
         doc,blob=sphere();import base64
