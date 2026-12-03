@@ -203,6 +203,48 @@ runtime snapshot.
 shading against a color, normal and lighting oracle. It also checks source-free
 export and the original material path. [Surface-layer qualification](evidence/m2-terrain-surface-layer-468.json)
 
+### Size a terrain layer for the intended camera
+
+Capture a few representative poses at the intended output resolution.
+Use their scene depth to distinguish a material detail gap on a visible
+slope from a silhouette or terrain-height change. Review the scale of the
+features within the texture repeat. A tree or texture motif that projects
+to less than a pixel contributes little recognizable shape in a wide shot.
+
+For a patch facing the camera, estimate its height in pixels as
+`output_height_px × feature_height_m / (2 × view_depth_m × tan(vertical_fov / 2))`.
+Use the distance along the view direction and the camera's vertical field
+of view in radians. A 64 m repeat at 1,500 m spans about 33 pixels at 540p
+and a 38° field of view. The individual features inside the repeat cover
+less space, and an oblique slope changes the projected footprint. Check
+the actual picture after choosing a period within the supported range.
+
+Preserve the existing terrain's broad color changes by leaving
+`base_tile_mm` unset. In a scratch revision, bind an approved repeatable
+color image and its linear ORM map at the chosen `tile_mm`. Use
+`slope_degrees` to fade the layer from grass or soil into exposed rock.
+Apply the same layer to every adjoining tile in one guarded
+`world.transact` and preserve each `StaticMesh`'s other fields.
+
+Capture the same poses for both revisions with the camera, lighting,
+resolution, and reconstruction settings held fixed. Compare the slope at
+output size, including the join between tiles and the low-angle view where
+repetition and shimmer are easiest to see. Check scene depth on both sides
+of the layer transition. [Scene product probes](SCENE_PRODUCTS.md)
+
+When even the largest supported repeat projects to only a few pixels,
+author larger land-cover or rock variations in a base image mapped across
+the terrain's UV0. Choose the size of an individual patch for the distant
+view and keep the projected layer for slopes within its useful range.
+
+In a Windows Vulkan comparison of three surveyed coastline holds at
+960 × 540, two slope probes in the middle hold measured 3.63 km and 12.44 km
+of view depth. A 64 m repeat at those depths spans about 14 and 4 pixels
+before foreshortening. A 45% rock layer fading in from 23° to 48° preserved
+all 45 depth probes and the draw counts. Mean display-linear luminance
+differences between neighboring pixels fell 11–23% across three selected
+slope patches in the middle hold. The shot kept its original material.
+
 ### Texture steep slopes and cliffs
 
 Set `"projection": "triplanar"` on `surface_layer` to project the textures
