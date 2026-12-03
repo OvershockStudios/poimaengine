@@ -118,17 +118,17 @@ disjoint interiors. Each axis needs at least 0.01 m of extent, within
 32 m and half the shortest extent. No coefficient from a room is sampled
 outside its bounds.
 
-The [headless box-room baker](../examples/room-irradiance/bake.py) reads one
-committed world revision. Choose the IDs of the static root boxes and
+The [headless room baker](../examples/room-irradiance/bake.py) reads one
+committed world revision. Choose the IDs of the static root boxes or meshes and
 local lights that participate, and specify a free-space probe inside the
-room. It accepts up to 128 static root boxes and 16 static root point or spot lights.
+room. It accepts up to 128 static root geometry entities and 16 static root point or spot lights.
 Each axis traces 96 cosine-distributed rays up to 100 m and uses
 one-bounce outgoing diffuse radiance and emission from the nearest hit.
 It also tests donor-to-light visibility against the selected boxes.
 It returns a guarded world transaction and replaces an existing room with
 identical bounds. Re-bake after changing the light,
-material, doorway or geometry. This baker supports opaque, untextured box geometry. Its scope is a
-single static bounce from the selected geometry and local sources.
+material, doorway or geometry. The bake evaluates a single static bounce from the selected opaque,
+untextured geometry and local sources.
 
 Select point lights with `--point ID` and spot lights with `--spot ID`.
 Both use candela intensity, inverse-square attenuation, and the authored
@@ -138,6 +138,24 @@ cone. The normalized cosine transition from the inner cone to the outer
 boundary is squared. Donor-to-light occlusion uses the
 selected boxes. Use `tests/room_irradiance_capture.py --spot-lights`
 for the on-axis integral, penumbra, and fully dark controls.
+
+Select imported geometry with `--mesh ENTITY_ID`. The entity must bind a
+visible `StaticMesh` primitive in the committed scene's cooked asset store.
+You can mix `--box` and `--mesh` selections in one bake. Mesh positions use
+the entity's authored world transform. The bake uses material factors from
+the bound primitive, with `PbrMaterial` taking precedence when present.
+Winding determines which side can donate light unless the material is
+double-sided. Selected opaque triangles can block donor-to-light rays from
+either side. Use `--mesh-geometry` on the room witness to check a transformed
+imported panel against the projected-area integral and exercise imported
+occlusion, winding, a cutout rejection, and the cooked asset hash.
+
+The mesh reader accepts static cooked formats v3, v5 and v6, with up to
+16,384 selected triangles and 128 MiB of unique cooked inputs per bake.
+Choose rigid, opaque primitives without textures, vertex color, wetness,
+diffuse transmission, LODs, or displacement. Place zone bounds in the
+room's free air. Automatic placement checks clearance from the imported
+triangle surfaces and from the solid boxes.
 
 Pass `--samples-per-axis 768` to increase sampling for small donors or
 narrow openings. The optional count accepts integers from 96 to 3072,

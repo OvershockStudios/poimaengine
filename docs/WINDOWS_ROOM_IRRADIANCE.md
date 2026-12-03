@@ -72,3 +72,8 @@ or lighting changes.
 Use `--point ENTITY_ID` for an authored point light or `--spot ENTITY_ID`
 for a spot light. The bake uses the spot’s world orientation, cone half-angles,
 range and candela intensity. Select the opaque boxes that can occlude its light.
+
+Use `--mesh ENTITY_ID` for a visible static imported primitive with an
+opaque untextured material. Keep the committed world and its adjacent
+asset store together. Repeat `--box` and `--mesh` to select the room’s
+donors and occluding surfaces.

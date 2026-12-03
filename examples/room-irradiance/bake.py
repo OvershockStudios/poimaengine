@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Bake static box-room irradiance into one guarded LightingEnvironment edit."""
+"""Bake static room irradiance into one guarded LightingEnvironment edit."""
 import argparse
 from dataclasses import dataclass
 from itertools import combinations, product
@@ -11,29 +11,15 @@ import struct
 import sys
 import uuid
 
+# Embedded Windows Python leaves the sibling script directory off sys.path.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mesh_geometry import CookedMeshes, add, cross, dot, rotate
+
 FACES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 DEFAULT_SAMPLES_PER_AXIS = 96
 MAX_SAMPLES_PER_AXIS = 3072
 EPSILON = .0001
 MAX_DISTANCE = 100.
-
-
-def dot(a, b):
-    return sum(x*y for x, y in zip(a, b, strict=True))
-
-
-def cross(a, b):
-    return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
-
-
-def add(a, b, scale=1.):
-    return tuple(x+scale*y for x, y in zip(a, b, strict=True))
-
-
-def rotate(value, rotation):
-    xyz, w = rotation[:3], rotation[3]
-    doubled = tuple(2*x for x in cross(xyz, value))
-    return add(add(value, doubled, w), cross(xyz, doubled))
 
 
 @dataclass(frozen=True)
@@ -49,7 +35,7 @@ class Box:
         local = rotate(add(position, self.center, -1), self.inverse_rotation)
         return all(abs(x)<=bound+margin for x,bound in zip(local,self.half,strict=True))
 
-    def hit(self, position, direction, limit):
+    def hit(self, position, direction, limit, *, occlusion=False):
         start = rotate(add(position, self.center, -1), self.inverse_rotation)
         ray = rotate(direction, self.inverse_rotation)
         low, high, index, sign = EPSILON, limit, None, None
@@ -168,7 +154,7 @@ def incoming(origin, direction, geometry, lights):
         length = math.hypot(*shadow_ray)
         if length>EPSILON:
             ray=tuple(x/length for x in shadow_ray)
-            if any(box.contains(offset) or box.hit(offset, ray, length-EPSILON) for box in geometry):
+            if any(box.contains(offset) or box.hit(offset, ray, length-EPSILON, occlusion=True) for box in geometry):
                 continue
         falloff = 1-(distance/reach)**4 if reach else 1
         weight = cosine*falloff*light.intensity/(math.pi*max(distance*distance,.0001))
@@ -176,16 +162,27 @@ def incoming(origin, direction, geometry, lights):
     return radiance
 
 
-def scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis):
+def scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis, *, mesh_ids=(), assets=None):
     if (type(samples_per_axis) is not int or
             not DEFAULT_SAMPLES_PER_AXIS <= samples_per_axis <= MAX_SAMPLES_PER_AXIS):
         raise ValueError(f'Samples per axis must be an integer in [{DEFAULT_SAMPLES_PER_AXIS}, {MAX_SAMPLES_PER_AXIS}]')
     sources = [(key,'point') for key in light_ids]+[(key,'spot') for key in spot_ids]
-    if not (0<len(geometry_ids)<=128 and len(sources)<=16 and
-            len(set(geometry_ids))==len(geometry_ids) and len({key for key,_ in sources})==len(sources)):
-        raise ValueError('Choose one to 128 unique boxes and up to 16 unique point or spot lights')
-    return ([box_from(world['entities'], key) for key in geometry_ids],
-            [light_from(world['entities'], key, kind) for key,kind in sources])
+    shapes = (*geometry_ids,*mesh_ids)
+    if not (0<len(shapes)<=128 and len(sources)<=16 and len(set(shapes))==len(shapes) and
+            len({key for key,_ in sources})==len(sources)):
+        raise ValueError('Choose one to 128 unique boxes or meshes and up to 16 unique point or spot lights')
+    entities = world['entities']
+    geometry = [box_from(entities,key) for key in geometry_ids]
+    if mesh_ids:
+        if assets is None:
+            raise ValueError('Cooked mesh bake needs the world asset store')
+        models = CookedMeshes(assets)
+        for key in mesh_ids:
+            try:
+                geometry.append(models.load(static_components(entities,key)))
+            except (OSError,ValueError,KeyError,TypeError,RecursionError) as error:
+                raise ValueError(f'Mesh {key}: {error}') from error
+    return geometry,[light_from(entities,key,kind) for key,kind in sources]
 
 
 def validate_probe(probe, minimum, maximum, geometry):
@@ -273,7 +270,8 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('world',type=Path)
     p.add_argument('--environment',required=True)
-    p.add_argument('--box',action='append',required=True)
+    p.add_argument('--box',action='append',default=[],help='static box entity ID')
+    p.add_argument('--mesh',action='append',default=[],help='visible static opaque cooked primitive entity ID')
     p.add_argument('--point',action='append',default=[],help='static point light entity ID')
     p.add_argument('--spot',action='append',default=[],help='static spot light entity ID')
     placement=p.add_mutually_exclusive_group(required=True)
@@ -302,7 +300,8 @@ def main():
         zones=[(bounds[:3],bounds[3:]) for bounds in args.zone] if args.zone else [(args.minimum,args.maximum)]
         planned=[room_bounds(minimum,maximum) for minimum,maximum in zones]
         validate_zones(rooms, planned, args.strength, args.fade)
-        geometry, lights = scene_inputs(world, args.box, args.point, args.spot, args.samples_per_axis)
+        geometry, lights = scene_inputs(world, args.box, args.point, args.spot, args.samples_per_axis,
+                                        mesh_ids=args.mesh,assets=Path(str(args.world)+'.assets'))
         placements=[]
         for bounds, (minimum, maximum) in zip(planned,zones,strict=True):
             probe = args.probe

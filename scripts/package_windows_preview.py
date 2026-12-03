@@ -50,6 +50,7 @@ def room_irradiance_files(source):
     return {name: (source/path).read_bytes() for name, path in {
         'poima-room-bake.cmd': 'scripts/poima-room-bake.cmd',
         'lighting/bake.py': 'examples/room-irradiance/bake.py',
+        'lighting/mesh_geometry.py': 'examples/room-irradiance/mesh_geometry.py',
         'lighting/README.md': 'docs/WINDOWS_ROOM_IRRADIANCE.md',
         'lighting/examples/two-zone-starter.jsonl': 'examples/room-irradiance/two-zone-starter.jsonl',
     }.items()}

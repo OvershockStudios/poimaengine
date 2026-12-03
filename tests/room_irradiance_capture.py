@@ -5,10 +5,12 @@ import argparse
 import json
 import math
 from pathlib import Path
+import struct
 import sys
 import traceback
 import uuid
 
+from gltf_fixture import glb
 from project_post_effect_capture import Qualification, WIDTH, HEIGHT, sha256
 from screen_contact_shadow_capture import transform, uid
 from world_particles_contract import WorldClient, component
@@ -316,6 +318,124 @@ class Room(Qualification):
         finally:
             hidden.rename(self.source)
 
+    def qualify_meshes(self):
+        self.author()
+        donor,blocker,light = map(uid,range(9840,9843))
+        emission = [.7,.23,.11]
+        def model(alpha=False):
+            # First primitive is deliberately irrelevant to the bake. The
+            # selected second primitive starts after its full vertex/index data.
+            vertices = [(i*.5-.5,j*.5-.5,0.) for j in range(3) for i in range(3)]
+            indices = [index for origin in (0,1,3,4) for index in
+                       (origin,origin+1,origin+4,origin,origin+4,origin+3)]
+            positions = b''.join(struct.pack('<3f',*v) for v in vertices)
+            topology = b''.join(struct.pack('<H',i) for i in indices)
+            blob = positions+topology
+            mat=dict(emissiveFactor=emission, pbrMetallicRoughness=dict(baseColorFactor=[.6,.5,.4,1.],
+                     metallicFactor=0.,roughnessFactor=.8))
+            if alpha:
+                mat['alphaMode']='MASK'
+            refs = [dict(attributes=dict(POSITION=0),indices=1,material=i) for i in range(2)]
+            document=dict(asset=dict(version='2.0'),buffers=[dict(byteLength=len(blob))],
+                bufferViews=[dict(buffer=0,byteLength=len(positions)),
+                             dict(buffer=0,byteOffset=len(positions),byteLength=len(topology))],
+                accessors=[dict(bufferView=0,componentType=5126,count=len(vertices),type='VEC3',
+                                min=[-.5,-.5,0.],max=[.5,.5,0.]),
+                           dict(bufferView=1,componentType=5123,count=len(indices),type='SCALAR')],
+                materials=[dict(emissiveFactor=[0.,0.,0.]),mat],meshes=[dict(primitives=refs)],
+                nodes=[dict(mesh=0,translation=[9.,0.,0.])],scenes=[dict(nodes=[0])],scene=0)
+            path=self.run/('masked-panel.glb' if alpha else 'panel.glb')
+            path.write_bytes(glb(document,blob))
+            imported,=self.rpc(('asset.import',dict(source=self.native(path))))
+            return imported['asset']
+
+        asset, alpha_asset = model(),model(alpha=True)
+        def binding(entity, content=asset, visible=True):
+            return component(entity,'StaticMesh',dict(asset=content,primitive=1,visible=visible))
+        q=math.sqrt(.5)
+        pose=transform((0.,0.,-2.),(0.,0.,q,q),(1.1,.7,1.))
+        self.edit([dict(op='entity.create',id=i,name=name) for i,name in
+                   ((donor,'Imported donor'),(blocker,'Imported occluder'),(light,'Diffuse test point'))]+[
+            component(donor,'Transform',pose),binding(donor),
+            component(blocker,'Transform',transform((0.,0.,.25),(0,1,0,0),(1.3,1.3,1))),
+            binding(blocker),component(blocker,'PbrMaterial',material(BLACK)),
+            component(light,'Transform',transform((0.,0.,.5))),
+            component(light,'Light',dict(kind='point',color=[1,1,1],intensity=12.,range=5.,enabled=True))])
+        baker=Path(__file__).resolve().parents[1]/'examples/room-irradiance/bake.py'
+        def run(meshes,options=(),error=None):
+            cmd=[sys.executable,baker,self.world,'--environment',ENV,'--samples-per-axis',3072,*options]
+            for identifier in meshes:
+                cmd.extend(['--mesh',identifier])
+            if '--zone' not in options and '--probe' not in options:
+                cmd.extend(['--probe',0,0,0,'--minimum',-.8,-.8,-.8,'--maximum',.8,.8,.8])
+            before=self.world.read_bytes()
+            if error is not None:
+                try:
+                    self.invoke(cmd)
+                except RuntimeError:
+                    failed=self.report['calls'][-1]
+                    assert failed['exit_code']==2 and not failed['stdout'] and error in failed['stderr'],failed
+                else:
+                    raise AssertionError(f'Expected mesh bake to reject: {error}')
+                assert self.world.read_bytes()==before
+                return None,None
+            request=json.loads(self.invoke(cmd))
+            assert request['params']['base_revision']==self.revision and self.world.read_bytes()==before
+            return request,request['params']['ops'][0]['value']['irradiance_volumes'][0]
+
+        request,room=run((donor,))
+        def integral(divisions):
+            # Area-domain midpoint integration of a rectangle 2 m away.
+            # Entity yaw swaps the two in-plane scales, leaving area fixed.
+            width,height=.7,1.1
+            return math.fsum(4/(4+((i+.5)/divisions-.5)**2*width**2+
+                ((j+.5)/divisions-.5)**2*height**2)**2 for i in range(divisions) for j in range(divisions)
+                )*width*height/divisions**2
+        factor=integral(256)
+        assert abs(factor-integral(128))<1e-6
+        actual=room['irradiance'][5]
+        expected=[factor*c for c in emission]
+        assert all(abs(a-b)<.03*b for a,b in zip(actual,expected,strict=True)),(actual,expected)
+        stored=json.loads(self.invoke([self.binary,'world',self.native(self.world)],stdin=json.dumps(request)+'\n'))['result']
+        assert stored['committed'] and stored['revision']==self.revision+1
+        self.revision=stored['revision']
+        current,=self.rpc(('world.lighting',{}))
+        assert all(abs(a-b)<1e-7 for a,b in zip(current['irradiance_volumes'][0]['irradiance'][5],actual,strict=True))
+        _,automatic=run((donor,),('--zone',-.8,-.8,-.8,.8,.8,.8))
+        assert automatic==room
+
+        self.edit([component(donor,'Transform',transform((0.,0.,-2.),(0.,1.,0.,0.),(1.1,.7,1.)))])
+        _,back=run((donor,))
+        assert all(not any(face) for face in back['irradiance'])
+        self.edit([component(donor,'PbrMaterial',material(BASE) | dict(double_sided=True,emissive=emission))])
+        _,two_sided=run((donor,))
+        assert two_sided['irradiance'][5][0]>.10
+        self.edit([component(donor,'Transform',pose),component(donor,'PbrMaterial',material(BASE))])
+        _,lit=run((donor,),('--point',light))
+        assert lit['irradiance'][5][0]>.025
+        _,blocked=run((donor,blocker),('--point',light))
+        assert all(not any(face) for face in blocked['irradiance'])
+        run((donor,FLOOR),error='StaticMesh')
+        self.edit([binding(donor,visible=False)])
+        run((donor,),error='visible static mesh')
+        self.edit([binding(donor,alpha_asset),dict(op='component.remove',id=donor,type='PbrMaterial')])
+        run((donor,),error='opaque material')
+        self.edit([binding(donor)])
+        run((donor,),('--probe',0,0,-2,'--minimum',-.5,-.5,-2.5,'--maximum',.5,.5,-1.5),
+            error='probe must be in free space')
+        # A file at the correct path with the wrong content cannot stand in
+        # for immutable cooked geometry. Restore the actual imported product.
+        package=Path(str(self.world)+'.assets')/(asset+'.pmodel')
+        original=package.read_bytes()
+        try:
+            package.write_bytes(original[:-1]+bytes([original[-1]^1]))
+            run((donor,),error='content hash differs')
+        finally:
+            package.write_bytes(original)
+        self.report['checks']['cooked_mesh_room']=dict(actual=actual,reference=expected,
+            backface=back['irradiance'],two_sided=two_sided['irradiance'][5],
+            lit=lit['irradiance'][5],blocked=blocked['irradiance'])
+
     def qualify_spots(self):
         self.author()
         donor, blocker, source = map(uid,range(9830,9833))
@@ -565,7 +685,9 @@ class Room(Qualification):
 
     def run_checks(self):
         try:
-            if self.options.spot_lights:
+            if self.options.mesh_geometry:
+                self.qualify_meshes()
+            elif self.options.spot_lights:
                 self.qualify_spots()
             elif self.options.auto_zones:
                 self.qualify_zones()
@@ -589,6 +711,7 @@ if __name__=='__main__':
     modes=p.add_mutually_exclusive_group()
     modes.add_argument('--auto-zones',action='store_true',help='compare automatic zones with a room-wide bake')
     modes.add_argument('--spot-lights',action='store_true',help='test photometric spot bakes against a projected-area integral')
+    modes.add_argument('--mesh-geometry',action='store_true',help='test cooked mesh donors and occluders against an area integral')
     p.add_argument('--retained',type=Path)
     p.add_argument('--runtime',type=Path)
     p.add_argument('--windows-interop',action='store_true')
