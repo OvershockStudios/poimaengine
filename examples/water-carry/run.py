@@ -156,20 +156,30 @@ class Yard:
             if code != 0:
                 raise RuntimeError(f"Water Carry native owner exited with code {code}.")
 
-    def gameplay(self):
+    def gameplay(self, fault=False):
+        if self.args.descriptor:
+            path = self.args.fault_descriptor if fault else self.args.descriptor
+            return dict(descriptor=str(path))
+        path = self.args.fault_assembly if fault else self.args.assembly
+        game_type = "Poima.Verification.ReservoirExchangeFault" if fault else "Poima.Examples.WaterCarryGame"
         return dict(hostfxr=str(self.args.hostfxr), bridge=str(self.args.bridge),
-                    assembly=str(self.args.assembly), type="Poima.Examples.WaterCarryGame")
+                    assembly=str(path), type=game_type)
 
     def start(self, fault=False):
         revision = self.call("world.inspect")["revision"]
         if not revision:
             revision = author(self)
         self.call("runtime.start", revision=revision, session_id=self.session)
-        gameplay = self.gameplay()
-        if fault:
-            gameplay.update(assembly=str(self.args.fault_assembly), type="Poima.Verification.ReservoirExchangeFault")
-        self.call("runtime.gameplay.load", session_id=self.session, request_id=ticket(),
-                  expected_tick=0, expected_revision=0, **gameplay)
+        method = "runtime.gameplay.load_native" if self.args.descriptor else "runtime.gameplay.load"
+        loaded = self.call(method, session_id=self.session, request_id=ticket(),
+                           expected_tick=0, expected_revision=0, **self.gameplay(fault))
+        self.check_backend(loaded["module"])
+
+    def check_backend(self, module):
+        assert module["backend"] == self.args.backend, module
+        if self.args.descriptor:
+            diagnostics = module["native_diagnostics"]
+            assert diagnostics["dynamic_code_supported"] is False and diagnostics["dynamic_code_compiled"] is False
 
     def step(self, count=1, move=(0, 0), use=False):
         reply = self.call("runtime.step", request_id=ticket(), session_id=self.session,
@@ -204,6 +214,8 @@ class Yard:
                           expected_ui_revision=None, expected_control_sequence=None,
                           new_session_id=self.session, gameplay=self.gameplay())
         self.tick = reply["tick"]
+        module = self.observe("runtime.gameplay.inspect", include_schema=True)["module"]
+        self.check_backend(module)
 
     def snapshot(self):
         player = self.observe("runtime.entity", id=uid(PLAYER))["world_matrix"]
@@ -328,22 +340,34 @@ def fault_replay(yard):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for name in ("binary", "bridge", "hostfxr", "assembly", "project"):
-        parser.add_argument("--" + name, type=lambda path: Path(path).resolve(), required=True)
+    for name in ("binary", "project"):
+        parser.add_argument("--" + name, type=Path, required=True)
+    for name in ("bridge", "hostfxr", "assembly", "descriptor", "fault-assembly", "fault-descriptor"):
+        parser.add_argument("--" + name, type=Path)
     parser.add_argument("--verify", action="store_true")
-    parser.add_argument("--fault-assembly", type=lambda path: Path(path).resolve(),
-                        help="Exercise the optional compiled reservoir rollback fixture.")
     parser.add_argument("--gpu", type=int, default=0)
     args = parser.parse_args()
     if not __debug__ or (args.verify and args.project.exists()):
         parser.error("Use Python assertions, and choose a fresh project for verification.")
-    if args.fault_assembly and not args.verify:
-        parser.error("--fault-assembly requires --verify.")
+    coreclr = (args.bridge, args.hostfxr, args.assembly)
+    if (args.descriptor and any(coreclr)) or (not args.descriptor and not all(coreclr)):
+        parser.error("Supply --descriptor or all three CoreCLR paths (--bridge, --hostfxr, --assembly).")
+    if (args.fault_assembly and (args.descriptor or not args.verify)) or (
+            args.fault_descriptor and (not args.descriptor or not args.verify)):
+        parser.error("The optional fault artifact needs --verify and the same backend as the game.")
+    args.backend = "native_aot" if args.descriptor else "coreclr"
+    artifact_paths = ("binary", "bridge", "hostfxr", "assembly", "descriptor", "fault_assembly", "fault_descriptor")
+    files = {}
+    for name in artifact_paths:
+        if path := getattr(args, name):
+            path = path.resolve(strict=True)
+            setattr(args, name, path)
+            files[name] = digest(path)
+    args.project = args.project.resolve()
     args.project.mkdir(parents=True, exist_ok=True)
     attempt = args.project / ("replay" if args.verify else f"play-{ticket()}")
     attempt.mkdir()
-    evidence = dict(passed=False, owners=[], calls=[], observations={},
-                    sha256={name: digest(getattr(args, name)) for name in ("binary", "bridge", "hostfxr", "assembly")})
+    evidence = dict(passed=False, backend=args.backend, owners=[], calls=[], observations={}, sha256=files)
     try:
         with Yard(args, attempt, evidence, "first").own() as yard:
             yard.start()
@@ -360,8 +384,7 @@ def main():
                 cold.restore()
                 assert cold.snapshot() == carry
                 assert finish(cold, False) == final
-        if args.fault_assembly:
-            evidence["sha256"]["fault_assembly"] = digest(args.fault_assembly)
+        if args.fault_assembly or args.fault_descriptor:
             with Yard(args, attempt, evidence, "fault").own() as fault:
                 fault_replay(fault)
         evidence["passed"] = True

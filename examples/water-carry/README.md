@@ -39,6 +39,29 @@ python examples/water-carry/run.py \
   --project build/my-water-yard
 ```
 
+### Native AOT
+
+Build Poima with simulation and `POIMA_ENABLE_NATIVE_GAMEPLAY=ON`. With the
+[Native AOT prerequisites](../../docs/NATIVE_GAMEPLAY.md#publish) for the same
+operating system as the engine, publish the game:
+
+```sh
+python scripts/publish_native_gameplay.py \
+  --project examples/water-carry/Poima.WaterCarryGame.csproj \
+  --type Poima.Examples.WaterCarryGame \
+  --dotnet path/to/dotnet \
+  --output build/water-native
+python examples/water-carry/run.py \
+  --binary path/to/poima \
+  --descriptor build/water-native/native-gameplay.json \
+  --project build/my-water-yard --verify
+```
+
+Omit `--verify` to open the Windows Vulkan player. To include the Native AOT
+rollback case in a verified run, publish the fault project with type
+`Poima.Verification.ReservoirExchangeFault` and pass its descriptor with
+`--fault-descriptor`. Each Native AOT image gets its own native process.
+
 The launcher creates the project in a fresh directory and reuses it on
 subsequent launches. Use a new project directory if the initial authoring
 fails before water is bound. Move with WASD, look with the mouse, and press E
@@ -63,6 +86,7 @@ unknown reservoir, stages a valid exchange and fails on the next tick of
 the same native batch. The verifier compares the snapshots before and after
 rejection, then runs the same operation successfully.
 
-The [qualification record](../../docs/evidence/m2-water-carry.md) reports
-the Linux CoreCLR replay, first-tick rollback and save checks, and retained
-archive comparison.
+The [CoreCLR qualification](../../docs/evidence/m2-water-carry.md) records
+first-tick rollback and retained save comparison. The separate
+[Linux Native AOT replay](../../docs/evidence/m2-water-carry-native-aot.md)
+records same- and fresh-process continuation with both published images.
