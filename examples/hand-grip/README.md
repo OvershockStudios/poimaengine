@@ -344,3 +344,75 @@ weight to one when using it to own finger pose.
 The [native moving-goal check](../../docs/evidence/hand-contact-fit.md#moving-goal-handoff)
 uses a prescribed prop path, an interrupted approach, a 21° held wrist
 rotation, and a momentum-preserving release.
+
+## Pick up a placed prop with an authored clip
+
+Use [authored_pickup.py](authored_pickup.py) when you already know the reach
+and carry animation and can place the prop where it meets the socket.
+This Python example drives Poima's native authoring service for rehearsal
+and verification. A shipped game can issue the same operations through its
+gameplay integration.
+
+1. Author a full-size rigid item as an independent entity under a rest anchor.
+   Put a contact marker in the arm clip where the receiving socket and
+   the calibrated handle frame coincide. Supply a later key for the lift.
+   Sample the real rig at the contact marker before placing the prop.
+   Keep drawable scale constant across the interaction.
+2. Configure the fitted opening layer on the rig and seek it from open to
+   closed during the reach. Pause both clip clocks and advance one fixed tick
+   per pose. An interruption before pickup seeks back toward idle with the
+   fingers open. Leave the item under the rest anchor.
+3. At contact, transfer with guarded `keep_world` to the animated socket.
+   Supply frame tolerances and sampled pad guards. A refusal preserves item
+   ownership. Bring the hand back out of the reach before retrying. On
+   success, keep the grip closed and advance into the lift.
+4. Carry or lower while the item belongs to the socket. At the authored
+   rest pose, run a second guarded `keep_world` transfer to the rest anchor
+   and then open the fingers. A refusal leaves the item held. This path returns
+   a placed rigid entity to its anchor. For a simulated object, use the
+   [pickup and release operations](../../docs/ITEM_ATTACHMENTS.md#pick-up-a-released-item).
+
+The recipe contains `rig`, `socket`, `item` and `rest` entity IDs, the base
+`clip` index, and `opening` with its layer `slot`, `clip` index and cooked
+duration in `seconds`. Copy the `pickup_contact` and `place_contact` objects
+from the same [native contact guard format](../../docs/ITEM_ATTACHMENTS.md#require-grip-alignment).
+Include the pad probes in `pickup_contact.surface`. Use `place_contact.anchor_offset`
+if the item is supposed to rest at an offset from the support. Each
+`sequence` entry is either
+`{"command":"seek","action_tick":12,"open_amount":0}`,
+`{"command":"pick"}`, or `{"command":"place"}`. The action tick is the
+clip time in sixtieths of a second. Each seek advances simulation by one tick.
+Each transfer uses the current tick and updates the structure revision.
+`open_amount` seeks along the fitted clip, with zero closed and one open.
+
+Install the checkout's [Python client](../../docs/PYTHON_CLIENT.md), then
+point the example at an authored world and recipe:
+
+```sh
+python examples/hand-grip/authored_pickup.py --binary <poima> \
+  --world <world.json> --recipe <recipe.json> --trace build/authored-pickup-wire
+```
+
+The CLI starts a fresh session and stops on the first refusal. The
+`Pickup` driver also works with an existing session. For a checkpoint,
+use [native save and restore](../../docs/ITEM_ATTACHMENTS.md#observe-and-restore)
+to retain the animation pose and binding. Resume with the remaining action
+schedule, beginning after the last acknowledged event. An interactive game
+must persist its next action separately if a pose can occur in multiple
+phases, such as both raising and lowering.
+
+Run the original mesh and arm fixture to generate a complete recipe and prove
+the transaction boundaries in the stock runtime:
+
+```sh
+python tests/authored_socket_pickup.py --binary <poima> --output build/authored-pickup-proof
+```
+
+The fixture checks early refusal, pre-contact interruption, full-size carry and
+return to the rest anchor. It compares full native saves after cold restore
+from both an interrupted reach and a held pose, then runs the public recipe
+CLI on the same project. Add `--windows-interop` if running the test through
+WSL with a Windows executable. The Windows save archive requires an ordinary
+Windows directory. This is headless contact and ownership evidence. Inspect the
+player view separately for the reach silhouette and clearance.
+[Character motion review](../../docs/playbooks/character-motion.md#first-person)

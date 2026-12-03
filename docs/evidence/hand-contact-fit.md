@@ -211,3 +211,25 @@ separate qualification scopes.
 | Native Windows executable | `7e7ecec9569c01bc18dd9f7225880be893f665293192be8a6c953235d08e373c` |
 | Complete CPU comparison | `58a2d46b9ff661474abbdb0dd1aa458ac2dfe15bef2067c42792f9491542139c` |
 | Independent wire and save audit | `3ea47ac57294cea131607fa2fa2c6629c79af57a434d80245a1b0e809d20e646` |
+
+## Pickup and return using an authored socket
+
+The stock Windows 0.0.523 run used the distributable procedural rig and handle
+to verify the [authored socket pickup](../../examples/hand-grip/README.md#pick-up-a-placed-prop-with-an-authored-clip).
+The phase seeks drove an authored shoulder clip and the fitted finger track.
+The item stayed at full scale. An early guard refusal preserved the full save.
+The scripted interruption returned the hand to the open idle before retry.
+
+| Native observation | Result |
+| --- | --- |
+| Pickup tick and new structure revision | 22 and 1 |
+| Return tick and new structure revision | 46 and 2 |
+| Maximum world-matrix component change at either transfer | 0 |
+| Vertical lift from the authored rest | 13.50 mm |
+| Maximum held distance for the eight selected pad probes | 0.419 mm |
+
+The proof checked 1,222 direct request/reply pairs and five full save archive
+comparisons, including continuation from independent interrupted and held
+restores. A separate 243-pair CLI replay matched all 60 event identities,
+item matrices and committed tick and structure guards. These runs did not
+render a frame.
