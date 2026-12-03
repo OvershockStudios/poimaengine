@@ -298,14 +298,21 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         return Json{{"type","array"},{"minItems",count},{"maxItems",count},
             {"items",{{"type","number"},{"minimum",low},{"maximum",high}}}};
     };
+    const Json room_irradiance={{"type","array"},{"minItems",6},{"maxItems",6},{"items",room_vector(0,64,3)}};
+    const auto solar_irradiance_key=object_schema({
+        {"minute_of_day",unsigned_range(0,irradiance_minutes_per_day-1)},{"irradiance_per_lux",room_irradiance}},
+        {"minute_of_day","irradiance_per_lux"});
+    const auto solar_irradiance=object_schema({
+        {"id",id},{"keys",{{"type","array"},{"minItems",2},{"maxItems",max_solar_irradiance_keys},
+                         {"items",solar_irradiance_key}}}},{"id","keys"});
     lighting_environment["properties"]["irradiance_volumes"]={{"type","array"},{"minItems",1},{"maxItems",4},
         {"items",object_schema({
             {"minimum_m",room_vector(-1e5f,1e5f,3)},{"maximum_m",room_vector(-1e5f,1e5f,3)},
-            {"irradiance",{{"type","array"},{"minItems",6},{"maxItems",6},{"items",room_vector(0,64,3)}}},
+            {"irradiance",room_irradiance},{"solar",solar_irradiance},
             {"strength",{{"type","number"},{"minimum",0},{"maximum",1}}},
             {"fade_m",{{"type","number"},{"minimum",0},{"maximum",32}}},
         },{"minimum_m","maximum_m","irradiance","strength","fade_m"})},
-        {"description","Static scene-linear diffuse irradiance over disjoint room bounds in world metres. RGB directions are +X, -X, +Y, -Y, +Z, -Z."}};
+        {"description","Scene-linear diffuse irradiance over disjoint room bounds in world metres. RGB directions are +X, -X, +Y, -Y, +Z, -Z. An optional solar track adds unit-sun coefficients from ordered daily minute keys."}};
     lighting_environment["properties"]["geometric_specular_aa"]={{"type","number"},{"minimum",0},{"maximum",1},{"default",0},
         {"description","Reduce very small PBR highlights by widening the specular lobe where mesh normals vary within a pixel footprint."}};
     lighting_environment["properties"]["tone_mapper"]={{"enum",{"reinhard","agx","pbr_neutral","aces2_sdr"}},
@@ -1455,6 +1462,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     member_components["properties"].erase("SurfaceWetness");
     member_components["properties"]["ParticleEmitter"]["properties"].erase("rain");
     member_components["properties"]["StaticMesh"]["properties"]["foliage_motion"]=template_foliage_motion;
+    member_components["properties"]["LightingEnvironment"]["properties"]["irradiance_volumes"]["items"]["properties"].erase("solar");
     member_components["patternProperties"]={{"^game:[0-9a-f]{32}$",custom_values}};
     const auto template_member=object_schema({{"name",name},{"parent",{{"anyOf",Json::array({stable_type,Json{{"type","null"}}})}}},
         {"components",member_components}},{"name","parent","components"});
@@ -1491,6 +1499,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"max_world_milliseconds",max_solar_world_milliseconds},{"snapshot_version",1},
         {"target","Enabled authored LightingEnvironment.sky with an enabled linked directional Light."},
         {"ownership","Gameplay stages one sample during Update. It publishes on the committed tick."}};
+    result["solar_irradiance"]={{"available",solar_available},{"render_available",POIMA_RENDER_SMOKE != 0},
+        {"profile","LightingEnvironment.irradiance_volumes[].solar"},{"runtime_feature","solar_irradiance"},
+        {"observation","runtime.lighting"},{"max_keys_per_room",max_solar_irradiance_keys}};
     result["atmosphere_sky"]={{"available",POIMA_RENDER_SMOKE != 0 && POIMA_SIMULATION != 0},
         {"profile","LightingEnvironment.atmosphere"},{"runtime_feature","atmosphere_sky"},
         {"lighting_observation","atmosphere"},{"render_diagnostics","atmosphere_sky"},

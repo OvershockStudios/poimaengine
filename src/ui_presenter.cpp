@@ -118,8 +118,8 @@ scrollbarvertical sliderbar { width: 10dp; min-height: 20dp; background-color: #
 scrollbarhorizontal { height: 10dp; }
 .panel { display: block; padding: 10dp; margin-bottom: 8dp; background-color: #152132d9; border-width: 1dp; border-color: #51657d; }
 .modal { border-color: #89c4ff; background-color: #152132f5; }
-.label { display: block; margin-bottom: 8dp; white-space: pre-wrap; word-break: break-all; }
-button { display: block; width: 100%; box-sizing: border-box; padding: 9dp; margin-bottom: 8dp; background-color: #356695; color: #ffffff; white-space: pre-wrap; word-break: break-all; tab-index: auto; }
+.label { display: block; margin-bottom: 8dp; white-space: pre-wrap; word-break: break-word; }
+button { display: block; width: 100%; box-sizing: border-box; padding: 9dp; margin-bottom: 8dp; background-color: #356695; color: #ffffff; white-space: pre-wrap; word-break: break-word; tab-index: auto; }
 button:disabled { background-color: #34404d; color: #9ea9b8; }
 button:focus, button:poima-focused { background-color: #477fac; }
 button:poima-focused { decorator: poima-focus-ring(); }

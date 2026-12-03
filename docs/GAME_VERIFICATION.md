@@ -151,9 +151,14 @@ that game's ray rule. If both rays miss, review the aim, target collider,
 and ignore list. A ray miss has `hit: null`, so `/hit/entity` is absent.
 Use `/hit` with `equals: null` when the miss is the intended outcome.
 
-Use **View playtest results** to read the named checks and observations. In
-the agent flow, inspect `development.inspect` to find the failed expectations
-and the full report. The full report also records the passing companion
+Use **View playtest results** to compare the authored expectation and the
+observation at the failed tick. The displayed range includes both endpoints.
+A missing observation is distinct from an observed JSON null. In the agent
+flow, inspect `development.inspect` for up to 16 failed checks and the full
+report path. Reports include a bounded `expectation` object with `operator`,
+`value`, and `value_omitted`. Equality values over 256 serialized bytes
+are available in the authored suite. Older version-1 reports still display
+their recorded observations. The full report also records passing companion
 checks and their values. If the expected collider is first within reach,
 run the actual Use input and check the outcome the game defines, such as
 a pickup flag or a changed prompt. If the outcome still fails, check the

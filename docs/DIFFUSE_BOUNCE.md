@@ -211,6 +211,71 @@ single sample covers its entire room, so place separate disjoint volumes
 where the authored indirect level must vary significantly.
 
 Use `world.lighting` and `runtime.lighting` to inspect the coefficients.
+
+### Follow the committed sun through a room
+
+A room in the authored world environment can add a `solar` object with a stable 32-digit lowercase hex ID and
+two to eight `keys` in increasing `minute_of_day` order. Each key contains
+six `irradiance_per_lux` RGB triples, in the same axis order as the static
+coefficients. A project must link an enabled directional sun from its sky
+and commit the solar lighting sample through the existing gameplay API.
+
+The engine interpolates adjacent transfers on the committed 24-hour clock,
+including the interval across midnight. It multiplies them by the linked
+sun's resolved lux and linear RGB, adds the static room coefficients, and
+caps the result at 64 per channel. Without a committed sample the room uses
+its static coefficients. The existing solar save state supplies the clock
+after restore. Inspect the current arrays and stable IDs with
+`runtime.lighting`. This profile uses the existing room uniform upload.
+Exports require `features.solar_irradiance`.
+
+To bake a solar track with the headless room baker, supply one
+`--solar-id ROOM_ID` per room in placement order and repeat
+`--solar-key MINUTE SUN_X SUN_Y SUN_Z` with the unit direction toward the
+sun at that minute. The baker checks the enabled sky and its linked
+directional light before tracing. The selected opaque bake geometry can receive or
+occlude the unit sun. The transfer excludes point lights, spot lights,
+and emission. The regular bake still supplies those static contributions.
+Rebake if the room geometry, materials or sun path changes. Add keys
+around observed occlusion changes and check other times independently.
+Use the same time and sun direction convention as the
+[gameplay solar clock](WEATHER_CYCLE.md#drive-the-sun-and-sky). For
+example, append `--solar-id 6e4cf960df0d41dea4632f9b25e8fd55
+--solar-key 0 0 -1 0 --solar-key 720 0 1 0` to an existing one-room bake
+when that clock puts the sun directly below at midnight and overhead at
+noon. The emitted transaction uses the normal world authoring path.
+
+Run `tests/solar_room_irradiance.py` with the same compiled module and
+arguments as `tests/solar_lighting_contract.py` to check resolved lighting,
+off-camera geometry and save continuation. Use the GPU option to read
+receiver pixels on a Windows Vulkan build.
+
+The two-room fixture selects eight keys from 15-minute training samples
+and checks independent traces at 07:00, 11:00 and 17:00. Maximum RGB
+vector error per axis is measured in linear irradiance per lux. The
+third column uses five keys selected from ten training times. The last
+column holds the noon transfer constant.
+
+| Check time | Five fixed keys | Five adaptive keys | Eight adaptive keys | Static noon |
+| --- | ---: | ---: | ---: | ---: |
+| 07:00 | 0.00454 | 0.00105 | 0.00042 | 0.04860 |
+| 11:00 | 0.01081 | 0.01078 | 0.00288 | 0.00085 |
+| 17:00 | 0.00059 | 0.00059 | 0.00078 | 0.04860 |
+
+These offline values are for the exposed room with an off-camera
+donor. The shielded room and below-horizon unit-sun controls returned
+zero. The 11:00 result still varies from the higher-density reference
+around the aperture transition. Each room and sun path needs its own
+reference checks before authoring keys.
+
+For a substantially different seasonal sun path, bake against that
+path. In the same fixture at latitude 30° and declination −20°, the
+worst sampled error was 0.009858 with the original track and 0.002225
+with a track baked for the new path. Near dawn or dusk interpolation
+can leave a nonzero transfer below the horizon. Have the gameplay
+clock commit a zero sun gain at night to remove that contribution
+while retaining the static room terms.
+
 Export requires `features.irradiance_volumes` when the profile is present,
 including zero strength. Run [the room witness](../tests/room_irradiance_capture.py)
 against a renderer build with `--gpu` and `--lighting-path forward` or

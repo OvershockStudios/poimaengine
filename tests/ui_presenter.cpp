@@ -17,6 +17,57 @@ poima::UiElementInspection control(poima::UiPresenter& p,const std::string& id) 
 }
 void rectangle(const std::array<float,4>& actual,std::array<float,4> expected) {for(std::size_t i=0;i<4;++i)check(std::abs(actual[i]-expected[i])<.05f,"Authored responsive rectangle differs from expected geometry.");}
 bool color(const poima::UiFrame& frame,std::array<std::uint8_t,4> value) {return std::any_of(frame.vertices.begin(),frame.vertices.end(),[&](const auto& vertex){return vertex.color==value;});}
+void fallback_wrapping_tests() {
+    using namespace poima;using namespace poima::ui;
+    const auto panel=stable_id('1'),id=stable_id('2');
+    // Measure the actual font geometry, so a split inside the last word
+    // cannot pass merely by producing the same number of lines.
+    const auto text_positions=[](const UiFrame& frame) {
+        std::vector<std::array<float,2>> points;
+        for(const auto& draw:frame.draws) {
+            if(draw.texture==ui_white_texture)continue;
+            for(std::size_t i=0;i<draw.index_count;i+=3) {
+                const auto point=[&](std::size_t index) {
+                    const auto& vertex=frame.vertices[frame.indices[draw.first_index+i+index]];
+                    return std::array{vertex.x+draw.translation[0],vertex.y+draw.translation[1]};
+                };
+                const auto a=point(0),b=point(1),c=point(2);
+                if((b[0]-a[0])*(c[1]-a[1])!=(b[1]-a[1])*(c[0]-a[0]))
+                    points.insert(points.end(),{a,b,c});
+            }
+        }
+        return points;
+    };
+    for(const auto kind:{Kind::label,Kind::button}) {
+        Model model({{panel,"","Panel",Kind::panel},
+            {id,panel,"Status",kind,"Last clear åmber",kind==Kind::button?"status":""}});
+        UiPresenter presenter;
+        const auto automatic=text_positions(*presenter.frame(model.presentation(),320,480));
+        check(!automatic.empty(),"Default wrapping fixture drew no text.");
+        model.edit(0,{{id,"Last clear\nåmber"}});
+        const auto explicit_break=text_positions(*presenter.frame(model.presentation(),320,480));
+        check(automatic==explicit_break,"Default wrap split an ordinary word instead of using a word boundary.");
+
+        model.edit(1,{{id,"å"}});
+        const auto single_glyph=text_positions(*presenter.frame(model.presentation(),320,480));
+        check(!single_glyph.empty(),"UTF-8 fixture drew no glyph.");
+        const auto short_bounds=control(presenter,id).bounds;
+        std::string token;
+        for(int i=0;i<40;++i)token+="å";
+        model.edit(2,{{id,token}});
+        const auto wrapped=text_positions(*presenter.frame(model.presentation(),320,480));
+        check(wrapped.size()==40*single_glyph.size(),"Wrapping lost UTF-8 glyph geometry.");
+        const auto long_control=control(presenter,id);
+        const auto long_bounds=long_control.bounds;
+        check(long_control.text==token && long_bounds[3]-long_bounds[1]>short_bounds[3]-short_bounds[1],
+            "An overwide UTF-8 token no longer wraps.");
+        if(kind==Kind::button) {
+            check(presenter.input({UiInputKind::focus_next}).focused==id,"Wrapped button lost keyboard focus.");
+            presenter.input({UiInputKind::accept_down});
+            check(presenter.input({UiInputKind::accept_up}).activated==id,"Wrapped button lost keyboard activation.");
+        }
+    }
+}
 void authored_layout_tests() {
     using namespace poima;using namespace poima::ui;
     const auto canvas=stable_id('1'),panel=stable_id('2'),title=stable_id('3'),save=stable_id('4'),resume=stable_id('5'),cover=stable_id('6');
@@ -295,6 +346,7 @@ void layout_observation_tests() {
 
 int main() {try {
     layout_observation_tests();
+    fallback_wrapping_tests();
     authored_layout_tests();
     authored_scroll_tests();
     focus_accessibility_tests();

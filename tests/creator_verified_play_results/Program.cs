@@ -10,10 +10,36 @@ using Avalonia.VisualTree;
 using Avalonia.X11;
 using Poima.Editor;
 
+CheckFailureText();
+if (args is ["--formatter-only"]) return 0;
+
 return AppBuilder.Configure<ResultsTrial>()
     .UsePlatformDetect()
     .With(new X11PlatformOptions { RenderingMode = [X11RenderingMode.Software] })
     .StartWithClassicDesktopLifetime(args);
+
+static void CheckFailureText()
+{
+    Check("""{"observed":true,"actual_omitted":false,"actual":false}""", "Observed false.");
+    Check("""{"observed":true,"actual_omitted":false,"actual":false,"expectation":{"operator":"equals","value":true,"value_omitted":false}}""",
+        "Expected true. Observed false.");
+    Check("""{"observed":false,"actual_omitted":false,"actual":null,"expectation":{"operator":"equals","value":null,"value_omitted":false}}""",
+        "Expected null. No value was observed at the checked path.");
+    Check("""{"observed":true,"actual_omitted":false,"actual":null,"expectation":{"operator":"equals","value":true,"value_omitted":false}}""",
+        "Expected true. Observed null.");
+    Check("""{"observed":true,"actual_omitted":false,"actual":3.8,"expectation":{"operator":"between","value":[0,2.5],"value_omitted":false}}""",
+        "Expected a value from 0 to 2.5, inclusive. Observed 3.8.");
+    Check("""{"observed":true,"actual_omitted":true,"actual":null,"expectation":{"operator":"equals","value":null,"value_omitted":true}}""",
+        "Expected an exact value. See the check suite for the full value. The observed value was too large to show.");
+
+    static void Check(string json, string expected)
+    {
+        using var document = JsonDocument.Parse(json);
+        var actual = PlaytestCheckExplanation.Describe(document.RootElement);
+        if (actual != expected)
+            throw new InvalidOperationException($"Expected failure description '{expected}', got '{actual}'.");
+    }
+}
 
 internal sealed class ResultsTrial : Application
 {

@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import shutil
+import sys
 import traceback
 
 from input_actions_gameplay_contract import exact
@@ -294,6 +295,7 @@ class SolarContract(ParticleContract):
             assert 'solar_lighting' not in initial
             self.advance(client, session, 0, 6431, ticks=FINAL)
             assert exact(self.light_at(client, session, FINAL), initial | dict(tick=FINAL))
+        return initial
 
     def restore(self, client, previous, previous_state, tick, identity):
         slot = f'warm-{tick}'
@@ -394,7 +396,7 @@ class SolarContract(ParticleContract):
         assert tree_hashes(relocated) == published and tree_hashes(detached) == source
 
 
-def main():
+def main(contract=SolarContract, *, ibl_replay_supported=True):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
     for flag in ('hostfxr', 'bridge', 'assembly', 'native-descriptor', 'runtime-root'):
@@ -403,8 +405,11 @@ def main():
     parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--gpu', type=int)
     parser.add_argument('--lighting-path', choices=('forward', 'deferred'), default='forward')
-    parser.add_argument('--ibl-replay', action='store_true',
-                        help='Enable authored IBL and check its bake generation across one continuous Vulkan replay.')
+    if ibl_replay_supported:
+        parser.add_argument('--ibl-replay', action='store_true',
+                            help='Enable authored IBL and check its bake generation across one continuous Vulkan replay.')
+    else:
+        parser.set_defaults(ibl_replay=False)
     parser.add_argument('--require-validation', action='store_true',
                         help='Require Khronos validation in each Vulkan capture owner.')
     args = parser.parse_args()
@@ -423,11 +428,12 @@ def main():
         parser.error('IBL replay requires a GPU capture.')
     args.output = args.output.resolve()
     args.output.mkdir(parents=True)
-    test = SolarContract(args, args.output)
+    test = contract(args, args.output)
     evidence = dict(format='poima.solar-lighting-contract.v1', passed=False, standalone=bool(args.runtime_root),
         gpu=args.gpu, lighting_path=args.lighting_path, require_validation=args.require_validation, ibl_replay=args.ibl_replay,
         binary_sha256=file_hash(args.binary),
-        harness_sha256=file_hash(Path(__file__)), calls=test.calls, measurements=test.measurements)
+        harness_sha256=file_hash(Path(sys.modules[contract.__module__].__file__)),
+        shared_solar_harness_sha256=file_hash(Path(__file__)), calls=test.calls, measurements=test.measurements)
     try:
         test.run()
         for call in test.calls:

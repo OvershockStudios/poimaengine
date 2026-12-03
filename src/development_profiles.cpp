@@ -6,6 +6,7 @@
 #include "poima/native_gameplay_artifact.hpp"
 #include "poima/project.hpp"
 #include "development_service.hpp"
+#include "game_verification_report.hpp"
 #include <nlohmann/json.hpp>
 #include <filesystem>
 #include <fstream>
@@ -28,7 +29,7 @@ using Json=nlohmann::json;
 namespace fs=std::filesystem;
 void need(bool condition,const std::string& message) { if(!condition)throw std::runtime_error(message); }
 std::string text(const fs::path& path) {const auto value=path.generic_u8string();return {value.begin(),value.end()};}
-std::string hash(const std::string& value) {return sha256(std::as_bytes(std::span(value.data(),value.size())));}
+std::string hash(std::string_view value) {return sha256(std::as_bytes(std::span(value.data(),value.size())));}
 std::string read(const fs::path& path,std::uint64_t limit) {
     need(fs::is_regular_file(fs::symlink_status(path)),"Profile input must be a regular file: "+text(path));
     std::ifstream file(path,std::ios::binary|std::ios::ate);need(bool(file),"Cannot read profile input.");
@@ -190,50 +191,43 @@ std::string project_result(const Reply& reply) {
     return value.at("result").dump();
 }
 
-std::string verification_summary(const fs::path& report,const std::string& expected) {
+std::string verification_summary(const fs::path& report,const std::string& expected,std::string_view suite) {
     const auto bytes=read(path(text(report),false),96ULL*1024*1024);
     const auto value=parse(bytes,64),identity=parse(expected);
     need(value.at("format")=="poima.game-verification-result" && value.at("version")==1 &&
          value.at("engine_version")==build_metadata().version,"Unsupported gameplay verification report.");
     for(const auto* field:{"project_id","revision","bundle_sha256","suite_sha256"})
         need(value.at(field)==identity.at(field),std::string("Verification report identity differs: ")+field);
+    need(hash(suite)==identity.at("suite_sha256").get_ref<const std::string&>(),"Captured verification suite SHA-256 differs from the job.");
+    validate_game_verification_groups(value,suite);
     const auto& groups=value.at("groups");
-    need(groups.is_array() && !groups.empty() && groups.size()<=32 && value.at("groups_total")==groups.size(),
-         "Verification report has invalid group counts.");
-    Json failures=Json::array();std::size_t passed=0,failed=0,checks=0;
+    Json failures=Json::array();std::size_t failed=0,checks=0;
     for(const auto& group:groups) {
-        const auto name=group.at("name").get<std::string>();
-        need(!name.empty() && name.size()<=96,"Invalid verification group name.");
+        const auto& name=group.at("name");
         const auto& entries=group.at("checks");
-        need(entries.is_array() && entries.size()<=512-checks,"Verification report exceeds its check count.");
         checks+=entries.size();
-        bool group_passed=!entries.empty();
         for(const auto& check:entries) {
             if(check.at("passed").get<bool>())continue;
-            group_passed=false;++failed;
+            ++failed;
             if(failures.size()<16) {
                 const auto& actual=check.at("actual");
                 const bool omitted=check.at("actual_omitted").get<bool>() || actual.is_structured() || actual.dump().size()>256;
-                const auto label=check.at("label").get<std::string>();
-                need(!label.empty() && label.size()<=96,"Invalid verification label.");
-                failures.push_back({{"group",name},{"label",label},
-                    {"tick",check.at("tick").get<std::uint64_t>()},{"observed",check.at("observed").get<bool>()},
+                failures.push_back({{"group",name},{"label",check.at("label")},
+                    {"tick",check.at("tick")},{"observed",check.at("observed")},
                     {"actual",omitted ? Json(nullptr) : actual},{"actual_omitted",omitted}});
+                if(check.contains("expectation"))
+                    failures.back()["expectation"]=check.at("expectation");
             }
         }
         if(group.contains("issue")) {
-            group_passed=false;++failed;
+            ++failed;
             if(failures.size()<16)failures.push_back({{"group",name},{"issue",group.at("issue").at("message").get<std::string>().substr(0,384)}});
         }
-        need(group.at("passed").get<bool>()==group_passed,"Verification report group result differs from its observations.");
-        if(group_passed)++passed;
     }
-    const bool all=passed==groups.size();
-    need(value.at("passed").get<bool>()==all && value.at("groups_passed")==passed,"Verification report result disagrees with its groups.");
     auto summary=identity;
     summary.update({{"kind","game_verification"},{"report",text(report)},{"report_sha256",hash(bytes)},
-        {"passed",all},{"groups_passed",passed},{"groups_total",groups.size()},{"checks_observed",checks},
-        {"failures_omitted",failed-failures.size()},{"failures",std::move(failures)}});
+        {"passed",value.at("passed")},{"groups_passed",value.at("groups_passed")},{"groups_total",value.at("groups_total")},
+        {"checks_observed",checks},{"failures_omitted",failed-failures.size()},{"failures",std::move(failures)}});
     return summary.dump(-1,' ',false,Json::error_handler_t::replace);
 }
 }
@@ -317,9 +311,9 @@ std::vector<Profile> load_profiles(const std::string& filename) {
         profile.verification_suite=[](const fs::path& manifest,const fs::path& world,const std::string& request) {
             return project_result(poima::project_verification_suite(text(manifest),text(world),request));
         };
-        profile.verify_checks=[pins](const fs::path& report,const std::string& identity) {
+        profile.verify_checks=[pins](const fs::path& report,const std::string& identity,std::string_view suite) {
             unchanged(pins);
-            return verification_summary(report,identity);
+            return verification_summary(report,identity,suite);
         };
         profile.build_candidate=[pins,runtime=profile.runtime_root](const fs::path& project,const fs::path& output,const std::string& guards) {
             unchanged(pins);

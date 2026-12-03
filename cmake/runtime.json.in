@@ -94,6 +94,7 @@
     "screen_reflections": @POIMA_RUNTIME_RENDER_SMOKE@,
     "screen_contact_shadows": @POIMA_RUNTIME_RENDER_SMOKE@,
     "irradiance_volumes": @POIMA_RUNTIME_RENDER_SMOKE@,
+    "solar_irradiance": @POIMA_RUNTIME_SOLAR_IRRADIANCE@,
     "screen_diffuse_bounce": @POIMA_RUNTIME_RENDER_SMOKE@,
     "screen_diffuse_bounce_half_resolution": @POIMA_RUNTIME_RENDER_SMOKE@,
     "depth_of_field": @POIMA_RUNTIME_RENDER_SMOKE@,

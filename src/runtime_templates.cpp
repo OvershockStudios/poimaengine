@@ -243,6 +243,9 @@ void validate_runtime_templates(const RuntimeDefinition& definition) {
             if(entity.light)validate_light(*entity.light);
             if(entity.environment) {
                 validate_environment(*entity.environment);
+                check(std::ranges::none_of(entity.environment->irradiance_volumes,
+                    [](const IrradianceVolume& room){return room.solar!=nullptr;}),
+                    "Solar irradiance tracks require an authored world environment.");
                 const auto& sun=entity.environment->sky.sun;
                 check(sun.empty() || (graph.contains(sun) && graph.at(sun)->light && graph.at(sun)->light->kind==LightKind::directional),"Template sky sun must target a local directional light.");
                 if(const auto& contact=entity.environment->screen_contact_shadows) {

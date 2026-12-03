@@ -137,7 +137,7 @@ LightingEnvironment environment_value(const Json& value) {
             return std::array{number(item[0],minimum,maximum),number(item[1],minimum,maximum),number(item[2],minimum,maximum)};
         };
         for(const auto& room:volumes) {
-            fields(room,{"minimum_m","maximum_m","irradiance","strength","fade_m"},
+            fields(room,{"minimum_m","maximum_m","irradiance","strength","fade_m","solar"},
                 {"minimum_m","maximum_m","irradiance","strength","fade_m"});
             auto& result_room=result.irradiance_volumes.emplace_back();
             result_room.minimum_m=triple(room.at("minimum_m"),-1e5f,1e5f);
@@ -147,6 +147,28 @@ LightingEnvironment environment_value(const Json& value) {
             const auto& irradiance=room.at("irradiance");
             require(irradiance.is_array() && irradiance.size()==6,"Irradiance volume requires six RGB directions.");
             for(std::size_t face=0;face<6;++face)result_room.irradiance[face]=triple(irradiance[face],0,64);
+            if(room.contains("solar")) {
+                const auto& solar=room.at("solar");
+                fields(solar,{"id","keys"},{"id","keys"});
+                const auto& keys=solar.at("keys");
+                require(keys.is_array() && keys.size()>=2 && keys.size()<=max_solar_irradiance_keys,
+                    "Solar irradiance requires two to eight keys.");
+                SolarIrradianceTrack track;
+                track.id=identifier(solar.at("id"));
+                for(const auto& key:keys) {
+                    fields(key,{"minute_of_day","irradiance_per_lux"},{"minute_of_day","irradiance_per_lux"});
+                    const auto& minute=key.at("minute_of_day");
+                    require(minute.is_number_integer() && minute>=0 && minute<irradiance_minutes_per_day,
+                        "Solar irradiance key minutes must be integers in [0,1439].");
+                    auto& sample=track.keys.emplace_back();
+                    sample.minute_of_day=minute.get<std::uint32_t>();
+                    const auto& transfer=key.at("irradiance_per_lux");
+                    require(transfer.is_array() && transfer.size()==6,
+                        "Solar irradiance key requires six RGB directions.");
+                    for(std::size_t face=0;face<6;++face)sample.irradiance_per_lux[face]=triple(transfer[face],0,64);
+                }
+                result_room.solar=std::make_shared<const SolarIrradianceTrack>(std::move(track));
+            }
         }
     }
     if(value.contains("geometric_specular_aa")) {
@@ -1406,6 +1428,9 @@ static void validate_template_graph(const Json& document,const Json& recipe,
         }
         if(bag.contains("LightingEnvironment")) {
             const auto& environment=bag.at("LightingEnvironment");
+            if(environment.contains("irradiance_volumes"))
+                for(const auto& volume:environment.at("irradiance_volumes"))
+                    require(!volume.contains("solar"),"Solar irradiance tracks require an authored world environment.");
             if(environment.contains("sky"))local_reference(environment.at("sky").at("sun"),"Light");
             if(environment.contains("screen_contact_shadows"))
                 local_reference(environment.at("screen_contact_shadows").at("light"),"Light");
@@ -1681,10 +1706,14 @@ void validate(const Json& doc) {
         if(components.contains("Light"))shadow_count+=shadow_view_count(light_value(components.at("Light")));
         if(components.contains("LightingEnvironment")) {
             ++environment_count;const auto environment=environment_value(components.at("LightingEnvironment"));shadow_resolution=environment.shadow_resolution;
+            const bool tracked_sun=std::ranges::any_of(environment.irradiance_volumes,
+                [](const IrradianceVolume& room){return room.solar!=nullptr;});
             if(!environment.sky.sun.empty()) {
                 require(entities.contains(environment.sky.sun),"Sky sun entity does not exist.");
                 const auto& sun=entities.at(environment.sky.sun).at("components");
                 require(sun.contains("Light") && sun.at("Light").at("kind")=="directional","Sky sun must reference a directional Light.");
+                require(!tracked_sun || sun.at("Light").at("enabled")==true,
+                    "Solar irradiance requires an enabled directional sun.");
             }
             if(const auto& contact=environment.screen_contact_shadows) {
                 require(entities.contains(contact->light),"Screen contact shadow light entity does not exist.");
