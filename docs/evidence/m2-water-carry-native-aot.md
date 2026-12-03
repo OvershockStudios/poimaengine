@@ -1,8 +1,6 @@
 # Water Carry Native AOT qualification
 
-The normal [game publisher](../NATIVE_GAMEPLAY.md#publish) from the 0.0.544
-checkout, using .NET 10.0.404 and Native AOT 10.0.15, produced Linux x64
-shared libraries for Water Carry and its fault fixture. Both advertise the
+The [game publisher](../NATIVE_GAMEPLAY.md#publish) in the Water Carry candidate used .NET 10.0.404 and Native AOT 10.0.15 to produce Linux x64 shared libraries for the game and its fault fixture. The descriptors report 0.0.544, the candidate’s build version. Reproduction from main requires the reservoir publisher fix in 0.0.546 or later. Both advertise the
 600-byte service extent and `water_reservoir_exchange_v1`. Water Carry also
 requires `item_attachment_v1`. The published games export
 `poima_gameplay_entry`.
