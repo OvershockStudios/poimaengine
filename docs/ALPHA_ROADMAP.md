@@ -35,6 +35,8 @@ Record first-play time, setup and assistance needed, failed attempts, and
 whether the creator could recognize a verified build and recover it.
 The technical release gates below still apply.
 
+The [0.0.602 packaged Windows run](evidence/m2-windows-recipient-602.md) installed the engine, played a new starter project, exported it from Creator and launched the relocated game with the project and engine installation hidden. The automated trial ran on the development laptop.
+
 Three Windows checks cover parts of this journey. The [packaged launcher test](evidence/m2-windows-creator-preview-505.md) installed the local preview, created a project and presented its first frames. The [recovery test](evidence/m2-creator-earlier-combined.md) reopened an earlier verified game after a later change failed and recovered an editable copy with its working source hidden. The [Home test](evidence/m2-creator-recent-projects.md) started with empty preferences and found an external project after a restart. The last two checks used the production native package with updated Creator assemblies. The fresh-setup trial with a first-time creator remains open.
 
 When Vulkan failed on first play, [Creator ran the saved gameplay checks](evidence/m2-creator-first-play-headless.md) and displayed results for the saved revision. That trial used a managed Creator update and a supplied starter suite on the installed native package. A [separate Windows trial](evidence/m2-creator-standalone-agent.md) connected three local MCP clients to the same open project using the configurations Creator supplied for Codex, Claude Code and Antigravity. Live provider account turns and first-time user trials have separate gates.
