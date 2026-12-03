@@ -119,3 +119,30 @@ adapter index; output hashes can differ across runs and hardware. It retains
 the native requests, responses, images, analytic positions,
 projected centroids, and measured color-mask centroids. The earlier standalone
 qualification above remains a separate headless result.
+
+### Reproduction checks
+
+The published verifier now requires a complete set of particle ages for
+each color at every capture tick and checks the observed world position
+and velocity against the ballistic fixture to within 0.0001 m and
+0.0001 m/s per axis. It also checks the full held camera transform.
+For each color, the measured two-dimensional pixel centroid must be
+within 5 pixels of the projected centroid. Every projected particle center
+must be within 1 pixel of its color mask on both axes, and every pixel in
+the mask must be within the projected half-width of a sprite plus 1 pixel
+of a projected center on both axes. The centroid tolerance allows for
+overlapping sprites to change the pixel weighting.
+
+The verification replay on the same 0.0.502 Windows executable and AMD
+Radeon Graphics adapter reproduced all five BMP hashes above. The native
+session exited normally with no NVRHI errors. Across the 15 masks the
+maximum centroid error was 2.96 pixels, the maximum center coverage error
+was 0.50 pixels, and the maximum mask distance from a projected center was
+3.60 pixels on either axis. The final particle velocity assertions also
+passed against the saved responses from that run. The capture report
+SHA-256 was
+`1d0bb7d5916e68462cb69837ee7c146f939340f49d359dcb60ed4f3116d099b0`.
+
+The pixel verifier rejected 20 altered copies of the captured frames.
+For each tick it rejected a red/blue channel swap, removal of green, an
+8-pixel horizontal translation, and an 8-pixel vertical translation.
