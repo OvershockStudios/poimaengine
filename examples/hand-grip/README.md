@@ -351,7 +351,8 @@ Use [authored_pickup.py](authored_pickup.py) when you already know the reach
 and carry animation and can place the prop where it meets the socket.
 This Python example drives Poima's native authoring service for rehearsal
 and verification. A shipped game can issue the same operations through its
-gameplay integration.
+gameplay integration. The [compiled Pickup Station](../authored-pickup/README.md)
+uses the same guarded transfers with ordinary Use and Cancel input.
 
 1. Author a full-size rigid item as an independent entity under a rest anchor.
    Put a contact marker in the arm clip where the receiving socket and

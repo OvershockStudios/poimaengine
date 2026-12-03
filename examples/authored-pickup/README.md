@@ -1,0 +1,62 @@
+# Authored Pickup Station
+
+Press **E** to pick up the placed handle. Press **E** again to lower it
+back to its rest. **Q** cancels a reach or a lower while the transfer
+is still pending in the animation. The station has a fixed camera and
+a single procedural item. Press **F5** to save the current action and **F9**
+to resume it. It uses Poima's ordinary Use input and a named
+Cancel action. **Esc** closes the player.
+
+The [compiled C# game](AuthoredPickupGame.cs) advances the authored arm
+and fitted opening tracks one pose per simulation tick. Pickup and
+placement both use recoverable sampled keep-world transfers. A miss
+returns an empty hand to idle or brings the held item back up. Once a
+transfer commits, the next callback consumes its outcome before handling
+further input. A saved transfer boundary therefore resumes with the
+same owner and outcome. The module persists the phase and clip cursor
+alongside the native binding.
+
+The arm clip, opening layer, rest anchor and frame tolerances come from
+the [authored pickup recipe](../hand-grip/README.md#pick-up-a-placed-prop-with-an-authored-clip).
+This station expects identity offsets at both anchors. Its four analytic
+finger triangles each use two held-out sample points and check their
+corresponding handle triangles. A different rig or prop needs its own
+authored clip, grip probes and placement frames.
+
+## Build and launch
+
+Use matching [Native AOT tooling](../../docs/NATIVE_GAMEPLAY.md#publish)
+and an [installed Poima runtime](../../docs/PROJECTS.md#install-a-runtime-and-export).
+From the source checkout, publish the C# module for the runtime version
+being used:
+
+```sh
+python scripts/publish_native_gameplay.py \
+  --project examples/authored-pickup/Poima.AuthoredPickupGame.csproj \
+  --type Poima.Examples.AuthoredPickupGame --engine-version <runtime-version> \
+  --output build/authored-pickup-native
+```
+
+The station builder authors the original fixture and exports a standalone
+bundle with the artifact. By default it also runs the native verification.
+Add `--build-only` to skip verification.
+
+```sh
+python tests/authored_pickup_game.py --binary <poima> --runtime <installed-runtime> \
+  --descriptor build/authored-pickup-native/native-gameplay.json \
+  --output build/authored-pickup-station
+```
+
+Open `build/authored-pickup-station/game/launch.cmd` on Windows, or
+`game/launch.sh` on Linux. The launcher and native runtime own gameplay.
+Python is only needed to author and verify the fixture. On Windows add
+`--windows-interop` when invoking the builder from WSL with a Windows
+executable. Choose an ordinary Windows output directory for its external
+save archives. On Linux, pass an existing external `--save-root` to the
+launcher to enable F5 and F9.
+
+The verifier sends semantic Use and Cancel to the bundled game and checks
+attachment outcomes, full-size carry and return, cancellation in both
+directions, and cold saves during reach and both transfer boundaries.
+It uses the bundle's native game service. Those checks cover neither
+physical keyboard interaction nor visual contact and clearance.

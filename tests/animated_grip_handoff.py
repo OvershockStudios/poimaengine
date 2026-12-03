@@ -87,18 +87,24 @@ def configure(owner,prop,staged,show_markers):
         dict(op='template.set',id=PROXY,name='Released handle proxy',components=dict(
             Transform=transform(),BoxCollider=dict(half_extents=[.012]*3,motion='dynamic',mass=.4,friction=.5,restitution=0)))]
     if show_markers:
-        markers=[('Upper arm',node(RIG,ROOT),[0,.053,0],[.050,.106,.040]),
-            ('Forearm',node(RIG,MIDDLE),[0,.0525,0],[.047,.105,.034]),
-            ('Palm',WRIST,[0,.008,-.007],[.12,.035,.018])]
-        for i in range(4):
-            markers.append((f'Digit {i+1} proximal',node(RIG,2*i+1),[0,.022,0],[.012,.044,.012]))
-            markers.append((f'Digit {i+1} distal',node(RIG,2*i+2),[0,.012,-.007],[.012,.024,.014]))
-        for i,(name,parent,offset,scale) in enumerate(markers,900):
-            marker=uid(i)
-            ops.extend([dict(op='entity.create',id=marker,name=name,parent=parent),
-                native.component(marker,'Transform',transform(offset,scale=scale)),
-                native.component(marker,'MeshRenderer',dict(primitive='box',albedo=[.14,.38,.70],visible=True))])
+        ops.extend(arm_markers())
     return native.transact(owner,ops,0)['revision']
+
+
+def arm_markers():
+    ops = []
+    markers=[('Upper arm',node(RIG,ROOT),[0,.053,0],[.050,.106,.040]),
+        ('Forearm',node(RIG,MIDDLE),[0,.0525,0],[.047,.105,.034]),
+        ('Palm',WRIST,[0,.008,-.007],[.12,.035,.018])]
+    for i in range(4):
+        markers.append((f'Digit {i+1} proximal',node(RIG,2*i+1),[0,.022,0],[.012,.044,.012]))
+        markers.append((f'Digit {i+1} distal',node(RIG,2*i+2),[0,.012,-.007],[.012,.024,.014]))
+    for i,(name,parent,offset,scale) in enumerate(markers,900):
+        marker=uid(i)
+        ops.extend([dict(op='entity.create',id=marker,name=name,parent=parent),
+            native.component(marker,'Transform',transform(offset,scale=scale)),
+            native.component(marker,'MeshRenderer',dict(primitive='box',albedo=[.14,.38,.70],visible=True))])
+    return ops
 
 
 def ease(t):

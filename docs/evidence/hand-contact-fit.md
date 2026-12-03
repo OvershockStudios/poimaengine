@@ -233,3 +233,28 @@ comparisons, including continuation from independent interrupted and held
 restores. A separate 243-pair CLI replay matched all 60 event identities,
 item matrices and committed tick and structure guards. These runs did not
 render a frame.
+
+## Standalone authored Pickup Station
+
+The exported [Pickup Station](../../examples/authored-pickup/README.md)
+runs the action in Windows Native AOT gameplay on the stock 0.0.523
+runtime. The configured E, Q, F5, and F9 control positions were evaluated
+through the native input profile. The exported-game service supplied
+semantic Use, Cancel, Save and Load to the compiled game.
+
+| Committed result | Observation |
+| --- | --- |
+| Use after a canceled reach | Pickup at tick 21 and structure revision 1 |
+| Use after a canceled lower | Placed at tick 52 and structure revision 2 |
+| End of interaction | Ready at tick 65, one pickup, one placement, two cancels |
+| Item pose and scale | Matches the authored rest at both transfer boundaries, unit scale throughout |
+| Save and recovery | Reach, pickup outcome and placement outcome each restored in a fresh process and continued byte for byte |
+| Compiled save and load | F5 saved the in-progress state and F9 restored the same state |
+| Export integrity | All 68 bundled files retained their hashes |
+
+The eight sampled pad probes ran through recoverable keep-world transfers.
+A zero-distance limit produced a surface miss and empty-handed return.
+Separate authoring-session controls verified dormant zero initialization and
+diagnosed missing rest and invalid clip timing when Use was pressed.
+The check retained 1,273 native request/reply pairs. It did not create
+render captures or exercise physical keys in a player window.

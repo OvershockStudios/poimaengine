@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.596
+
+- The [Pickup Station](examples/authored-pickup/README.md) shows how compiled C# gameplay can pick up and place a prop, cancel a reach, and resume the interaction from a saved game.
+
 ## 0.0.595
 
 - Creator can show the configuration for connecting a standalone Codex, Claude Code or Antigravity client to the open project. [Windows connection checks](docs/evidence/m2-creator-standalone-agent.md)
