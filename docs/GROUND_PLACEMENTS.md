@@ -43,10 +43,41 @@ Review the generated audit plan, then use it with `propose` below. The command
 accepts up to 16 selected entities and up to 4,096 cooked vertices per primitive.
 It emits every distinct lowest vertex, requiring 3–32 such vertices with a
 noncollinear XZ footprint. Regenerate the plan if the mesh binding changes.
-For feet, irregular rocks, nearly planar bases, or other bearing surfaces,
+For feet or other bearing surfaces,
 choose [explicit local witnesses](PLACEMENT_AUDIT.md#choose-contact-points-and-surfaces).
 Multiple points can report different gaps on a slope. When no common vertical
 shift satisfies the tolerances, inspect the pose and contact geometry.
+
+## Sample the near base of an uneven rock
+
+For an irregular cooked rigid rock whose underside is near its mesh-local
+minimum Y, use the same input fields with format
+`poima.near-base-contact-input.v1` and add `base_band_m` to each target.
+Choose a band from 0.001 to 1,000 meters in the cooked mesh's local
+coordinates. For example, `"base_band_m": 0.10` includes vertices up to
+0.10 m above the lowest vertex before the entity's scale, rotation and
+translation are applied. Search distances and contact tolerances remain
+world-space meters.
+
+```sh
+python tools/ground_placements.py plan-near-base PATH_TO_POIMA near-base.json \
+  --world PATH_TO_WORLD --output contact-plan.json --trace-directory base-wire
+```
+
+The generated plan retains the lowest vertex at each distinct local XZ in the
+band. It requires 3–32 distinct footprints that are noncollinear. Open the
+plan to see which parts of the rock it samples before running `propose`.
+The contact measurements cover those locations. Triangles between samples,
+overhanging geometry above the selected band, rendered contact, and physical
+stability require separate inspection. For a deliberate overhang, choose
+[explicit overhang witnesses](PLACEMENT_AUDIT.md#choose-contact-points-and-surfaces).
+A deliberate clearance can use a tolerance that accepts its measured gap.
+
+In a proposal, an unknown ray, such as a sample beyond the terrain edge,
+refuses correction. Conflicting per-sample tolerances also refuse a move.
+These reports retain the original rays and indicate where to inspect the
+pose or bearing geometry. To apply to one selected rock, create a fresh
+proposal from a plan containing only that target.
 
 ## Propose
 
@@ -178,3 +209,14 @@ second block measured 0.08 m embedded. The proposal lowered the first by
 within the authored 0.02 m tolerance after apply. The third block's deliberate
 0.20 m clearance was within its 0.24 m tolerance and its transform stayed
 unchanged. Add `--windows-interop` when launching the Windows CLI from WSL.
+
+Run `python tests/terrain_rock_contact_plan.py PATH_TO_POIMA --output NEW_DIRECTORY`
+to exercise the uneven-rock workflow. On the Windows 0.0.523 headless CLI,
+repeat planning produced identical witness plans for four placements of one
+asymmetric offset rock on sloped cooked terrain. A guarded apply raised only
+the selected embedded rock by 0.06502 m and remeasured its five contacts
+within tolerance in a fresh owner. A rock with deliberate clearance kept
+its pose. The terrain-edge overhang had a missing hit, and another rock had
+both excess clearance and embedding with no common vertical shift. Both
+were refused. Add `--windows-interop` when launching the Windows CLI from
+WSL.

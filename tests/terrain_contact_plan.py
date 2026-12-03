@@ -18,8 +18,12 @@ def write_block(path):
     points = [(x, y, z) for y in (.5, 1) for x in (1, 2) for z in (-.25, .25)]
     indices = [0, 2, 3, 0, 3, 1, 4, 7, 6, 4, 5, 7, 0, 4, 6, 0, 6, 2,
                1, 3, 7, 1, 7, 5, 0, 1, 5, 0, 5, 4, 2, 6, 7, 2, 7, 3]
+    return write_mesh(path, points, indices)
+
+
+def write_mesh(path, points, indices):
     positions = b''.join(struct.pack('<3f', *point) for point in points)
-    data = positions + struct.pack('<36H', *indices)
+    data = positions + struct.pack(f'<{len(indices)}H', *indices)
     return save(path, dict(
         asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=[0])],
         nodes=[dict(mesh=0, translation=[8, 9, 10])],
@@ -28,9 +32,9 @@ def write_block(path):
                       uri='data:application/octet-stream;base64,' + base64.b64encode(data).decode())],
         bufferViews=[dict(buffer=0, byteOffset=0, byteLength=len(positions)),
                      dict(buffer=0, byteOffset=len(positions), byteLength=len(data)-len(positions))],
-        accessors=[dict(bufferView=0, componentType=5126, count=8, type='VEC3',
-                        min=[1, .5, -.25], max=[2, 1, .25]),
-                   dict(bufferView=1, componentType=5123, count=36, type='SCALAR')],
+        accessors=[dict(bufferView=0, componentType=5126, count=len(points), type='VEC3',
+                        min=[min(axis) for axis in zip(*points)], max=[max(axis) for axis in zip(*points)]),
+                   dict(bufferView=1, componentType=5123, count=len(indices), type='SCALAR')],
     ))
 
 

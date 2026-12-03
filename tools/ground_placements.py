@@ -187,29 +187,35 @@ def suggest(client, authored, target, contact, placement, limit, session):
                          proposed_transform=prior | dict(position=position),shifted_rays=shifted)
 
 
-def flat_base_plan(client, revision, source):
+def base_plan(client, revision, source, *, near_base=False):
+    kind = 'near-base' if near_base else 'flat-base'
     check(isinstance(source, dict) and set(source) == {'format', 'targets'} and
-          source['format'] == 'poima.flat-base-contact-input.v1', 'Expected a flat-base contact input v1.')
+          source['format'] == f'poima.{kind}-contact-input.v1', f'Expected a {kind} contact input v1.')
     targets = source['targets']
-    check(isinstance(targets, list) and 1 <= len(targets) <= 16, 'Supply 1–16 flat-base targets.')
+    check(isinstance(targets, list) and 1 <= len(targets) <= 16, f'Supply 1–16 {kind} targets.')
     sample_fields = ('above_m', 'below_m', 'max_clearance_m', 'max_embed_m', 'min_up_normal')
     fields = {'entity', 'node', 'support_entities', *sample_fields}
+    if near_base:
+        fields.add('base_band_m')
     authored = Authored(client, revision)
-    bases = {}
+    meshes = {}
     planned = []
     for target in targets:
-        check(isinstance(target, dict) and set(target) == fields, 'Invalid flat-base target fields.')
+        check(isinstance(target, dict) and set(target) == fields, f'Invalid {kind} target fields.')
         entity_id, node = target['entity'], target['node']
         check(valid_id(entity_id) and type(node) is int and node >= 0, 'Invalid entity ID or model node.')
         entity = authored.entity(entity_id)
         mesh = entity['components'].get('StaticMesh') if entity is not None else None
         check(mesh is not None, f'{entity_id}: expected a cooked StaticMesh primitive.')
         binding = (mesh['asset'], mesh['primitive'], node)
-        if binding not in bases:
-            bases[binding] = flat_base_vertices(client, *binding)
+        band = target['base_band_m'] if near_base else 0
+        check(not near_base or number(band, .001, 1000), 'Expected a base band of .001–1000 local meters.')
+        if binding not in meshes:
+            meshes[binding] = cooked_vertices(client, *binding)
+        base = base_vertices(meshes[binding], band)
         tolerances = {name: target[name] for name in sample_fields}
         samples = [dict(name=f'base vertex {index}', role='contact', local=list(vertex), **tolerances)
-                   for index, vertex in enumerate(bases[binding], start=1)]
+                   for index, vertex in enumerate(base, start=1)]
         planned.append(dict(entity=entity_id, policy='grounded',
                             support_entities=target['support_entities'], samples=samples))
     plan = dict(format='poima.placement-audit-plan.v1', targets=planned)
@@ -217,7 +223,7 @@ def flat_base_plan(client, revision, source):
     return plan
 
 
-def flat_base_vertices(client, asset, primitive, node):
+def cooked_vertices(client, asset, primitive, node):
     # Sample the rigid primitive in mesh-local coordinates. The authored runtime
     # entity matrix supplies placement, including any source node transform
     # already applied during instantiation.
@@ -234,13 +240,25 @@ def flat_base_vertices(client, asset, primitive, node):
         check(page['total'] == count and len(page['items']) == min(64, count - offset),
               'Unexpected cooked vertex page.')
         vertices.extend(tuple(item['position']) for item in page['items'])
+    return vertices
+
+
+def base_vertices(vertices, band):
     bottom = min(point[1] for point in vertices)
-    base = sorted({point for point in vertices if point[1] == bottom})
-    check(3 <= len(base) <= 32, 'Expected 3–32 distinct vertices on the local minimum-Y plane.')
+    lowest = {}
+    for point in vertices:
+        x, y, z = point
+        if y - bottom <= band:
+            prior = lowest.get((x, z))
+            if prior is None or y < prior[1]:
+                lowest[x, z] = point
+    base = sorted(lowest.values())
+    region = 'near-base band' if band else 'local minimum-Y plane'
+    check(3 <= len(base) <= 32, f'Expected 3–32 distinct vertex footprints in the {region}.')
     first, second = base[:2]
     check(any((second[0] - first[0]) * (point[2] - first[2]) !=
               (second[2] - first[2]) * (point[0] - first[0]) for point in base[2:]),
-          'Expected a noncollinear flat base in mesh-local XZ.')
+          f'Expected noncollinear footprints in the {region}.')
     return base
 
 
@@ -421,9 +439,9 @@ def execute(client, mode, proposal, world, digest, locator):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode',choices=('plan-flat-base','propose','apply','rollback'))
+    parser.add_argument('mode',choices=('plan-flat-base','plan-near-base','propose','apply','rollback'))
     parser.add_argument('binary',type=Path)
-    parser.add_argument('input',type=Path,help='Flat-base inputs, an audit plan for propose, or a grounding proposal for apply or rollback')
+    parser.add_argument('input',type=Path,help='Mesh witness inputs, an audit plan for propose, or a grounding proposal for apply or rollback')
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--world',help='Existing world path in the native executable’s path syntax')
     source.add_argument('--project',help='Existing project manifest in the native executable’s path syntax')
@@ -447,8 +465,8 @@ def main():
             with WorldClient.open(binary,args.world,project=args.project,
                                   trace_directory=args.trace_directory) as client:
                 world = inspect(client)
-                if args.mode=='plan-flat-base':
-                    report = flat_base_plan(client, world['revision'], data)
+                if args.mode in ('plan-flat-base', 'plan-near-base'):
+                    report = base_plan(client, world['revision'], data, near_base=args.mode == 'plan-near-base')
                 elif args.mode=='propose':
                     decisions,evidence = compute(client,world,parse_plan(data),limit)
                     report = dict(format=FORMAT,authored_world=world,world_locator=locator,
