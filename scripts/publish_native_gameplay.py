@@ -54,6 +54,7 @@ GAMEPLAY_FEATURE_PREFIX_BYTES = {
     'solar_lighting_v1': 584,
     'water_reservoir_exchange_v1': 600,
     'weather_wind_v1': 608,
+    'water_sample_v1': 616,
 }
 GAMEPLAY_IN_PREFIX_FEATURES = frozenset((
     'item_attachment_contact_v1',

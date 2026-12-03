@@ -174,36 +174,27 @@
                     return number;
                 };
                 const double x=coordinate(0),y=coordinate(1),z=coordinate(2);
-                std::optional<std::array<double,3>> normal;
-                const auto column=region ? region->sample_world(x,z,&normal) : std::nullopt;
-                Json row{{"point_world",point},{"column",nullptr},{"submersion_m",0.0}};
-                if (column) {
-                    row["column"]={{"cell",{column->cell.x,column->cell.z}},{"floor_height_m",column->floor_height_m},
-                        {"surface_height_m",column->surface_height_m},{"depth_m",column->depth_m}};
-                    row["submersion_m"]=column->submersion_at(y);
-                    if (normal) row["column"]["surface_normal"]=*normal;
-                    if (region->optics() && region->optics()->continuous_surface) {
-                        const auto committed=region->grid().sample(column->cell);
-                        row["column"]["surface_model"]="continuous_fitted";
-                        row["column"]["hydraulic_center_stage_m"]=committed.surface_height_m;
-                    }
-                } else if (const auto sea=region ? region->offshore_levels(x,z) : std::nullopt) {
-                    const auto [floor,stage]=*sea;
-                    row["column"]={{"cell",nullptr},{"offshore",true},{"floor_height_m",floor},
-                        {"surface_height_m",stage},{"depth_m",stage-floor},{"surface_normal",{0,1,0}}};
-                    if (y>=floor && y<stage) row["submersion_m"]=stage-y;
-                } else if (region && region->storage()) {
-                    if (const auto tank=region->storage()->sample_world(x,z)) {
-                        const auto floor=tank->floor_height_m,stage=tank->surface_height_m;
-                        row["column"]={{"cell",nullptr},{"reservoir",tank->id},{"floor_height_m",floor},
-                            {"surface_height_m",stage},{"depth_m",stage-floor},{"surface_normal",{0,1,0}}};
-                        row["submersion_m"]=tank->submersion_at(y);
+                const auto sample=water::sample_committed_point(region,x,y,z);
+                Json row{{"point_world",point},{"column",nullptr},{"submersion_m",sample.submersion}};
+                if(sample.kind!=water::PointColumn::none) {
+                    auto& column=row["column"];
+                    column={{"cell",nullptr},{"floor_height_m",sample.floor},{"surface_height_m",sample.surface},
+                        {"depth_m",sample.depth}};
+                    if(sample.kind==water::PointColumn::grid) {
+                        if(sample.normal)column["surface_normal"]=*sample.normal;
+                        column["cell"]={sample.cell.x,sample.cell.z};
+                        if(region->optics() && region->optics()->continuous_surface) {
+                            column["surface_model"]="continuous_fitted";
+                            column["hydraulic_center_stage_m"]=region->grid().sample(sample.cell).surface_height_m;
+                        }
+                    } else {
+                        column["surface_normal"]={0,1,0};
+                        if(sample.kind==water::PointColumn::offshore)column["offshore"]=true;
+                        else column["reservoir"]=sample.reservoir;
                     }
                 }
-                if (region && region->currents()) {
-                    row["water_velocity_m_s"] = column && column->submersion_at(y)>0
-                        ? region->current_at(column->cell,x,z) : std::array<double,3>{};
-                }
+                if(region && region->currents())
+                    row["water_velocity_m_s"]=sample.current.value_or(std::array<double,3>{});
                 result["points"].push_back(std::move(row));
             }
         }

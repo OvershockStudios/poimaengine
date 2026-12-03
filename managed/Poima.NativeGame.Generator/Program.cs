@@ -75,6 +75,7 @@ if(typeof(ISurfaceWetnessGame).IsAssignableFrom(game))features|=GameplayRequired
 if(typeof(ISolarLightingGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.SolarLighting;
 if(typeof(IReservoirExchangeGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.ReservoirExchange;
 if(typeof(IWeatherWindGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.WeatherWind;
+if(typeof(IWaterSampleGame).IsAssignableFrom(game))features|=GameplayRequiredFeatures.WaterSample;
 string requirements=GameplayRequirements.Json(features);
 int bytes=Marshal.SizeOf(state);if(bytes is <1 or >65536)throw new ArgumentException("State exceeds 1..65536 bytes.");
 var fields=state.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).OrderBy(f=>f.Name,StringComparer.Ordinal).ToArray();

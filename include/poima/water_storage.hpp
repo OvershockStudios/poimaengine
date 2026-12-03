@@ -50,6 +50,16 @@ public:
     std::span<const std::size_t> placed() const noexcept { return placed_; }
     ReservoirSample sample(std::size_t i) const;
     std::optional<ReservoirSample> sample_world(double x_m, double z_m) const;
+    // Gameplay exchanges stage volumes until the hydraulic step publishes them.
+    // This view keeps a Tick's committed point reads independent of staged order.
+    std::optional<ReservoirSample> sample_world_committed(double x_m, double z_m) const {
+        auto result=sample_world(x_m,z_m);
+        if(result && pending_exchanges_.count) {
+            const auto i=reservoir_index(result->id);
+            result->surface_height_m=result->floor_height_m + pending_exchanges_.before[i]/reservoirs_[i].area_m2;
+        }
+        return result;
+    }
     std::vector<WaterSheetSample> sheets(const Grid& grid) const;
     bool has_impact_foam() const noexcept { return !foam_ports_.empty(); }
     std::vector<ImpactFoamSample> foam() const;

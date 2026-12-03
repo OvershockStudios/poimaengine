@@ -75,9 +75,9 @@
             require(self.control_intent==RuntimeControlIntent::none || self.control_intent==next,"Conflicting playback intents in one Control callback.");self.control_intent=next;
         });
     }
-    PoimaGameWeatherWindServicesV1 services() {
-        PoimaGameWeatherWindServicesV1 environment{};
-        auto& api=environment.reservoir;
+    PoimaGameWaterSampleServicesV1 services() {
+        PoimaGameWaterSampleServicesV1 environment{};
+        auto& api=environment.wind.reservoir;
         auto& wetness=api.solar.wetness;
         auto& textured=wetness.timed.textured;
         auto& directional=textured.directional;
@@ -108,7 +108,8 @@
         api.solar.solar_lighting_set=&stage_solar_lighting;
         api.reservoir_contents=&read_reservoir;
         api.reservoir_exchange=&exchange_reservoir;
-        environment.weather_wind_set=&stage_weather_wind;
+        environment.wind.weather_wind_set=&stage_weather_wind;
+        environment.water_sample=&read_water_sample;
         return environment;
     }
     std::shared_ptr<ui::Model> prepare_ui_commands() const {
@@ -130,7 +131,7 @@
         const auto numeric=gameplay_id(id);control_event.element={numeric.high,numeric.low};control_event.sequence=control_sequence+1;
         control_event.action_bytes=static_cast<uint32_t>(definition.action.size());std::copy(definition.action.begin(),definition.action.end(),control_event.action);
         try {
-            game_phase=GamePhase::control;auto api=services();game->control(gameplay_abi::physical_rig_drive_baseline(api.reservoir.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),tick);game_phase=GamePhase::idle;
+            game_phase=GamePhase::control;auto api=services();game->control(gameplay_abi::physical_rig_drive_baseline(api.wind.reservoir.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),tick);game_phase=GamePhase::idle;
             game->validate_entity_references([](void* context,PoimaEntityId entity){return static_cast<RuntimeComponents*>(context)->alive(entity);},components.get());
             auto candidate=prepare_ui_commands();
             validate_player_preferences_boundary();

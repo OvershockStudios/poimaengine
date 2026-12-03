@@ -17,6 +17,17 @@ class Requirements(unittest.TestCase):
         self.baseline=dict(call_version=1,call_bytes=80,services_version=7,services_bytes=176,features=['baseline_v7'])
     def read(self,data):
         self.path.write_text(json.dumps(data));return publish.generated_requirements(self.path)
+    def test_water_sample_independent_named_prefix(self):
+        value = dict(self.baseline, services_bytes=616, features=['baseline_v7', 'water_sample_v1'])
+        self.assertEqual(self.read(value), value)
+        combined = dict(value, features=value['features'] + ['water_reservoir_exchange_v1'])
+        self.assertEqual(self.read(combined), combined)
+        for extent in (176, 608, 615, 617):
+            with self.subTest(extent=extent), self.assertRaises(ValueError):
+                self.read(dict(value, services_bytes=extent))
+        with self.assertRaises(ValueError):
+            self.read(dict(value, features=['baseline_v7', 'weather_wind_v1']))
+
     def test_weather_wind_independent_named_prefix(self):
         value = dict(self.baseline, services_bytes=608,
                      features=['baseline_v7', 'weather_wind_v1'])

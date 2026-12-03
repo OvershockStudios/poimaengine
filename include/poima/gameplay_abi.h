@@ -830,6 +830,23 @@ typedef struct PoimaGameWeatherWindServicesV1 {
     int32_t (POIMA_CALL *weather_wind_set)(void*,double,double,PoimaGameError*);
 } PoimaGameWeatherWindServicesV1;
 
+/* Tick-only committed water point read. Flags: bit 0 region active, bit 1
+ * submerged finite-grid current available. Kind: 0 none, 1 grid, 2 offshore,
+ * 3 placed reservoir. Column fields are zero with no column. */
+typedef struct PoimaGameWaterSampleRequestV1 {
+    uint32_t version, bytes;
+    double point_m[3];
+} PoimaGameWaterSampleRequestV1;
+typedef struct PoimaGameWaterSampleResultV1 {
+    uint32_t version, bytes, flags, kind;
+    double floor_m, surface_m, depth_m, submersion_m;
+    double normal[3], current_m_s[3];
+} PoimaGameWaterSampleResultV1;
+typedef struct PoimaGameWaterSampleServicesV1 {
+    PoimaGameWeatherWindServicesV1 wind;
+    int32_t (POIMA_CALL *water_sample)(void*,const PoimaGameWaterSampleRequestV1*,PoimaGameWaterSampleResultV1*,PoimaGameError*);
+} PoimaGameWaterSampleServicesV1;
+
 typedef struct PoimaGameCall {
     uint32_t version,operation; uint64_t handle;
     const char* text; void* state; uint32_t state_bytes,input_count;
@@ -934,6 +951,14 @@ static_assert(sizeof(PoimaGameReservoirExchangeServicesV1)==600 && alignof(Poima
 static_assert(sizeof(PoimaGameWeatherWindServicesV1)==608 && alignof(PoimaGameWeatherWindServicesV1)==8 &&
     offsetof(PoimaGameWeatherWindServicesV1,reservoir)==0 &&
     offsetof(PoimaGameWeatherWindServicesV1,weather_wind_set)==600);
+static_assert(sizeof(PoimaGameWaterSampleRequestV1)==32 && alignof(PoimaGameWaterSampleRequestV1)==8 &&
+    offsetof(PoimaGameWaterSampleRequestV1,point_m)==8);
+static_assert(sizeof(PoimaGameWaterSampleResultV1)==96 && alignof(PoimaGameWaterSampleResultV1)==8 &&
+    offsetof(PoimaGameWaterSampleResultV1,flags)==8 && offsetof(PoimaGameWaterSampleResultV1,kind)==12 &&
+    offsetof(PoimaGameWaterSampleResultV1,floor_m)==16 && offsetof(PoimaGameWaterSampleResultV1,normal)==48 &&
+    offsetof(PoimaGameWaterSampleResultV1,current_m_s)==72);
+static_assert(sizeof(PoimaGameWaterSampleServicesV1)==616 && alignof(PoimaGameWaterSampleServicesV1)==8 &&
+    offsetof(PoimaGameWaterSampleServicesV1,wind)==0 && offsetof(PoimaGameWaterSampleServicesV1,water_sample)==608);
 static_assert(sizeof(PoimaGameReleasedItemAimV4)==208 && alignof(PoimaGameReleasedItemAimV4)==8 &&
     offsetof(PoimaGameReleasedItemAimV4,ray)==16 && offsetof(PoimaGameReleasedItemAimV4,hit)==88 &&
     offsetof(PoimaGameReleasedItemAimV4,item)==176 && offsetof(PoimaGameReleasedItemAimV4,sampled_tick)==192 &&

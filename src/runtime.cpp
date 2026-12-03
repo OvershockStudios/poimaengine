@@ -5,6 +5,7 @@
 #include "poima/gameplay_player_preferences.hpp"
 #include "poima/jobs.hpp"
 #include "poima/water_region.hpp"
+#include "water_point_sample.hpp"
 #include "audio_water.hpp"
 #include "audio_rain.hpp"
 #include "audio_room.hpp"
@@ -268,6 +269,7 @@ struct Runtime::Impl {
 #include "runtime_weather.inc"
 #include "runtime_solar_lighting.inc"
 #include "runtime_reservoir_exchange.inc"
+#include "runtime_water_sample.inc"
     std::uint32_t game_sound_calls=0,game_navigation_calls=0;
     std::optional<RuntimeNavigationDefinition> navigation_binding;
     std::vector<std::string> navigation_obstacles;
@@ -2043,12 +2045,12 @@ struct Runtime::Impl {
                         if(frame==0) { std::copy(source->look.begin(),source->look.end(),input.look);input.buttons=(source->jump ? 1u : 0u)|(source->use ? 2u : 0u); }
                         frame_inputs[input_count++]=input;
                     }
-                    game_attachment_reads=game_attachment_attempts=0;reservoir_reads=reservoir_exchanges=0;
+                    game_attachment_reads=game_attachment_attempts=0;reservoir_reads=reservoir_exchanges=water_sample_reads=0;
                     clear_ui_commands();game_input_source=&inputs;game_input_edges=frame==0;game_input_action_calls=0;game_hit_region_calls=0;game_capsule_query_attempts=0;game_ik_read_calls=game_ik_write_calls=0;game_grounding_read_calls=game_grounding_write_calls=0;game_root_motion_reads=game_root_motion_writes=0;game_camera_lens_reads=game_camera_lens_writes=0;game_camera_pose_reads=game_camera_pose_writes=0;game_stance_reads=game_stance_writes=0;game_stance_commands.clear();game_physical_summary_reads=game_physical_part_reads=game_physical_drive_reads=game_physical_animation_reads=game_physical_recovery_reads=game_physical_write_attempts=0;game_physical_caller_writes=frame==0?physical_commands.size():0;game_phase=GamePhase::tick;auto api=services();
                     {
                         profiling::Scope gameplay_profile("runtime.gameplay.tick");
                         build_controller_preview();
-                        game->tick(gameplay_abi::physical_rig_drive_baseline(api.reservoir.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),std::span<const PoimaGameInput>(frame_inputs.data(),input_count),tick);
+                        game->tick(gameplay_abi::physical_rig_drive_baseline(api.wind.reservoir.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),std::span<const PoimaGameInput>(frame_inputs.data(),input_count),tick);
                         clear_controller_preview();game_phase=GamePhase::idle;game_input_source=nullptr;game_input_edges=false;
                     }
                     if(auto candidate=prepare_ui_commands())ui_model.swap(candidate);

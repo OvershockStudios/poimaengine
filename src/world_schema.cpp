@@ -1295,6 +1295,10 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"gameplay_feature",gameplay_abi::reservoir_exchange_feature},
         {"gameplay_services_bytes",gameplay_abi::reservoir_exchange_services_bytes},{"observation","runtime.water.inspect"},
         {"target","Active authored water-region storage."},{"max_reads_per_tick",16},{"max_exchanges_per_tick",water::max_reservoir_exchanges}};
+    result["gameplay_water_sample"]={{"available",Runtime::available() && (Gameplay::available() || Gameplay::native_available())},
+        {"gameplay_feature",gameplay_abi::water_sample_feature},{"gameplay_services_bytes",gameplay_abi::water_sample_services_bytes},
+        {"observation","runtime.water.inspect"},{"max_reads_per_tick",64},{"coordinate_limit_m",1e6},
+        {"phase","committed pre-tick water"}};
     result["water_reservoirs"]={{"available",Runtime::available()},{"profile","world.water.plan.storage.reservoirs[].footprint"},
         {"runtime_feature","water_reservoirs"},{"observation","runtime.water.inspect"}};
     result["water_overflow"]={{"available",Runtime::available()},{"profile","world.water.plan.storage.ports[].overflow"},

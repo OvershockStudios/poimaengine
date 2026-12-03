@@ -13,6 +13,7 @@
 #include "poima/terrain_asset.hpp"
 #include "foliage_authoring.hpp"
 #include "water_asset.hpp"
+#include "water_point_sample.hpp"
 #include "particle_scene.hpp"
 #include <charconv>
 #include "physical_rig_json.hpp"

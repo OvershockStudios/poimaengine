@@ -13,6 +13,32 @@ Opt-in [persistent field metadata](GAMEPLAY_PERSISTENCE.md) assigns stable IDs a
 Opt-in [callback allocation and GC metrics](MANAGED_CALLBACK_METRICS.md) help
 investigate C# callback costs without forcing collection or changing saved state.
 
+## Committed water sampling
+
+Implement `IWaterSampleGame` to call `context.SampleWater(point)` in
+`Tick`. The required feature is `water_sample_v1` at service epoch 7,
+616 bytes. Other modules keep their individually negotiated service prefixes.
+
+Use world coordinates in metres, finite on each axis and within ±1,000,000.
+A runtime allows 64 native point reads per gameplay tick. The sample describes
+water committed at the start of the tick. An exchange staged earlier in
+the same tick can change reservoir contents the game may exchange again, while
+a water point read continues to see the original water surface. The next tick
+sees committed changes.
+
+`RegionActive` indicates a bound water region. `Column` is present where the
+point's XZ coordinates lie in a finite grid, its authored offshore extension
+or a placed reservoir, in that order. It contains the kind, floor and surface
+heights, depth and surface normal. Flat columns use an up normal.
+`IsSubmerged` requires Y at or above the floor and strictly below the surface.
+`SubmersionMeters` is the vertical surface clearance when submerged and zero
+elsewhere. The nullable current in metres per second is available only for
+submerged finite-grid points with a configured current model. A measured zero
+current is distinct from an unavailable sample.
+
+[Filling Habitat](../examples/filling-habitat/README.md) exercises the read in
+a changing basin and checks the same-tick reservoir rule and cold continuation.
+
 ## Build
 
 From the repository root, obtain the optional workspace-local Linux .NET SDK if it is absent:

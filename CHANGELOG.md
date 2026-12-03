@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.594
+
+- C# gameplay can sample the committed water surface, floor, submersion and available current at a world position during a fixed tick. [Filling Habitat](examples/filling-habitat/README.md) follows a rising basin and checks when a reservoir transfer becomes visible to gameplay.
+
 ## 0.0.593
 
 - Shadow maps can reuse depth from skinned characters when their joint poses and the other shadow inputs stay fixed. A change to the pose refreshes the affected maps. [Shadow cache qualification](docs/SHADOWS.md#skinned-shadow-cache-qualification)
