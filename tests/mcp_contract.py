@@ -574,6 +574,21 @@ class McpContract(unittest.TestCase):
             return client.tool('poima_source', {'method': 'project.package.install',
                                                'params': dict(params, **overrides)}, error)
 
+        expected_guides = {
+            'poima.ai': ['ai-gameplay', 'ai-behavior-tree'],
+            'poima.weather': ['weather-cycle'],
+        }
+        for package_id, guides in expected_guides.items():
+            linked = catalog[package_id]['reference_guides']
+            self.assertEqual(linked, guides)
+            for guide in linked:
+                outline = client.tool('poima_reference', {'guide': guide})
+                self.assertEqual(outline['guide'], guide)
+                self.assertTrue(outline['headings'])
+                page = client.tool('poima_reference', {'guide': guide, 'line': 1})
+                self.assertTrue(page['text'])
+                self.assertEqual(page['sha256'], outline['sha256'])
+
         for package_id, source_folder in (('poima.ai', 'ai'), ('poima.weather', 'weather')):
             package = catalog[package_id]
             self.assertEqual(package['path'], 'gameplay-src/'+source_folder)
@@ -597,7 +612,8 @@ class McpContract(unittest.TestCase):
             target.rmdir()
             receipt = install(package)
             self.assertTrue(receipt['changed'])
-            self.assertEqual(receipt['package'], package)
+            self.assertEqual(receipt['package'], {key: value for key, value in package.items()
+                                                  if key != 'reference_guides'})
             self.assertEqual(receipt['sha256'], package['sha256'])
             self.assertEqual(receipt['revision'], inspected['revision'])
             for entry, expected in zip(files, expected_files, strict=True):

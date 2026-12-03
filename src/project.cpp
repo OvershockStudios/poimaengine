@@ -1126,6 +1126,7 @@ struct SourcePackage {
     std::string bytes;
     Json catalog;
     std::vector<std::pair<std::string,std::string>> files;
+    std::vector<std::string> reference_guides;
 };
 
 template<std::size_t Size>
@@ -1135,13 +1136,14 @@ SourcePackage source_package(const unsigned char (&source)[Size],const char* id,
     Json catalog={{"id",id},{"name",name},{"description",description},{"source",origin},
         {"license","Apache-2.0"},{"path",path},{"engine_version",build_metadata().version},
         {"bytes",bytes.size()},{"sha256",hash(bytes)}};
-    return {std::move(bytes),std::move(catalog),{}};
+    return {std::move(bytes),std::move(catalog),{},{}};
 }
 
 template<std::size_t Size>
 SourcePackage source_package(const EmbeddedSourceFile (&sources)[Size],const char* id,const char* name,
-    const char* description,const char* origin,const char* path) {
+    const char* description,const char* origin,const char* path,std::vector<std::string> reference_guides) {
     SourcePackage package;
+    package.reference_guides=std::move(reference_guides);
     auto files=Json::array();
     std::size_t total=0;
     for(const auto& source:sources) {
@@ -1166,10 +1168,10 @@ const auto& source_packages() {
             "packages/camera/CinematicCameraPath.cs","gameplay-src/CinematicCameraPath.cs"),
         source_package(ai_sources,"poima.ai","Poima AI",
             "Deterministic NPC decisions, routines, perception and local steering.",
-            "packages/ai","gameplay-src/ai"),
+            "packages/ai","gameplay-src/ai",{"ai-gameplay","ai-behavior-tree"}),
         source_package(weather_sources,"poima.weather","Poima Weather",
             "Deterministic weather, solar time and rain integration.",
-            "packages/weather","gameplay-src/weather")
+            "packages/weather","gameplay-src/weather",{"weather-cycle"})
     };
     return packages;
 }
@@ -1606,7 +1608,12 @@ std::string project_world_path(const std::string& manifest) {
 }
 Reply list_project_source_packages() {
     auto catalog=Json::array();
-    for(const auto& package:source_packages())catalog.push_back(package.catalog);
+    for(const auto& package:source_packages()) {
+        auto entry=package.catalog;
+        // Guide links are discovery metadata, outside package identity and install receipts.
+        if(!package.reference_guides.empty())entry["reference_guides"]=package.reference_guides;
+        catalog.push_back(std::move(entry));
+    }
     return {0,result_reply("project.package.list",{{"packages",std::move(catalog)}}).dump()};
 }
 

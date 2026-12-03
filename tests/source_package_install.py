@@ -58,7 +58,8 @@ def check_directory_packages(output, packages, cli, run, keep):
         return cli(label, "project", "package", "install", manifest, "--request", path, error=error)
 
     def check_receipt(label, receipt, package, identity, changed):
-        require(receipt["package"] == package and receipt["path"] == package["path"] and
+        identity_fields = {key: value for key, value in package.items() if key != "reference_guides"}
+        require(receipt["package"] == identity_fields and receipt["path"] == package["path"] and
                 receipt["sha256"] == package["sha256"] and type(receipt["changed"]) is bool and receipt["changed"] == changed and
                 receipt["project_id"] == identity["project_id"] and receipt["revision"] == identity["revision"] and
                 receipt["manifest_sha256"] == identity["manifest_sha256"], f"{label}: incorrect package or project receipt")
@@ -216,6 +217,11 @@ def main(binary, output, previous_binary=None):
             "Package IDs and destination paths must be unique")
     package = packages["poima.animation"]
     cinema = packages["poima.cinematic_camera"]
+    require("reference_guides" not in package and "reference_guides" not in cinema,
+            "Optional guide links changed existing unrelated catalog entries")
+    require(packages["poima.ai"]["reference_guides"] == ["ai-gameplay", "ai-behavior-tree"] and
+            packages["poima.weather"]["reference_guides"] == ["weather-cycle"],
+            "The catalog did not identify the optional source package guides")
     require(cinema["license"] == "Apache-2.0" and
             cinema["source"] == "packages/camera/CinematicCameraPath.cs" and
             cinema["path"] == "gameplay-src/CinematicCameraPath.cs",

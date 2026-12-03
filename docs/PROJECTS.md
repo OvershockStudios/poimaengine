@@ -62,6 +62,16 @@ A project manifest has this shape; actual generated identities differ:
 
 `input_profile` is optional; `audio` is optional and defaults to `false`. Unknown fields, duplicate JSON keys, unsupported versions and incorrect types are rejected. Version 1 has no gameplay field. Version 2 requires `gameplay: {"descriptor":"gameplay/native-gameplay.json","values":{}}`, where `values` is optional. The descriptor names an inventoried native compiled game artifact; development IL and hostfxr are not shipped by this route. See [native gameplay](NATIVE_GAMEPLAY.md) for schema, target and module lifetime rules.
 
+### Find the built-in source package guides
+
+The entries for `poima.ai` and `poima.weather` in `project.package.list`
+include optional `reference_guides`. Pass any listed ID to
+`poima_reference` as `guide` to read that guide in the agent session. This
+metadata is available from the CLI catalog too. The package digest still
+identifies the source inventory, and installation receipts use that
+unchanged identity.
+[Install built-in gameplay source](CREATOR_GAMEPLAY.md#install-built-in-gameplay-source)
+
 ### Change the startup splash
 
 Standalone interactive games show a brief Poima wordmark during startup.

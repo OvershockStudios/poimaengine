@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.584
+
+- The source package catalog links the AI and weather packages to their agent-readable API guides. An agent can follow the guide IDs directly from the package listing.
+
 ## 0.0.583
 
 - Agents can read individual sections of the AI, behavior tree, weather and navigation guides through `poima_reference`. Each guide exposes a heading index and paginated text.
