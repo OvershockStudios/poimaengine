@@ -11,6 +11,43 @@ tool remain future work.
 
 The optional `POIMA_ENABLE_GAME_UI` build uses pinned RmlUi 6.3 and FreeType. It does not enable Lua, browser code or third-party scripting. The logical model is available in the default headless engine; it has no RmlUi, font or graphics dependency. Existing Inter font files are redistributed under their retained OFL license; see [third-party notices](../THIRD_PARTY_NOTICES.md).
 
+## Show a goal message without gameplay code
+
+Add a hidden label with `ui.element.set` and give it a `goal` box in world
+metres. The example label appears when the player reaches the marked end
+of a course.
+
+```json
+{
+  "op": "ui.element.set",
+  "id": "10000000000000000000000000000002",
+  "element": {
+    "parent": null,
+    "name": "Course result",
+    "kind": "label",
+    "text": "Course complete!",
+    "action": null,
+    "visible": false,
+    "enabled": true,
+    "goal": {"min": [-1, 0, -9], "max": [1, 2, -7]}
+  }
+}
+```
+
+Only labels accept this optional field. Each minimum must be strictly
+below its maximum. The box includes its faces and samples the position
+at the feet of a camera-linked player controller after each simulation
+tick. The first sampled position inside reveals the label. Starting inside
+reveals it on the first tick. Keep any ancestor panel visible.
+
+The label stays visible when the player leaves. If a live UI edit hides
+it while a player is still inside, the next simulation tick reveals it
+again. The normal UI state preserves visibility in saves and shows the
+same result under semantic replay.
+A new game starts with the authored visibility. The label does not pause
+the game. Use `runtime.ui.inspect` to check `visible` and
+`effective_visible`, including in a headless verification suite.
+
 ## Authoritative controls
 
 Authored world format 4 adds a separate `ui` hierarchy. Panels, labels and buttons have nonzero 32-character lowercase hexadecimal IDs, independent of world entities. Controls do not require transforms or physics objects. Definitions are frozen at runtime start and participate in packaged content identity.

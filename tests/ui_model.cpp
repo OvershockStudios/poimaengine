@@ -73,6 +73,31 @@ void state() {
     j=Json::parse(before);j["revision"]=9007199254740991ULL;restored.load(j.dump());const auto terminal=restored.save();rejects([&]{restored.edit(restored.revision(),{{c,"No"}});});check(restored.save()==terminal,"Exhausted revision mutated UI.");
     Model empty({});empty.load(empty.save());const auto empty_saved=empty.save();rejects([&]{empty.edit(0,{},std::string{});});check(empty.inspect().empty() && empty.save()==empty_saved,"Empty UI edit changed omitted snapshot state.");
 }
+void goals() {
+    auto authored=Json::parse(definition_json(fixture()));
+    authored[c]["visible"]=false;
+    authored[c]["goal"]={{"min",{1,2,3}},{"max",{2,3,4}}};
+    const auto def=parse_definition(authored.dump());
+    const auto canonical=definition_json(def);
+    check(Json::parse(canonical)==authored && definition_json(parse_definition(canonical))==canonical,
+        "UI goal bounds changed on roundtrip.");
+    Model model(def);
+    const std::array<std::array<double,3>,1> outside{{{0.,2.,3.}}}, boundary{{{1.,2.,3.}}};
+    check(model.has_pending_goals() && model.goal_reveals(outside).empty(),"An outside point revealed the goal.");
+    const auto reveals=model.goal_reveals(boundary);
+    check(reveals.size()==1 && reveals[0].id==c && reveals[0].visible==true,"An inclusive goal face did not reveal its label.");
+    model.edit(0,reveals);
+    check(!model.has_pending_goals() && model.goal_reveals(boundary).empty(),"A completed goal repeatedly edited UI.");
+    Model restored(def);restored.load(model.save());
+    check(!restored.has_pending_goals() && restored.inspect()[2].visible,"Saved goal visibility was lost.");
+    const auto invalid=[&](auto change) {
+        auto trial=authored;change(trial);rejects([&]{parse_definition(trial.dump());});
+    };
+    invalid([](auto& j){j[b]["goal"]=j[c]["goal"];});
+    invalid([](auto& j){j[c]["goal"]["max"][0]=1;});
+    invalid([](auto& j){j[c]["goal"]["max"][0]=1e7;});
+    invalid([](auto& j){j[c]["goal"]["min"].push_back(0);});
+}
 void diagnostics() {
     auto authored=Json::parse(definition_json(fixture()));
     auto expect=[&](const Json& input,const std::string& element,const std::string& path,
@@ -124,4 +149,4 @@ void diagnostics() {
     check(definition_json(parse_definition(authored.dump()))==authored.dump(),"Diagnostics changed successful canonical bytes.");
 }
 }
-int main() {try{validation();metadata();state();diagnostics();std::cout<<"Logical UI definition, frozen typed layout/style, modal eligibility, atomic edits, UTF-8 budgets, strict snapshots and bounded diagnostics passed.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main() {try{validation();metadata();state();goals();diagnostics();std::cout<<"Logical UI definition, frozen typed layout/style, goal bounds, modal eligibility, atomic edits, UTF-8 budgets, strict snapshots and bounded diagnostics passed.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

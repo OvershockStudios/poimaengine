@@ -1463,6 +1463,12 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
             {"parent","name","kind","text","action","visible","enabled"});
         element_schema["properties"]["layout"]=ui_authoring_schema::layout(std::string_view(kind)=="panel");
         element_schema["properties"]["style"]=ui_authoring_schema::style();
+        if(std::string_view(kind)=="label") {
+            const auto point=vector(ui_authoring_schema::number(-1e6,1e6),3);
+            auto zone=object_schema({{"min",point},{"max",point}},{"min","max"});
+            zone["description"]="World-space AABB in metres with strictly increasing min/max on each axis. Reveals this label on the first committed tick with a camera-linked player inside.";
+            element_schema["properties"]["goal"]=std::move(zone);
+        }
         element_schema.update(ui_authoring_schema::rounded_clip_exclusion());
         return element_schema;
     };

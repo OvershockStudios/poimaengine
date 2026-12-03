@@ -76,6 +76,65 @@ void snapshot_roundtrip() {
     auto wrong=authored;wrong.ui.pop_back();rejects([&]{(void)Runtime::from_snapshot(wrong,content,bytes);});
     for(int i=0;i<4;++i) {auto copy=Runtime::from_snapshot(authored,content,bytes);check(copy->ui_model().save()==envelope.at("payload").at("ui").dump(),"Repeated staged UI load differs.");}
 }
+void goal_completion() {
+    auto authored=definition();
+    RuntimeEntityDefinition floor;floor.id="floor";floor.transform.position={0,-.5,0};
+    floor.collider=BoxCollider{{4,.5f,5},BodyMotion::Static};
+    RuntimeEntityDefinition player;player.id="player";player.transform.position={0,1,2};
+    player.character=CharacterController{};player.character->camera="camera";
+    RuntimeEntityDefinition camera;camera.id="camera";camera.parent=player.id;camera.camera=RuntimeCamera{};
+    camera.transform.position={0,1.6,0};
+    RuntimeEntityDefinition npc;npc.id="npc";npc.transform.position={.9,1,1};npc.character=CharacterController{};
+    authored.entities={floor,player,camera,npc};
+    authored.ui.push_back(element(107,100,ui::Kind::label,"Course complete!",false));
+    authored.ui.back().goal=ui::GoalZone{{-1,-.1,.8},{1,.5,1.3}};
+    const auto authored_json=ui::definition_json(authored.ui);
+    authored.ui=ui::parse_definition(authored_json);
+    check(ui::definition_json(authored.ui)==authored_json,"Goal definition did not round-trip.");
+
+    Runtime runtime(authored);
+    runtime.step(40,{});
+    check(!inspect(runtime,107).visible && runtime.ui_model().revision()==0,
+        "The goal completed with its only player outside the zone.");
+    auto continued=Runtime::from_snapshot(authored,content,runtime.save_snapshot(content));
+    RuntimeInput forward;forward.entity=player.id;forward.move={0,1};
+    runtime.step(16,{forward});continued->step(16,{forward});
+    check(inspect(runtime,107).effective_visible && inspect(runtime,107).text=="Course complete!" &&
+        runtime.ui_model().revision()==1,"The authored completion message did not appear once.");
+    check(runtime.ui_model().save()==continued->ui_model().save() &&
+        runtime.inspect().tick==continued->inspect().tick,
+        "Goal UI replay after a pending save differed.");
+
+    auto completed=Runtime::from_snapshot(authored,content,runtime.save_snapshot(content));
+    check(completed->ui_model().save()==runtime.ui_model().save(),
+        "A completed goal lost its UI state when loaded.");
+    runtime.ui_edit(1,{{id(107),{},false,{}}});
+    runtime.step(1,{});
+    check(inspect(runtime,107).visible && runtime.ui_model().revision()==3,
+        "A hidden goal label did not reappear with a player still inside.");
+    completed->ui_edit(1,{{id(107),{},false,{}}});
+    completed->step(1,{});
+    RuntimeInput back;back.entity=player.id;back.move={0,-1};
+    runtime.step(16,{back});completed->step(16,{back});
+    check(inspect(*completed,107).visible && completed->ui_model().revision()==3 &&
+        runtime.ui_model().save()==completed->ui_model().save() &&
+        runtime.inspect().tick==completed->inspect().tick && runtime.entity(player.id).local.position[2]>1.3 &&
+        completed->entity(player.id).local.position[2]>1.3,
+        "Goal completion did not persist after exiting or reloading.");
+    Runtime fresh(authored);
+    check(!inspect(fresh,107).visible && fresh.ui_model().revision()==0,"A new game inherited an earlier goal.");
+    auto inside=authored;
+    inside.entities[1].transform.position={0,.1,1};
+    Runtime rollback(inside),one_tick(inside);
+    one_tick.step(1,{});
+    check(inspect(one_tick,107).visible,"First tick of the rollback fixture did not reach the goal.");
+    const auto before=rollback.save_snapshot(content);
+    rejects([&]{rollback.step(2,{}, {}, {}, {},{{1,99,{},{}}});});
+    check(rollback.save_snapshot(content)==before && !inspect(rollback,107).visible,
+        "A later simulation failure retained the first tick's goal state.");
+    rollback.step(1,{});
+    check(rollback.save_snapshot(content)==one_tick.save_snapshot(content),"Goal replay after rollback diverged.");
+}
 void legacy_without_ui() {
     auto authored=definition();authored.ui.clear();Runtime runtime(authored);runtime.step(2,{});
     const auto bytes=runtime.save_snapshot(content);const auto document=Json::parse(bytes);
@@ -128,6 +187,6 @@ void structure_components_and_pending_save() {
 }
 }
 int main() {
-    try {edits_and_eligibility();snapshot_roundtrip();legacy_without_ui();structure_components_and_pending_save();std::cout<<"Runtime UI: atomic same-tick edits, modal eligibility, isolated v5 snapshots, spawned custom state, pending-save guards and legacy v1-v3 compatibility passed.\n";return 0;}
+    try {edits_and_eligibility();snapshot_roundtrip();goal_completion();legacy_without_ui();structure_components_and_pending_save();std::cout<<"Runtime UI: atomic same-tick edits, modal eligibility, isolated v5 snapshots, authored goal completion, spawned custom state, pending-save guards and legacy v1-v3 compatibility passed.\n";return 0;}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
 }

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -72,11 +73,14 @@ struct Style {
     std::optional<ColorState> hover,focus,pressed,disabled;
     std::optional<Image> image;
 };
+// World-space player foot positions, with inclusive faces.
+struct GoalZone { std::array<double,3> min{},max{}; };
 struct Element {
     std::string id,parent,name;Kind kind=Kind::panel;std::string text,action;
     bool visible=true,enabled=true;
     std::optional<Layout> layout=std::nullopt;
     std::optional<Style> style=std::nullopt;
+    std::optional<GoalZone> goal=std::nullopt;
 };
 // Immutable authored metadata: at most 256 elements, sorted unique nonzero
 // lowercase 32-hex IDs. Parents must be panels; maximum depth is 32 (root=1).
@@ -110,6 +114,7 @@ struct Presentation {
 // pixel clipping, focus and hover are presentation state, not authority.
 class Model {
     Definition definition_,values_;
+    std::vector<std::size_t> goals_;
     std::uint64_t revision_=0;
     std::string modal_;
     mutable std::shared_ptr<const Presentation> presentation_;
@@ -118,6 +123,8 @@ public:
     const Definition& definition() const noexcept { return definition_; }
     std::uint64_t revision() const noexcept { return revision_; }
     const std::string& modal() const noexcept { return modal_; }
+    bool has_pending_goals() const noexcept;
+    std::vector<Edit> goal_reveals(std::span<const std::array<double,3>> players) const;
     std::vector<Inspection> inspect() const;
     std::shared_ptr<const Presentation> presentation() const;
     // Atomic nonempty transaction; no duplicate IDs or empty patches. Accepted

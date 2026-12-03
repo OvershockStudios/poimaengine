@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Exercise the public Creator course and goal recipe through native stdio MCP."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+import uuid
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def guide_blocks(title):
+    guide = (ROOT/'docs/CREATOR_GAMEPLAY.md').read_text(encoding='utf-8')
+    section = guide.split(f'## {title}\n', 1)[1].split('\n## ', 1)[0]
+    return [json.loads(block) for block in re.findall(r'```json\n(.*?)\n```', section, re.S)]
+
+
+def pointer(value, path):
+    for part in path.split('/')[1:]:
+        name = part.replace('~1', '/').replace('~0', '~')
+        value = value[int(name)] if isinstance(value, list) else value[name]
+    return value
+
+
+def number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def equal_scalar(actual, expected):
+    if number(expected):
+        return number(actual) and actual == expected
+    return type(actual) is type(expected) and actual == expected
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', required=True, type=Path)
+    parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--runtime', type=Path, help='Optional compatible game-UI-enabled distribution for standalone verification.')
+    parser.add_argument('--legacy', action='store_true', help='Require an older host without goal discovery.')
+    parser.add_argument('--windows-interop', action='store_true')
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error('The course checks require Python assertions.')
+    if args.legacy and args.runtime:
+        parser.error('--legacy checks discovery without exporting a game.')
+    args.output.mkdir()
+    args.output = args.output.resolve()
+    binary = args.binary.resolve()
+    # Reuse the regression client's real bounded stdio MCP transport and handshake.
+    harness = ROOT/'tests/mcp_contract.py'
+    sys.argv = [str(harness), str(binary)] + (['--windows-interop'] if args.windows_interop else [])
+    client_api = runpy.run_path(str(harness))
+    native, Client = client_api['native'], client_api['Client']
+    course, suite = guide_blocks('Add a jump-and-finish course without a compiler')
+    discover, label, checks = guide_blocks('Show a finish message when the player reaches the pad')
+    for group, key in zip(suite['groups'], ('blocked', 'arrival'), strict=True):
+        group['sequence'].extend(checks[key])
+
+    def receipt(name, value):
+        (args.output/f'{name}.json').write_text(json.dumps(value,indent=2)+'\n', encoding='utf-8')
+
+    def cli(name, *command, executable=binary):
+        proc = subprocess.run([str(executable), *command], capture_output=True, text=True, timeout=90)
+        (args.output/f'{name}.stdout').write_text(proc.stdout, encoding='utf-8')
+        (args.output/f'{name}.stderr').write_text(proc.stderr, encoding='utf-8')
+        assert proc.returncode == 0, (name, proc.stdout, proc.stderr)
+        return json.loads(proc.stdout)['result']
+
+    project = args.output/'Course'
+    cli('create', 'project', 'create', native(project), '--name', 'Verified Goal Course', '--gameplay')
+    manifest = project/'project.poimaproject'
+    world = project/'world.json'
+    original = world.read_bytes()
+    manifest_original = manifest.read_bytes()
+    gameplay = {p.name: p.read_bytes() for p in (project/'gameplay-src').iterdir()}
+    profiles = None
+    selector = {'profile': 'creator', 'project': manifest.name}
+    if not args.legacy:
+        # This profile admits the saved check file. Standalone export below uses
+        # an actual distribution only when one has been supplied.
+        products = args.output/'products'
+        products.mkdir()
+        runtime = args.runtime.resolve() if args.runtime else args.output/'authoring-only'
+        if not args.runtime:
+            runtime.mkdir()
+            (runtime/'runtime.json').write_text('{}', encoding='utf-8')
+        profiles = args.output/'profiles.json'
+        profiles.write_text(json.dumps(dict(format='poima.development-profiles', version=1,
+            profiles=[dict(name='creator', project_root=native(project), output_root=native(products),
+                runtime_root=native(runtime), exporter=native(binary), environment=[],
+                precompiled_only=True, target_rid='win-x64' if args.windows_interop or
+                binary.suffix.lower()=='.exe' else 'linux-x64')])), encoding='utf-8')
+
+    client = Client(project=manifest, profiles=profiles)
+    try:
+        client.initialize()
+        world_before = client.world('world.inspect')
+        discovery = client.tool('poima_discover', discover)
+        receipt('discovery', discovery)
+        variants = discovery['methods']['world.transact']['properties']['ops']['items']['oneOf']
+        ui = next(item for item in variants if item['properties']['op']['const'] == 'ui.element.set')
+        elements = ui['properties']['element']['oneOf']
+        labels = next(item for item in elements if item['properties']['kind']['const'] == 'label')
+        supported = 'goal' in labels['properties']
+        assert supported != args.legacy, supported
+        if args.legacy:
+            assert client.world('world.inspect') == world_before and world.read_bytes() == original
+            receipt('legacy-control', dict(goal_advertised=False, authored_bytes_unchanged=True))
+            return
+        assert [row['properties']['kind']['const'] for row in elements
+                if 'goal' in row['properties']] == ['label']
+        for index, operations in enumerate((course, [label])):
+            revision = client.world('world.inspect')['revision']
+            saved = world.read_bytes()
+            request = dict(request_id=uuid.uuid4().hex, base_revision=revision, ops=operations)
+            if index:
+                client.world('world.transact', dict(request, base_revision=revision-1), error=-32009)
+                assert world.read_bytes() == saved
+            preview = client.world('world.transact', dict(request, preview=True))
+            assert not preview['committed'] and world.read_bytes() == saved
+            receipt(f'preview-{index}', preview)
+            result = client.world('world.transact', dict(request, request_id=uuid.uuid4().hex))
+            assert result['committed'] and result['revision'] == revision+1
+            receipt(f'commit-{index}', result)
+
+        old_suite = client.world('project.verification.read', selector)
+        suite_text = json.dumps(suite, indent=2)+'\n'
+        saved_suite = client.tool('poima_checks', dict(method='project.verification.write',
+            params=dict(selector, text=suite_text, expected_sha256=old_suite['sha256'])))
+        suite_path = project/'game.verify.json'
+        assert saved_suite['sha256'] == hashlib.sha256(suite_path.read_bytes()).hexdigest()
+        receipt('suite', saved_suite)
+        authored = world.read_bytes()
+        revision = client.world('world.inspect')['revision']
+        observed = []
+        for group in suite['groups']:
+            session = uuid.uuid4().hex
+            client.world('runtime.start', dict(session_id=session, revision=revision))
+            tick = 0
+            try:
+                for entry in group['sequence']:
+                    if 'step' in entry:
+                        params = dict(session_id=session, request_id=uuid.uuid4().hex, expected_tick=tick)
+                        client.world('runtime.step', dict(params, **entry['step']))
+                        tick += entry['step']['ticks']
+                    else:
+                        check = entry['expect']
+                        reply = client.world(check['method'], dict(check['params'], session_id=session, tick=tick))
+                        actual = pointer(reply, check['path'])
+                        if 'equals' in check:
+                            assert equal_scalar(actual, check['equals']), (check, actual)
+                        else:
+                            low, high = check['between']
+                            assert number(actual) and low <= actual <= high, (check, actual)
+                        observed.append(dict(tick=tick, label=check['label'], actual=actual, method=check['method']))
+            finally:
+                client.world('runtime.stop', dict(session_id=session))
+        receipt('live-checks', observed)
+        assert world.read_bytes() == authored
+        assert manifest.read_bytes() == manifest_original
+        assert {p.name: p.read_bytes() for p in (project/'gameplay-src').iterdir()} == gameplay
+    finally:
+        client.close()
+
+    if args.runtime:
+        bundle = args.output/'Bundle'
+        cli('project-build','project','build',native(manifest),'--runtime',native(args.runtime),'--output',native(bundle))
+        game = bundle/'game.json'
+        game_spec = json.loads(game.read_bytes())
+        assert 'gameplay' not in game_spec
+        report = args.output/'standalone-report.json'
+        result = cli('game-verify', 'game', 'verify', native(game), '--suite', native(suite_path),
+                     '--report', native(report), '--expected-suite-sha256', saved_suite['sha256'],
+                     '--expected-bundle-sha256', hashlib.sha256(game.read_bytes()).hexdigest(),
+                     executable=bundle/game_spec['engine']['executable'])
+        assert result['passed'] and result == json.loads(report.read_bytes())
+        standalone = [check for group in result['groups'] for check in group['checks']]
+        for source, exported in zip(observed, standalone, strict=True):
+            assert exported['observed'] and not exported['actual_omitted'] and exported['passed']
+            assert all(source[key] == exported[key] for key in ('tick', 'label', 'method'))
+            assert equal_scalar(source['actual'], exported['actual']), (source, exported)
+        receipt('standalone', result)
+    receipt('qualification', dict(native_mcp=True, authored_checks=len(observed),
+                                  runtime_supplied=args.runtime is not None,
+                                  suite_sha256=hashlib.sha256(suite_path.read_bytes()).hexdigest()))
+
+
+if __name__ == '__main__':
+    main()

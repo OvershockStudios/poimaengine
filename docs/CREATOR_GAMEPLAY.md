@@ -33,8 +33,8 @@ Create a standard starter project. Agree with the creator that the goal is
 to jump the low orange barrier and stop on the green pad under the finish
 gate. The starter's camera looks down the route. The floor, collision and
 player controls use native components. The pad is a visible, solid finish
-marker. The checks below verify arrival on it. The course has no automatic
-win prompt, scoring or reset.
+marker. The checks below verify arrival on it. Add an optional finish
+message after the physical course passes its checks.
 
 Use the normal Creator connection, or connect an external agent to the
 open Creator project. Through `poima_call`, read `world.inspect`,
@@ -114,6 +114,77 @@ finish pad and finds that exact collider under the arrival point. Use
 **Play** for the human run and **Keep tested build** to retain a passing
 candidate. [Check and keep the playable build](#check-the-playable-build) ·
 [Windows and Linux course checks](evidence/m2-compiler-free-starter-course.md).
+
+## Show a finish message when the player reaches the pad
+
+Start with the saved [jump-and-finish course](#add-a-jump-and-finish-course-without-a-compiler).
+Ask `poima_discover` for the `ui.element.set` mutation before editing.
+
+```json
+{"view": "mutation", "operation": "ui.element.set"}
+```
+
+Look under the label alternative in the returned element schema for
+`properties.goal`. If the owner does not advertise it, keep the physical
+finish pad and its existing checks. A guide or newer client cannot enable
+a field that the running owner does not support.
+
+Preview this additional operation with `world.transact` against the
+current revision. After approval, commit it using a fresh request ID.
+The goal box encloses the center of the finish pad at the player's feet.
+The label starts hidden, appears on the first committed tick inside the
+box, and stays visible for that play session. The scene needs no
+compiled gameplay module.
+
+```json
+{
+  "op": "ui.element.set",
+  "id": "0000000000000000000000000000006a",
+  "element": {
+    "parent": null,
+    "name": "Finish message",
+    "kind": "label",
+    "text": "Course complete!",
+    "action": null,
+    "visible": false,
+    "enabled": true,
+    "goal": {"min": [-0.7, 0.04, -3.48], "max": [0.7, 0.32, -2.7]}
+  }
+}
+```
+
+Add the `blocked` expectations below at the end of **Walking alone hits
+the barrier**, and the `arrival` expectations at the end of **Jump and
+cross the finish gate**. The fresh course has only one UI element.
+Checking its ID along with the visibility ties the assertion to the label
+that this recipe authored.
+
+```json
+{
+  "blocked": [
+    {"expect": {"label": "This is the finish message", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/id", "equals": "0000000000000000000000000000006a"}},
+    {"expect": {"label": "The barrier run keeps the finish message hidden", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/effective_visible", "equals": false}}
+  ],
+  "arrival": [
+    {"expect": {"label": "This is the finish message", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/id", "equals": "0000000000000000000000000000006a"}},
+    {"expect": {"label": "Reaching the pad shows the finish message", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/effective_visible", "equals": true}},
+    {"expect": {"label": "The finish message gives feedback", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/text", "equals": "Course complete!"}}
+  ]
+}
+```
+
+Save the updated suite with its current SHA-256 guard and run the
+playable-build check again. Export with a runtime that supports the goal
+field and native game UI. The checks observe the logical UI. Play the
+export separately to inspect the visible message.
+[Native goal label behavior](GAME_UI.md#show-a-goal-message-without-gameplay-code)
+
+The course regression reads the exact edit and checks above and sends them
+over stdio MCP. Pass `--runtime` for a matching game-UI-enabled distribution
+to run the same saved suite from its standalone exported executable.
+Pass `--legacy` with an older host to check the discovery fallback on an
+unchanged starter. [Course regression](../tests/creator_goal_course.py) ·
+[Native MCP goal course evidence](evidence/m2-compiler-free-goal-course.md)
 
 ## Bake localized indoor lighting
 

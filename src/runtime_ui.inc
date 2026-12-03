@@ -4,6 +4,21 @@
     void clear_ui_commands() noexcept {
         ui_commands.clear();ui_modal.reset();ui_calls=ui_text_bytes=0;
     }
+    void reveal_ui_goals() {
+        if(!ui_model->has_pending_goals())return;
+        std::vector<std::array<double,3>> players;
+        for(const auto entity:topology->characters) {
+            const auto& controller=registry.get<Controller>(entity);
+            if(controller.settings.camera.empty() || controller.character->IsSuppressed())continue;
+            const auto position=controller.character->GetPosition();
+            players.push_back({position.GetX(),position.GetY(),position.GetZ()});
+        }
+        const auto reveals=ui_model->goal_reveals(players);
+        if(reveals.empty())return;
+        auto next=std::make_shared<ui::Model>(*ui_model);
+        next->edit(ui_model->revision(),reveals);
+        ui_model.swap(next);
+    }
     void require_tick() const { require(game_phase==GamePhase::tick,"This service is available only during Tick."); }
     void require_callback() const { require(game_phase!=GamePhase::idle,"This service requires a gameplay callback."); }
     const ui::Element& ui_definition(const std::string& id) const {
