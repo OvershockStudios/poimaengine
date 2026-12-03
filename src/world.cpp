@@ -1143,12 +1143,14 @@ public:
                 }
                 if(e.audio_portal)snapshot.portals.push_back({e.id,pose(e.id),*e.audio_portal});
                 if(e.emitter && e.emitter->enabled) {
-                    if(live_rustle) {
+                    AudioSource source{e.id,*e.emitter,pose(e.id),
+                        audio_detail::sample_water_flow(*e.emitter,live ? runtime_->water_region() : nullptr)};
+                    if(live_rustle && e.emitter->foliage_rustle) {
                         const auto found=std::ranges::find(live_rustle->sources,e.id,&AudioSource::entity);
                         require(found!=live_rustle->sources.end(),"Live audio emitter is missing.");
-                        snapshot.sources.push_back(*found);
-                    }else snapshot.sources.push_back({e.id,*e.emitter,pose(e.id),
-                        audio_detail::sample_water_flow(*e.emitter,live ? runtime_->water_region() : nullptr)});
+                        source.foliage_rustle=found->foliage_rustle;
+                    }
+                    snapshot.sources.push_back(std::move(source));
                 }
                 if(!e.acoustics || !e.acoustics->enabled)continue;
                 AcousticGeometry g;g.entity=e.id;g.world=pose(e.id);g.material=*e.acoustics;

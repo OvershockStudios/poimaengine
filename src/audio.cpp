@@ -135,7 +135,7 @@ AudioReport audio_detail::AudioObserver::observe(const AudioSnapshot& s,std::uin
         check(std::isfinite(bus_gain) && bus_gain>=0 && bus_gain<=1,
             "Audio bus gain must be in [0,1].");
         check(std::isfinite(source.modulation_gain()) && source.modulation_gain()>=0 && source.modulation_gain()<=1,
-            "Water-driven audio gain must be in [0,1].");
+            "Source modulation gain must be in [0,1].");
         sources.emplace_back();IPLSourceSettings source_settings{};source_settings.flags=IPL_SIMULATIONFLAGS_DIRECT;status(iplSourceCreate(simulator.value,&source_settings,&sources.back().value));iplSourceAdd(sources.back().value,simulator.value);
         IPLSimulationInputs inputs{};inputs.flags=IPL_SIMULATIONFLAGS_DIRECT;inputs.directFlags=static_cast<IPLDirectSimulationFlags>(IPL_DIRECTSIMULATIONFLAGS_DISTANCEATTENUATION|IPL_DIRECTSIMULATIONFLAGS_AIRABSORPTION|IPL_DIRECTSIMULATIONFLAGS_OCCLUSION|IPL_DIRECTSIMULATIONFLAGS_TRANSMISSION);
         // Initial sources are omnidirectional points. Object scale/shear does

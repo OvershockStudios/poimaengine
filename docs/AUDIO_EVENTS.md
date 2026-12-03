@@ -285,3 +285,37 @@ captures do not run a playback envelope.
 Run `ctest --test-dir BUILD -R '^audio_bus_ducking_contract$' --output-on-failure`
 on a simulation- and audio-enabled build. The fixture compares native
 replay against independently recorded ambience, dialogue, and UI stems.
+
+## Drive a continuous rustle from local wind
+
+An authored world `AudioEmitter` can use a stable group of one to four
+existing wind-bearing `StaticMesh` entities. Add this optional member to a
+looping emitter and start its sound once:
+
+```json
+"foliage_rustle": {
+  "stems": ["00000000000000000000000000000020"],
+  "onset_speed_m_s": 0.2,
+  "full_speed_m_s": 0.3,
+  "floor_gain": 0.25
+}
+```
+
+Each distinct stem uses the distance between its wind-only tip positions
+one committed tick apart, times 60. Both positions use the current committed
+stem transform, so moving the stem itself does not count as wind. The RMS
+speed across the specified stems blends linearly from the floor at onset to
+unity at full speed. Onset must be nonnegative, full speed must exceed onset
+and be at most 120 m/s, and the optional floor must be in [0,1] and defaults
+to zero. If a runtime stem is absent it contributes zero and its reported
+speed is null. The engine keeps the same denominator and does not select a
+substitute. Touch motion does not drive the rustle.
+
+The multiplier ramps between committed targets over each 800-frame audio
+tick, leaving the source transform, original bus and voice cursor in place.
+A pause or a read-only observation advances neither wind nor playback.
+`runtime.audio.inspect` reports the selected stems, speeds, response and
+effective gain. Runtime frozen captures use the current target, while
+authored-world frozen captures have no committed wind clock. An emitter
+cannot use water-flow and foliage-rustle gain together. Check
+`audio_foliage_rustle` in capability discovery and the runtime descriptor.
