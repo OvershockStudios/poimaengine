@@ -47,6 +47,8 @@ SUN, ENVIRONMENT = 240, 241
 COURIER_TREAD, COURIER_PHASE_MARKER, COURIER_CAMERA = 260, 261, 262
 COURIER_HOME, COURIER_DELIVERY = (-2.3, -5.0), (2.3, -5.0)
 COURIER_PROFILE_SCHEMA = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb77'
+COURIER_SWING_SCHEMA = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb78'
+COURIER_GUIDE, COURIER_DISPATCH = 263, 806
 COURIER_PROFILE_DEFAULT = dict(height_m=.10, depth_m=.42, run_start_seconds=.61)
 COURIER_CLIMB = .16
 
@@ -62,7 +64,7 @@ def courier_profile(path=None):
     return profile
 
 
-def courier_step_ops(source_config, phase_aligned, profile, run_clip):
+def courier_step_ops(source_config, phase_aligned, profile, run_clip, manual_dispatch=False):
     def create(number, name):
         return dict(op='entity.create', id=uid(number), name=name, parent=None)
 
@@ -73,7 +75,7 @@ def courier_step_ops(source_config, phase_aligned, profile, run_clip):
         return component(number, 'Transform', dict(position=list(position), scale=list(scale), rotation=list(rotation)))
 
     config = dict(source_config)
-    for index, value in ((5, 20), (6, COURIER_HOME[0]), (7, COURIER_HOME[1]), (8, COURIER_DELIVERY[0]), (9, COURIER_DELIVERY[1])):
+    for index, value in ((5, 3600 if manual_dispatch else 20), (6, COURIER_HOME[0]), (7, COURIER_HOME[1]), (8, COURIER_DELIVERY[0]), (9, COURIER_DELIVERY[1])):
         config[uid(index)] = value
     height, depth = profile['height_m'], profile['depth_m']
     departure = (0, -math.sqrt(.5), 0, math.sqrt(.5))
@@ -222,6 +224,44 @@ class OwnedGame(intake.OwnedGame):
         need(error is None, 'Expected native rejection was accepted.')
         return result
 
+    def author_swing_guide(self, revision, asset):
+        components = self.rpc('entity.get', dict(revision=revision, id=uid(RIG)))['value']['components']
+        guide = uid(COURIER_GUIDE)
+        orient = (1, 25, 24, 23)
+        slot, root, knee, ankle = orient
+        rig = copy.deepcopy(components['AnimationRig'])
+        ops = [
+            dict(op='asset.instantiate', id=guide, asset=asset, name='Courier source pose guide', parent=uid(ACTOR)),
+            dict(op='component.set', id=guide, type='Transform', value=components['Transform']),
+            dict(op='component.set', id=guide, type='AnimationRig', value=rig),
+            dict(op='component.set', id=uid(RIG), type='AnimationRig', value=dict(rig, ik=[
+                dict(slot=slot, root=root, middle=knee, end=ankle, space='rig', metric='near-uniform-v1',
+                     enabled=False, target=[0,0,0], pole=[0,1,1])])),
+            dict(op='component.set', id=uid(ACTOR), type='game:' + COURIER_SWING_SCHEMA, value={
+                uid(1): guide, uid(2): node_id(guide, root), uid(3): node_id(guide, knee),
+                uid(4): node_id(guide, ankle), uid(5): uid(COURIER_TREAD), uid(6): slot,
+                uid(7): .03628268, uid(8): .03406388, uid(9): .17395333,
+                uid(10): -.00248503, uid(11): .31296472, uid(12): -.11530080, uid(13): .055,
+            }),
+        ]
+        changed = self.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=revision, ops=ops))
+        scene = json.loads(self.world.read_bytes())['entities']
+        members = {guide}
+        todo = list(scene.items())
+        while todo:
+            unvisited = [(identity, row) for identity, row in todo if row.get('parent') not in members]
+            if len(unvisited) == len(todo):
+                break
+            members.update(identity for identity, row in todo if row.get('parent') in members)
+            todo = unvisited
+        hidden = [dict(op='component.set', id=identity, type=kind, value=dict(value, visible=False))
+                  for identity in sorted(members) for kind, value in scene[identity]['components'].items()
+                  if kind in ('StaticMesh', 'SkinnedMesh')]
+        need(hidden, 'The source guide must hide its instantiated drawables.')
+        return self.rpc('world.transact', dict(request_id=uuid.uuid4().hex,
+                        base_revision=changed['revision'], ops=hidden))['revision']
+
+
     def author(self, source_directory):
         step_mode = getattr(self.args, 'courier_step', None)
         if step_mode:
@@ -229,6 +269,9 @@ class OwnedGame(intake.OwnedGame):
             self.args.native_bounds = True
         if step_mode and not any(row['id'] == COURIER_PROFILE_SCHEMA for row in self.manifest['schemas']):
             raise ValueError('Build Traversal Yard with -p:PoimaCourierStep=true and regenerate its component manifest.')
+        manual_dispatch = step_mode in ('swing-control', 'swing-clearance')
+        if manual_dispatch and not any(row['id'] == COURIER_SWING_SCHEMA for row in self.manifest['schemas']):
+            raise ValueError('Build Traversal Yard with -p:PoimaSwingClearance=true and regenerate its component manifest.')
         result = super().author(source_directory)
         npc = self.rpc('entity.get', dict(revision=result['revision'], id=uid(ACTOR)))
         controller = copy.deepcopy(npc['value']['components']['CharacterController']);controller['locomotion'] = {}
@@ -241,14 +284,22 @@ class OwnedGame(intake.OwnedGame):
             clip = result['clips']['Run']
             if profile['run_start_seconds'] >= clip['duration']:
                 raise ValueError('Courier entry time must be inside the inspected cooked run loop.')
-            ops.extend(courier_step_ops(source_config, step_mode == 'phase-aligned', profile, clip['index']))
+            ops.extend(courier_step_ops(source_config, step_mode != 'source', profile, clip['index'], manual_dispatch))
+            if manual_dispatch:
+                button = copy.deepcopy(original['ui'][uid(ACTIONS['lift'])])
+                button.update(name='Dispatch courier', text='Dispatch', action='dispatch')
+                button['layout']['order'] = 9
+                ops.append(dict(op='ui.element.set', id=uid(COURIER_DISPATCH), element=button))
             climb = COURIER_CLIMB
         changed = self.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=result['revision'], ops=ops))
+        revision = changed['revision']
+        if step_mode == 'swing-clearance':
+            revision = self.author_swing_guide(revision, result['asset'])
         # Navigation carries a complete authored topology guard, including the
         # new course. Its agent remains the courier; a static bake does not
         # promise pathfinding across a moving lift.
-        navigation = self.rpc('world.navigation.bake', dict(revision=changed['revision'], profile=dict(**result['capsule'], climb=climb)))['asset']
-        published = self.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=changed['revision'],
+        navigation = self.rpc('world.navigation.bake', dict(revision=revision, profile=dict(**result['capsule'], climb=climb)))['asset']
+        published = self.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=revision,
             ops=[dict(op='navigation.set', asset=navigation)]))
         result['navigation'] = navigation;result['revision'] = published['revision']
         result['course'] = dict(start=list(START), targets={uid(n): list(p) for n, p in TARGETS.items()}, lift_ticks=LIFT_TICKS)
@@ -308,7 +359,7 @@ def main():
     content.add_argument('--prepared-world', type=Path)
     for name in ('hostfxr', 'bridge', 'assembly', 'descriptor'):
         parser.add_argument('--'+name, type=Path)
-    parser.add_argument('--courier-step', choices=('source', 'phase-aligned'),
+    parser.add_argument('--courier-step', choices=('source', 'phase-aligned', 'swing-control', 'swing-clearance'),
                         help='Use the pinned Knight on the optional low-tread courier lane.')
     parser.add_argument('--courier-step-profile', type=Path, help='Optional JSON tread dimensions and run entry time.')
     parser.add_argument('--windows-interop', action='store_true')

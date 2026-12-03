@@ -310,3 +310,46 @@ between ticks. Its opposite boot can still skim the tread at sub-tick
 resolution. The largest planned joint step near the pulse rose by
 approximately 6–8°. These bounded authoring replays use sampled
 kinematics and leave the live game and authored phase defaults unchanged.
+
+### Enable live swing clearance
+
+Build the Traversal Yard project in a separate output directory with
+`-p:PoimaSwingClearance=true` and generate its manifest from that assembly.
+Supply the pinned original Knight and use `--courier-step swing-clearance`.
+The **Dispatch** button sends the courier on its native route while the
+player can continue the first-person course. The existing **Save** button
+can save an active swing. `--courier-step swing-control` uses the same
+input and phase-aligned route without the swing correction. The standard
+and phase-only builds retain their original schema layouts.
+
+The opt-in profile names the tread, the calf chain, and calibrated
+ankle-local heel and toe probes. The native C# callback reads committed
+poses and stages commands before the upcoming physics and animation step.
+An unrendered guide rig supplies an estimate of the incoming source pose
+from its advanced clip clock. When the clock is close enough and the heel
+is elevated, the rule checks the projected toe against live downward
+collision rays. It limits lift and its per-tick rise and decay, checks
+the leg's reach, keeps the guide's ankle orientation, and releases the
+manual IK slot after the threat passes. There is no stored schedule of
+correction ticks. The guide, IK command and filter history are saved.
+
+```text
+python tests/traversal_yard_live_swing.py --binary <poima> --source-directory <Knight-inputs> --manifest <manifest> --assembly <game-dll> --hostfxr <hostfxr> --bridge <bridge> --output <fresh-results> --save-root <ordinary-native-storage>
+```
+
+The Windows fixture drives both lanes with the same native Dispatch and
+player inputs. It invokes the playable Save action while the lift is
+active and verifies the stored payload before loading it in a fresh
+process. The recorded comparisons cover the actor and player transforms,
+ground state, fitted and guide clocks, IK targets and actual skinned
+markers. The projected toe segment uses straight segments between native
+marker observations. The fixture does not measure the entire swept boot
+volume or native sub-tick contact. An enabled courier adds one guide rig
+and up to three collision rays per eligible tick.
+
+On Windows 0.0.548, the 100 mm tread's worst of six native markers changed
+from −7.0 to +7.2 mm. A separate 110 mm run, dispatched 11 ticks later,
+changed from −27.6 to +4.9 mm with the same compiled rules. Both Save
+actions committed mid-swing and their fresh-process continuations matched
+all 16 selected observations through IK release. These are headless
+measurements of the calibrated Knight lane.

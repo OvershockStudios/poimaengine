@@ -3,8 +3,14 @@
   <ItemGroup>
     <ProjectReference Include="../../managed/Poima.Gameplay/Poima.Gameplay.csproj" />
   </ItemGroup>
-  <ItemGroup Condition="'$(PoimaCourierStep)' != 'true'">
+  <PropertyGroup Condition="'$(PoimaSwingClearance)' == 'true'">
+    <DefineConstants>$(DefineConstants);POIMA_TRAVERSAL_SWING</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(PoimaCourierStep)' != 'true' And '$(PoimaSwingClearance)' != 'true'">
     <Compile Remove="CourierRunEntry.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PoimaSwingClearance)' != 'true'">
+    <Compile Remove="CourierSwingClearance.cs" />
   </ItemGroup>
   <Import Project="../../managed/Poima.Components.targets" />
 </Project>

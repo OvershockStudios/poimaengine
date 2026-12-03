@@ -48,6 +48,10 @@ public struct TraversalState
     public int LiftRequested, LiftDestination, LiftMoves, LiftBusyNotice;
     public int StanceWrites, LensInitialized, Aiming, AimElapsed, AimTransitions;
     public double AimStartFov, AimTargetFov, AimCurrentFov;
+#if POIMA_TRAVERSAL_SWING
+    public double SwingLift, SwingToeX, SwingToeY, SwingToeZ;
+    public long SwingSampleTick;
+#endif
 }
 
 [GameModule("poima.examples.traversal-yard")]
@@ -109,7 +113,11 @@ public sealed partial class TraversalYardGame : Game<TraversalState>, INavigatio
 
     static partial void ApplyRunEntry(in TraversalState state,GameContext context,int clip,ref double time);
 
-    static void Animate(ref TraversalState state,GameContext context,in LocomotionVisualConfig config)
+    static partial void ApplySwingClearance(ref TraversalState state,GameContext context,
+        in LocomotionVisualConfig config,in AnimationState current,bool runSettled,double travelX,double travelZ);
+
+    static void Animate(ref TraversalState state,GameContext context,in LocomotionVisualConfig config,
+        double travelX,double travelZ)
     {
         var observed=context.GetAnimationExtended(config.Visual)
             ?? throw new InvalidOperationException("LocomotionVisualConfig must reference a live AnimationRig.");
@@ -166,6 +174,8 @@ public sealed partial class TraversalYardGame : Game<TraversalState>, INavigatio
         state.AnimationClip=clip;
         state.AnimationLoop=1;
         state.AnimatedVisual=config.Visual;
+        ApplySwingClearance(ref state,context,in config,in current,
+            mode==Running && !clipChanged && !bindingChanged && current.Transition is null,travelX,travelZ);
         if(statusChanged)context.SetUi(MotionLabel,mode==Running
             ? "Run loop — rate follows committed controller movement."
             : "Idle loop — breathing continues while stationary.");
@@ -353,6 +363,12 @@ public sealed partial class TraversalYardGame : Game<TraversalState>, INavigatio
         var actor=context.Get(state.Actor);
         Check(actor.Motion==BodyMotion.Character,"The courier needs an authored CharacterController root.");
         var position=actor.Transform.Position;
+#if POIMA_TRAVERSAL_SWING
+        double travelX=state.PreviousPositionValid!=0 ? position.X-state.PreviousX : 0;
+        double travelZ=state.PreviousPositionValid!=0 ? position.Z-state.PreviousZ : 0;
+#else
+        const double travelX=0,travelZ=0;
+#endif
         // Get().Velocity has already received neutral input preparation. Sample
         // prior committed positions instead; both this history and the route save.
         long tick=checked((long)context.Tick);
@@ -367,7 +383,7 @@ public sealed partial class TraversalYardGame : Game<TraversalState>, INavigatio
         Check(double.IsFinite(state.LastHorizontalSpeed),"Committed controller displacement must remain finite.");
         state.RequestedRunRate=Math.Clamp(state.LastHorizontalSpeed/config.NominalRunSpeed,0,8);
         state.Moving=state.LastDisplacement>.001 ? 1 : 0;
-        Animate(ref state,context,in config);
+        Animate(ref state,context,in config,travelX,travelZ);
 
         if(state.Phase==Ready && state.DispatchRequested==0)
         {
