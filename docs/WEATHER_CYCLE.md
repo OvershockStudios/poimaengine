@@ -97,8 +97,8 @@ the weather sample with the other simulation state.
 `runtime.weather.inspect` takes the current session, tick and structure
 revision. It reports `wind` as null before the first sample, or returns the
 vector and `sample_tick`. The sample is included in durable saves and
-continues in a fresh process. Wind is environmental state. The first
-consumer is world-simulated billboard particles.
+continues in a fresh process. World-simulated billboard particles and [authored foliage](FOLIAGE_SCATTER.md#bend-with-committed-weather-wind)
+can respond to the same wind sample.
 
 The named gameplay feature `weather_wind_v1` uses a 608-byte service
 prefix in epoch 7. Run `tests/particle_weather_wind.py` with a native

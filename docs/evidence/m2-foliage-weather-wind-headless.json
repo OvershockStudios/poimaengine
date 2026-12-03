@@ -1,0 +1,818 @@
+{
+  "source": "4f611e010989bc03207bfc57b171d86da983a88f",
+  "base": "15cdb245",
+  "version": "0.0.573",
+  "discovery_revision": 280,
+  "headless": true,
+  "binary": {
+    "sha256": "18414c36dbd7b5a0c53c06ae293ad9bf7ee50cbf7f899c7761dae33070db724e",
+    "bytes": 30834704
+  },
+  "rebuild": 104,
+  "reused_objects": 168,
+  "runtime_descriptor": {
+    "call_bytes": 80,
+    "call_version": 1,
+    "feature_count": 46,
+    "navigation": false,
+    "passed": true,
+    "services_bytes": 608,
+    "services_version": 7
+  },
+  "scope": "Linux headless. Vulkan reference computed independently, hardware capture pending.",
+  "ctest_passed": [
+    "particles_native",
+    "particle_weather_wind_contract",
+    "foliage_weather_wind_contract",
+    "gameplay_compatibility_policy",
+    "contact_shadow_contract",
+    "asset_references_contract"
+  ],
+  "checks": {
+    "direct": {
+      "passed": true,
+      "full_receipt": {
+        "sha256": "a5ccb52420e002e4e2f87619db4066d1d867e4caed4996f60b3c0ad32c730efb",
+        "bytes": 170368
+      },
+      "sample_ticks": {
+        "1": null,
+        "2": {
+          "sample_tick": 2,
+          "velocity_m_s": [
+            6.0,
+            -3.0
+          ]
+        },
+        "3": {
+          "sample_tick": 2,
+          "velocity_m_s": [
+            6.0,
+            -3.0
+          ]
+        },
+        "4": {
+          "sample_tick": 4,
+          "velocity_m_s": [
+            -3.0,
+            6.0
+          ]
+        },
+        "5": {
+          "sample_tick": 5,
+          "velocity_m_s": [
+            0.0,
+            0.0
+          ]
+        },
+        "6": {
+          "sample_tick": 5,
+          "velocity_m_s": [
+            0.0,
+            0.0
+          ]
+        }
+      },
+      "final_save_sha256": "5d5e3e959218ac8ab6f58802ef175a2f5f77d39e643f573842e900b3255fa7db",
+      "foliage_samples": {
+        "1": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 1,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              0.0,
+              0.0
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 1,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              0.0,
+              0.0
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 1,
+            "tip_local_xz": [
+              1.6653346031121838e-17,
+              -0.30000001192092896
+            ],
+            "tip_world_offset_m": [
+              -0.1500000059604645,
+              0.0,
+              -6.162975822039155e-33
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "2": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 2,
+            "tip_local_xz": [
+              0.17888544499874115,
+              1.4310835599899292
+            ],
+            "tip_world_offset_m": [
+              0.7155417799949646,
+              0.0,
+              -0.3577708899974825
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              6.0,
+              -3.0
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 2,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              6.0,
+              -3.0
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 2,
+            "tip_local_xz": [
+              8.620405678259112e-18,
+              -0.15529142320156097
+            ],
+            "tip_world_offset_m": [
+              -0.0776457116007805,
+              0.0,
+              -3.0814879110195774e-33
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "3": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 3,
+            "tip_local_xz": [
+              0.17888544499874115,
+              1.4310835599899292
+            ],
+            "tip_world_offset_m": [
+              0.7155417799949646,
+              0.0,
+              -0.3577708899974825
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              6.0,
+              -3.0
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 3,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              6.0,
+              -3.0
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 3,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "4": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 4,
+            "tip_local_xz": [
+              -0.3577708899974823,
+              -0.7155417799949646
+            ],
+            "tip_world_offset_m": [
+              -0.3577708899974822,
+              -0.0,
+              0.7155417799949648
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              -3.0,
+              6.0
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 4,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              -3.0,
+              6.0
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 4,
+            "tip_local_xz": [
+              -8.620405678259112e-18,
+              0.15529142320156097
+            ],
+            "tip_world_offset_m": [
+              0.0776457116007805,
+              0.0,
+              3.0814879110195774e-33
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "5": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 5,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              0.0,
+              0.0
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 5,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              0.0,
+              0.0
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 5,
+            "tip_local_xz": [
+              -1.6653346031121838e-17,
+              0.30000001192092896
+            ],
+            "tip_world_offset_m": [
+              0.1500000059604645,
+              0.0,
+              6.162975822039155e-33
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "6": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 6,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              0.0,
+              0.0
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 6,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              0.0,
+              0.0
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 6,
+            "tip_local_xz": [
+              -2.3551387138936298e-17,
+              0.4242640733718872
+            ],
+            "tip_world_offset_m": [
+              0.21213203668594366,
+              0.0,
+              1.232595164407831e-32
+            ],
+            "touch_weight": 0.0
+          }
+        }
+      }
+    },
+    "coreclr": {
+      "passed": true,
+      "full_receipt": {
+        "sha256": "7523b8ef648de67529b6a495238263f904a002ee4b16a3155239c7e512ba9d02",
+        "bytes": 179903
+      },
+      "sample_ticks": {
+        "1": {
+          "sample_tick": 1,
+          "velocity_m_s": [
+            -12.798344728394413,
+            -4.22451909563806
+          ]
+        },
+        "2": {
+          "sample_tick": 2,
+          "velocity_m_s": [
+            -12.798344728394413,
+            -4.22451909563806
+          ]
+        },
+        "3": {
+          "sample_tick": 3,
+          "velocity_m_s": [
+            5.997074488752028,
+            18.000421578008126
+          ]
+        },
+        "4": {
+          "sample_tick": 4,
+          "velocity_m_s": [
+            5.997074488752028,
+            18.000421578008126
+          ]
+        },
+        "5": {
+          "sample_tick": 5,
+          "velocity_m_s": [
+            15.206172297833017,
+            -0.37712578354751386
+          ]
+        },
+        "6": {
+          "sample_tick": 6,
+          "velocity_m_s": [
+            15.206172297833017,
+            -0.37712578354751386
+          ]
+        }
+      },
+      "final_save_sha256": "b601581bcf5363d8daecff7d85fac58dceedeb4178071a34aca0de9fe141db64",
+      "foliage_samples": {
+        "1": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 1,
+            "tip_local_xz": [
+              0.12537948787212372,
+              -1.5193681716918945
+            ],
+            "tip_world_offset_m": [
+              -0.7596840858459476,
+              0.0,
+              -0.2507589757442473
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              -12.798344728394413,
+              -4.22451909563806
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 1,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              -12.798344728394413,
+              -4.22451909563806
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 1,
+            "tip_local_xz": [
+              1.6653346031121838e-17,
+              -0.30000001192092896
+            ],
+            "tip_world_offset_m": [
+              -0.1500000059604645,
+              0.0,
+              -6.162975822039155e-33
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "2": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 2,
+            "tip_local_xz": [
+              0.12537948787212372,
+              -1.5193681716918945
+            ],
+            "tip_world_offset_m": [
+              -0.7596840858459476,
+              0.0,
+              -0.2507589757442473
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              -12.798344728394413,
+              -4.22451909563806
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 2,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              -12.798344728394413,
+              -4.22451909563806
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 2,
+            "tip_local_xz": [
+              8.620405678259112e-18,
+              -0.15529142320156097
+            ],
+            "tip_world_offset_m": [
+              -0.0776457116007805,
+              0.0,
+              -3.0814879110195774e-33
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "3": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 3,
+            "tip_local_xz": [
+              -0.37949270009994507,
+              0.5057317018508911
+            ],
+            "tip_world_offset_m": [
+              0.2528658509254458,
+              0.0,
+              0.7589854001998902
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              5.997074488752028,
+              18.000421578008126
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 3,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              5.997074488752028,
+              18.000421578008126
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 3,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "4": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 4,
+            "tip_local_xz": [
+              -0.37949270009994507,
+              0.5057317018508911
+            ],
+            "tip_world_offset_m": [
+              0.2528658509254458,
+              0.0,
+              0.7589854001998902
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              5.997074488752028,
+              18.000421578008126
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 4,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              5.997074488752028,
+              18.000421578008126
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 4,
+            "tip_local_xz": [
+              -8.620405678259112e-18,
+              0.15529142320156097
+            ],
+            "tip_world_offset_m": [
+              0.0776457116007805,
+              0.0,
+              3.0814879110195774e-33
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "5": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 5,
+            "tip_local_xz": [
+              0.009917285293340683,
+              1.5995081663131714
+            ],
+            "tip_world_offset_m": [
+              0.7997540831565859,
+              0.0,
+              -0.019834570586681546
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              15.206172297833017,
+              -0.37712578354751386
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 5,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              15.206172297833017,
+              -0.37712578354751386
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 5,
+            "tip_local_xz": [
+              -1.6653346031121838e-17,
+              0.30000001192092896
+            ],
+            "tip_world_offset_m": [
+              0.1500000059604645,
+              0.0,
+              6.162975822039155e-33
+            ],
+            "touch_weight": 0.0
+          }
+        },
+        "6": {
+          "000000000000000000000000000004a1": {
+            "entity": "000000000000000000000000000004a1",
+            "structure_revision": 0,
+            "tick": 6,
+            "tip_local_xz": [
+              0.009917285293340683,
+              1.5995081663131714
+            ],
+            "tip_world_offset_m": [
+              0.7997540831565859,
+              0.0,
+              -0.019834570586681546
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              15.206172297833017,
+              -0.37712578354751386
+            ]
+          },
+          "000000000000000000000000000004a2": {
+            "entity": "000000000000000000000000000004a2",
+            "structure_revision": 0,
+            "tick": 6,
+            "tip_local_xz": [
+              0.0,
+              0.0
+            ],
+            "tip_world_offset_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "touch_weight": 0.0,
+            "weather_wind_m_s": [
+              15.206172297833017,
+              -0.37712578354751386
+            ]
+          },
+          "000000000000000000000000000004a3": {
+            "entity": "000000000000000000000000000004a3",
+            "structure_revision": 0,
+            "tick": 6,
+            "tip_local_xz": [
+              -2.3551387138936298e-17,
+              0.4242640733718872
+            ],
+            "tip_world_offset_m": [
+              0.21213203668594366,
+              0.0,
+              1.232595164407831e-32
+            ],
+            "touch_weight": 0.0
+          }
+        }
+      }
+    },
+    "periodic": {
+      "passed": true,
+      "full_receipt": {
+        "sha256": "b6c2c06f9cbe7421991cd6571ceb4616f1a133f9e863a7076ae1c07a9552ffcb",
+        "bytes": 9493
+      }
+    },
+    "water_current": {
+      "passed": true,
+      "full_receipt": {
+        "sha256": "5b39e44ab58d78dece3358c2a083c9886b45f65370b60a190c03ccdebaf6e031",
+        "bytes": 46136
+      }
+    }
+  },
+  "tests_only_followup": "094c74ce",
+  "legacy_periodic_572_rerun": {
+    "passed": true,
+    "receipt_sha256": "0921b548a7b325495751b109a20f1985f2a5f6221df1afe1eebfcf6882bf3e10"
+  },
+  "original_periodic_fixture_failure": {
+    "reason": "Expected only the three profiles from pre-280 discovery.",
+    "receipt_sha256": "fecf0f2b53652a55604328d26fc203b3b2dc83e2d0d4d5aadde2b9079b6c58d8"
+  }
+}

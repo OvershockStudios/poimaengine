@@ -1,8 +1,15 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.577**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.578**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+In the [schema 280 Linux headless trial](evidence/m2-foliage-weather-wind-headless.json),
+world-space particles and a rotated, nonuniformly scaled plant responded to the
+same committed weather sample. Reversing the gust reversed the plant’s bend.
+Direct control and compiled CoreCLR weather each reproduced their own final
+save after a fresh-process restore. Six focused CTests passed. Rendering,
+shadow motion and draw culling under weather wind still need a Vulkan run.
 
 In [Village Lanes](evidence/m2-village-lanes.md), independently chosen pair corrections let two actors approach within 0.60001 m. Joint steering kept all three moving pedestrians at least 0.79244 m apart through the same doorways. All reached their original destinations. A Windows 0.0.523 CoreCLR run matched 22 selected snapshots after each of the two restores.
 

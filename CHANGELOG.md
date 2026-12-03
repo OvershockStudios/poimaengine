@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.578
+
+- Authored foliage can [respond to the same committed wind](docs/FOLIAGE_SCATTER.md#bend-with-committed-weather-wind) as world-space particles. Set the response and maximum bend per mesh, then inspect the wind vector and tip displacement at a simulation tick.
+
 ## 0.0.577
 
 - The optional AI package can choose compatible velocities for two to four pedestrians sharing a walking surface with axis-aligned wall boundaries. [Village Lanes](examples/village-lanes/README.md) demonstrates three actors passing through doorways.
