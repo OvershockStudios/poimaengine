@@ -182,6 +182,11 @@ class Assets(unittest.TestCase):
 
             try:
                 self.assertEqual(catalog('rArE'), listed('Rarest'))
+                initial = sidecar.stat()
+                # DrvFS can round writes to whole seconds. Choose a timestamp
+                # both callers can restore before testing the fresh bytes.
+                representable_mtime = initial.st_mtime_ns // 1_000_000_000 * 1_000_000_000
+                os.utime(sidecar, ns=(initial.st_atime_ns, representable_mtime))
                 stamp = sidecar.stat()
                 sidecar.write_bytes(b'"Common"')
                 os.utime(sidecar, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
