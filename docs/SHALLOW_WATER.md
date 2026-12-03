@@ -1343,7 +1343,7 @@ inside the profile's depth range and the authored opacity is positive.
 coarse water intersection remains present.
 Pixel visibility and final foam coverage also depend on scene depth,
 view angle, pattern and lighting. Use a retained camera replay to
-judge the appearance.
+judge the appearance. See the [Windows export and coastal Vulkan qualification](evidence/water-foam-bathymetry-639.md).
 
 Run the synthetic clean-export regression against a matching native
 tool and a feature-capable installed Windows runtime.
