@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.566
+
+- Windows authoring packages include [Spillway spray](docs/WINDOWS_VFX.md#add-spillway-spray-to-a-water-port). The installed command prepares the sample texture and checks the chosen water port before applying either layer.
+
 ## 0.0.565
 
 - Agents can [attach layered spray to a water outlet](examples/vfx/README.md#spillway-landing-spray). The authoring tool checks that the outlet exists. Droplets and mist follow its discharge and clear as their lifetimes expire.

@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.565**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.566**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The Windows installer activated a 540-file authoring package assembled over the retained 0.0.520 native runtime. With only Windows system directories on PATH, the installed [Spillway command](WINDOWS_VFX.md#add-spillway-spray-to-a-water-port) cooked the texture, previewed the bound outlet with identical world bytes, advanced the project from revision 19 to 20 on apply, and replayed the original receipt on retry.
 
 A [layered spillway recipe](evidence/m2-spillway-layer-recipe.md) responded to closing and reopening a real water outlet. Same-camera Windows Vulkan captures showed both spray layers clearing completely after drainage. The comparison covers three held views of the gate cycle.
 
