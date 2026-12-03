@@ -198,7 +198,9 @@ game-UI-enabled distribution to run the same saved suite from its standalone
 exported executable.
 On hosts with focused inspection, the regression places the instruction
 before the finish label and checks both stable IDs when the transition is
-available.
+available. Pass `--require-instruction-transition` when qualifying the
+instruction transition itself. The check fails before editing the course
+if the host does not advertise the field.
 Pass `--legacy` with an older host that lacks goals to check discovery on
 an unchanged starter. [Course regression](../tests/creator_goal_course.py) ·
 [Native MCP goal course evidence](evidence/m2-compiler-free-goal-course.md)

@@ -72,7 +72,10 @@ def main():
     runtime_options = parser.add_mutually_exclusive_group()
     runtime_options.add_argument('--runtime', type=Path, help='Matching game-UI-enabled distribution for standalone verification.')
     runtime_options.add_argument('--runtime-descriptor', type=Path, help='Matching native runtime.json for authored-world checks only.')
-    parser.add_argument('--legacy', action='store_true', help='Require an older host without goal discovery.')
+    capability = parser.add_mutually_exclusive_group()
+    capability.add_argument('--legacy', action='store_true', help='Require an older host without goal discovery.')
+    capability.add_argument('--require-instruction-transition', action='store_true',
+                            help='Fail before course edits unless goal discovery advertises hide_label.')
     parser.add_argument('--windows-interop', action='store_true')
     args = parser.parse_args()
     if not __debug__:
@@ -151,6 +154,12 @@ def main():
         ui = next(item for item in variants if item['properties']['op']['const'] == 'ui.element.set')
         elements = ui['properties']['element']['oneOf']
         labels = next(item for item in elements if item['properties']['kind']['const'] == 'label')
+        goal_properties = labels['properties'].get('goal', {}).get('properties', {})
+        transition = 'hide_label' in goal_properties
+        if args.require_instruction_transition and not transition:
+            assert client.world('world.inspect') == world_before and world.read_bytes() == original
+            receipt('transition-refusal', dict(hide_label_advertised=False, authored_bytes_unchanged=True))
+            raise SystemExit('Required instruction transition is missing from goal discovery: hide_label.')
         supported = 'goal' in labels['properties']
         assert supported != args.legacy, supported
         if args.legacy:
@@ -166,7 +175,6 @@ def main():
                          for schema in inspect_schema.get('anyOf', [inspect_schema]))
         finish_id = label['id']
         assert hud['id'] < finish_id
-        transition = 'hide_label' in labels['properties']['goal']['properties']
         if transition:
             assert focused_ui
             label['element']['goal']['hide_label'] = hud['id']
