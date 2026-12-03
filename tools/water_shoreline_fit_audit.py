@@ -63,8 +63,12 @@ def observe(xz, water, hit, tiles, foam):
     row.update(status='compared', fitted_minus_cooked_m=floor - actual,
                fitted_depth_m=fitted, cooked_depth_m=surveyed)
     if foam and foam['opacity'] > 0:
-        row['fitted_in_foam_depth_band'] = 0 < fitted < foam['depth_m']
-        row['cooked_in_foam_depth_band'] = 0 < surveyed < foam['depth_m']
+        if column['depth_m'] > 0:
+            row['foam_status'] = 'compared'
+            row['fitted_in_foam_depth_band'] = 0 < fitted < foam['depth_m']
+            row['cooked_in_foam_depth_band'] = 0 < surveyed < foam['depth_m']
+        else:
+            row['foam_status'] = 'unavailable_dry_column'
     return row
 
 
@@ -102,6 +106,22 @@ def audit(args, world, points_to_sample, tiles, foam):
     return rows
 
 
+def summarize(rows, foam):
+    errors = [abs(row['fitted_minus_cooked_m']) for row in rows if row['status'] == 'compared']
+    summary = dict(compared=len(errors), inconclusive=len(rows)-len(errors),
+                   mean_absolute_error_m=statistics.mean(errors) if errors else None,
+                   max_absolute_error_m=max(errors) if errors else None)
+    if foam and foam['opacity'] > 0:
+        compared = [row for row in rows if row.get('foam_status') == 'compared']
+        summary['foam_depth_band_compared'] = len(compared)
+        summary['foam_depth_band_unavailable_dry'] = sum(
+            row.get('foam_status') == 'unavailable_dry_column' for row in rows)
+        summary['foam_depth_band_disagreements'] = sum(
+            row['fitted_in_foam_depth_band'] != row['cooked_in_foam_depth_band']
+            for row in compared)
+    return summary
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
@@ -129,14 +149,7 @@ def main():
     rows = audit(args, world, samples, tiles, foam)
     if args.world.read_bytes() != original:
         raise RuntimeError('World changed during the audit.')
-    errors = [abs(r['fitted_minus_cooked_m']) for r in rows if r['status'] == 'compared']
-    summary = dict(compared=len(errors), inconclusive=len(rows)-len(errors),
-                   mean_absolute_error_m=statistics.mean(errors) if errors else None,
-                   max_absolute_error_m=max(errors) if errors else None)
-    if foam and foam['opacity'] > 0:
-        summary['foam_depth_band_disagreements'] = sum(
-            r['fitted_in_foam_depth_band'] != r['cooked_in_foam_depth_band']
-            for r in rows if r['status'] == 'compared')
+    summary = summarize(rows, foam)
     result = dict(format='poima.water-shoreline-fit-audit.v1', world=str(args.world),
                   world_sha256=hashlib.sha256(original).hexdigest(), water_asset=asset,
                   revision=world['revision'], tick=args.tick, foam=foam, summary=summary, samples=rows)

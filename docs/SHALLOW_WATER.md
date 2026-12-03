@@ -1192,9 +1192,11 @@ Use `--windows-interop` to launch a Windows binary from WSL. Add
 `--trace-directory` to retain the native request and response stream.
 
 The report records the signed fitted-minus-cooked bed offset and compares
-the two depths from the same committed water surface. With active shore foam
-it reports the depth-band disagreement at each sample. These checks isolate
-the fit under the sampled surface. Rendered foam also depends on interface,
+the two depths from the same committed water surface. With active shore foam,
+it counts depth-band comparisons for local columns with positive committed
+depth. Dry columns still contribute their bed offset and report
+`unavailable_dry_column` for foam. These checks isolate the fit under the
+sampled surface. Rendered foam also depends on interface,
 coverage, animation, visibility and light. Inspect the opaque terrain
 height before interpreting a submerged point under dry land as visible water.
 
