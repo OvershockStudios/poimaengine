@@ -53,6 +53,26 @@ last particle expires. A runtime attachment transfer updates local particle
 positions at the same tick, with their ages unchanged. The renderer uses
 frame-owned Vulkan buffers for the changing quad geometry.
 
+### Birth axes and motion on a moving source
+
+`spawn_space` selects the axes used for a new particle's offset and initial
+velocity. A local birth uses the source's committed orientation. A world
+birth uses world axes with its offset still measured from the source's
+committed position. New particles use the pose from the tick that emits them.
+
+`simulation_space` controls each particle after birth. Local particles
+move with the source's later translation and rotation, even if they were
+born along world axes. World particles keep the position and velocity
+established at birth and continue integrating in world coordinates. For a
+mixed spray, use local simulation for the effect at the moving nozzle and
+world simulation for the droplets it leaves behind.
+
+The [native particle contract test](../tests/world_particles_contract.py)
+covers all four space combinations with two overlapping bursts from
+children of a moving source. It checks the second cohort on the tick the
+source completes its turn, then follows both cohorts through a second turn
+and a cold save restore.
+
 ## Compose a layered effect
 
 Use the [layered effects authoring package](../packages/vfx/README.md) to

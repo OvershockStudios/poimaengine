@@ -550,6 +550,106 @@ class ParticleContract(TerrainContract):
             self.export(revision)
 
 
+class MovingEmitterContract(ParticleContract):
+    """Observe old and new cohorts on an effect parent that translates and turns."""
+
+    def run(self):
+        parent = uid(180)
+        layer_spaces = (('local', 'local'), ('local', 'world'), ('world', 'local'), ('world', 'world'))
+        origins = ([2, 2, -4], [2.8, 2.6, -3.4], [3.4, 2, -3.4])
+        offsets = [[index*.25, .25, 0] for index in range(len(layer_spaces))]
+
+        def add(a, b):
+            return [x+y for x, y in zip(a, b, strict=True)]
+
+        def rotate(value, turns):
+            x, y, z = value
+            return ([x, y, z], [-y, x, z], [-x, -y, z], [y, -x, z])[turns % 4]
+
+        success(json.loads(self.cli('project', 'create', self.native(self.project), '--name', 'Moving spray spaces')))
+        revision = self.world_call('world.inspect')['revision']
+        ops = [
+            dict(op='entity.create', id=parent, name='Moving spray manifold'),
+            component(parent, 'Transform', transform(origins[0])),
+            component(parent, 'BoxCollider', dict(motion='kinematic', half_extents=[.1]*3,
+                                                 mass=1, friction=.5, restitution=0)),
+        ]
+        for index, (spawn_space, simulation_space) in enumerate(layer_spaces):
+            entity = uid(181+index)
+            ops.extend([
+                dict(op='entity.create', id=entity, parent=parent, name=f'{spawn_space} birth, {simulation_space} motion'),
+                component(entity, 'Transform', transform(offsets[index])),
+                component(entity, 'ParticleEmitter', dict(
+                    spawn_space=spawn_space, simulation_space=simulation_space,
+                    lifetime_ticks=20, size_m=.1, linear_rgb=[.35, .7, 1],
+                    offset_m=fixed([.4, 0, 0]), velocity_m_s=fixed([3, 0, 0]),
+                    burst=dict(action=ACTION, count=1))),
+            ])
+        revision = self.world_call('world.transact', request_id=uid(3300), base_revision=revision, ops=ops)['revision']
+
+        cohorts = {}
+
+        def verify(client, session, tick, turns):
+            observed = self.observed(client, session, tick)
+            sources = {row['entity']: row for row in observed['sources']}
+            assert len(sources) == len(layer_spaces)
+            count = 4 if tick < 7 else 8
+            assert observed['counts'] == counters(count, count)
+            for index, (spawn_space, simulation_space) in enumerate(layer_spaces):
+                entity = uid(181+index)
+                source = sources[entity]
+                near_vector(source['position_m'], add(origins[turns], rotate(offsets[index], turns)))
+                rows = [row for row in observed['particles'] if row['emitter'] == source['id']]
+                births = [1] if tick < 7 else [1, 7]
+                assert len(rows) == len(births)
+                for row, birth in zip(rows, births, strict=True):
+                    age = tick-birth
+                    birth_turns = 0 if birth == 1 else 1
+                    key = entity, birth
+                    assert row['id'] == cohorts.setdefault(key, row['id']) and row['age_ticks'] == age
+                    # Start from the authored axes at birth. An attached cohort then rotates with the source.
+                    world_turn = birth_turns if spawn_space == 'local' else 0
+                    source_turn = birth_turns
+                    if simulation_space == 'local':
+                        world_turn += turns-birth_turns
+                        source_turn = turns
+                    origin = add(origins[source_turn], rotate(offsets[index], source_turn))
+                    near_vector(row['position_m'], add(origin, rotate([.4 + age*3/60, 0, 0], world_turn)))
+                    near_vector(row['velocity_m_s'], rotate([3, 0, 0], world_turn))
+            return observed
+
+        def turn(position, rotation):
+            return [dict(entity=parent, position=position, rotation=rotation, duration_ticks=5)]
+
+        saves = self.root/'moving saves'
+        saves.mkdir()
+        with self.owner('moving spray warm') as (client, warm):
+            session = self.initialize(client, revision, uid(3310), saves, None)
+            self.step(client, session, 0, 3311, inputs=inputs(pressed=True))
+            verify(client, session, 1, 0)
+            self.step(client, session, 1, 3312, inputs=inputs())
+            verify(client, session, 2, 0)
+            self.step(client, session, 2, 3313, ticks=4, motions=turn(origins[1], TURN), inputs=inputs())
+            self.step(client, session, 6, 3314, inputs=inputs(pressed=True))
+            checkpoint = verify(client, session, 7, 1)
+            self.save(client, saves, 'turned', session, 7, 3315)
+            self.step(client, session, 7, 3316, ticks=5, motions=turn(origins[2], HALF_TURN), inputs=inputs())
+            expected = verify(client, session, 12, 2)
+            archive = self.save(client, saves, 'continued', session, 12, 3317)
+
+        with self.owner('moving spray cold') as (client, cold):
+            original = self.initialize(client, revision, uid(3320), saves, None)
+            session = uid(3321)
+            assert self.load(client, revision, original, session, 'turned', 7, 3322) == 0
+            assert verify(client, session, 7, 1) == dict(checkpoint, session_id=session)
+            self.step(client, session, 7, 3316, ticks=5, motions=turn(origins[2], HALF_TURN), inputs=inputs())
+            assert verify(client, session, 12, 2) == dict(expected, session_id=session)
+            assert self.save(client, saves, 'continued-replayed', session, 12, 3323) == archive
+        assert warm['pid'] != cold['pid']
+        self.measurements['verified'] = dict(ticks=[1, 2, 7, 12], cohorts=8, exact_cold_archive=True)
+
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
@@ -570,6 +670,12 @@ def main():
         evidence = dict(passed=False, runtime=bool(args.runtime), calls=test.calls, measurements=test.measurements)
         try:
             test.run()
+            if args.runtime:
+                moving_path = Path(directory)/'moving spray'
+                moving_path.mkdir()
+                moving = MovingEmitterContract(args, moving_path)
+                evidence['moving_spray'] = dict(calls=moving.calls, measurements=moving.measurements)
+                moving.run()
             evidence['passed'] = True
         except BaseException:
             evidence['failure'] = traceback.format_exc()
