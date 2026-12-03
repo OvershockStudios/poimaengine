@@ -1,8 +1,14 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.638**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.639**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A [Windows Vulkan coastal scene](evidence/water-foam-bathymetry-639.md) used a local terrain-height patch to control shoreline foam. In matched 960×540 frames the patch removed most of a bright double stripe at the near shore. All 53 sampled opaque scene points matched, and the water still had an angular edge. The corrected standalone game opened with its source unavailable and reported the same water plan. The comparison covered one camera pose on an RTX 4070 Laptop GPU.
+
+A [relocated Windows course](evidence/m2-windows-instruction-save-639.md) passed all 13 checks. Completing the jump hid the instruction and revealed the finish label in the same UI revision. A fresh process restored both labels at tick 114. Retrying the load after one more tick preserved tick 115 and the saved bytes.
+
+The [Windows Trail Signal export](evidence/m2-windows-639-logical-audio.md) passed 34 checks through tick 119 with its authored project unavailable. The verification suite identified the chime’s emitter and clip, observed the voice ending, and confirmed that another Use left the voice allocator unchanged. These checks observed logical voice state. The earlier [audio capture](../examples/signal-feedback/README.md#build-and-exercise) exercised the sound samples.
 
 On Windows 0.0.638, a [focused Use objective](evidence/m2-compiler-free-use-goal.md) completed when the player aimed at a reachable switch and pressed Use. A nearer collider blocked it. A relocated Night Watch game passed eight checks covering approach, obstruction, completion and a separate ember action. Its [saved input profile](PROJECTS.md) mapped Use to F or gamepad West. The input checks used synthetic events.
 
