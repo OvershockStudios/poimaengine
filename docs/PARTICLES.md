@@ -143,6 +143,39 @@ for the next tick after a cold load.
 python3 tests/particle_birth_velocity.py build/linux-game/poima
 ```
 
+## Carry weather wind into detached particles
+
+Set `wind_response_s_inv` from 0 to 4 on a world-simulated billboard
+emitter. The response is in inverse seconds. For each fixed tick the
+engine multiplies the committed horizontal wind in m/s by that response
+and adds the resulting acceleration to the emitter's authored X and Z
+acceleration. The default is zero. Burst and water-flow births use the
+same integration path.
+
+```json
+{
+  "spawn_space": "local",
+  "simulation_space": "world",
+  "wind_response_s_inv": 1.25,
+  "lifetime_ticks": 32,
+  "size_m": 0.045,
+  "linear_rgb": [0.75, 0.88, 1],
+  "burst": {"action": "spray", "count": 4}
+}
+```
+
+Age-zero particles start at their normal birth pose and launch velocity.
+Wind acts on their subsequent ticks, including collision sweeps. A calm
+sample of `[0, 0]` stops the wind acceleration. Particles keep the motion
+they accumulated during earlier gusts.
+
+Use [committed weather wind](WEATHER_CYCLE.md#commit-horizontal-wind) to
+set or inspect the sampled vector. The sample and its source tick are
+saved once as environmental state. Individual particle saves retain
+the positions and velocities already produced by that state. Projects
+that explicitly author the response require
+`features.particle_weather_wind` for export.
+
 ## Place a roof-aware rain source
 
 Give an authored world entity a `ParticleEmitter` with world spawn and

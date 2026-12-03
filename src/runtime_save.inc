@@ -638,6 +638,8 @@ std::string Runtime::save_snapshot(const std::string& content_sha256) const {
     if(s.snow_live)payload["snow"]=s.archive_snow();
     if(s.wetness_live)payload["wetness"]=s.archive_wetness();
     if(s.solar_lighting_live)payload["solar_lighting"]=solar_lighting_json(*s.solar_lighting_live);
+    if(s.weather_wind_live)payload["weather_wind"]={{"version",1},{"sample_tick",s.weather_wind_live->sample_tick},
+        {"velocity_m_s",s.weather_wind_live->velocity_m_s}};
     if(const auto* particles=s.particle_runtime.get()) {
         require(particles->system.status().tick==s.tick,"Particle system tick differs from its runtime.");
         SaveJson sources=SaveJson::array();
@@ -728,6 +730,18 @@ std::unique_ptr<Runtime> Runtime::restore_snapshot_data(const RuntimeDefinition&
     if(wetness_content) {
         wetness_extension=std::move(data.at("wetness"));
         data.erase("wetness");
+    }
+    std::optional<WeatherWindSample> wind_sample;
+    if(data.contains("weather_wind")) {
+        const auto& value=data.at("weather_wind");
+        save_fields(value,{"version","sample_tick","velocity_m_s"});
+        require(save_integer(value.at("version"))==1,"Unsupported weather wind snapshot version.");
+        const auto sampled=save_integer(value.at("sample_tick"),save_integer(data.at("tick")));
+        const auto& wind=value.at("velocity_m_s");
+        require(sampled>0 && wind.is_array() && wind.size()==2,"Invalid weather wind snapshot tick or axes.");
+        wind_sample=WeatherWindSample{{save_number(wind.at(0),weather_wind_axis_limit_m_s),
+            save_number(wind.at(1),weather_wind_axis_limit_m_s)},sampled};
+        data.erase("weather_wind");
     }
     std::optional<SolarLightingSample> solar_sample;
     if(data.contains("solar_lighting")) {
@@ -948,6 +962,7 @@ std::unique_ptr<Runtime> Runtime::restore_snapshot_data(const RuntimeDefinition&
     }
     if(s.wetness_live)s.restore_wetness(wetness_extension);
     if(expanded)s.has_solar_target=Impl::authored_solar_target(definition);
+    s.weather_wind_live=wind_sample;
     if(solar_sample) {
         s.validate_solar_sample(*solar_sample);
         s.solar_lighting_live=solar_sample;

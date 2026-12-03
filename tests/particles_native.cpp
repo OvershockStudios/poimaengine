@@ -510,6 +510,53 @@ void swept_contacts() {
     check(target.spawned + target.dropped == max_burst + 1, "Impact burst exceeded the shared tick budget.");
     check_exact(capped.snapshot(), System::restore(capped.snapshot()).snapshot());
 }
+void changing_weather_wind() {
+    System system({2, 16});
+    EmitterConfig weather;
+    weather.lifetime_ticks = 25;
+    weather.wind_response_s_inv = 2;
+    system.add_emitter(1, weather);
+    weather.wind_response_s_inv = 0;
+    system.add_emitter(2, weather);
+    system.burst(1, 1);
+    system.burst(2, 1);
+    system.step({}, {6, -3});
+    const auto birth = instances(system);
+    check_vector(birth[0].velocity_m_s, {}, "Wind changed age-zero birth velocity.");
+    system.step({}, {6, -3});
+    const auto gust = instances(system);
+    check_vector(gust[0].velocity_m_s, {.2, 0, -.1}, "Awake particle did not respond to wind.");
+    check_vector(gust[0].position_m, {.2/60, 0, -.1/60}, "Wind position integration differs.");
+    check_vector(gust[1].position_m, {}, "Wind changed an unopted particle.");
+    auto restored = System::restore(system.snapshot());
+    for (auto* owner : {&system, &restored}) {
+        owner->step({}, {-3, 6});
+        owner->step({}, {});
+    }
+    check_exact(system.snapshot(), restored.snapshot());
+    const auto calm = instances(restored);
+    check_vector(calm[0].velocity_m_s, {.1, 0, .1}, "Calm forcibly removed the earlier wind impulse.");
+    check_vector(calm[0].position_m, {.4/60, 0, .1/60}, "Changing-wind result differs.");
+    rejects<std::invalid_argument>([&]{restored.step({}, {101, 0});}, "Out-of-range weather wind was accepted.");
+    check_exact(system.snapshot(), restored.snapshot());
+
+    System swept({1, 4});
+    weather.expire_on_contact = true;
+    weather.live_limit = 4;
+    weather.wind_response_s_inv = 1;
+    swept.add_emitter(1, weather);
+    swept.burst(1, 1);
+    const ContactTest crossing{nullptr, [](void*, EmitterId, std::uint64_t, const Vec3& from, const Vec3& to) {
+        check_vector(from, {}, "Weather contact began at the wrong center.");
+        check_vector(to, {1.0/60, 0, 0}, "Weather contact disagrees with the accelerated center.");
+        return to[0] > .01;
+    }};
+    swept.step(crossing);
+    swept.step(crossing, {60, 0});
+    check(swept.status().particles.collided == 1 && swept.status().particles.live == 0,
+        "The wind-driven crossing failed to expire its particle.");
+}
+
 }
 
 int main() {
@@ -524,6 +571,7 @@ int main() {
         malformed_checkpoints();
         maximum_lifetime_checkpoint();
         swept_contacts();
+        changing_weather_wind();
         std::cout << "CPU particles passed moving-source, replay, capacity, lifecycle, exact checkpoint and contact checks.\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

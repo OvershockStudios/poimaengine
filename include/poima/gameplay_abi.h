@@ -825,6 +825,10 @@ typedef struct PoimaGameReservoirExchangeServicesV1 {
     int32_t (POIMA_CALL *reservoir_contents)(void*,const char*,uint32_t,PoimaGameReservoirContentsV1*,PoimaGameError*);
     int32_t (POIMA_CALL *reservoir_exchange)(void*,const char*,uint32_t,const char*,uint32_t,double,double*,PoimaGameError*);
 } PoimaGameReservoirExchangeServicesV1;
+typedef struct PoimaGameWeatherWindServicesV1 {
+    PoimaGameReservoirExchangeServicesV1 reservoir;
+    int32_t (POIMA_CALL *weather_wind_set)(void*,double,double,PoimaGameError*);
+} PoimaGameWeatherWindServicesV1;
 
 typedef struct PoimaGameCall {
     uint32_t version,operation; uint64_t handle;
@@ -927,6 +931,9 @@ static_assert(sizeof(PoimaGameReservoirExchangeServicesV1)==600 && alignof(Poima
     offsetof(PoimaGameReservoirExchangeServicesV1,solar)==0 &&
     offsetof(PoimaGameReservoirExchangeServicesV1,reservoir_contents)==584 &&
     offsetof(PoimaGameReservoirExchangeServicesV1,reservoir_exchange)==592);
+static_assert(sizeof(PoimaGameWeatherWindServicesV1)==608 && alignof(PoimaGameWeatherWindServicesV1)==8 &&
+    offsetof(PoimaGameWeatherWindServicesV1,reservoir)==0 &&
+    offsetof(PoimaGameWeatherWindServicesV1,weather_wind_set)==600);
 static_assert(sizeof(PoimaGameReleasedItemAimV4)==208 && alignof(PoimaGameReleasedItemAimV4)==8 &&
     offsetof(PoimaGameReleasedItemAimV4,ray)==16 && offsetof(PoimaGameReleasedItemAimV4,hit)==88 &&
     offsetof(PoimaGameReleasedItemAimV4,item)==176 && offsetof(PoimaGameReleasedItemAimV4,sampled_tick)==192 &&

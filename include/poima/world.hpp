@@ -34,6 +34,7 @@ struct WorldPackageContent {
     bool needs_planted_footsteps=false;
     bool needs_particle_velocity_inheritance=false;
     bool needs_particle_emission_toggle=false;
+    bool needs_particle_weather_wind=false;
     bool needs_particle_spotlights=false;
     bool needs_particle_collisions=false;
     bool needs_particle_impact_bursts=false;

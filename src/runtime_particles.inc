@@ -99,7 +99,8 @@
         const auto& config = definition.config;
         require(definition.sprite && !definition.sprite->flipbook && definition.sprite->spotlight_entity.empty() &&
             config.spawn_space == particles::Space::World && config.simulation_space == particles::Space::World &&
-            config.lifetime_ticks >= 2 && !config.particles_per_second && !config.expire_on_contact && !definition.burst_count &&
+            config.lifetime_ticks >= 2 && !config.particles_per_second && !config.expire_on_contact &&
+            config.wind_response_s_inv == 0 && !definition.burst_count &&
             !definition.rain && !definition.water_flow && !definition.water_contact && !definition.impact_burst &&
             ribbon.sample_limit >= 2 && ribbon.sample_limit <= max_ribbon_samples &&
             ribbon.min_spacing_m >= min_ribbon_spacing_m && ribbon.min_spacing_m < ribbon.break_distance_m &&
@@ -419,7 +420,7 @@
                 from,to,pending.spawn,pending.placements,pending.offered);
         },[](void* context) {
             return std::exchange(static_cast<ContactBatch*>(context)->spawn,std::nullopt);
-        }});
+        }}, weather_wind_live ? weather_wind_live->velocity_m_s : HorizontalWind{});
         for(auto entry=state.sources.begin();entry!=state.sources.end();) {
             const auto status=state.system.emitter_status(entry->first);
             auto& source=entry->second;

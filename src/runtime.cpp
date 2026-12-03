@@ -265,6 +265,7 @@ struct Runtime::Impl {
     std::optional<water::Region> water_region;
 #include "runtime_snow.inc"
 #include "runtime_wetness.inc"
+#include "runtime_weather.inc"
 #include "runtime_solar_lighting.inc"
 #include "runtime_reservoir_exchange.inc"
     std::uint32_t game_sound_calls=0,game_navigation_calls=0;
@@ -1928,7 +1929,8 @@ struct Runtime::Impl {
     }
     std::vector<RuntimeStructureResult> step(std::uint32_t count,const std::vector<RuntimeInput>& inputs,const std::vector<KinematicTarget>& motions,const std::vector<SoundCommand>& sound_commands,const std::vector<AnimationCommand>& animation_commands,const std::vector<RuntimeStructureTick>& structure,const std::vector<RuntimeIkCommand>& ik_commands,const std::vector<RuntimeRootMotionCommand>& root_commands,const std::vector<RuntimeCameraLensCommand>& lens_commands,const std::vector<RuntimeCharacterStanceCommand>& stance_commands,const std::vector<RuntimeGroundingCommand>& grounding_commands,const std::vector<AnimationRateCommand>& animation_rates,const std::vector<RuntimeCameraPoseCommand>& pose_commands,const std::vector<PhysicalRigCommand>& physical_commands,
         std::span<const RuntimeSurfaceMarkCommand> mark_commands,const std::optional<RuntimeSnowStamp>& snow_stamp,
-        const std::optional<wetness::Dose>& wetness_dose) {
+        const std::optional<wetness::Dose>& wetness_dose,const std::optional<HorizontalWind>& wind) {
+        require(!wind || valid_weather_wind(*wind),"Weather wind needs finite XZ axes in [-100,100] m/s.");
         profiling::Scope batch_profile("runtime.batch",static_cast<std::int64_t>(tick));
         require(!player_preferences_prepared,"Flush pending player preferences before another simulation batch.");
         if(wetness_dose) {
@@ -1983,6 +1985,7 @@ struct Runtime::Impl {
         const auto surface_checkpoint=surface_marks;
         const auto wetness_checkpoint=wetness_live;
         const auto solar_checkpoint=solar_lighting_live;
+        const auto wind_checkpoint=weather_wind_live;
         const auto snow_checkpoint=snow_live;
         const auto releases_checkpoint=snow_releases;
         // World systems share controller input and consume each pressed name once.
@@ -2043,7 +2046,7 @@ struct Runtime::Impl {
                     {
                         profiling::Scope gameplay_profile("runtime.gameplay.tick");
                         build_controller_preview();
-                        game->tick(gameplay_abi::physical_rig_drive_baseline(api.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),std::span<const PoimaGameInput>(frame_inputs.data(),input_count),tick);
+                        game->tick(gameplay_abi::physical_rig_drive_baseline(api.reservoir.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),std::span<const PoimaGameInput>(frame_inputs.data(),input_count),tick);
                         clear_controller_preview();game_phase=GamePhase::idle;game_input_source=nullptr;game_input_edges=false;
                     }
                     if(auto candidate=prepare_ui_commands())ui_model.swap(candidate);
@@ -2252,6 +2255,7 @@ struct Runtime::Impl {
                 step_footsteps();
                 for(const auto e:topology->characters)registry.get<Controller>(e).character->EndTick();
                 const auto rain_nm=advance_wetness(weather);
+                commit_weather_wind(frame==0 ? wind : std::nullopt);
                 ParticleMarkPlacements particle_marks;
                 std::size_t offered_marks=0;
                 step_particles(pressed_actions,rain_nm,particle_marks,offered_marks);
@@ -2276,6 +2280,8 @@ struct Runtime::Impl {
             gameplay_wetness_dose.reset();
             solar_lighting_live=solar_checkpoint;
             staged_solar_lighting.reset();
+            weather_wind_live=wind_checkpoint;
+            staged_weather_wind.reset();
             clear_player_preferences_commands();
             components->rollback_batch();
             rollback_structure(structure_checkpoint);
@@ -2643,8 +2649,8 @@ std::string Runtime::release_attachment(std::uint64_t expected,const RuntimeAtta
 }
 std::vector<RuntimeStructureResult> Runtime::step(std::uint32_t ticks,const std::vector<RuntimeInput>& inputs,const std::vector<KinematicTarget>& motions,const std::vector<SoundCommand>& sounds,const std::vector<AnimationCommand>& animations,const std::vector<RuntimeStructureTick>& structure,const std::vector<RuntimeIkCommand>& ik,const std::vector<RuntimeRootMotionCommand>& roots,const std::vector<RuntimeCameraLensCommand>& lenses,const std::vector<RuntimeCharacterStanceCommand>& stances,const std::vector<RuntimeGroundingCommand>& grounding,const std::vector<AnimationRateCommand>& animation_rates,const std::vector<RuntimeCameraPoseCommand>& pose_commands,const std::vector<PhysicalRigCommand>& physical_commands,
     std::span<const RuntimeSurfaceMarkCommand> marks,const std::optional<RuntimeSnowStamp>& snow_stamp,
-    const std::optional<wetness::Dose>& wetness_dose) {
-    return impl_->step(ticks,inputs,motions,sounds,animations,structure,ik,roots,lenses,stances,grounding,animation_rates,pose_commands,physical_commands,marks,snow_stamp,wetness_dose);
+    const std::optional<wetness::Dose>& wetness_dose,const std::optional<HorizontalWind>& wind) {
+    return impl_->step(ticks,inputs,motions,sounds,animations,structure,ik,roots,lenses,stances,grounding,animation_rates,pose_commands,physical_commands,marks,snow_stamp,wetness_dose,wind);
 }
 std::span<const RuntimeSurfaceMark> Runtime::surface_marks() const {
     if(!impl_->surface_marks)return {};
@@ -2760,6 +2766,7 @@ const snow::State* Runtime::snow_state() const noexcept {
 const snow::FootReleaseState* Runtime::snow_foot_releases() const noexcept {
     return impl_->snow_releases ? &*impl_->snow_releases : nullptr;
 }
+std::optional<WeatherWindSample> Runtime::weather_wind() const noexcept { return impl_->weather_wind_live; }
 const wetness::State* Runtime::wetness_state() const noexcept { return impl_->wetness_live.get(); }
 const wetness::Profile* Runtime::wetness_profile(const std::string& id) const noexcept {
     return impl_->wetness_profile(id);

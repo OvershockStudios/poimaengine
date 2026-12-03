@@ -69,6 +69,43 @@ rounds its result once to an integer nanometre. Index zero spans [0, 1000)
 game milliseconds. The last complete index is 315,359,999,998. Feed the same
 sequence of quanta at different clock speeds to preserve the same dose history.
 
+## Commit horizontal wind
+
+Declare `IWeatherWindGame` on the compiled module. In `Tick`, sample the
+existing forecast using the game's saved weather clock and call the
+environmental setter:
+
+```csharp
+WeatherConditions current = schedule.Sample(worldMilliseconds).Conditions;
+context.SetWeatherWind(current.WindX, current.WindZ);
+```
+
+Each axis is finite in −100 to 100 m/s along world +X and +Z. Gameplay
+can stage one sample per tick. The engine commits that sample at the
+completed tick before integrating its [wind-driven particles](PARTICLES.md#carry-weather-wind-into-detached-particles).
+The vector remains active until a new sample replaces it. A world
+without a sample starts calm. Use the same forecast clock for wind and
+wetness when a module provides both services.
+
+For headless authoring and replay, call `runtime.weather.step` with the
+ordinary step guards and `wind_m_s: [x, z]`. The first committed tick of
+the batch receives the sample. The rest of that batch use the committed
+value unless gameplay replaces it on a subsequent tick. Gameplay and the
+caller cannot set the sample in the same tick. A rejected batch rolls back
+the weather sample with the other simulation state.
+
+`runtime.weather.inspect` takes the current session, tick and structure
+revision. It reports `wind` as null before the first sample, or returns the
+vector and `sample_tick`. The sample is included in durable saves and
+continues in a fresh process. Wind is environmental state. The first
+consumer is world-simulated billboard particles.
+
+The named gameplay feature `weather_wind_v1` uses a 608-byte service
+prefix in epoch 7. Run `tests/particle_weather_wind.py` with a native
+simulation build to verify burst and flow motion and cold continuation.
+The fixture also accepts a compiled CoreCLR game, bridge and hostfxr or
+a Native AOT descriptor.
+
 ## Author a seasonal climate
 
 Give `SeasonalClimate` the local latitude and four sets of daily mean air and

@@ -139,12 +139,13 @@ Json config_json(const EmitterConfig& value) {
         {"size_m", value.size_m}, {"linear_rgba", value.linear_rgba}, {"emitting", value.emitting}};
     if (value.expire_on_contact) result["expire_on_contact"] = true;
     if (value.inherit_velocity > 0) result["inherit_velocity"] = value.inherit_velocity;
+    if (value.wind_response_s_inv > 0) result["wind_response_s_inv"] = value.wind_response_s_inv;
     return result;
 }
 
 EmitterConfig config(const Json& value) {
     fields(value, {"seed", "spawn_space", "simulation_space", "particles_per_second", "lifetime_ticks", "live_limit",
-        "offset_m", "velocity_m_s", "acceleration_m_s2", "size_m", "linear_rgba", "emitting"}, {"expire_on_contact", "inherit_velocity"});
+        "offset_m", "velocity_m_s", "acceleration_m_s2", "size_m", "linear_rgba", "emitting"}, {"expire_on_contact", "inherit_velocity", "wind_response_s_inv"});
     EmitterConfig result;
     result.seed = unsigned_integer(value.at("seed"));
     result.spawn_space = space(value.at("spawn_space"));
@@ -166,6 +167,11 @@ EmitterConfig config(const Json& value) {
         result.inherit_velocity = number<double>(value.at("inherit_velocity"));
         require(result.inherit_velocity > 0 && result.inherit_velocity <= 1,
             "Saved particle inheritance factor must be positive and at most one.");
+    }
+    if (value.contains("wind_response_s_inv")) {
+        result.wind_response_s_inv = number<double>(value.at("wind_response_s_inv"));
+        require(result.wind_response_s_inv > 0 && result.wind_response_s_inv <= max_wind_response_s_inv,
+            "Saved wind response must be positive and at most four.");
     }
     return result;
 }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
+
+#include "poima/weather_wind.hpp"
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +17,7 @@ inline constexpr std::uint32_t max_burst = 1'024;
 inline constexpr std::uint32_t max_rate = 1'024 * ticks_per_second;
 inline constexpr std::uint32_t max_lifetime_ticks = 36'000;
 inline constexpr std::size_t max_contact_particles_per_emitter = 64;
+inline constexpr double max_wind_response_s_inv = 4.0;
 
 using EmitterId = std::uint64_t;
 using Vec3 = std::array<double, 3>;
@@ -51,6 +54,7 @@ struct EmitterConfig {
     bool emitting = true; // Applies to the continuous rate. Bursts are explicit.
     bool expire_on_contact = false;
     double inherit_velocity = 0.0; // Fraction of continuous world-origin motion applied at birth.
+    double wind_response_s_inv = 0.0;
     bool operator==(const EmitterConfig&) const = default;
 };
 
@@ -150,6 +154,7 @@ public:
     // Test world-space centre segments before mutating particle state. A hit
     // retires the particle at this tick and increments its contact counter.
     void step(ContactTest contacts = {});
+    void step(ContactTest contacts, const HorizontalWind& wind);
 
     Status status() const noexcept;
     EmitterStatus emitter_status(EmitterId id) const;

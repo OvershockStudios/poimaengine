@@ -209,6 +209,7 @@ public static unsafe class Entry
             if(typeof(ISurfaceWetnessGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.SurfaceWetness;
             if(typeof(ISolarLightingGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.SolarLighting;
             if(typeof(IReservoirExchangeGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.ReservoirExchange;
+            if(typeof(IWeatherWindGame).IsAssignableFrom(type))required|=GameplayRequiredFeatures.WeatherWind;
             GameplayRequirements.ValidateHost(request.RootElement,required);
             for(Type? current=type;current!=null;current=current.BaseType)
                 if(current.GetFields(BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly).Length!=0)

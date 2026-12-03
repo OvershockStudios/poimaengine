@@ -130,7 +130,7 @@ Json curve_schema(double max_multiplier) {
 RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     fields(value, {"spawn_space", "simulation_space", "lifetime_ticks", "size_m", "linear_rgb"},
         {"seed", "particles_per_second", "live_limit", "emitting", "offset_m", "velocity_m_s", "acceleration_m_s2",
-            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow", "ribbon", "inherit_velocity", "emission_toggle_action"});
+            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow", "ribbon", "inherit_velocity", "emission_toggle_action", "wind_response_s_inv"});
     RuntimeParticleEmitter result;
     auto& config = result.config;
     config.spawn_space = space(value.at("spawn_space"));
@@ -140,6 +140,12 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
         require(config.inherit_velocity == 0 || (config.simulation_space == particles::Space::World &&
             !value.contains("rain") && !value.contains("water_flow") && !value.contains("ribbon")),
             "Particle velocity inheritance needs world billboard simulation without weather or water-driven births.");
+    }
+    if (value.contains("wind_response_s_inv")) {
+        config.wind_response_s_inv = number(value.at("wind_response_s_inv"), 0, particles::max_wind_response_s_inv);
+        require(config.wind_response_s_inv == 0 ||
+            (config.simulation_space == particles::Space::World && !value.contains("ribbon")),
+            "Particle wind response needs world billboard simulation.");
     }
     config.lifetime_ticks = integer(value.at("lifetime_ticks"), 1, particles::max_lifetime_ticks);
     config.size_m = static_cast<float>(number(value.at("size_m"), min_size, max_size));
@@ -371,7 +377,7 @@ Json particle_emitter_schema() {
         {"seed", {{"type", "string"}, {"pattern", "^[0-9a-f]{16}$"}, {"default", "0000000000000000"}}},
         {"particles_per_second", range("integer", 0, particles::max_rate)}, {"live_limit", range("integer", 0, live_capacity)},
         {"emitting", {{"type", "boolean"}, {"default", true}}}, {"emission_toggle_action", action}, {"offset_m", limits},
-        {"velocity_m_s", limits}, {"inherit_velocity", range("number", 0, 1)}, {"acceleration_m_s2", v}, {"burst", burst}, {"sprite", std::move(sprite)},
+        {"velocity_m_s", limits}, {"inherit_velocity", range("number", 0, 1)}, {"wind_response_s_inv", range("number", 0, particles::max_wind_response_s_inv)}, {"acceleration_m_s2", v}, {"burst", burst}, {"sprite", std::move(sprite)},
         {"rain", std::move(rain)}, {"surface_collision", {{"const", "expire"},
             {"description", "Retire world particles on a swept centre contact with a static or kinematic collider."}}},
         {"water_contact", {{"const", true}, {"description", "Include the committed water surface in swept contacts."}}},
@@ -408,6 +414,14 @@ Json particle_emitter_schema() {
     result["allOf"].push_back({{"if", {{"required", {"emission_toggle_action"}}}}, {"then", toggle_constraints}});
     result["properties"]["emission_toggle_action"]["description"] =
         "Invert the continuous rate on a named pressed edge. Paused rates keep their phase and existing particles keep aging.";
+    auto& wind_response = result["properties"]["wind_response_s_inv"];
+    wind_response["default"] = 0;
+    wind_response["description"] = "Acceleration per unit of committed world wind velocity, in inverse seconds.";
+    const Json wind_enabled = {{"required", {"wind_response_s_inv"}},
+        {"properties", {{"wind_response_s_inv", {{"exclusiveMinimum", 0}}}}}};
+    const Json wind_constraints = {{"properties", {{"simulation_space", {{"const", "world"}}}}},
+        {"not", {{"required", {"ribbon"}}}}};
+    result["allOf"].push_back({{"if", wind_enabled}, {"then", wind_constraints}});
     auto ribbon_exclusions = Json::array();
     for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
         "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow"})

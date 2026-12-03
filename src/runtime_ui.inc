@@ -75,14 +75,15 @@
             require(self.control_intent==RuntimeControlIntent::none || self.control_intent==next,"Conflicting playback intents in one Control callback.");self.control_intent=next;
         });
     }
-    PoimaGameReservoirExchangeServicesV1 services() {
-        PoimaGameReservoirExchangeServicesV1 api{};
+    PoimaGameWeatherWindServicesV1 services() {
+        PoimaGameWeatherWindServicesV1 environment{};
+        auto& api=environment.reservoir;
         auto& wetness=api.solar.wetness;
         auto& textured=wetness.timed.textured;
         auto& directional=textured.directional;
         auto& marks=directional.marks;
         auto& particles=marks.particles;auto& attachments=particles.attachments;auto& recovery=attachments.recovery;auto& full=recovery.animation;auto& drive=full.drive;auto& physical=drive.physical;auto& capsule=physical.capsule;auto& camera_pose=capsule.camera_pose;auto& rate=camera_pose.animation_rate;auto& grounding=rate.grounding;auto& orientation=grounding.orientation;auto& extended=orientation.character_stance;auto& result=extended.camera_lens;
-        result.root_motion.ik.regions.actions.preferences.instances.navigation={{{{{7,sizeof(api),this,&get_entity,&cast_ray,&move_body,&sound_event,&get_animation,&set_animation,
+        result.root_motion.ik.regions.actions.preferences.instances.navigation={{{{{7,sizeof(environment),this,&get_entity,&cast_ray,&move_body,&sound_event,&get_animation,&set_animation,
             &save_info,&save_request,&save_result,&component_query,&component_get,&component_set,&entity_alive,
             &spawn_entity,&despawn_entity,&template_component_get,&get_ui,&edit_ui,&get_control,&request_control},
             &get_animation_extended,&set_animation_extended},&get_animation_layer,&set_animation_layer},&set_character_input},&query_navigation};
@@ -107,7 +108,8 @@
         api.solar.solar_lighting_set=&stage_solar_lighting;
         api.reservoir_contents=&read_reservoir;
         api.reservoir_exchange=&exchange_reservoir;
-        return api;
+        environment.weather_wind_set=&stage_weather_wind;
+        return environment;
     }
     std::shared_ptr<ui::Model> prepare_ui_commands() const {
         if(ui_commands.empty() && !ui_modal)return {};
@@ -128,7 +130,7 @@
         const auto numeric=gameplay_id(id);control_event.element={numeric.high,numeric.low};control_event.sequence=control_sequence+1;
         control_event.action_bytes=static_cast<uint32_t>(definition.action.size());std::copy(definition.action.begin(),definition.action.end(),control_event.action);
         try {
-            game_phase=GamePhase::control;auto api=services();game->control(gameplay_abi::physical_rig_drive_baseline(api.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),tick);game_phase=GamePhase::idle;
+            game_phase=GamePhase::control;auto api=services();game->control(gameplay_abi::physical_rig_drive_baseline(api.reservoir.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),tick);game_phase=GamePhase::idle;
             game->validate_entity_references([](void* context,PoimaEntityId entity){return static_cast<RuntimeComponents*>(context)->alive(entity);},components.get());
             auto candidate=prepare_ui_commands();
             validate_player_preferences_boundary();

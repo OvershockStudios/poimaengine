@@ -57,6 +57,7 @@ void policy() {
     auto previous_wetness_host=capable;
     previous_wetness_host.services_bytes=surface_wetness_services_bytes;
     std::erase(previous_wetness_host.features,std::string(solar_lighting_feature));
+    std::erase(previous_wetness_host.features,std::string(weather_wind_feature));
     // Explicit pre-physical host fixture, not a downgraded current response.
     Contract legacy400;legacy400.services_bytes=400;
     legacy400.features={baseline_feature,persistence_feature,collections_feature,animation_feature,animation_layers_feature,
@@ -107,6 +108,7 @@ void policy() {
     check(!compatibility_error(burst,missing_burst).empty(),"Opaque allocation granted particle bursts.");
     missing_burst.services_bytes=item_attachment_services_bytes;
     std::erase(missing_burst.features,std::string(solar_lighting_feature));
+    std::erase(missing_burst.features,std::string(weather_wind_feature));
     std::erase(missing_burst.features,std::string(surface_mark_feature));
     std::erase(missing_burst.features,std::string(surface_mark_direction_feature));
     std::erase(missing_burst.features,std::string(surface_mark_texture_feature));
@@ -126,6 +128,7 @@ void policy() {
     check(!compatibility_error(mark,missing_mark).empty(),"Opaque allocation granted surface marks.");
     missing_mark.services_bytes=particle_services_bytes;
     std::erase(missing_mark.features,std::string(solar_lighting_feature));
+    std::erase(missing_mark.features,std::string(weather_wind_feature));
     std::erase(missing_mark.features,std::string(surface_mark_direction_feature));
     std::erase(missing_mark.features,std::string(surface_mark_texture_feature));
     std::erase(missing_mark.features,std::string(surface_mark_timed_feature));
@@ -375,7 +378,7 @@ void policy() {
     check(surface_mark_texture_services_bytes==560u,"Frozen textured mark extent changed.");
     check(surface_mark_timed_services_bytes==568u,"Frozen timed mark extent changed.");
     check(surface_wetness_services_bytes==576u,"Frozen surface wetness extent changed.");
-    check(capable.services_version==7 && capable.services_bytes==solar_lighting_services_bytes && capable.services_bytes==584u &&
+    check(capable.services_version==7 && capable.services_bytes==weather_wind_services_bytes && capable.services_bytes==608u &&
         std::find(capable.features.begin(),capable.features.end(),solar_lighting_feature)!=capable.features.end() &&
         std::find(capable.features.begin(),capable.features.end(),surface_wetness_feature)!=capable.features.end() &&
         std::find(capable.features.begin(),capable.features.end(),surface_mark_timed_feature)!=capable.features.end() &&
@@ -394,11 +397,22 @@ void policy() {
         std::find(capable.features.begin(),capable.features.end(),two_bone_ik_feature)!=capable.features.end() &&
         std::find(capable.features.begin(),capable.features.end(),physical_rig_feature)!=capable.features.end(),"Runtime did not declare its actual named service extent.");
     const auto exchange_capable=available_contract();
-    check(exchange_capable.services_bytes==reservoir_exchange_services_bytes && exchange_capable.services_bytes==600u,
+    check(exchange_capable.services_bytes==weather_wind_services_bytes && exchange_capable.services_bytes==608u,
         "Storage-enabled host did not declare its current ABI extent.");
+    auto wind=baseline;wind.services_bytes=weather_wind_services_bytes;
+    wind.features.push_back(weather_wind_feature);
+    check(compatibility_error(wind,available_contract(true,false)).empty(),
+        "Weather wind should be available without a storage network.");
+    auto former_host=exchange_capable;
+    std::erase(former_host.features,std::string(weather_wind_feature));
+    former_host.services_bytes=reservoir_exchange_services_bytes;
+    check(!compatibility_error(wind,former_host).empty(),"A legacy 600-byte host granted weather wind.");
+    auto short_wind=exchange_capable;short_wind.services_bytes=reservoir_exchange_services_bytes;
+    check(!compatibility_error(baseline,short_wind).empty(),"Host advertised the weather wind tail without its extent.");
     auto exchange=baseline;exchange.services_bytes=reservoir_exchange_services_bytes;
     exchange.features.push_back(reservoir_exchange_feature);
     check(compatibility_error(exchange,exchange_capable).empty(),"Named reservoir exchange requirement rejected.");
+    check(compatibility_error(exchange,former_host).empty(),"New declarations invalidated the legacy reservoir host.");
     check(!compatibility_error(exchange,available_contract(true,false)).empty(),"A world with no storage grants reservoir exchange.");
     auto opaque_exchange=exchange_capable;std::erase(opaque_exchange.features,std::string(reservoir_exchange_feature));
     check(!compatibility_error(exchange,opaque_exchange).empty(),"Opaque extent grants reservoir exchange.");

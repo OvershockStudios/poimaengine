@@ -655,6 +655,7 @@ public:
             if(content.needs_sprite_particles)result["needs_sprite_particles"]=true;
             if(content.needs_particle_velocity_inheritance)result["needs_particle_velocity_inheritance"]=true;
             if(content.needs_particle_emission_toggle)result["needs_particle_emission_toggle"]=true;
+            if(content.needs_particle_weather_wind)result["needs_particle_weather_wind"]=true;
             if(content.needs_particle_ribbons)result["needs_particle_ribbons"]=true;
             if(content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
             if(content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
@@ -1694,6 +1695,16 @@ public:
         if(method=="runtime.foliage.inspect")return foliage_inspect(params);
         if(method=="runtime.snow.inspect")return inspect_snow(params);
         if(method=="runtime.wetness.inspect")return inspect_wetness(params);
+        if(method=="runtime.weather.inspect") {
+            fields(params,{"session_id","tick","structure_revision"},{"session_id","tick","structure_revision"});
+            runtime_guard(params);
+            const auto tick=runtime_->inspect().tick;
+            require(revision(params.at("tick"))==tick && revision(params.at("structure_revision"))==runtime_->structure_revision(),
+                "Runtime weather tick or structure conflict.",-32009);
+            Json wind=nullptr;
+            if(const auto value=runtime_->weather_wind())wind={{"sample_tick",value->sample_tick},{"velocity_m_s",value->velocity_m_s}};
+            return {{"session_id",runtime_id_},{"tick",tick},{"structure_revision",runtime_->structure_revision()},{"wind",wind}};
+        }
         if(method=="runtime.particles.inspect")return inspect_particles(params);
         if(method=="runtime.surface_marks.inspect")return inspect_surface_marks(params);
         if(method=="runtime.components" || method.starts_with("runtime.component."))return component_dispatch(method,params);
@@ -1964,10 +1975,20 @@ public:
             auto result=runtime_entity_value(e);result["session_id"]=runtime_id_;result["tick"]=runtime_->inspect().tick;
             result["structure_revision"]=runtime_->structure_revision();result["id"]=e.id;return result;
         }
-        if(method=="runtime.step" || method=="runtime.snow.step" || method=="runtime.wetness.step") {
-            fields(params,{"session_id","request_id","expected_tick","ticks","inputs","motions","sounds","animations","animation_phase_matches","animation_rates","ik","root_motion","camera_lenses","camera_poses","character_stances","grounding","physical_rigs","surface_marks","snow_stamp","wetness_dose","expected_structure_revision"},{"session_id","request_id","expected_tick","ticks"});
+        if(method=="runtime.step" || method=="runtime.snow.step" || method=="runtime.wetness.step" || method=="runtime.weather.step") {
+            fields(params,{"session_id","request_id","expected_tick","ticks","inputs","motions","sounds","animations","animation_phase_matches","animation_rates","ik","root_motion","camera_lenses","camera_poses","character_stances","grounding","physical_rigs","surface_marks","snow_stamp","wetness_dose","wind_m_s","expected_structure_revision"},{"session_id","request_id","expected_tick","ticks"});
             const bool stamp_snow=method=="runtime.snow.step";
             const bool dose_wetness=method=="runtime.wetness.step";
+            const bool set_wind=method=="runtime.weather.step";
+            require(params.contains("wind_m_s")==set_wind,"Use runtime.weather.step to set horizontal weather wind.");
+            std::optional<HorizontalWind> wind;
+            if(set_wind) {
+                const auto& value=params.at("wind_m_s");
+                require(value.is_array() && value.size()==2 && value[0].is_number() && value[1].is_number(),
+                    "Weather wind needs two numeric XZ axes.");
+                wind=HorizontalWind{value[0].get<double>(),value[1].get<double>()};
+                require(valid_weather_wind(*wind),"Weather wind needs finite XZ axes in [-100,100] m/s.");
+            }
             require(params.contains("snow_stamp")==stamp_snow,"Use runtime.snow.step with a snow_stamp to compact snow.");
             require(params.contains("wetness_dose")==dose_wetness,
                 "Use runtime.wetness.step with a wetness_dose to advance surface wetness.");
@@ -2041,7 +2062,7 @@ public:
             auto receipt=std::make_unique<AdvanceReceipt>();receipt->params=normalized;
             receipt->outcome=advance_runtime(static_cast<std::uint32_t>(ticks),inputs,motions,sounds,animations,ik,
                 root_motion,camera_lenses,character_stances,grounding,animation_rates,camera_poses,physical_rigs,
-                surface_marks,snow_stamp,wetness_dose);
+                surface_marks,snow_stamp,wetness_dose,wind);
             const auto index=advance_receipt_next_;advance_receipts_[index].swap(receipt);advance_receipt_next_=(index+1)%advance_receipts_.size();
             return advance_json(advance_receipts_[index]->outcome);
         }

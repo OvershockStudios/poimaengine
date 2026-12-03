@@ -966,7 +966,7 @@ public:
         const std::vector<PhysicalRigCommand>& physical_rigs={},
         std::span<const RuntimeSurfaceMarkCommand> surface_marks={},
         const std::optional<RuntimeSnowStamp>& snow_stamp={},
-        const std::optional<wetness::Dose>& wetness_dose={});
+        const std::optional<wetness::Dose>& wetness_dose={},const std::optional<HorizontalWind>& wind={});
     std::span<const RuntimeSurfaceMark> surface_marks() const;
     std::optional<RuntimeSurfaceMarkLifecycle> surface_mark_lifecycle() const;
     std::optional<RuntimeCharacterStanceState> character_stance(const std::string& id) const;
@@ -1019,6 +1019,7 @@ public:
     const snow::Region* snow_region() const noexcept;
     const snow::State* snow_state() const noexcept;
     const snow::FootReleaseState* snow_foot_releases() const noexcept;
+    std::optional<WeatherWindSample> weather_wind() const noexcept;
     const wetness::State* wetness_state() const noexcept;
     const wetness::Profile* wetness_profile(const std::string& id) const noexcept;
     RuntimeParticleObservation particle_observation() const;

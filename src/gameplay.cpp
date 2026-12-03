@@ -133,7 +133,8 @@ void validate_offered_contract(const gameplay_abi::Contract& offered,const gamep
             feature==gameplay_abi::particle_burst_feature || feature==gameplay_abi::surface_mark_feature ||
             feature==gameplay_abi::surface_mark_direction_feature || feature==gameplay_abi::surface_mark_texture_feature ||
             feature==gameplay_abi::surface_mark_timed_feature || feature==gameplay_abi::surface_wetness_feature ||
-            feature==gameplay_abi::solar_lighting_feature || feature==gameplay_abi::reservoir_exchange_feature;
+            feature==gameplay_abi::solar_lighting_feature || feature==gameplay_abi::reservoir_exchange_feature ||
+            feature==gameplay_abi::weather_wind_feature;
         check(!known || std::find(actual.features.begin(),actual.features.end(),feature)!=actual.features.end(),
             "Offered gameplay feature is unavailable in the compiled runtime.");
     }
@@ -886,6 +887,34 @@ void with_reservoir_service_view(const gameplay_abi::Contract& prefix,bool has_a
     callback(&baseline);
 }
 
+void with_weather_wind_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
+    bool has_surface_marks,bool has_directional_marks,bool has_textured_marks,bool has_timed_marks,bool has_wetness,
+    bool has_solar_lighting,bool has_reservoir_exchange,bool has_weather_wind,
+    const PoimaGameServices& provided,ServiceViewCallback callback) {
+    auto project_reservoir=[&](ServiceViewCallback next) {
+        with_reservoir_service_view(prefix,has_attachments,has_particle_bursts,has_surface_marks,has_directional_marks,
+            has_textured_marks,has_timed_marks,has_wetness,has_solar_lighting,has_reservoir_exchange,provided,next);
+    };
+    if(!has_weather_wind) {
+        project_reservoir(callback);
+        return;
+    }
+    check(provided.version==gameplay_abi::services_version && provided.bytes>=sizeof(PoimaGameWeatherWindServicesV1),
+        "Gameplay requires services epoch 7 and the 608-byte weather wind extension.");
+    PoimaGameWeatherWindServicesV1 view{};
+    std::memcpy(&view,&provided,sizeof(view));
+    check(view.weather_wind_set,"Gameplay weather wind callback is absent.");
+    view.reservoir={};
+    project_reservoir([&](const PoimaGameServices* services) {
+        check(services->bytes<=sizeof(view.reservoir),"Projected gameplay services exceed the weather wind prefix.");
+        std::memcpy(&view.reservoir,services,services->bytes);
+    });
+    auto& drive=view.reservoir.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive;
+    auto& baseline=gameplay_abi::physical_rig_drive_baseline(drive);
+    baseline.bytes=sizeof(view);
+    callback(&baseline);
+}
+
 #if POIMA_MANAGED_GAMEPLAY
 struct Host {
     component_entry_point_fn entry=nullptr;
@@ -1119,6 +1148,7 @@ struct Gameplay::Impl {
     bool has_wetness=false;
     bool has_solar_lighting=false;
     bool has_reservoir_exchange=false;
+    bool has_weather_wind=false;
     bool has_timed_marks=false;
     bool has_textured_marks=false;
     bool has_directional_marks=false;
@@ -1189,6 +1219,7 @@ Gameplay::Gameplay(const GameplayConfig& config,const Gameplay* previous,Gamepla
     require_compatible(impl_->requirements,host_available);
     impl_->prefix_requirements=impl_->requirements;
     auto& prefix=impl_->prefix_requirements;
+    impl_->has_weather_wind=std::erase(prefix.features,std::string(gameplay_abi::weather_wind_feature))!=0;
     impl_->has_reservoir_exchange=std::erase(prefix.features,std::string(gameplay_abi::reservoir_exchange_feature))!=0;
     impl_->has_solar_lighting=std::erase(prefix.features,std::string(gameplay_abi::solar_lighting_feature))!=0;
     impl_->has_wetness=std::erase(prefix.features,std::string(gameplay_abi::surface_wetness_feature))!=0;
@@ -1328,16 +1359,16 @@ std::string validate_gameplay_values(const std::string& schema,const std::string
     return apply_values(metadata,storage,values).dump();
 }
 void Gameplay::control(const PoimaGameServices& services,std::uint64_t tick) {
-    with_reservoir_service_view(impl_->prefix_requirements,impl_->has_attachments,impl_->has_particle_bursts,
+    with_weather_wind_service_view(impl_->prefix_requirements,impl_->has_attachments,impl_->has_particle_bursts,
         impl_->has_surface_marks,impl_->has_directional_marks,impl_->has_textured_marks,impl_->has_timed_marks,impl_->has_wetness,
-        impl_->has_solar_lighting,impl_->has_reservoir_exchange,services,[&](const PoimaGameServices* view) {
+        impl_->has_solar_lighting,impl_->has_reservoir_exchange,impl_->has_weather_wind,services,[&](const PoimaGameServices* view) {
         PoimaGameCall call{};call.operation=6;call.handle=impl_->handle;call.state=impl_->storage.data();call.state_bytes=impl_->bytes;call.services=view;call.tick=tick;(void)invoke(impl_->entry,call);impl_->validate();
     });
 }
 void Gameplay::tick(const PoimaGameServices& services,std::span<const PoimaGameInput> inputs,std::uint64_t tick) {
-    with_reservoir_service_view(impl_->prefix_requirements,impl_->has_attachments,impl_->has_particle_bursts,
+    with_weather_wind_service_view(impl_->prefix_requirements,impl_->has_attachments,impl_->has_particle_bursts,
         impl_->has_surface_marks,impl_->has_directional_marks,impl_->has_textured_marks,impl_->has_timed_marks,impl_->has_wetness,
-        impl_->has_solar_lighting,impl_->has_reservoir_exchange,services,[&](const PoimaGameServices* view) {
+        impl_->has_solar_lighting,impl_->has_reservoir_exchange,impl_->has_weather_wind,services,[&](const PoimaGameServices* view) {
         PoimaGameCall call{};call.operation=3;call.handle=impl_->handle;call.state=impl_->storage.data();call.state_bytes=impl_->bytes;call.services=view;call.inputs=inputs.data();call.input_count=static_cast<std::uint32_t>(inputs.size());call.tick=tick;
         if(impl_->callback_trace_negotiated && profiling::active()) {
             call.operation=callback_trace_operation;

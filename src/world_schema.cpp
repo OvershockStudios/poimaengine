@@ -1223,6 +1223,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     result["particle_emission_toggle"]={{"available",Runtime::available()},
         {"component","ParticleEmitter.emission_toggle_action"},{"observation","runtime.particles.inspect"},
         {"runtime_feature","particle_emission_toggle"},{"trigger","pressed"},{"retains_rate_phase",true}};
+    result["weather_wind"]={{"available",Runtime::available()},{"axes",{"x","z"}},
+        {"maximum_axis_m_s",weather_wind_axis_limit_m_s},{"step_method","runtime.weather.step"},
+        {"inspect_method","runtime.weather.inspect"},{"particle_response","ParticleEmitter.wind_response_s_inv"}};
     result["particle_ribbons"]={{"available",Runtime::available()},{"component","ParticleEmitter.ribbon"},
         {"observation","runtime.particles.inspect"},{"runtime_feature","scene_particle_ribbons"},
         {"sample_rate_hz",particles::ticks_per_second},{"max_samples_per_source",max_ribbon_samples},
@@ -1525,6 +1528,14 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         methods["runtime.snow.step"]=std::move(snow_step);
         result["snow"]["stamp_method"]="runtime.snow.step";
 
+        auto wind_step=methods.at("runtime.step");
+        wind_step["properties"]["wind_m_s"]={{"type","array"},{"minItems",2},{"maxItems",2},
+            {"items",{{"type","number"},{"minimum",-weather_wind_axis_limit_m_s},{"maximum",weather_wind_axis_limit_m_s}}}};
+        wind_step["required"].push_back("wind_m_s");
+        wind_step["description"]="Commit horizontal weather wind along world +X and +Z in m/s on the first tick. The sample remains active until replaced. Outside runtime-game-session v1.";
+        methods["runtime.weather.step"]=std::move(wind_step);
+        methods["runtime.weather.inspect"]=object_schema({{"session_id",id},{"tick",rev},
+            {"structure_revision",rev}},{"session_id","tick","structure_revision"});
         auto wetness_step=methods.at("runtime.step");
         wetness_step["properties"]["wetness_dose"]=wetness_dose_schema;
         wetness_step["required"].push_back("wetness_dose");

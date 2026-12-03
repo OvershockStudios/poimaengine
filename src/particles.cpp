@@ -86,6 +86,9 @@ void validate(const EmitterConfig& config, std::size_t capacity) {
     if (!std::isfinite(config.inherit_velocity) || config.inherit_velocity < 0 || config.inherit_velocity > 1 ||
         (config.inherit_velocity > 0 && config.simulation_space != Space::World))
         throw std::invalid_argument("Particle velocity inheritance needs a factor in [0, 1] and world simulation.");
+    if (!(config.wind_response_s_inv >= 0 && config.wind_response_s_inv <= max_wind_response_s_inv) ||
+        (config.wind_response_s_inv > 0 && config.simulation_space != Space::World))
+        throw std::invalid_argument("Particle wind response needs world simulation and a response in [0, 4].");
     if (!valid_range(config.offset_m) || !valid_range(config.velocity_m_s) || !bounded(config.acceleration_m_s2))
         throw std::invalid_argument("Particle emitter vector or range is outside its bounds.");
     if (!std::isfinite(config.size_m) || config.size_m <= 0 || config.size_m > component_limit)
@@ -208,8 +211,11 @@ void validate_motion(const SnapshotParticle& particle, const EmitterConfig& conf
     for (std::size_t axis = 0; axis < particle.position.size(); ++axis) {
         const auto acceleration = config.acceleration_m_s2[axis];
         const auto initial_speed = bounds.initial_velocity_bound[axis];
-        const auto position_radius = bounds.initial_position_bound[axis] + seconds * initial_speed;
-        require_snapshot(within_integrated_bound(particle.velocity[axis], acceleration * seconds, initial_speed) &&
+        const auto wind_bound = axis == 1 ? 0.0 : config.wind_response_s_inv * weather_wind_axis_limit_m_s;
+        const auto position_radius = bounds.initial_position_bound[axis] + seconds * initial_speed +
+            acceleration_scale * wind_bound;
+        require_snapshot(within_integrated_bound(particle.velocity[axis], acceleration * seconds,
+                initial_speed + seconds * wind_bound) &&
             within_integrated_bound(particle.position[axis], acceleration * acceleration_scale, position_radius),
             "Particle snapshot motion exceeds the integration bounds for its age.");
     }
@@ -335,7 +341,18 @@ void System::spawn_at(std::size_t slot, std::size_t requested, const Pose& pose,
     total.live += admitted;
 }
 
-void System::step(ContactTest contacts) {
+void System::step(ContactTest contacts) { step(contacts, {}); }
+
+void System::step(ContactTest contacts, const HorizontalWind& wind) {
+    if (!valid_weather_wind(wind)) throw std::invalid_argument("Invalid horizontal weather wind.");
+    const auto velocity_after_tick = [&](const SnapshotParticle& particle, const EmitterConfig& config) {
+        auto acceleration = config.acceleration_m_s2;
+        if (config.wind_response_s_inv > 0 && wind != HorizontalWind{}) {
+            acceleration[0] += config.wind_response_s_inv * wind[0];
+            acceleration[2] += config.wind_response_s_inv * wind[1];
+        }
+        return add(particle.velocity, scale(acceleration, tick_dt));
+    };
     if (status_.tick == last_tick) throw std::overflow_error("Particle system tick counter is exhausted.");
     std::optional<std::bitset<max_particles>> impacts;
     struct Placements {
@@ -350,7 +367,7 @@ void System::step(ContactTest contacts) {
             const auto& particle = particles_[index];
             const auto& emitter = emitters_[particle.slot];
             if (!emitter.config.expire_on_contact || particle.age + 1 == emitter.config.lifetime_ticks) continue;
-            const auto velocity = add(particle.velocity, scale(emitter.config.acceleration_m_s2, tick_dt));
+            const auto velocity = velocity_after_tick(particle, emitter.config);
             const auto end = add(particle.position, scale(velocity, tick_dt));
             if (!contacts.hit(contacts.context, emitter.id, particle.id, particle.position, end)) continue;
             impacts->set(index);
@@ -386,7 +403,7 @@ void System::step(ContactTest contacts) {
             --status_.particles.live;
             continue;
         }
-        particle.velocity = add(particle.velocity, scale(emitter.config.acceleration_m_s2, tick_dt));
+        particle.velocity = velocity_after_tick(particle, emitter.config);
         particle.position = add(particle.position, scale(particle.velocity, tick_dt));
         *kept++ = particle;
     }
