@@ -81,6 +81,7 @@ internal sealed class AgentChat : UserControl
     private readonly Button connect = new() { Content = "Connect" }, disconnect = new() { Content = "Disconnect", IsEnabled = false },
         send = new() { Content = "Send", IsEnabled = false }, stop = new() { Content = "Stop", IsEnabled = false };
     private readonly Button getAgent = new() { IsVisible = false };
+    private readonly Expander? connectionSettings;
     private readonly Button signIntoClaude = new() { Content = "Sign in to Claude Code", IsVisible = false };
     private readonly Button signIntoAntigravity = new() { Content = "Sign in to Antigravity", IsVisible = false };
     private readonly Button newChat = new() { Content = "New chat", IsVisible = false };
@@ -177,9 +178,9 @@ internal sealed class AgentChat : UserControl
             connection.Children.Add(signIntoAntigravity);
             connection.Children.Add(newChat);
             setup.Children.Add(connection);
-            var options = new Expander { Header = "Connection settings", Content = settings };
-            AutomationProperties.SetName(options, "Connection settings");
-            setup.Children.Add(options);
+            connectionSettings = new Expander { Header = "Connection settings", Content = settings };
+            AutomationProperties.SetName(connectionSettings, "Connection settings");
+            setup.Children.Add(connectionSettings);
             disconnect.IsVisible = stop.IsVisible = false;
             send.Classes.Add("primary");
         }
@@ -281,6 +282,30 @@ internal sealed class AgentChat : UserControl
         };
         signIntoClaude.IsVisible = ProviderName == "Claude Code" && claudeNeedsSignIn;
         signIntoAntigravity.IsVisible = ProviderName == "Antigravity" && !antigravityMissing;
+    }
+
+    private TextBox SelectedExecutable => ProviderName switch
+    {
+        "Claude Code" => claudeExecutable,
+        "Antigravity" => agyExecutable,
+        _ => executable
+    };
+
+    private void OfferExecutableSetup(bool missingPath)
+    {
+        switch (ProviderName)
+        {
+            case "Claude Code": claudeMissing = true; break;
+            case "Antigravity": antigravityMissing = true; break;
+            default: codexMissing = true; break;
+        }
+        if (connectionSettings is not null) connectionSettings.IsExpanded = true;
+        var executableName = ProviderName == "Claude Code" ? "Claude Code adapter" : ProviderName + " executable";
+        var install = WindowsAgentPackage.Supported ? "Install " : "Get ";
+        var settings = connectionSettings is null ? "" : " in Connection settings";
+        status.Text = (missingPath ? $"Poima couldn’t find the {executableName}. " : "") +
+            $"Choose the {executableName}{settings} or select {install}{ProviderName}.";
+        UpdateSetupButtons();
     }
 
     private void UpdateConversationButtons()
@@ -557,6 +582,12 @@ internal sealed class AgentChat : UserControl
     {
         if (brief?.Planning == true && !SupportsInterview) return;
         if (!CheckBriefSource(out _)) { Controls(); return; }
+        if (string.IsNullOrWhiteSpace(SelectedExecutable.Text))
+        {
+            OfferExecutableSetup(missingPath: false);
+            Controls();
+            return;
+        }
         connecting = true; Controls();
         status.Text = "Connecting…";
         historyUnavailable = false;
@@ -649,22 +680,14 @@ internal sealed class AgentChat : UserControl
             if (ReferenceEquals(session, current)) { session = null; ready = false; }
             if (!closing)
             {
-                var executableMissing = error is System.ComponentModel.Win32Exception { NativeErrorCode: 2 or 3 };
-                if (ProviderName == "Codex")
+                if (error is System.ComponentModel.Win32Exception { NativeErrorCode: 2 or 3 })
                 {
-                    codexMissing = executableMissing;
-                    codexNeedsUpdate = error is CodexScopeException;
+                    OfferExecutableSetup(missingPath: true);
+                    return;
                 }
-                if (ProviderName == "Claude Code") claudeMissing = executableMissing;
-                if (ProviderName == "Antigravity") antigravityMissing = executableMissing;
+                if (ProviderName == "Codex") codexNeedsUpdate = error is CodexScopeException;
                 status.Text = error switch
                 {
-                    _ when executableMissing && ProviderName == "Codex" =>
-                        "Poima couldn’t find Codex. Install it or choose its executable in Connection settings.",
-                    _ when executableMissing && ProviderName == "Claude Code" =>
-                        "Poima couldn’t find the Claude Code adapter. Install it or choose its executable in Connection settings.",
-                    _ when executableMissing && ProviderName == "Antigravity" =>
-                        "Poima couldn’t find Antigravity. Install it or choose its executable in Connection settings.",
                     AgentRpcException problem when current is AcpSession && RequiresAcpAuthentication(problem) =>
                         ProviderName == "Claude Code" ? "Sign in with claude in a terminal, then connect again."
                             : "Sign in with agy in a terminal, then connect again.",
