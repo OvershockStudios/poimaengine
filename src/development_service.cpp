@@ -317,6 +317,33 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         fields(p,{});
         return Json::parse(list_project_source_packages().json).at("result");
     }
+    if(method=="project.configure") {
+        fields(p,{"profile","project","expected_project_sha256","patch"},
+            {"profile","project","expected_project_sha256","patch"});
+        const auto selected=profiles_.find(text(p.at("profile"),64));
+        need(selected!=profiles_.end() && !owned_world.empty() && bool(selected->second.inspect_project),
+            "Project configuration requires a configured project owner.",-32004);
+        const auto& profile=selected->second;
+        if(owned_precompiled)need(profile.precompiled_only &&
+            within(profile.project_root,owned_precompiled->project_root) &&
+            within(owned_precompiled->project_root,profile.project_root),
+            "Development profile is unavailable.",-32004);
+        const auto manifest=contained(profile.project_root,relative(p.at("project")),true);
+        need(project_manifest_extension(lower_extension(manifest)),"Configuration expects a project manifest.");
+        if(jobs_)for(const auto& job:jobs_->list())
+            need(terminal(job.state),"Wait for current development jobs before configuring the project.",-32009);
+        const auto& patch=p.at("patch");
+        fields(patch,{"input_profile"},{"input_profile"});
+        if(!patch.at("input_profile").is_null())(void)relative(patch.at("input_profile"));
+        const auto reply=configure_owned_project_input(utf8(manifest),utf8(owned_world),
+            patch.dump(),digest(p.at("expected_project_sha256")));
+        const auto receipt=Json::parse(reply.json);
+        if(reply.exit_code!=0) {
+            const auto& diagnostic=receipt.at("diagnostics").at(0);
+            throw ServiceError(diagnostic.at("error_code").get<int>(),diagnostic.at("message").get<std::string>());
+        }
+        return receipt.at("result");
+    }
     if(method=="project.package.install") {
         fields(p,{"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"},
             {"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"});
@@ -668,6 +695,11 @@ Json Service::schemas() {
             {"text",{{"type","string"},{"maxLength",1024*1024},{"description","Complete JSON text for the project's game.verify.json, using poima.game-verification version 1."}}}},
             {"profile","project","expected_sha256","text"})},
         {"project.inspect",object({{"profile",profile},{"project",portable}},{"profile","project"})},
+        {"project.configure",object({{"profile",profile},{"project",portable},
+            {"expected_project_sha256",{{"type","string"},{"pattern","^[0-9a-f]{64}$"}}},
+            {"patch",object({{"input_profile",{{"type",{"string","null"}},{"minLength",1},{"maxLength",1024},
+                {"description","A persisted input profile path relative to the project manifest. Null restores engine defaults."}}}},
+                {"input_profile"})}},{"profile","project","expected_project_sha256","patch"})},
         {"project.gameplay.adopt",object({{"profile",profile},{"project",portable},{"artifact",portable},{"request_id",receipt},
             {"expected_project_sha256",{{"type","string"},{"pattern","^[0-9a-f]{64}$"}}},
             {"expected_artifact_sha256",{{"type","string"},{"pattern","^[0-9a-f]{64}$"}}},

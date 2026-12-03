@@ -29,6 +29,7 @@ struct WorldPackageContent {
     bool needs_audio_rain_gain=false;
     bool needs_audio_listener_depth_gain=false;
     bool needs_audio_listener_room_gain=false;
+    bool needs_audio_emitter_concurrency=false;
     bool needs_navigation=false;
     bool needs_particles=false;
     bool needs_sprite_particles=false;
@@ -39,6 +40,7 @@ struct WorldPackageContent {
     bool needs_particle_emission_toggle=false;
     bool needs_particle_weather_wind=false;
     bool needs_particle_spotlights=false;
+    bool needs_particle_tint_gradients=false;
     bool needs_particle_collisions=false;
     bool needs_particle_impact_bursts=false;
     bool needs_particle_impact_marks=false;

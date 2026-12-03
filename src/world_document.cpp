@@ -422,12 +422,18 @@ AudioPortal audio_portal_value(const Json& value) {
     return portal;
 }
 AudioEmitter emitter_value(const Json& v) {
-    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain","listener_depth_gain","listener_room_gain"},{"asset","gain","loop","enabled"});
+    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain","listener_depth_gain","listener_room_gain","max_presented_voices"},{"asset","gain","loop","enabled"});
     require(v.at("asset").is_string() && valid_asset_id(v.at("asset").get<std::string>()),"AudioEmitter needs a clip content hash.");
     require(v.at("gain").is_number() && std::isfinite(v.at("gain").get<double>()) && v.at("gain")>=0 && v.at("gain")<=4,"Audio gain must be in [0,4].");
     require(v.at("loop").is_boolean() && v.at("enabled").is_boolean(),"Audio loop/enabled must be Boolean.");
     AudioEmitter emitter{v.at("asset").get<std::string>(),{},v.at("gain").get<float>(),
         v.at("loop").get<bool>(),v.at("enabled").get<bool>(),{}};
+    if (v.contains("max_presented_voices")) {
+        const auto& value=v.at("max_presented_voices");
+        require(value.is_number_integer() && value>=1 && value<=max_audio_emitter_concurrency,
+            "AudioEmitter max_presented_voices must be an integer in 1..8.");
+        emitter.max_presented_voices=value.get<std::uint8_t>();
+    }
     if (v.contains("bus")) {
         const auto& bus=v.at("bus");
         require(bus.is_string() && audio_buses::valid_name(bus.get_ref<const std::string&>()),
@@ -1456,7 +1462,16 @@ void validate(const Json& doc) {
     if(doc.contains("asset_provenance"))component_checked([&]{provenance::validate_bindings(doc.at("asset_provenance"));return true;});
     const auto schemas=authored_component_schemas(doc);
     if(user_interface) {
-        component_checked([&]{return ui::parse_definition(doc.at("ui").dump());});
+        const auto ui_definition=component_checked([&]{return ui::parse_definition(doc.at("ui").dump());});
+        const auto& authored_entities=doc.at("entities");
+        for(const auto& label:ui_definition)if(label.use_goal) {
+            const auto target=authored_entities.find(label.use_goal->target);
+            require(target!=authored_entities.end() && target->is_object() && target->contains("components"),
+                "Use goal target must be an authored collider entity.");
+            const auto& bag=target->at("components");
+            require(bag.contains("BoxCollider") || bag.contains("MeshCollider"),
+                "Use goal target requires a BoxCollider or MeshCollider.");
+        }
         require(doc.at("retired_ui_ids").is_array(),"Invalid retired UI identities.");std::set<std::string> retired;
         for(const auto& value:doc.at("retired_ui_ids")) {const auto id=identifier(value);require(id!=std::string(32,'0') && !doc.at("ui").contains(id) && retired.insert(id).second,"Reused or duplicate retired UI identity.");}
     }

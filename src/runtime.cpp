@@ -2256,7 +2256,7 @@ struct Runtime::Impl {
                 prune_snow_holds();
                 const auto foot_releases=prepare_footstep_releases();
                 ++tick;animation_locals(true);sync();physical_record_final();
-                reveal_ui_goals();
+                reveal_ui_goals(frame==0 ? std::span<const RuntimeInput>(inputs) : std::span<const RuntimeInput>{});
                 finish_game_attachments();
                 step_footsteps(foot_releases);
                 for(const auto e:topology->characters)registry.get<Controller>(e).character->EndTick();
@@ -3028,8 +3028,7 @@ void Runtime::append_particles(SceneSnapshot& scene) const {
         const auto& [authored,index,spotlight]=style->second;
         const auto sample=particles::sample_sprite(particle,*authored,sprites.styles.at(index).texture->mips.front());
         if(sample.visible()) {
-            auto color=particle.linear_rgba;
-            color[3]=sample.opacity;
+            const std::array color{sample.linear_rgb[0],sample.linear_rgb[1],sample.linear_rgb[2],sample.opacity};
             sprites.instances.push_back({particle.id,index,particle.position_m,sample.size_m,color,sample.texel_rect,
                 spotlight,spotlight ? authored->spotlight_gain : 0.f});
         }

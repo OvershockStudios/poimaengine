@@ -34,7 +34,7 @@
                     {"action",definition.action.empty() ? Json(nullptr) : Json(definition.action)},{"text",value.text},
                     {"visible",value.visible},{"enabled",value.enabled},{"effective_visible",value.effective_visible},
                     {"effective_enabled",value.effective_enabled},{"eligible",value.eligible}});
-                for(const auto* key:{"layout","style","goal"})if(authored.at(value.id).contains(key))
+                for(const auto* key:{"layout","style","goal","use_goal"})if(authored.at(value.id).contains(key))
                     result["elements"].back()[key]=authored.at(value.id).at(key);
                 if(!selected.empty())break;
             }

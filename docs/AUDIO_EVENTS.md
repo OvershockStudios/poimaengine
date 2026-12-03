@@ -105,7 +105,44 @@ The desktop editor has a separate [bounded DSP worker and Audio window](EDITOR_A
 
 ## DSP and platform boundaries
 
-Logical events and cooked audio assets do not depend on Steam Audio types. Each presentation stream owns a persistent native context/HRTF and each voice retains direct and binaural filter state. At most 256 delayed/active/tail DSP voices may coexist; exceeding that presentation budget fails explicitly. Voice prioritization and virtualization remain unfinished.
+Logical events and cooked audio assets do not depend on Steam Audio types. Each presentation stream owns a persistent native context/HRTF and each voice retains direct and binaural filter state. At most 256 delayed/active/tail DSP voices may coexist; exceeding that presentation budget fails explicitly. The optional [emitter repeat limit](#limit-overlapping-plays-of-one-emitter) controls admission for one authored cue.
+
+## Limit overlapping plays of one emitter
+
+Set `AudioEmitter.max_presented_voices` to an integer in 1–8 on a frequently
+repeated ambient cue. For example, set a looping machine cue to
+`"max_presented_voices": 1` to keep an existing loop audible when a second
+play arrives. The oldest admitted plays keep their slots until they stop or
+finish emitting. A new play outside the bound is silent in the direct,
+reflected, portal and room-send paths for its entire lifetime. It retains
+its logical handle and clip clock, and its `StopSound` operation still
+works. Later plays can take a freed slot. Muting, occlusion, and event gain
+do not change admission. Commands in the same tick use logical play order.
+
+This limit applies per emitter. Leave it off of cues that must bypass repeat
+limiting. It takes effect in persistent presentation, including player
+audio and offline replay. A one-pose acoustic capture follows its existing
+clip-probe behavior. A suppressed presentation does not trigger bus
+ducking. The 64 emitting-logical-voice cap and 256 active/delayed/tail DSP
+cap still apply. Stop redundant logical loops the same way you stop other
+unneeded voices.
+
+Look for `audio_emitter_concurrency` in runtime capabilities. For configured
+emitters, `runtime.audio.voices` reports `presentation_admission` as
+`admitted` or `emitter_limit`. A nonzero
+`stream.voices_suppressed_by_emitter_limit` in an offline replay counts
+unique suppressed records observed during that stream, including suppressed
+voices still emitting when the stream attaches. Saves persist the decision
+on configured voices. Unconfigured emitters keep the legacy voice row and
+legacy saves for those emitters still load. A fresh stream attaches to
+admitted voices at their saved phase.
+
+Run `ctest --test-dir build -R audio_emitter_concurrency_contract` with
+simulation and audio enabled. The fixture compares native stereo WAVs with
+the rejected handles removed from the schedule, including a wet remote
+room return, and checks fresh checkpoint continuation.
+
+## DSP timing and propagation
 
 Complete 512-frame blocks are generated only through committed time, leaving at most 511 frames pending. Finalization renders/trims a partial block. Source onset/stop uses sample time, so a clip shorter than a simulation tick is retained and rendered. Distance delay is latched when a stream first attaches to a voice; moving endpoints update attenuation and direction, but not travel time or Doppler. The latest committed snapshot supplies each block's path parameters; this is not sample-accurate moving geometry.
 
@@ -266,13 +303,12 @@ up to, but excluding, one. Leave the member off for ordinary routing.
 Check `audio_bus_ducking` in capability discovery and the target runtime
 descriptor before exporting an authored rule.
 
-A trigger starts at the committed logical voice start and lasts until the
-clip or playback command ends it. A looping trigger stays active until
-stopped. A muted, occluded, inaudible or zero-event-gain voice still
-triggers. Overlapping rules use the lowest target gain. Gain slews by one
-full-scale unit per 20 ms when falling and per 160 ms when rising, so a
-partial change takes proportionally less time. Trigger decisions use
-logical voices and do not depend on the gain on their buses.
+An admitted voice triggers at its committed start and lasts until the clip
+or playback command ends it. A looping trigger stays active until stopped.
+Muting, occlusion, and zero event gain do not change that trigger. Overlapping
+rules use the lowest target gain. Gain slews by one full-scale unit per 20 ms
+when falling and per 160 ms when rising, so a partial change takes
+proportionally less time.
 
 Offline replay and streamed playback share the envelope. Per-bus meters
 include the multiplier on the routed signal. Existing room reverberation
@@ -281,7 +317,7 @@ authored rule for each trigger. `runtime.audio.replay` reports the latest
 committed output sample's applied multiplier, target multiplier, and
 active trigger voice IDs under `stream.ducking`, keyed by target bus.
 A fresh stream, including one after loading a save, starts at unity and
-recomputes the envelope from restored logical voices. Frozen source
+recomputes the envelope from restored admitted voices. Frozen source
 captures do not run a playback envelope.
 
 Run `ctest --test-dir BUILD -R '^audio_bus_ducking_contract$' --output-on-failure`

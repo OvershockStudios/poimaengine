@@ -43,3 +43,18 @@ the gate is sealed and the mist expires, and after reopening.
 
 See the [flow and matched-camera qualification](../../docs/evidence/m2-spillway-layer-recipe.md)
 for the observed gate stages and the spray refinement.
+
+## Cooling embers
+
+The [Cooling embers recipe](cooling-embers.json) uses the same soft-disc
+texture for two layers. Each press of `release-embers` emits five embers
+that cool from yellow-orange to dull red as they drift in world space.
+Two puffs stay in the source's local frame and change from warm haze to
+cool gray. Both layers fade using independent opacity curves.
+
+Use the Beacon pulse preview and apply commands with
+`examples/vfx/cooling-embers.json`, a new effect ID, and the same cooked
+`soft-disc` texture binding. Bind `release-embers` to an input action or
+supply its pressed edge in replay. At birth and after 12 and 24 ticks,
+inspect `presentation.linear_rgb` for the changing visible color and
+`linear_rgba` for the fixed birth color.

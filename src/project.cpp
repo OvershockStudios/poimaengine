@@ -344,7 +344,9 @@ Project project(const std::string& filename,const std::optional<Json>& prospecti
     }
     entry_validate(p.spec.at("entry"),parse(p.content.document));
     if(p.spec.contains("input_profile")) {
-        p.profile=contained(p.root,relative_path(p.spec.at("input_profile")));require(p.profile!=p.world && p.profile!=p.manifest,"Input profile path overlaps project/world.");p.profile_bytes=read(p.profile,16*1024*1024);input_profiles::load_read_only(p.profile);
+        p.profile=contained(p.root,relative_path(p.spec.at("input_profile")));
+        require(p.profile!=p.world && p.profile!=p.manifest,"Input profile path overlaps project/world.");
+        input_profiles::load_read_only(p.profile,p.profile_bytes);
     }
     if(p.spec.contains("gameplay")) {
         const auto& config=p.spec.at("gameplay");fields(config,{"descriptor","values"},{"descriptor"});
@@ -375,6 +377,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
     if(p.content.needs_footstep_release_audio)result["needs_footstep_release_audio"]=true;
     if(p.content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
+    if(p.content.needs_particle_tint_gradients)result["needs_particle_tint_gradients"]=true;
     if(p.content.needs_particle_collisions)result["needs_particle_collisions"]=true;
     if(p.content.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
     if(p.content.needs_particle_impact_marks)result["needs_particle_impact_marks"]=true;
@@ -389,6 +392,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
     if(p.content.needs_audio_listener_depth_gain)result["needs_audio_listener_depth_gain"]=true;
     if(p.content.needs_audio_listener_room_gain)result["needs_audio_listener_room_gain"]=true;
+    if(p.content.needs_audio_emitter_concurrency)result["needs_audio_emitter_concurrency"]=true;
     if(p.content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
     if(p.content.needs_water_currents)result["needs_water_currents"]=true;
     if(p.content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -635,6 +639,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Project planted footsteps require a compatible audio-enabled runtime.");
     require(!content.needs_footstep_release_audio || runtime.at("features").value("footstep_release_audio",false),
         "Project footstep release audio requires a compatible audio runtime.");
+    require(!content.needs_particle_tint_gradients || runtime.at("features").value("scene_particle_tint_gradients",false),
+        "Particle lifetime tint requires a compatible Vulkan runtime.");
     require(!content.needs_particle_spotlights || runtime.at("features").value("scene_particle_spotlights",false),
         "Project particle spotlights require a compatible Vulkan runtime.");
     require(!content.needs_particle_collisions || runtime.at("features").value("particle_collisions", false),
@@ -659,6 +665,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Project foliage rustle requires a compatible runtime.");
     require(!content.needs_audio_listener_room_gain || runtime.at("features").value("audio_listener_room_gain",false),
         "Project listener room gain requires a compatible audio-enabled runtime.");
+    require(!content.needs_audio_emitter_concurrency || runtime.at("features").value("audio_emitter_concurrency",false),
+        "Project per-emitter audio concurrency requires a compatible audio-enabled runtime.");
     require(!content.needs_audio_listener_depth_gain || runtime.at("features").value("audio_listener_depth_gain",false),
         "Project listener depth gain requires a compatible audio-enabled runtime.");
     require(!content.needs_audio_rain_gain || runtime.at("features").value("audio_rain_gain",false),
@@ -726,9 +734,9 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require((value.at("target_os")=="Windows" || value.at("target_os")=="Linux") && value.at("target_arch")=="x86_64","Only Windows/Linux x86_64 runtime targets are supported.");
     require(value.at("executable")== (value.at("target_os")=="Windows" ? "bin/poima.exe" : "bin/poima"),"Runtime executable path does not match target.");
     const auto& features=value.at("features");
-    fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","footstep_release_audio","audio_foliage_rustle","audio_rain_gain","audio_listener_depth_gain","audio_listener_room_gain","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
+    fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","footstep_release_audio","audio_foliage_rustle","audio_rain_gain","audio_listener_depth_gain","audio_listener_room_gain","audio_emitter_concurrency","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
-        "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
+        "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_tint_gradients","scene_particle_ribbons",
         "particle_velocity_inheritance","particle_emission_toggle","particle_weather_wind","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","cloud_depth_composition","screen_reflections","depth_of_field","foliage_motion","foliage_water_current","foliage_weather_wind",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
@@ -780,6 +788,8 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "Particle weather wind runtime feature requires simulation and scene particles.");
     require(!features.value("particle_collisions",false) || features.at("simulation")==true,
         "Runtime particle collisions require simulation support.");
+    require(!features.value("scene_particle_tint_gradients",false) || features.value("scene_particle_sprites",false),
+        "Particle lifetime tint runtime feature requires scene particle sprites.");
     require(!features.value("scene_particle_spotlights",false) || features.value("scene_particle_sprites",false),
         "Particle spotlight runtime feature requires scene particle sprites.");
     require(!features.value("audio_foliage_rustle",false) ||
@@ -788,6 +798,9 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require(!features.value("audio_listener_room_gain",false) ||
         (features.at("audio")==true && features.at("simulation")==true),
         "Runtime listener room gain requires simulation and audio support.");
+    require(!features.value("audio_emitter_concurrency",false) ||
+        (features.at("audio")==true && features.at("simulation")==true),
+        "Runtime per-emitter audio concurrency requires simulation and audio support.");
     require(!features.value("audio_listener_depth_gain",false) ||
         (features.at("audio")==true && features.at("simulation")==true),
         "Runtime listener depth gain requires simulation and audio support.");
@@ -1012,6 +1025,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.definition.needs_planted_footsteps=content.needs_planted_footsteps;
     result.definition.needs_footstep_release_audio=content.needs_footstep_release_audio;
     result.definition.needs_particle_spotlights=content.needs_particle_spotlights;
+    result.definition.needs_particle_tint_gradients=content.needs_particle_tint_gradients;
     result.definition.needs_particle_collisions=content.needs_particle_collisions;
     result.definition.needs_particle_impact_bursts=content.needs_particle_impact_bursts;
     result.definition.needs_particle_impact_marks=content.needs_particle_impact_marks;
@@ -1026,6 +1040,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.definition.needs_audio_rain_gain=content.needs_audio_rain_gain;
     result.definition.needs_audio_listener_depth_gain=content.needs_audio_listener_depth_gain;
     result.definition.needs_audio_listener_room_gain=content.needs_audio_listener_room_gain;
+    result.definition.needs_audio_emitter_concurrency=content.needs_audio_emitter_concurrency;
     result.definition.needs_water_buoyancy=content.needs_water_buoyancy;
     result.definition.needs_water_currents=content.needs_water_currents;
     result.definition.needs_water_surface_wakes=content.needs_water_surface_wakes;
@@ -1396,9 +1411,10 @@ Reply project_text_reply(const std::string& manifest,const std::string& owned_wo
     }
 }
 
-Json configure_project_manifest(const std::string& filename,const Json& patch,const std::string& expected_manifest) {
-    fields(patch,{"startup_splash","startup_render","audio","early_reflections"});
-    require(!patch.empty(),"Supply startup_splash, startup_render, audio or early_reflections.");
+Json configure_project_manifest(const std::string& filename,const Json& patch,const std::string& expected_manifest,
+    const std::string& owned_world={}) {
+    fields(patch,{"startup_splash","startup_render","audio","early_reflections","input_profile"});
+    require(!patch.empty(),"Supply startup_splash, startup_render, audio, early_reflections or input_profile.");
     require(!patch.contains("startup_splash") || patch.at("startup_splash").is_boolean(),"startup_splash must be Boolean.");
     require(hexadecimal(expected_manifest,64),"Expected a lowercase manifest SHA-256.");
     const auto requested=fs::absolute(path_of(filename)).lexically_normal();
@@ -1406,11 +1422,17 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
     const auto manifest=canonical_project_path(requested);
     const auto root=manifest.parent_path();
     const auto original=read(manifest,65536);
-    require(hash(original)==expected_manifest,"Project manifest changed; inspect it again.");
+    adoption_require(hash(original)==expected_manifest,"Project manifest changed; inspect it again.",-32009);
     const auto previous=parse(original);
     require(previous.is_object(),"Expected an object.");
     require(!previous.contains("startup_splash") || previous.at("startup_splash").is_boolean(),
         "startup_splash must be Boolean.");
+    if(!owned_world.empty()) {
+        const auto owner=canonical_project_path(path_of(owned_world));
+        const auto world=canonical_project_path(contained(root,relative_path(previous.at("entry").at("world"))));
+        adoption_require(within(owner,world) && within(world,owner),
+            "Project configuration requires this owner's entry world.",-32009);
+    }
     auto spec=previous;
     if(patch.contains("startup_splash") && patch.at("startup_splash")!=previous.value("startup_splash",true))
         spec["startup_splash"]=patch.at("startup_splash");
@@ -1418,6 +1440,11 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
         const auto& render=patch.at("startup_render");
         if(render.is_null())spec.erase("startup_render");
         else spec["startup_render"]=render;
+    }
+    if(patch.contains("input_profile")) {
+        const auto& profile=patch.at("input_profile");
+        if(profile.is_null())spec.erase("input_profile");
+        else spec["input_profile"]=relative_path(profile);
     }
     for(const auto* key:{"audio","early_reflections"}) {
         const auto value=patch.find(key);
@@ -1428,12 +1455,13 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
     // Validate the proposed settings so the creator can repair a profile
     // that became incompatible with the world after an edit.
     const auto current=project(text(manifest),spec);
-    require(current.manifest_bytes==original,"Project manifest changed; inspect it again.");
+    adoption_require(current.manifest_bytes==original,"Project manifest changed; inspect it again.",-32009);
     require_startup_render_content(current.startup_render,current.content);
     const bool changed=spec!=previous;
     Json result={{"startup_splash",spec.value("startup_splash",true)},
         {"manifest_sha256",expected_manifest},{"changed",changed}};
     if(spec.contains("startup_render"))result["startup_render"]=spec.at("startup_render");
+    if(patch.contains("input_profile"))result["input_profile"]=spec.value("input_profile",Json(nullptr));
     if(patch.contains("audio") || patch.contains("early_reflections")) {
         result["audio"]=spec.value("audio",false);
         result["early_reflections"]=project_early_reflections(spec);
@@ -1448,7 +1476,7 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
     adoption_safe_path(lock_path,true);
     adoption_case_name(lock_path);
     world_detail::WriterLock lock(project_io_path(lock_path));
-    require(read(manifest,65536)==original,"Project manifest changed; inspect it again.");
+    adoption_require(read(manifest,65536)==original,"Project manifest changed; inspect it again.",-32009);
     const auto stage=root/(std::string(project_configuration_stage_prefix)+new_id());
     require(fs::create_directory(project_io_path(stage)),"Cannot reserve project setting staging.");
     const auto payload=stage/"manifest.pending";
@@ -1462,8 +1490,13 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
         fs::permissions(project_io_path(payload),fs::status(project_io_path(manifest)).permissions()&fs::perms::all,
             fs::perm_options::replace);
         adoption_safe_path(manifest);
-        require(read(manifest,65536)==original,"Project manifest changed during publication.");
-        require(read(current.world,16*1024*1024)==current.world_bytes,"Project world changed during configuration; retry.");
+        adoption_require(read(manifest,65536)==original,"Project manifest changed during publication.",-32009);
+        adoption_require(read(current.world,16*1024*1024)==current.world_bytes,"Project world changed during configuration; retry.",-32009);
+        if(!current.profile.empty()) {
+            const auto selected=contained(root,relative_path(spec.at("input_profile")));
+            adoption_require(read(selected,16*1024*1024)==current.profile_bytes,
+                "Project input profile changed during configuration; retry.",-32009);
+        }
         adoption_replace_file(payload,manifest);
     }catch(...) {clean();throw;}
     clean();
@@ -1619,6 +1652,22 @@ Reply configure_project(const std::string& filename,const std::string& patch_jso
         require(patch_json.size()<=65536,"Project configuration exceeds 64 KiB.");
         return configure_project_manifest(filename,parse(patch_json),expected_manifest);
     });
+}
+Reply configure_owned_project_input(const std::string& manifest,const std::string& owned_world,
+    const std::string& patch_json,const std::string& expected_manifest) {
+    constexpr auto method="project.configure";
+    try {
+        require(!owned_world.empty(),"Project configuration requires a world owner.");
+        require(patch_json.size()<=65536,"Project configuration exceeds 64 KiB.");
+        const auto patch=parse(patch_json);
+        fields(patch,{"input_profile"},{"input_profile"});
+        return {0,result_reply(method,configure_project_manifest(manifest,patch,expected_manifest,owned_world)).dump()};
+    } catch(const std::exception& error) {
+        const auto* classified=dynamic_cast<const AdoptionError*>(&error);
+        auto reply=result_reply(method,Json::object(),false,error.what());
+        reply["diagnostics"][0]["error_code"]=classified ? classified->code : -32091;
+        return {4,reply.dump()};
+    }
 }
 std::string project_world_path(const std::string& manifest) {
     return text(project(manifest,std::nullopt,ProjectContent::authoring).world);
@@ -1792,6 +1841,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.definition.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
         if(game.definition.needs_footstep_release_audio)result["needs_footstep_release_audio"]=true;
         if(game.definition.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
+        if(game.definition.needs_particle_tint_gradients)result["needs_particle_tint_gradients"]=true;
         if(game.definition.needs_particle_collisions)result["needs_particle_collisions"]=true;
         if(game.definition.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
         if(game.definition.needs_particle_impact_marks)result["needs_particle_impact_marks"]=true;
@@ -1806,6 +1856,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.definition.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
         if(game.definition.needs_audio_listener_depth_gain)result["needs_audio_listener_depth_gain"]=true;
         if(game.definition.needs_audio_listener_room_gain)result["needs_audio_listener_room_gain"]=true;
+        if(game.definition.needs_audio_emitter_concurrency)result["needs_audio_emitter_concurrency"]=true;
         if(game.definition.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
         if(game.definition.needs_water_currents)result["needs_water_currents"]=true;
         if(game.definition.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;

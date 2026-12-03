@@ -125,6 +125,8 @@
                 instances.back()["presentation"] = {{"texture", source.sprite->texture_sha256}, {"size_m", sample.size_m},
                     {"opacity", sample.opacity}, {"texel_rect", sample.texel_rect},
                     {"frame", sample.frame ? Json(*sample.frame) : Json(nullptr)}, {"visible", sample.visible()}};
+                if(!source.sprite->tint_over_life.empty())
+                    instances.back()["presentation"]["linear_rgb"] = sample.linear_rgb;
                 if(!source.draining && !source.sprite->spotlight_entity.empty())
                     instances.back()["presentation"]["spotlight"] = {{"entity", source.sprite->spotlight_entity},
                         {"gain", source.sprite->spotlight_gain}};

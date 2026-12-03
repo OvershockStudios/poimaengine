@@ -135,6 +135,79 @@ void goal_completion() {
     rollback.step(1,{});
     check(rollback.save_snapshot(content)==one_tick.save_snapshot(content),"Goal replay after rollback diverged.");
 }
+void use_goal_completion() {
+    auto authored=definition();
+    RuntimeEntityDefinition floor;floor.id="floor";floor.transform.position={0,-.5,0};
+    floor.collider=BoxCollider{{4,.5f,5},BodyMotion::Static};
+    RuntimeEntityDefinition player;player.id="player";player.transform.position={0,1,2};
+    player.character=CharacterController{};player.character->camera="camera";
+    RuntimeEntityDefinition camera;camera.id="camera";camera.parent=player.id;camera.camera=RuntimeCamera{};
+    camera.transform.position={0,1.6,0};
+    RuntimeEntityDefinition target;target.id=id(120);target.transform.position={0,1.6,-.5};
+    target.collider=BoxCollider{{.25f,.5f,.25f},BodyMotion::Static};
+    authored.entities={floor,player,camera,target};
+    authored.ui.push_back(element(108,100,ui::Kind::label,"Switch used",false));
+    authored.ui.back().use_goal=ui::UseGoal{target.id,.8};
+    RuntimeInput use;use.entity=player.id;use.use=true;
+    RuntimeInput forward;forward.entity=player.id;forward.move={0,1};
+
+    Runtime runtime(authored);
+    runtime.step(40,{});
+    auto advance=forward;advance.use=true;
+    runtime.step(32,{advance});
+    check(!inspect(runtime,108).visible && runtime.ui_model().revision()==0,
+        "An out-of-range Use fired again after reaching the target during its batch.");
+    auto continued=Runtime::from_snapshot(authored,content,runtime.save_snapshot(content));
+    runtime.step(1,{});continued->step(1,{});
+    check(!inspect(runtime,108).visible && !inspect(*continued,108).visible,
+        "Standing in range or loading replayed a prior Use edge.");
+    const auto before=runtime.save_snapshot(content);
+    rejects([&]{runtime.step(2,{use}, {}, {}, {},{{1,99,{},{}}});});
+    check(runtime.save_snapshot(content)==before && !inspect(runtime,108).visible,
+        "A rejected later tick retained the first Use reveal.");
+    runtime.step(1,{use});continued->step(1,{use});
+    check(inspect(runtime,108).effective_visible && inspect(runtime,108).text=="Switch used" &&
+        runtime.ui_model().revision()==1 && runtime.ui_model().save()==continued->ui_model().save(),
+        "A fresh focused Use did not reveal and persist the same UI after load.");
+    const auto completed=Runtime::from_snapshot(authored,content,runtime.save_snapshot(content));
+    check(completed->ui_model().save()==runtime.ui_model().save(),"A completed Use goal did not survive load.");
+    runtime.step(1,{use});
+    check(runtime.ui_model().revision()==1,"Repeated focused Use edited an already visible label.");
+    runtime.ui_edit(1,{{id(108),{},false,{}}});
+    runtime.step(1,{});
+    check(!inspect(runtime,108).visible,"A hidden Use goal was revealed without a new edge.");
+    runtime.step(1,{use});
+    check(inspect(runtime,108).visible && runtime.ui_model().revision()==3,
+        "A new Use edge did not reveal a manually hidden label.");
+
+    Runtime wrong_aim(authored);
+    wrong_aim.step(40,{});wrong_aim.step(32,{forward});
+    auto look_away=use;look_away.look={180,0};
+    wrong_aim.step(1,{look_away});
+    check(!inspect(wrong_aim,108).visible,"A Use edge completed while looking away.");
+    auto blocked=authored;
+    RuntimeEntityDefinition wall;wall.id="screen";wall.transform.position={0,1.6,-.18};
+    wall.collider=BoxCollider{{.25f,.25f,.04f},BodyMotion::Static};
+    blocked.entities[1].transform.position={0,1,.35};blocked.entities.push_back(wall);
+    Runtime occluded(blocked);
+    occluded.step(40,{});occluded.step(1,{use});
+    check(!inspect(occluded,108).visible,"Use passed through the nearer collider.");
+    blocked.entities.pop_back();
+    Runtime clear(blocked);
+    clear.step(40,{});clear.step(1,{use});
+    check(inspect(clear,108).visible,"Removing only the screen did not restore the same reachable focus.");
+
+    auto offset=blocked;
+    offset.entities[2].transform.position[0]=1;
+    offset.entities[3].transform.position[0]=1;
+    Runtime offset_camera(offset);
+    offset_camera.step(40,{});offset_camera.step(1,{use});
+    check(inspect(offset_camera,108).visible,"Focused Use ignored the camera offset from the controller.");
+    offset.entities[2].transform.position[0]=0;
+    Runtime actor_axis(offset);
+    actor_axis.step(40,{});actor_axis.step(1,{use});
+    check(!inspect(actor_axis,108).visible,"The same target was hit along the unshifted controller axis.");
+}
 void legacy_without_ui() {
     auto authored=definition();authored.ui.clear();Runtime runtime(authored);runtime.step(2,{});
     const auto bytes=runtime.save_snapshot(content);const auto document=Json::parse(bytes);
@@ -187,6 +260,6 @@ void structure_components_and_pending_save() {
 }
 }
 int main() {
-    try {edits_and_eligibility();snapshot_roundtrip();goal_completion();legacy_without_ui();structure_components_and_pending_save();std::cout<<"Runtime UI: atomic same-tick edits, modal eligibility, isolated v5 snapshots, authored goal completion, spawned custom state, pending-save guards and legacy v1-v3 compatibility passed.\n";return 0;}
+    try {edits_and_eligibility();snapshot_roundtrip();goal_completion();use_goal_completion();legacy_without_ui();structure_components_and_pending_save();std::cout<<"Runtime UI: atomic same-tick edits, modal eligibility, isolated v5 snapshots, authored zone and focused Use completion, spawned custom state, pending-save guards and legacy v1-v3 compatibility passed.\n";return 0;}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
 }

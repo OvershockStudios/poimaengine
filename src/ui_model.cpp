@@ -225,6 +225,10 @@ GoalZone goal_zone(const Json& value) {
     };
     return {at("min",[&]{return coordinates(value["min"]);}),at("max",[&]{return coordinates(value["max"]);})};
 }
+UseGoal use_goal(const Json& value) {
+    fields(value,{"target","reach"});
+    return {at("target",[&]{return string(value.at("target"));}),at("reach",[&]{return number(value.at("reach"));})};
+}
 void validate_length(const std::optional<Length>& value,bool dimension) {
     if(!value)return;
     at("unit",[&]{(void)enum_name(value->unit);});const auto bound=value->unit==LengthUnit::dp?8192.:100.;
@@ -331,6 +335,14 @@ void validate_definition(const Definition& d) {
                     e.goal->min[i]<e.goal->max[i],"UI goal bounds must be finite, in range and increasing on all axes.");
             }
         });
+        if(e.use_goal)at("use_goal",[&] {
+            require(e.kind==Kind::label && !e.goal,"A Use goal requires a label without a zone goal.");
+            at("target",[&]{id(e.use_goal->target);});
+            at("reach",[&] {
+                require(std::isfinite(e.use_goal->reach) && e.use_goal->reach>=.001 && e.use_goal->reach<=10000,
+                    "Use goal reach must be .001..10000 metres.");
+            });
+        });
         validate_metadata(e);
     });
     for(const auto& e:d)element_context(e.id,[&] {
@@ -340,7 +352,7 @@ void validate_definition(const Definition& d) {
 Definition parse_definition(const std::string& text) {
     const auto j=parse(text);require(j.is_object() && j.size()<=256,"UI definition must be bounded ID map.");Definition d;d.reserve(j.size());
     for(const auto& [key,v]:j.items())element_context(key,[&] {
-        optional_fields(v,{"parent","name","kind","text","action","visible","enabled","layout","style","goal"});
+        optional_fields(v,{"parent","name","kind","text","action","visible","enabled","layout","style","goal","use_goal"});
         for(const auto* field:{"parent","name","kind","text","action","visible","enabled"})
             at(field,[&]{require(v.contains(field),"Missing UI object field.");},ValidationKind::unknown,ValidationReason::missing_field);
         Element e;e.id=key;
@@ -349,22 +361,32 @@ Definition parse_definition(const std::string& text) {
         e.action=at("action",[&]{type_check(e.kind==Kind::button ? v.at("action").is_string() : v.at("action").is_null(),"UI action has wrong kind/type.",e.kind==Kind::button?ValidationKind::string:ValidationKind::null_value,v.at("action"));return v.at("action").is_null()?"":string(v.at("action"));});
         e.visible=at("visible",[&]{return boolean(v.at("visible"));});e.enabled=at("enabled",[&]{return boolean(v.at("enabled"));});
         read_optional(v,"layout",e.layout,layout);read_optional(v,"style",e.style,style);
-        read_optional(v,"goal",e.goal,goal_zone);d.push_back(std::move(e));
+        read_optional(v,"goal",e.goal,goal_zone);read_optional(v,"use_goal",e.use_goal,use_goal);
+        d.push_back(std::move(e));
     });validate_definition(d);return d;
 }
 std::string definition_json(const Definition& d) {
     validate_definition(d);Json j=Json::object();for(const auto& e:d) {auto& row=j[e.id];row={{"parent",e.parent.empty()?Json(nullptr):Json(e.parent)},{"name",e.name},{"kind",kind_name(e.kind)},{"text",e.text},{"action",e.kind==Kind::button?Json(e.action):Json(nullptr)},{"visible",e.visible},{"enabled",e.enabled}};emit_optional(row,"layout",e.layout,layout_json);emit_optional(row,"style",e.style,style_json);
         emit_optional(row,"goal",e.goal,[](const GoalZone& goal){return Json{{"min",goal.min},{"max",goal.max}};});
+        emit_optional(row,"use_goal",e.use_goal,[](const UseGoal& goal){return Json{{"target",goal.target},{"reach",goal.reach}};});
     }return j.dump();
 }
 Model::Model(const Definition& d):definition_(d),values_(d) {
     validate_definition(d);
-    for(std::size_t i=0;i<d.size();++i)if(d[i].goal)goals_.push_back(i);
+    for(std::size_t i=0;i<d.size();++i) {
+        if(d[i].goal)goals_.push_back(i);
+        if(d[i].use_goal)use_goals_.push_back(i);
+    }
 }
 bool Model::has_pending_goals() const noexcept {
     return std::any_of(goals_.begin(),goals_.end(),[&](std::size_t i){return !values_[i].visible;});
 }
-std::vector<Edit> Model::goal_reveals(std::span<const std::array<double,3>> players) const {
+double Model::pending_use_goal_reach() const noexcept {
+    double reach=0;
+    for(const auto i:use_goals_)if(!values_[i].visible)reach=std::max(reach,values_[i].use_goal->reach);
+    return reach;
+}
+std::vector<Edit> Model::goal_reveals(std::span<const std::array<double,3>> players,std::span<const UseGoalHit> hits) const {
     std::vector<Edit> reveals;
     for(const auto i:goals_) {
         const auto& label=values_[i];
@@ -374,6 +396,14 @@ std::vector<Edit> Model::goal_reveals(std::span<const std::array<double,3>> play
             for(std::size_t axis=0;axis<3;++axis)
                 if(!(zone.min[axis]<=player[axis] && player[axis]<=zone.max[axis]))return false;
             return true;
+        }))reveals.push_back({label.id,std::nullopt,true,std::nullopt});
+    }
+    if(!hits.empty())for(const auto i:use_goals_) {
+        const auto& label=values_[i];
+        if(label.visible)continue;
+        const auto& goal=*label.use_goal;
+        if(std::any_of(hits.begin(),hits.end(),[&](const auto& hit) {
+            return hit.target==goal.target && hit.distance<=goal.reach;
         }))reveals.push_back({label.id,std::nullopt,true,std::nullopt});
     }
     return reveals;
