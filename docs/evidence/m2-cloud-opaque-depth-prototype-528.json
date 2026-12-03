@@ -1,0 +1,110 @@
+{
+  "baseline": {
+    "source": "c5ab5e019ac8b1370ee02430177530f827474341",
+    "version": "0.0.528",
+    "binary_sha256": "6a4e5d235af14781dba47de37105a5eff0082198f60d382140bdf58a27abef81"
+  },
+  "prototype": {
+    "source": "90bba2d6",
+    "version": "0.0.528 prototype",
+    "binary_sha256": "92d36dcf0278c3798490496cb0d55003d7d4b80260512577e23531c4889bb6a0",
+    "rebuilt_linked_objects": 130,
+    "legacy_cloud_shader_identical": true
+  },
+  "renderer": {
+    "device": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "path": "deferred",
+    "size": [
+      768,
+      432
+    ],
+    "samples": 1,
+    "reconstruction": "none",
+    "frames_presented_per_capture": 2,
+    "exposure": 0.72,
+    "noise_world_milliseconds": 0,
+    "prefix_bytes": 3981312,
+    "validation_errors": 0
+  },
+  "controls": {
+    "default_bmps": {
+      "matched_count": 8,
+      "sha256": {
+        "below-clear-air-omitted": "dd348ba9b8dede3e2f1e4c66cd7ac7d3e36590843cb6c6b4d5b172bfd4dedcc9",
+        "inside-clear-air-omitted": "0f1e9738c9270adac988ca56af67efc794a3a44ba34a67dd2c3eeb7ffb4d094d",
+        "above-clear-air-omitted": "974b280b92f93b9435d7d8b9ce2a50017416ba15e32ab337541d67929047ab80",
+        "below-clear-air-clouds": "275c2f178f1285b8288d1f8868e0697d2172260d5e5d777266ddd5c6a3137488",
+        "inside-clear-air-clouds": "52d76e8cbb0a79ff8a87753765a0d9c3671ff36f28947c3a12610d569572bb51",
+        "above-clear-air-clouds": "c9052878e9fec84d34f144c6bf1db42db752de6023dcd4119c4b4ceae78411aa",
+        "inside-air-omitted": "9e216ec07a55f9abd9adcfe39684675d3ff46c406dc831623578ec3d15f2362c",
+        "inside-air-clouds": "bd6ceaa25d1bd65b45e55524583bb927597ac4693c8126b8605602183e6608be"
+      }
+    },
+    "pre_entry_display_patch_pixels": [
+      17,
+      17
+    ],
+    "fallback": "other_world_media",
+    "fallback_sha256": "bd6ceaa25d1bd65b45e55524583bb927597ac4693c8126b8605602183e6608be",
+    "raw_opaque_hdr_depth_and_normals_exact": true
+  },
+  "captures": {
+    "below": {
+      "camera_y_m": 180,
+      "reference_ridge_transmission": 0.7751200699703681,
+      "near_resolved_hdr_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ridge_resolved_hdr_delta": [
+        0.1034088134765625,
+        0.102874755859375,
+        0.1126708984375
+      ],
+      "cloud_march_gpu_ms": 0.036351999999999995,
+      "opaque_composition_gpu_ms": 0.014848,
+      "image_sha256": "654902499ab278803dc3f1ab492af89f61693dcbb92edcb45b529df98529242b"
+    },
+    "inside": {
+      "camera_y_m": 380,
+      "reference_ridge_transmission": 4.663331813095498e-08,
+      "near_resolved_hdr_delta": [
+        0.1878509521484375,
+        0.190704345703125,
+        0.20068359375
+      ],
+      "ridge_resolved_hdr_delta": [
+        0.2545318603515625,
+        0.242767333984375,
+        0.248046875
+      ],
+      "cloud_march_gpu_ms": 0.04352,
+      "opaque_composition_gpu_ms": 0.018944,
+      "image_sha256": "05a04ec96e2cabd4a7d6d18a85bf837b489500a412d8e0871bb677e87741f5e4"
+    },
+    "above": {
+      "camera_y_m": 705,
+      "reference_ridge_transmission": 0.013734301454030758,
+      "near_resolved_hdr_delta": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "ridge_resolved_hdr_delta": [
+        0.6248931884765625,
+        0.548675537109375,
+        0.47314453125
+      ],
+      "cloud_march_gpu_ms": 0.03584,
+      "opaque_composition_gpu_ms": 0.010239999999999999,
+      "image_sha256": "f722935005f52a783cfdda73e9f17e9f755a668e5dd464f59a39b146d00fba2d"
+    }
+  },
+  "cpu_prefix_check": {
+    "below_ridge_reference": 0.7751200699703681,
+    "below_ridge_approximated": 0.7434265196359842,
+    "provisional_absolute_tolerance": 0.03
+  },
+  "scope": "Fixed native views and two-frame timing samples at the listed resolution. The integrated source was checked separately with the portable schedule and native capture receipts from the isolated .528 prototype. Arbitrary camera motion, larger scenes, integrated Windows builds, water, aerial mixing and FSR are outside this native result."
+}

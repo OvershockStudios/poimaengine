@@ -117,6 +117,34 @@ The [cloud shadow fixture](../tests/cloud_shadow_capture.py) checks the
 separate sun and fill contributions, the 64 km repeat, saved wind and map
 reuse. Its `--fsr` option checks Native AA at one sample.
 
+### Reproduce cloud overlap with an opaque ridge
+
+Run the [crossing fixture](../tests/cloud_depth_capture.py) with a Windows
+Vulkan build that supports `cloud_depth_composition`. Supply an adapter index
+and an output directory. `--stock` optionally compares the legacy captures
+against an exact older control build. From WSL, add `--windows-interop` and use
+a Windows-accessible output path.
+
+```powershell
+python tests/cloud_depth_capture.py poima.exe --output cloud-depth --gpu 1
+```
+
+The fixture authors a still layer from 250 to 650 m and holds the camera
+below, inside and above it. A near spire and far ridge give separate opaque
+depth controls. Omit `--gpu` to validate the Boolean field and guarded
+authoring without opening the renderer.
+
+In the Windows RTX deferred 0.0.528 prototype, all eight legacy images matched
+their stock counterparts. The near control retained exact display pixels
+before the layer, and the ridge picked up cloud radiance wherever the ray
+entered the layer before reaching the ridge. Aerial perspective retained the
+sky-only fallback. The timings come from two submissions per fixed view at
+768×432. [Compact native results](evidence/m2-cloud-opaque-depth-prototype-528.json)
+
+The comparison sheet shows below, inside and above views from top to bottom.
+Each row compares disabled clouds, sky-only clouds and depth composition.
+[Native comparison](evidence/m2-cloud-opaque-depth-prototype-528.png)
+
 The bounded ray-march design draws on published work on grouping clouds
 into a height layer, using procedural 3D noise and sampling light within the
 volume. Guerrilla's later voxel work shows the extra acceleration and data
