@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.539
+
+- The [Courtyard lighting example](docs/DIFFUSE_BOUNCE.md#compare-a-bake-in-the-courtyard) shows how to tune offline sampling and localize indirect light in a covered walkway. Two fixed cameras reveal what happens to the lit wall and the shadow behind the neighboring column.
+
 ## 0.0.538
 
 - Creator detects external changes to the starter gameplay source during a manual C# build. A stale build stops before Play, and a fresh build picks up the saved edit. [C# previews](docs/WINDOWS_PREVIEW.md#build-c-gameplay)

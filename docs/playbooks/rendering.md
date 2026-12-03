@@ -21,6 +21,7 @@ For water impacts and spillway spray, see [water](water.md#choose-a-discipline).
 | Leave residue where particles hit | [Particle impact marks](../PARTICLES.md#place-a-timed-mark-from-the-same-impact) | Find the contact receipt’s mark ID on the struck receiver, move the receiver, and check that the mark follows it until expiry. |
 | Make rain splash or sparks scatter on contact | [Contact bursts](../PARTICLES.md#spawn-a-burst-at-contact) and [surface routing](../PARTICLES.md#vary-a-burst-by-surface) | Inspect the hit, selected emitter and sprite motion. Reopen a save and compare the continuation. |
 | Compare highlight roll-off and scene contrast | [Tone mapping](../HDR_COMPOSITION.md#choose-a-tone-mapper) | Capture the same tick and exposure in each mode. Compare displayed color with matching upstream HDR probes. |
+| Keep bounced light inside a given room | [Courtyard bake comparison](../DIFFUSE_BOUNCE.md#compare-a-bake-in-the-courtyard) | At fixed exposure, measure a lit patch and an occluded patch. Use the second patch to detect a volume that extends too far. |
 | Ground small sunlit detail | [Screen-space contact shadows](../SHADOWS.md#ground-small-casters-with-screen-space-shadows) | Capture one camera pose with and without the effect. Inspect directly lit contacts and compare unrelated light and depth samples. |
 | Carry color from lit geometry into a room | [Local diffuse bounce](../DIFFUSE_BOUNCE.md) | Compare raw and composed HDR at a receiver, with the donor lit and dark. Check the camera path and GPU time in the target scene. |
 

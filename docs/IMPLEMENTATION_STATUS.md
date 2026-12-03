@@ -1,10 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.538**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.539**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
 
-Offline room irradiance baking accepts 96–3,072 samples per face. In a headless narrow-emitter fixture, increasing the count from 96 to 768 reduced absolute red irradiance error from 0.01554 to 0.00082 against an independent reference. A fully blocked control received zero. [Room lighting](DIFFUSE_BOUNCE.md)
+Offline room irradiance baking accepts 96–3,072 samples per face. In a headless narrow-emitter fixture, increasing the count from 96 to 768 reduced absolute red irradiance error from 0.01554 to 0.00082 against an independent reference. A fully blocked control received zero. A separate stock Windows Vulkan comparison in the Courtyard verified that a localized volume preserved the lit patch and removed spill at a column-masked patch in two views. [Room lighting](DIFFUSE_BOUNCE.md)
 
 Windows Creator’s **Build C# and play** preview accepts the x64 .NET 10 SDK. With updated Creator assemblies over the 0.0.520 native package, an edited starter presented a game frame and the runtime reported its new value at tick 18. An invalid edit produced the compiler diagnostic and ordinary Play reopened the saved game. A separate test edited the source after compilation while the project revision stayed constant. Creator rejected the stale build before its first frame and ran the replacement code on retry. Standalone C# publication still requires the Native AOT toolchain. [Windows workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 
