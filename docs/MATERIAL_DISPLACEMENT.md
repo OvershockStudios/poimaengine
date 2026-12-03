@@ -62,7 +62,8 @@ Above 32,768 input patches, the renderer groups drawables whose displaced
 world-space bounds overlap or touch. The grouping is transitive and includes
 offscreen members. A group either keeps displacement in all camera and
 shadow draws or uses base geometry in all of them. Camera-visible groups are
-considered first, then distance to the nearest member and stable entity ID.
+considered first, then distance to the nearest eligible member and stable
+entity ID.
 Groups too large for the remaining budget use base geometry, allowing an
 independent smaller group to keep relief. Overlapping bounds may group
 objects that do not actually share an edge. When more than 128 displacement
@@ -95,5 +96,6 @@ check the displaced seam, movement after a stamp, shadow occlusion and
 save continuation with the source project unavailable. `--headless` checks
 profile admission, rollback, collision and snow save continuation.
 `tests/material_displacement_budget_capture.py` compares base geometry,
-active displacement, whole-frame fallback and recovery after a dense draw.
+active displacement, independent and overlapping overload and recovery.
+[Connected budget qualification](evidence/m2-connected-displacement-budget.md)
 [Snow qualification](evidence/m2-snow-material-displacement-465.json)
