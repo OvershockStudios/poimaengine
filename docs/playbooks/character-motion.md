@@ -263,9 +263,24 @@ native request, response, session and revision identities separately. For exampl
 ```
 
 The report counts points outside each plane and the fraction inside all
-planes for each group and phase-labeled tick. Plane counts overlap. Interpret point coverage separately from pixel coverage because triangles can cross a plane when their
-vertices do not all lie inside, and sampling density affects the fraction.
-Frustum inclusion does not establish visibility through other geometry,
-backface culling or material transparency. Inspect matching native rendered
+planes for each group and phase-labeled tick. Plane counts overlap.
+
+Add `--viewport 1920 1080` to report continuous pixel bounds for each group
+in a v2 report. Supply the dimensions of the active camera viewport in the
+capture. The projection maps to that rectangle with origin at its top left,
+X increasing right, Y increasing down, and the far edges at `width` and
+`height`. Bounds use only points inside all six frustum planes. Points
+behind the camera, outside the near or far plane, or offscreen contribute
+to the plane counts but do not extend pixel bounds. Points on the planes
+are included. The tool does not clip triangles or add intersection
+vertices. A group with no in-frustum points has null bounds. A single point
+has zero width and height. Omit `--viewport` to keep the v1 report.
+
+Use width and height to identify small projected subjects, such as
+distant tree samples whose bounds are under one pixel even though every
+point is inside the frustum. Label separately framed subjects separately.
+These are sample extents. They do not measure rendered area, occlusion,
+backface visibility, or transparency. Triangles can also cross a plane
+even when no sampled vertex is inside it. Inspect matching native rendered
 frames and normal-speed action separately, and check sampling and observation
 identity before comparing takes.

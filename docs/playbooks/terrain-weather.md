@@ -10,6 +10,14 @@
 | Wet a scene during rain | [Surface wetness](../SURFACE_WETNESS.md) | Check exposed and sheltered materials, then move a wet prop under cover and restore during drying. |
 | Show rain around shelter | [Rain particles](../PARTICLES.md#place-a-roof-aware-rain-source) | Follow accepted weather doses, inspect moving cover, and resume falling particles from a save. |
 
+## Check the apparent size of distant details
+
+For a fixed terrain camera, group sampled vertices by tree or other
+landmark and run the [camera framing review](character-motion.md#review-player-camera-framing-from-sampled-vertices)
+with the capture viewport size. A tree can be inside the frustum and
+still span less than a pixel. Compare its projected width and height
+with the matching rendered frame before changing the camera or terrain.
+
 ## Continue an existing project
 
 | Task | Guide and prerequisites | Check the result |
