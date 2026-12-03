@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.552**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.553**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A [continuous particle spray](PARTICLES.md#switch-a-continuous-spray-during-play) can pause and resume on named input while existing particles age in their authored local or world space. The Windows moving-nozzle trial reproduced paused and resumed saves through a relocated game. Its resumed AMD Vulkan frame matched after restart. [Qualification](evidence/m2-particle-emission-toggle.md)
 
 Creator offers the opt-in starter preview alongside installed Native AOT tools. On a Windows development machine, normal startup preserved the Native AOT profile and its separate permissions while the scripted Codex peer built and playtested the starter. [Windows workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 
