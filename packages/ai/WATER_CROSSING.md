@@ -37,7 +37,11 @@ in the crossing are game and navigation concerns. Use a separately authored
 or planned alternative and assess it before selecting it.
 
 [Flood Crossing](../../examples/filling-habitat/README.md#flood-crossing) uses
-the authored-route overload and native character movement.
+the authored-route overload and native character movement. Its
+[Detour route trial](../../examples/filling-habitat/README.md#detour-route-trial)
+shows how to evaluate corners returned by a navigation query. Compare the
+maximum depth along the ford with the bank alternative and check that a
+partial path consumes zero water reads.
 
 ## Check the policy
 

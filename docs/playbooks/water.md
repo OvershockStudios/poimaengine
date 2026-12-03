@@ -7,6 +7,7 @@
 | Task | Start with | Check in the game |
 | --- | --- | --- |
 | Follow a changing water level from C# | [Filling Habitat](../../examples/filling-habitat/README.md) | Compare the gameplay sample with the committed water column, then restore while the basin fills. |
+| Route a character around a flooded crossing | [Detour route trial](../../examples/filling-habitat/README.md#detour-route-trial) | Sample the interior of the ford, follow a complete bank route, and check that a disconnected landing leaves the character at the fork. |
 | Steer wildlife through a surveyed basin | [Underwater School](../../examples/underwater-school/README.md) | Check separation, coordinated turns at walls, depth clearance and restoration during a turn. |
 | Splash where rain hits water | [Water contacts](../PARTICLES.md#splash-on-the-water-surface) | Match the impact to the committed water crossing. Verify cover and a rendered splash after save restoration. |
 | Float an authored prop | [Water buoyancy](../SHALLOW_WATER.md#float-a-dynamic-box) | Compare mass, displaced volume and lift, then verify float height, shoreline torque and save continuation. |
