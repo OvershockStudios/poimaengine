@@ -44,6 +44,9 @@ internal sealed class CreatorWindow : Window
     private readonly Button exportDevelopment = new() { Content = "Export C# development build", IsVisible = false };
     private readonly Button showDevelopment = new() { Content = "Open C# development build", IsVisible = false };
     private string? developmentFolder;
+    private string? keptManagedRecovery;
+    private readonly Button keepManaged = new() { Content = "Keep tested C# preview", IsVisible = false };
+    private readonly Button restoreManaged = new() { Content = "Recover kept C# copy", IsVisible = false };
     private ManagedPreviewIdentity? agentManagedPreviewSource;
     private bool SupportsAgentManagedPreview => options is
         { InstalledManagedPreviewSdk: not null, DevelopmentProfiles: null } &&
@@ -137,6 +140,22 @@ internal sealed class CreatorWindow : Window
                 {
                     if (Path.GetDirectoryName(project.Root) is not null && Directory.Exists(HistoryDirectory()))
                         await LoadLatestVerification(cancellation.Token);
+                    keptManagedRecovery = ManagedPreviewRecovery.Latest(project);
+                    if (!closeRequested)
+                    {
+                        var recovered = await ManagedPreviewRecovery.LoadPreparedAsync(project, cancellation.Token);
+                        if (recovered is { } ready)
+                        {
+                            if (closeRequested) WindowsManagedPreview.Retire(ready.Preview.Build.Directory);
+                            else
+                            {
+                                compiledPreview = ready.Preview.Build;
+                                testedDevelopmentPreview = ready.Preview;
+                                agentManagedPreviewSource = ready.Identity;
+                                recoveryNotice = $"Recovered C# revision {ready.Identity.Revision}. Choose Play C# preview.";
+                            }
+                        }
+                    }
                 }
                 finally
                 {
@@ -181,6 +200,8 @@ internal sealed class CreatorWindow : Window
             }
         };
         exportDevelopment.Click += async (_, _) => await ExportDevelopmentAsync();
+        keepManaged.Click += async (_, _) => await KeepManagedAsync();
+        restoreManaged.Click += async (_, _) => await RestoreManagedAsync();
         showDevelopment.Click += (_, _) => OpenExportItem(developmentFolder, Directory.Exists);
         showChecks.Click += async (_, _) => await ShowPlaytestResultsAsync();
         keepTestedBuild.Click += async (_, _) => await KeepTestedBuildAsync();
@@ -360,6 +381,8 @@ internal sealed class CreatorWindow : Window
         result.Children.Add(playVerified);
         result.Children.Add(exportDevelopment);
         result.Children.Add(showDevelopment);
+        result.Children.Add(keepManaged);
+        result.Children.Add(restoreManaged);
         result.Children.Add(verifiedPlayStatus);
         var sharing = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
         sharing.Children.Add(showExport);
@@ -694,6 +717,34 @@ internal sealed class CreatorWindow : Window
             developmentFolder = await DevelopmentPreviewExport.CreateAsync(current, tested, agentManagedPreviewSource,
                 ProjectParent(), cancellation.Token);
             shareNotice = "C# development build saved. Open Play.cmd on a Windows PC with the x64 .NET 10 Runtime.";
+        });
+    }
+
+    private Task KeepManagedAsync()
+    {
+        if (!keepManaged.IsEnabled || testedDevelopmentPreview is not { } tested ||
+            agentManagedPreviewSource is not { } identity || !ReferenceEquals(tested.Build, compiledPreview))
+            return Task.CompletedTask;
+        return ProjectWork("Keeping the tested C# preview…", async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            checking = cancellation;
+            var current = await OpenCurrentProject();
+            keptManagedRecovery = await ManagedPreviewRecovery.KeepAsync(current, tested, identity, cancellation.Token);
+            recoveryNotice = $"C# revision {tested.Revision} kept ({tested.Build.Sha256[..12]}).";
+        });
+    }
+
+    private Task RestoreManagedAsync()
+    {
+        if (!restoreManaged.IsEnabled || keptManagedRecovery is not { } kept) return Task.CompletedTask;
+        return ProjectWork("Recovering a copy of the kept C# preview…", async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            checking = cancellation;
+            var recovered = await ManagedPreviewRecovery.RestoreAsync(project, kept, cancellation.Token);
+            recoveredManifest = recovered.Manifest;
+            recoveryNotice = $"Kept C# revision {recovered.Revision} restored. Open the editable copy to play it.";
         });
     }
 
@@ -1113,6 +1164,10 @@ internal sealed class CreatorWindow : Window
         export.IsEnabled = play.IsEnabled;
         exportDevelopment.IsVisible = compiledPreview is not null && ReferenceEquals(testedDevelopmentPreview?.Build, compiledPreview);
         exportDevelopment.IsEnabled = play.IsEnabled && exportDevelopment.IsVisible;
+        keepManaged.IsVisible = exportDevelopment.IsVisible && agentManagedPreviewSource is not null;
+        keepManaged.IsEnabled = play.IsEnabled && keepManaged.IsVisible;
+        restoreManaged.IsVisible = keptManagedRecovery is not null;
+        restoreManaged.IsEnabled = play.IsEnabled && restoreManaged.IsVisible;
         showDevelopment.IsVisible = developmentFolder is not null;
         showDevelopment.IsEnabled = ready;
         importAssets.IsEnabled = play.IsEnabled;
