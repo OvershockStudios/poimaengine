@@ -10,10 +10,33 @@ For a rendered grip or blocked reach, see [character motion review](character-mo
 | --- | --- | --- |
 | Plan a game from a description | [Game brief interview](../GAME_BRIEF.md) | Compare the first build with the creator’s agreed player experience and decisions. |
 | Camera and staging | [Authored lenses](../CAMERA_LENSES.md), [camera motion](../CAMERA_POSES.md), and [subject focus](../DEPTH_OF_FIELD.md#keep-a-moving-subject-in-focus) | Match framing, focus and input timing. Check that camera effects leave player aim and control intact. |
-| Interactions | [Input actions](../INPUT_ACTIONS.md) and [physics queries](../PHYSICS_INTERACTIONS.md) | Confirm the same input both changes the intended object and gives legible feedback. Check overlap, interruption, and save continuation where required. |
+| Interactions | [Choose an interaction from the brief](#choose-an-interaction-from-the-brief) | Exercise the player's real input and observe the expected world change or feedback. |
 | Check the first interaction at spawn | [Spawn affordance check](../../examples/spawn-affordance/README.md) | Check the initial camera, first collider hit and Use range. Then drive the real input and confirm the rendered prompt. |
 | Melee contact | [Blade sweeps](../MELEE_CONTACT.md) and [pose comparisons](../POSE_FRAME_COMPARISON.md) | Inspect the moving blade at the active ticks. Test a clear miss, a solid blocker and save continuation after first contact. |
 | Game UI | [Native UI authoring](../GAME_UI.md) and [presented UI inspection](../PLAYER_UI_OBSERVATION.md) | Check the creator's licensed artwork for a cohesive set of frames and icons. Verify the rendered layout, contrast, focus, clipping and navigation at the target resolutions and input modes. |
+
+## Choose an interaction from the brief
+
+- Use [Last Glass](../../examples/last-glass/README.md#verification) when
+  walking into a place or pushing a real object is the interaction. Native
+  physics moves the loose cover and a location goal reveals the success
+  label. Hold forward at the jammed shutter to verify that it stays blocked,
+  then take the alternate route and check cover movement, a clear ray, and
+  arrival at the apron.
+- Use a [native `use_goal` label](../GAME_UI.md#reveal-a-goal-label-when-the-player-uses-a-prop)
+  when aiming at a prop and pressing Use only needs to reveal a completion
+  message. Confirm the label schema on the installed host advertises
+  `use_goal`, available in 0.0.638. Verify that approach alone, Use just
+  out of reach, looking away, and a nearer collider all leave the label
+  hidden. Approaching into reach and pressing Use on the first collider
+  hit should reveal it at the committed tick.
+- Use [Trail Signal](../../examples/signal-feedback/README.md#build-and-exercise)
+  when a focused Use press needs gameplay state and coordinated cues.
+  This compiled C# example compares an out-of-reach press and an occluded
+  press with an accepted press. Check the objective change, actual
+  particle births, and a chime with nonzero captured audio. Repeat Use
+  after the cues drain and after a cold restore to check that completion
+  does not fire twice.
 
 ## Direct a camera through timed compositions
 
