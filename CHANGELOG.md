@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.538
+
+- Creator detects external changes to the starter gameplay source during a manual C# build. A stale build stops before Play, and a fresh build picks up the saved edit. [C# previews](docs/WINDOWS_PREVIEW.md#build-c-gameplay)
+- The [hillside rock sample](examples/terrain-contact-yard/README.md) shows how to measure and correct a floating prop, with matched before-and-after captures and a seated reference rock.
+
 ## 0.0.537
 
 - The offline room lighting baker accepts a sampling budget per face. Increasing it can resolve a narrow source of indirect light that the default bake undersamples. [Bake room irradiance](docs/DIFFUSE_BOUNCE.md)
