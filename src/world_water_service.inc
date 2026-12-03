@@ -165,7 +165,8 @@
                     else if (hit->reservoir) foam={{"reason","reservoir"}};
                     else if (!hit->cell) foam={{"reason","offshore"}};
                     else if (const auto sample=region->foam_depth_reference(*hit))
-                        foam={{"reason",sample->depth_eligible ? "depth_eligible" : "depth_ineligible"},
+                        foam={{"reason",sample->emerged_bed ? "emerged_bed" :
+                            sample->depth_eligible ? "depth_eligible" : "depth_ineligible"},
                             {"coarse_bed_height_m",sample->coarse_bed_height_m},
                             {"visual_bed_height_m",sample->visual_bed_height_m},
                             {"depth_m",sample->depth_m},{"bathymetry_weight",sample->bathymetry_weight}};

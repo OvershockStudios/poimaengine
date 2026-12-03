@@ -118,6 +118,24 @@ void local_foam_bathymetry_preserves_cooked_water() {
         sample_foam_bed(moved,1024,-2026,52.5)==sample_foam_bed(bed,24,-26,40)+12.5,
         "Translated and relocated foam bathymetry changed the local packet or depth.");
 
+    for (float hump:{.75f,1.0f,1.25f}) {
+        auto raised=heights;
+        raised[4*9+4]=hump;
+        const poima::terrain::Heightfield raised_terrain({9,9,8,origin},raised);
+        const auto raised_bytes=compile_region_asset(parameters,raised_terrain,terrain_pin,tiles);
+        const Region raised_region(decode_region_asset(raised_bytes).definition);
+        const auto entry=raised_region.surface_entry({24,45,-26},{24,35,-26});
+        const auto base_entry=stock.surface_entry({24,45,-26},{24,35,-26});
+        require(entry && base_entry && entry->position_m==base_entry->position_m &&
+            entry->fraction==base_entry->fraction && entry->normal==base_entry->normal,
+            "An emerged fine bed altered a coarse water entry.");
+        const auto foam=raised_region.foam_depth_reference(*entry);
+        const bool emerged=hump>=1;
+        require(foam && foam->bathymetry_weight==1 && foam->visual_bed_height_m==40+hump &&
+            foam->depth_m==std::max(0.f,1-hump) && foam->emerged_bed==emerged &&
+            foam->depth_eligible==!emerged,"Shallow, equal or emerged fine bed has incorrect foam eligibility.");
+    }
+
     auto invalid=parameters;
     invalid["foam_bathymetry"]["origin_x_m"]=19;
     rejects<std::invalid_argument>([&]{cook(invalid);},"Out-of-grid foam bathymetry was cooked.");

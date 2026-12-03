@@ -29,7 +29,7 @@ struct SurfaceEntry {
 
 struct FoamDepthReference {
     double coarse_bed_height_m, visual_bed_height_m, depth_m, bathymetry_weight;
-    bool depth_eligible;
+    bool depth_eligible, emerged_bed;
 };
 
 struct Displacement {

@@ -574,7 +574,8 @@ std::optional<FoamDepthReference> Region::foam_depth_reference(const SurfaceEntr
     const double visual=foam_bed_ ? sample_foam_bed(*foam_bed_,x,z,coarse,&weight) : coarse;
     const double depth=std::max(0.0,y-visual);
     const auto& foam=*optics_->shore_foam;
-    return FoamDepthReference{coarse,visual,depth,weight,foam.opacity>0 && depth<foam.depth_m};
+    const bool emerged=weight>0 && visual>=y;
+    return FoamDepthReference{coarse,visual,depth,weight,!emerged && foam.opacity>0 && depth<foam.depth_m,emerged};
 }
 
 std::optional<std::array<double,2>> Region::offshore_levels(double x_m,double z_m) const noexcept {
