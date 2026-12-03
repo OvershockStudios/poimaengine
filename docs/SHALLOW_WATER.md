@@ -508,7 +508,8 @@ caustics stay on the terrain. The multisample path uses a simple top mesh.
 Gameplay point queries return `column.reservoir`; top-surface sweep hits
 return `reservoir`. The existing listener filter, particle water contacts
 and box buoyancy can use that same water level. Pressure from a moving box
-still affects terrain cells only. Portable vessels remain open.
+still affects terrain cells only. To carry a finite volume with an item,
+use the [gameplay transfer API](#carry-water-with-a-gameplay-item).
 
 Placed reservoirs cook `.pwater` v20. Export needs `features.water_reservoirs`.
 The [fixture](../tests/water_reservoir_capture.py) verifies a gate transfer,

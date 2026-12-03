@@ -375,7 +375,7 @@ foam](SHALLOW_WATER.md#author-transparent-water) on its committed grid.
 share a conserved ledger with that grid. The committed flow drives native
 spray and [spatial audio](AUDIO_EVENTS.md#drive-an-emitter-with-water-flow);
 [sheet aeration](SHALLOW_WATER.md#aerate-a-falling-water-sheet) adds optical
-scattering within the fall. Portable containers, breaking waves and
+scattering within the fall. Compiled gameplay can [carry a finite water inventory](SHALLOW_WATER.md#carry-water-with-a-gameplay-item) with a held item. Moving liquid surfaces inside containers, breaking waves and
 representative scene-scale verification remain in this track.
 Optional [terrain fitting](SHALLOW_WATER.md#fit-the-shoreline-to-the-terrain)
 aligns local shore contours, world-point queries and listener submersion.
