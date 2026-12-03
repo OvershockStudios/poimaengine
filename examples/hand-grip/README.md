@@ -186,3 +186,82 @@ compares reference-rotation transfer with a grip fitted to planar contact
 patches and baked into the ordinary masked layer. It uses original skinned
 test geometry, independent surface samples and an interrupted replay.
 Treat the test's thresholds as fixture calibration.
+
+## Fit an imported planar grip
+
+Use `fit_planar.py` if the destination hand already has calibrated hinge
+axes and the prop has explicitly selected planar contact faces. Import the
+hand and prop into the project's cooked asset store first. Inspect their node,
+primitive and triangle IDs with `asset.inspect` and `asset.mesh.triangles`.
+The recipe uses those immutable cooked IDs.
+
+```json
+{
+  "asset": "<cooked hand hash>",
+  "wrist": 0,
+  "hand_mesh": {"node": 9, "primitive": 0},
+  "prop": {
+    "asset": "<cooked prop hash>",
+    "node": 0,
+    "primitive": 0,
+    "item_to_wrist": {"position": [0, 0.018, -0.014], "rotation": [0, 0, 0, 1]}
+  },
+  "digits": [
+    {
+      "proximal": 1,
+      "distal": 2,
+      "axis_wrist": [1, 0, 0],
+      "proximal_limits_deg": [5, 70],
+      "distal_limits_deg": [5, 95],
+      "preferred_proximal_deg": 20,
+      "pad_triangle": 0,
+      "target_triangles": [0, 1]
+    }
+  ],
+  "compatible_clips": [0],
+  "slot": 1,
+  "name": "Fitted planar grip"
+}
+```
+
+The hand needs one to four separate direct wrist-to-proximal-to-distal
+chains. Both hinges on a digit use its stated unit wrist-space axis.
+The wrist and hinge rest bases must be rigid and unscaled. Each selected
+skinned pad triangle must be weighted entirely to that digit's distal
+node. Each prop patch uses one to eight triangles on a rigid drawable
+with coplanar positions and consistent outward winding. The prop mount
+maps points in the prop model frame into the wrist frame. Supply metres
+and a unit XYZW quaternion. Play the configured rig with a rigid wrist
+frame, the checked clips and matching grip attachment.
+
+```sh
+python3 examples/hand-grip/fit_planar.py --binary /path/to/poima \
+  --world /path/to/world.json --recipe grip-fit.json \
+  --trace-directory /path/to/fresh-wire-directory > fitted-grip.json
+```
+
+The optional trace directory retains the native reads and authoring
+request. From WSL with a Windows CLI, add `--windows-interop` and use a
+Windows-visible world. The command samples the imported pad's rest
+geometry, aligns its normal to the selected prop face and tries bounded
+proximal angles on a 0.25° grid. The preferred angle breaks equal gap
+scores. The centre target is 0.4 mm clear of the face, with 0.5 mm of fit
+error allowed. Both additional sample projections must lie inside the
+selected finite triangles. They must remain within 3 mm of the face,
+stay within 1 mm of allowed penetration, and face within 25° of
+opposed normals.
+
+The result includes the new cooked `asset`, a complete paused zero-weight
+`layer`, the exact authored `joints`, the normalized prop mount, and
+predicted gaps and normal residuals for each digit. Install the returned
+asset and layer as in [Use the staged grip](#use-the-staged-grip). Configure
+the matching mount on the prop attachment. Check native pad contacts
+during the actual approach, hold and release for your game. The tool
+leaves the authored world bytes intact and performs no runtime writes.
+
+Unsupported pad weights, hinge chains or target geometry produce a
+diagnostic before clip authoring. A fit also refuses when the bounded
+search misses the declared face or contact limits. This command fits
+selected planar pads in one static pose. Curved grips, shared pad skin
+weights and automatic anatomical calibration require another authoring
+path. [Verified CLI recipes](../../docs/evidence/hand-contact-fit.md#imported-planar-grip-command)

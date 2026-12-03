@@ -70,3 +70,46 @@ Use `--windows-interop` when invoking the Windows runtime from WSL.
 The fixture measures explicitly posed and sampled surfaces. A connected
 skin, curved handle contact, joint coupling, live tracking, collision
 forces and player-visible motion need separate qualification.
+
+## Imported planar grip command
+
+The [standalone authoring command](../../examples/hand-grip/README.md#fit-an-imported-planar-grip)
+was exercised through two separate world and recipe inputs. Each used
+native-imported GLB geometry and published a stock masked clip. One
+receiving rig changes the length of its proximal segments. The other
+uses independently shifted and tilted prop faces, plus a translated and
+11°-rotated prop mount. Neither caller supplies precomputed joint angles
+or sampled contact positions. The command reads them from cooked
+topology, skin bindings and rest geometry.
+
+| CLI input | Largest fitted native holdout gap |
+| --- | ---: |
+| Longer digits | 0.48632 mm |
+| Tilted and offset prop | 0.42541 mm |
+
+All 16 held-out playback samples pass the distance and facing limits.
+The largest observed signed gap difference from the tool's prediction
+is below 0.000003 mm. Repeating each CLI call returns the same asset and
+complete result. Every input has four verified refusals covering a pad
+on the wrong distal node, opposite winding in one patch, unreachable
+mount and disconnected chain. Failed recipes make no authoring request
+and leave the cooked package inventory unchanged. All calls preserve
+authored world bytes.
+
+Windows Poima 0.0.523 handled 318 standalone native CLI request/reply
+pairs across 12 invocations and 16 direct calls for import and playback.
+The proof uses original procedural imported assets and retains the exact
+requests, replies, JSON recipes and output. It establishes the authored
+planar contract. Anatomical hands, live fitting and renderer quality
+remain separate qualification scopes.
+
+```sh
+python3 tests/hand_grip_planar_cli.py --binary /path/to/poima \
+  --output /path/to/fresh-results
+```
+
+| CLI proof artifact | SHA-256 |
+| --- | --- |
+| Tool source | `93e00de98274b2da77bf480868eb93475baae59bbd55eaf2188c8a95d883fe81` |
+| Complete comparison | `9e9bdc492366a7386f94f2b8a465b4fafed88253806901abde8dbd917701e66b` |
+| Independent wire audit | `2c2370a5b3d2e552151a49a133cef84667286a3b4168f7ca5ccaabd492d64056` |
