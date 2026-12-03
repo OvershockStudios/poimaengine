@@ -1200,6 +1200,17 @@ sampled surface. Rendered foam also depends on interface,
 coverage, animation, visibility and light. Inspect the opaque terrain
 height before interpreting a submerged point under dry land as visible water.
 
+On hosts that advertise `runtime.water.inspect.visual_foam`, add
+`--visual-foam-segments segments.json` or use it in place of `--points`.
+The file contains an array of objects with a unique `label`, a world-space
+`from_world` point and a `to_world` point. Each segment is 0.001–10,000 m.
+The tool shares the runtime tick across queries, checks the first opaque
+hit along each segment, and compares the coarse and visual foam beds at
+its unobstructed local water entry. It keeps blocked and missed segments
+in the report as controls. A retained host without the optional method
+field still supports the point audit. Explicit segment requests on such
+hosts exit before starting simulation.
+
 A 256-metre water cell fitted against 64-metre terrain triangles can place a
 shallow band over a deeper bed. For a focused coastal shot, choose a smaller,
 terrain-aligned finite grid around the visible shoreline and use the existing
