@@ -18,6 +18,9 @@ from world_water_contract import WaterContract, component, success, uid
 
 SURFACE = 1.75
 DRY_GAP = (-4., -3.)
+OUTER_STAGE = 3.9
+FOG = dict(ambient_radiance=[.22,.31,.44],density_per_m=.19,start_distance_m=0,
+           max_distance_m=40,base_height_m=5,height_falloff_per_m=.1,anisotropy=0)
 EYE = (0., 1.25, -1.)
 PITCH = 11.
 MOVED_EYE=(EYE[0]+.12,EYE[1],EYE[2])
@@ -139,7 +142,7 @@ class Capture(WaterContract):
         part=dict(asset=tile['asset'],primitive=0)
         half=math.radians(PITCH)/2
         ops=[dict(op='component.remove',id=uid(1),type=kind) for kind in ('MeshRenderer','BoxCollider')]
-        lighting=environment()
+        lighting=environment(FOG if self.args.split_tir else None)
         if self.args.aerial:
             lighting['sky'].update(sun=uid(5),sun_intensity=1)
             lighting['atmosphere']=ATMOSPHERE | dict(aerial_perspective_m=128)
@@ -163,6 +166,7 @@ class Capture(WaterContract):
             expected_terrain_recipe_sha256=terrain['recipe_sha256'],
             grid=dict(cells_x=16,cells_z=16,cell_size_m=1,origin_x_m=-8,origin_z_m=-16,
                       relaxation_per_second=0),initial_depths_m=[0. if self.args.dry_gap and DRY_GAP[0] <= z-15.5 < DRY_GAP[1]
+                                else OUTER_STAGE if self.args.split_tir and z-15.5 <= DRY_GAP[0]
                                 else SURFACE for z in range(16) for _ in range(16)])
         return revision
 
@@ -323,7 +327,8 @@ class Capture(WaterContract):
                 for before,after in zip(stock['observations'],self.measurements['omitted']['observations'],strict=True):
                     assert before['sha256']==after['sha256'] and before['probes']==after['probes']
             compare_frames=compare_dry_gap if self.args.dry_gap else compare
-            self.measurements['witnesses']=compare_frames(self.measurements)
+            self.measurements['witnesses']=(compare_frames(self.measurements,self.args.split_tir)
+                if self.args.dry_gap else compare_frames(self.measurements))
 
 
 def channels(a,b,tolerance=.0015):
@@ -392,7 +397,7 @@ def compare(measurements):
     return all_rows
 
 
-def compare_dry_gap(measurements):
+def compare_dry_gap(measurements, split_tir=False):
     """Keep submerged receivers visible, but separate them from the TIR leg."""
     observations=[]
     for eye, old, disabled, enabled in zip(
@@ -411,6 +416,17 @@ def compare_dry_gap(measurements):
                 if not channels(target['raw_hdr'],receiver['color'],.004):
                     continue
                 a,b=before[pixel],after[pixel]
+                if split_tir:
+                    assert old['receipt']['render_diagnostics']['height_fog']['active']
+                    ray=direction(pixel,PITCH)
+                    at_outer_stage=(DRY_GAP[0]-eye[2])/ray[2]
+                    assert advance(eye,ray,at_outer_stage)[1]<OUTER_STAGE
+                    near,far=LENS['near'],LENS['far']
+                    camera_forward=direction((SIZE[0]/2-.5,SIZE[1]/2-.5),PITCH)
+                    view_cos=sum(x*y for x,y in zip(camera_forward,ray,strict=True))
+                    opaque_distance=near/(1-a['depth']+a['depth']*near/far)/view_cos
+                    # Enough path after the gap to meet a second wet span.
+                    assert opaque_distance-at_outer_stage>.08,(pixel,a)
                 assert a['depth']==b['depth'] and a['raw_hdr']==b['raw_hdr'],pixel
                 assert channels(a['resolved_hdr'],SCATTER) and a['resolved_hdr']==b['resolved_hdr'],(pixel,a,b)
                 witnesses.append(dict(kind=kind,pixel=pixel,receiver=receiver['pixel'],
@@ -435,7 +451,10 @@ def main():
     cli.add_argument('--profile-passes',action='store_true')
     cli.add_argument('--aerial',action='store_true')
     cli.add_argument('--dry-gap',action='store_true')
+    cli.add_argument('--split-tir',action='store_true')
     args=cli.parse_args()
+    if args.split_tir:
+        args.dry_gap=True
     if not 1<=args.frames<=128:
         cli.error('--frames must be between 1 and 128.')
     if not __debug__:
