@@ -952,6 +952,36 @@ void placed_reservoirs_share_physics_water_levels() {
     rejects<std::invalid_argument>([&]{Region invalid(definition);},"A tank could intersect the offshore half-plane.");
 }
 
+void directed_reservoir_exchange_conserves_water() {
+    using namespace poima::water;
+    RegionDefinition definition{
+        .config={.cells_x=1,.cells_z=1}, .floor_heights_m={0}, .initial_depths_m={0},
+        .plan_sha256=std::string(64,'a'),
+        .storage=StorageDefinition{
+            {{"cistern",0,1,1,.012}, {"vessel",0,1,.004,0}, {"trough",0,1,.006,.004}},
+            {{"closed",std::string("cistern"),Cell{0,0},0.,1.,1.,0.,{},1.}},
+        },
+    };
+    Region yard(definition);
+    const auto original=yard.save();
+    rejects<std::invalid_argument>([&]{yard.exchange_reservoirs("missing","vessel",.003);},"Unknown donor accepted.");
+    rejects<std::invalid_argument>([&]{yard.exchange_reservoirs("cistern","missing",.003);},"Unknown receiver accepted.");
+    rejects<std::invalid_argument>([&]{yard.exchange_reservoirs("cistern","cistern",.003);},"Self exchange accepted.");
+    rejects<std::invalid_argument>([&]{yard.exchange_reservoirs("cistern","vessel",std::numeric_limits<double>::infinity());},"Infinite request accepted.");
+    require(yard.save()==original,"A rejected exchange altered saved state.");
+    require(yard.exchange_reservoirs("cistern","vessel",.01)==.004,"Fill did not clamp to vessel capacity.");
+    require(yard.exchange_reservoirs("cistern","vessel",.003)==0.,"Full vessel admitted water.");
+    require(yard.exchange_reservoirs("vessel","trough",.004)==.002,"Pour did not clamp to available space.");
+    require(yard.storage()->contents("vessel").volume_m3==.002 &&
+        yard.storage()->contents("trough").volume_m3==.006,"The excess pour did not stay in the vessel.");
+    const auto report=yard.step();
+    require(std::abs(report.volume_after_m3-.016)<1e-15 && report.supplied_m3==0. && report.drained_m3==0.,
+        "Directed exchange changed the combined hydraulic ledger.");
+    Region cold(definition);
+    cold.restore(yard.save(),1);
+    require(cold.save()==yard.save(),"Directed contents differ after restoring the region.");
+}
+
 void overflow_weirs_obey_crest_and_tailwater() {
     using namespace poima::water;
     RegionDefinition definition{
@@ -1017,6 +1047,7 @@ int main() {
         equal_counterflow_ports_withdraw_foam();
         finite_storage_ports_reverse_and_survive_restore();
         placed_reservoirs_share_physics_water_levels();
+        directed_reservoir_exchange_conserves_water();
         overflow_weirs_obey_crest_and_tailwater();
         std::cout << "Water region tests passed.\n";
     } catch (const std::exception& error) {

@@ -20,7 +20,7 @@ KNOWN_FEATURES = frozenset((
     'hierarchical_instances_v1', 'player_preferences_v1', 'input_actions_v1',
     'hit_regions_v1', 'animation_ik_v1', 'animation_ik_clearance_v1', 'animation_root_motion_v1',
     'camera_lens_v1', 'character_stance_v1', 'animation_ik_end_orientation_v1', 'animation_grounding_control_v1', 'animation_rate_v1', 'camera_pose_v1', 'capsule_cast_v1', 'physical_rig_v1', 'physical_rig_drive_v1', 'physical_rig_animation_v1', 'physical_recovery_v1', 'item_attachment_v1',
-    'item_attachment_contact_v1', 'item_attachment_surface_v1', 'item_attachment_recovery_v1', 'item_attachment_release_v1', 'item_attachment_pickup_orientation_v1', 'item_attachment_pickup_v1', 'item_attachment_pickup_clearance_v1', 'item_attachment_pickup_pose_v1', 'item_attachment_pickup_blend_v1', 'item_attachment_pickup_hand_fallback_v1', 'item_attachment_pickup_steering_v1', 'item_attachment_aim_v1', 'particle_burst_v1', 'surface_mark_v1', 'surface_mark_direction_v2', 'surface_mark_texture_v3', 'surface_mark_timed_v4', 'surface_wetness_v1', 'solar_lighting_v1', 'navigation_query_v1'))
+    'item_attachment_contact_v1', 'item_attachment_surface_v1', 'item_attachment_recovery_v1', 'item_attachment_release_v1', 'item_attachment_pickup_orientation_v1', 'item_attachment_pickup_v1', 'item_attachment_pickup_clearance_v1', 'item_attachment_pickup_pose_v1', 'item_attachment_pickup_blend_v1', 'item_attachment_pickup_hand_fallback_v1', 'item_attachment_pickup_steering_v1', 'item_attachment_aim_v1', 'particle_burst_v1', 'surface_mark_v1', 'surface_mark_direction_v2', 'surface_mark_texture_v3', 'surface_mark_timed_v4', 'surface_wetness_v1', 'solar_lighting_v1', 'water_reservoir_exchange_v1', 'navigation_query_v1'))
 NAVIGATION = 'navigation_query_v1'
 
 
@@ -55,22 +55,24 @@ def canonical(header):
             need(name not in numbers, 'Duplicate native ABI constant.')
             numbers[name] = int(value)
     symbols = dict(re.findall(r'inline constexpr const char\* ([a-z_]+)="([a-z0-9_]+)";', text))
-    body = re.search(r'inline Contract available_contract\(bool navigation_bound=true\) \{(.*?)\n\}', text, re.S)
+    body = re.search(r'inline Contract available_contract\(bool navigation_bound=true,bool storage_bound=true\) \{(.*?)\n\}', text, re.S)
     need(body is not None, 'Unsupported canonical availability function shape.')
     body = body.group(1)
     need('std::vector<std::string> features{baseline_feature};' in text and
-         'if(navigation_bound && runtime_navigation_available())result.features.push_back(navigation_feature);' in body,
+         'if(navigation_bound && runtime_navigation_available())result.features.push_back(navigation_feature);' in body and
+         re.search(r'if\(storage_bound\) \{\s+result.services_bytes=reservoir_exchange_services_bytes;\s+'
+                   r'result.features.push_back\(reservoir_exchange_feature\);\s+\}', body),
          'Canonical baseline or navigation availability policy changed.')
     refs = ['baseline_feature', *re.findall(r'result\.features\.push_back\(([a-z_]+)\);', body)]
     need(len(refs) == len(set(refs)) and all(name in symbols for name in refs), 'Canonical native feature symbols are incomplete or duplicated.')
     features = [symbols[name] for name in refs]
-    need(set(features) == KNOWN_FEATURES and len(features) == 45 and refs.count('navigation_feature') == 1,
+    need(set(features) == KNOWN_FEATURES and len(features) == 46 and refs.count('navigation_feature') == 1,
          'Known native availability feature contract changed.')
     extents = re.findall(r'result\.services_bytes=([a-z_]+);', body)
-    need(extents and extents[-1] == 'solar_lighting_services_bytes' and all(name in numbers for name in extents),
+    need(extents and extents[-1] == 'reservoir_exchange_services_bytes' and all(name in numbers for name in extents),
          'Canonical service allocation endpoint changed.')
     need((numbers.get('call_version'), numbers.get('call_bytes'), numbers.get('services_version'),
-          numbers.get(extents[-1])) == (1, 80, 7, 584), 'Known native call/epoch/extent contract changed.')
+          numbers.get(extents[-1])) == (1, 80, 7, 600), 'Known native call/epoch/extent contract changed.')
     return dict(call_version=numbers['call_version'], call_bytes=numbers['call_bytes'],
                 services_version=numbers['services_version'], services_bytes=numbers[extents[-1]], features=features)
 
@@ -141,7 +143,7 @@ def self_test(header, cmake, stale_runtime=None):
         generated = copy.deepcopy(seed);generated['features']['navigation'] = navigation
         generated.update(generated_fields(cmake, navigation))
         result = validate(generated, header)
-        need(result['feature_count'] == (45 if navigation else 44), 'Generated descriptor has the wrong feature count.')
+        need(result['feature_count'] == (46 if navigation else 45), 'Generated descriptor has the wrong feature count.')
         cases += 1
     good = copy.deepcopy(seed);good.update(generated_fields(cmake, False))
     def reject(value):
@@ -184,7 +186,14 @@ def self_test(header, cmake, stale_runtime=None):
         candidate = copy.deepcopy(good)
         candidate['features'].update(flags)
         reject(candidate)
-    before_orientation = copy.deepcopy(good)
+    unnamed_600 = copy.deepcopy(good)
+    unnamed_600['gameplay_features'].remove('water_reservoir_exchange_v1')
+    reject(unnamed_600)
+    previous_584 = copy.deepcopy(unnamed_600)
+    previous_584['gameplay_services_bytes'] = 584
+    need(len(previous_584['gameplay_features']) == 44, 'Retained584 witness changed its frozen feature membership.')
+    reject(previous_584)
+    before_orientation = copy.deepcopy(previous_584)
     before_orientation['gameplay_features'].remove('item_attachment_pickup_orientation_v1')
     reject(before_orientation)
     unnamed_584 = copy.deepcopy(before_orientation)
@@ -319,7 +328,7 @@ def self_test(header, cmake, stale_runtime=None):
         bad = copy.deepcopy(good);bad['gameplay_features'] = features;reject(bad)
     bad = copy.deepcopy(good);bad['features']['navigation'] = True;reject(bad)
     bad['gameplay_features'].append(NAVIGATION);bad['features']['simulation'] = False;reject(bad)
-    need(policy['services_bytes'] == 584, 'Canonical extent changed during file-only tests.')
+    need(policy['services_bytes'] == 600, 'Canonical extent changed during file-only tests.')
     return dict(passed=True, file_only_checks=cases, retained_stale_descriptor_rejected=True, retained_400_descriptor_rejected=True,
                 retained_424_descriptor_rejected=True, retained_448_descriptor_rejected=True,
                 unnamed_496_and_missing_physical_dependencies_rejected=True, retained_496_and_512_descriptors_rejected=True,
@@ -329,6 +338,7 @@ def self_test(header, cmake, stale_runtime=None):
                 retained_and_spoofed_544_rejected=True, unnamed_552_rejected=True,
                 retained_and_spoofed_568_rejected=True, unnamed_576_rejected=True,
                 retained_and_spoofed_576_rejected=True, unnamed_584_rejected=True,
+                retained_584_and_unnamed_600_rejected=True,
                 generated_navigation_false_and_true_checked=True, atmosphere_capability_checked=True,
                 aerial_perspective_capability_checked=True, volumetric_clouds_capability_checked=True,
                 cloud_shadows_capability_checked=True)

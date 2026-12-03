@@ -53,6 +53,7 @@ public:
     const std::optional<WakeField>& wakes() const noexcept { return wakes_; }
     const std::optional<BodyDisplacement>& body_displacement() const noexcept { return body_displacement_; }
     const std::optional<WaterStorage>& storage() const noexcept { return storage_; }
+    double exchange_reservoirs(std::string_view source,std::string_view destination,double requested_m3);
     bool displaced_surface() const noexcept { return !surface_swell_.empty() || wakes_.has_value(); }
     FittedWaterBed fitted_bed(Cell cell) const;
     // Derived surface for rendering and point/entry queries. Forces continue

@@ -88,6 +88,8 @@ inline constexpr const char* surface_wetness_feature="surface_wetness_v1";
 inline constexpr std::uint32_t surface_wetness_services_bytes=576;
 inline constexpr const char* solar_lighting_feature="solar_lighting_v1";
 inline constexpr std::uint32_t solar_lighting_services_bytes=584;
+inline constexpr const char* reservoir_exchange_feature="water_reservoir_exchange_v1";
+inline constexpr std::uint32_t reservoir_exchange_services_bytes=600;
 
 // In a requirement, services_bytes is the minimum readable prefix. In an
 // availability declaration it is the provided extent. Epochs describe callback
@@ -100,7 +102,7 @@ struct Contract {
     std::vector<std::string> features{baseline_feature};
 };
 
-inline Contract available_contract(bool navigation_bound=true) {
+inline Contract available_contract(bool navigation_bound=true,bool storage_bound=true) {
     Contract result;result.services_bytes=character_services_bytes;
     result.features.push_back(persistence_feature);result.features.push_back(collections_feature);result.features.push_back(animation_feature);result.features.push_back(animation_layers_feature);result.features.push_back(character_input_feature);
     if(navigation_bound && runtime_navigation_available())result.features.push_back(navigation_feature);
@@ -148,6 +150,10 @@ inline Contract available_contract(bool navigation_bound=true) {
     result.features.push_back(surface_wetness_feature);
     result.services_bytes=solar_lighting_services_bytes;
     result.features.push_back(solar_lighting_feature);
+    if(storage_bound) {
+        result.services_bytes=reservoir_exchange_services_bytes;
+        result.features.push_back(reservoir_exchange_feature);
+    }
     return result;
 }
 
@@ -199,6 +205,7 @@ inline std::uint32_t service_prefix_bytes(const Contract& contract) {
         {surface_mark_timed_feature,surface_mark_timed_services_bytes},
         {surface_wetness_feature,surface_wetness_services_bytes},
         {solar_lighting_feature,solar_lighting_services_bytes},
+        {reservoir_exchange_feature,reservoir_exchange_services_bytes},
     };
     auto bytes=services_bytes;
     for(const auto& extension:extensions)
@@ -365,6 +372,9 @@ inline std::string compatibility_error(const Contract& required,const Contract& 
     if(std::find(available.features.begin(),available.features.end(),solar_lighting_feature)!=available.features.end() &&
        available.services_bytes<solar_lighting_services_bytes)
         return "Runtime solar_lighting_v1 requires a 584-byte service allocation.";
+    if(std::find(available.features.begin(),available.features.end(),reservoir_exchange_feature)!=available.features.end() &&
+       available.services_bytes<reservoir_exchange_services_bytes)
+        return "Runtime water_reservoir_exchange_v1 requires a 600-byte service allocation.";
     if(std::find(available.features.begin(),available.features.end(),item_attachment_contact_feature)!=available.features.end() &&
        std::find(available.features.begin(),available.features.end(),item_attachment_feature)==available.features.end())
         return "Runtime item_attachment_contact_v1 also requires item_attachment_v1.";
@@ -411,7 +421,7 @@ inline std::string compatibility_error(const Contract& required,const Contract& 
         if(feature!=baseline_feature && feature!=persistence_feature && feature!=collections_feature && feature!=animation_feature && feature!=animation_layers_feature && feature!=character_input_feature && feature!=navigation_feature && feature!=instances_feature && feature!=player_preferences_feature && feature!=input_actions_feature && feature!=hit_regions_feature && feature!=two_bone_ik_feature && feature!=root_motion_feature && feature!=camera_lens_feature && feature!=character_stance_feature && feature!=two_bone_ik_orientation_feature && feature!=grounding_control_feature && feature!=animation_rate_feature && feature!=camera_pose_feature && feature!=capsule_cast_feature && feature!=physical_rig_feature && feature!=physical_rig_drive_feature && feature!=physical_rig_animation_feature && feature!=physical_recovery_feature && feature!=item_attachment_feature && feature!=item_attachment_contact_feature && feature!=item_attachment_surface_feature && feature!=item_attachment_recovery_feature && feature!=item_attachment_release_feature && feature!=item_attachment_pickup_feature && feature!=item_pickup_orientation_feature && feature!=item_attachment_aim_feature && feature!=ik_clearance_feature && feature!=item_pickup_clearance_feature && feature!=item_pickup_pose_feature && feature!=item_pickup_blend_feature && feature!=item_pickup_steering_feature && feature!=item_pickup_hand_fallback_feature &&
            feature!=particle_burst_feature && feature!=surface_mark_feature && feature!=surface_mark_direction_feature &&
            feature!=surface_mark_texture_feature && feature!=surface_mark_timed_feature && feature!=surface_wetness_feature &&
-           feature!=solar_lighting_feature)
+           feature!=solar_lighting_feature && feature!=reservoir_exchange_feature)
             return "Unknown required gameplay feature: "+feature;
         const auto prefix_end=required.features.begin()+static_cast<std::vector<std::string>::difference_type>(i);
         if(std::find(required.features.begin(),prefix_end,feature)!=prefix_end)

@@ -265,6 +265,7 @@ struct Runtime::Impl {
 #include "runtime_snow.inc"
 #include "runtime_wetness.inc"
 #include "runtime_solar_lighting.inc"
+#include "runtime_reservoir_exchange.inc"
     std::uint32_t game_sound_calls=0,game_navigation_calls=0;
     std::optional<RuntimeNavigationDefinition> navigation_binding;
     std::vector<std::string> navigation_obstacles;
@@ -2036,12 +2037,12 @@ struct Runtime::Impl {
                         if(frame==0) { std::copy(source->look.begin(),source->look.end(),input.look);input.buttons=(source->jump ? 1u : 0u)|(source->use ? 2u : 0u); }
                         frame_inputs[input_count++]=input;
                     }
-                    game_attachment_reads=game_attachment_attempts=0;
+                    game_attachment_reads=game_attachment_attempts=0;reservoir_reads=reservoir_exchanges=0;
                     clear_ui_commands();game_input_source=&inputs;game_input_edges=frame==0;game_input_action_calls=0;game_hit_region_calls=0;game_capsule_query_attempts=0;game_ik_read_calls=game_ik_write_calls=0;game_grounding_read_calls=game_grounding_write_calls=0;game_root_motion_reads=game_root_motion_writes=0;game_camera_lens_reads=game_camera_lens_writes=0;game_camera_pose_reads=game_camera_pose_writes=0;game_stance_reads=game_stance_writes=0;game_stance_commands.clear();game_physical_summary_reads=game_physical_part_reads=game_physical_drive_reads=game_physical_animation_reads=game_physical_recovery_reads=game_physical_write_attempts=0;game_physical_caller_writes=frame==0?physical_commands.size():0;game_phase=GamePhase::tick;auto api=services();
                     {
                         profiling::Scope gameplay_profile("runtime.gameplay.tick");
                         build_controller_preview();
-                        game->tick(gameplay_abi::physical_rig_drive_baseline(api.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),std::span<const PoimaGameInput>(frame_inputs.data(),input_count),tick);
+                        game->tick(gameplay_abi::physical_rig_drive_baseline(api.solar.wetness.timed.textured.directional.marks.particles.attachments.recovery.animation.drive),std::span<const PoimaGameInput>(frame_inputs.data(),input_count),tick);
                         clear_controller_preview();game_phase=GamePhase::idle;game_input_source=nullptr;game_input_edges=false;
                     }
                     if(auto candidate=prepare_ui_commands())ui_model.swap(candidate);
@@ -2837,7 +2838,7 @@ void Runtime::gameplay_load(const GameplayConfig& config,const std::string& valu
     require(!impl_->save_queue.pending(),"Resolve pending gameplay save before code reload.");
     require(impl_->game_revision<9007199254740991ULL,"Gameplay revision limit reached.");
     if(config.native_aot)validate_gameplay_values(config.native_schema,values);
-    auto candidate=std::make_unique<Gameplay>(config,impl_->game.get(),GameplayInitialization::defaults,gameplay_abi::available_contract(bool(impl_->navigation_binding)));candidate->edit(values);
+    auto candidate=std::make_unique<Gameplay>(config,impl_->game.get(),GameplayInitialization::defaults,gameplay_abi::available_contract(bool(impl_->navigation_binding),impl_->water_region && impl_->water_region->storage()));candidate->edit(values);
     impl_->components->validate_module(candidate->component_schemas());
     candidate->validate_entity_references([](void* context,PoimaEntityId id) {
         return static_cast<RuntimeComponents*>(context)->alive(id);

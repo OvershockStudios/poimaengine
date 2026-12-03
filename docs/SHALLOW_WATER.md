@@ -517,6 +517,47 @@ also checks the Vulkan output against an independent calculation of the
 water path and Fresnel reflection. Use `--gpu` and `--runtime-root` for the
 rendered export check.
 
+#### Carry water with a gameplay item
+
+A compiled game that declares `IReservoirExchangeGame` can use the
+`water_reservoir_exchange_v1` feature. It requires an active region with an
+authored storage definition. Use named, unplaced reservoirs for portable
+inventories. Keep them out of the passive port graph until the game has
+explicitly defined a fixed connection. The game owns the association between
+a reservoir name and the native item, plus reach, line of sight, holder and
+the direction of transfer.
+
+```csharp
+var vessel = context.GetReservoirContents("vessel"u8);
+double filledM3 = context.ExchangeReservoirWater("cistern"u8, "vessel"u8,
+    vessel.CapacityM3);
+```
+
+Both methods accept ASCII names following the authored lowercase action-name
+grammar. Reads return volume and capacity in cubic metres. The exchange
+accepts distinct reservoirs in the same active region and a positive finite
+request up to 1,000,000 m³. It moves the smallest of the requested volume,
+source contents and destination capacity remaining. Zero means no transfer
+was possible, including requests too small to change both volumes at the
+stored precision. Excess remains in the source. Invalid names, unknown
+reservoirs, self-transfer and invalid volumes reject before changing either
+inventory. A game can distinguish an empty source and full destination using
+the two measured inventories.
+
+The ABI extends service epoch 7 with a 600-byte negotiated view. Reads and
+exchanges are Tick-only and have native budgets of 16 and 8 attempts per Tick,
+respectively. Each admitted exchange is visible to subsequent reservoir reads
+in that callback. The hydraulic step then evaluates passive ports against the
+updated volumes and separately reports actual passive discharge. The normal
+native batch rollback covers both kinds of movement. Contents use the existing
+water snapshot and the existing region balance, with no external supply or
+drain attributable to the exchange. Placed reservoirs update their authored
+water surfaces. An unplaced inventory has no world-space water surface and
+does not register submersion around the moving item.
+
+[Water Carry](../examples/water-carry/README.md) verifies the native inventories,
+item attachment, dry passage, refusal, capped pouring and mid-carry restore.
+
 #### Spill over a reservoir crest
 
 Give a storage port an `overflow` profile in place of `conductance_m2_s`.

@@ -219,6 +219,31 @@ double WaterStorage::capacity_m3() const noexcept {
         [](double total, const ReservoirDefinition& tank) { return total + tank.capacity_m3; });
 }
 
+std::size_t WaterStorage::reservoir_index(std::string_view id) const {
+    const auto it=std::ranges::lower_bound(reservoirs_,id,{},&ReservoirDefinition::id);
+    if(it==reservoirs_.end() || it->id!=id)throw std::invalid_argument("Unknown water reservoir.");
+    return static_cast<std::size_t>(it-reservoirs_.begin());
+}
+
+ReservoirContents WaterStorage::contents(std::string_view id) const {
+    const auto index=reservoir_index(id);
+    return {volumes_[index],reservoirs_[index].capacity_m3};
+}
+
+double WaterStorage::exchange(std::string_view source,std::string_view destination,double requested_m3) {
+    if(source==destination || !std::isfinite(requested_m3) || requested_m3<=0 || requested_m3>max_reservoir_capacity_m3)
+        throw std::invalid_argument("Water exchange needs distinct reservoirs and a positive finite request in range.");
+    const auto from=reservoir_index(source),to=reservoir_index(destination);
+    const double room=reservoirs_[to].capacity_m3-volumes_[to];
+    const double moved=std::min({requested_m3,volumes_[from],room});
+    const double remaining=volumes_[from]-moved;
+    const double received=moved==room ? reservoirs_[to].capacity_m3 : volumes_[to]+moved;
+    if(remaining==volumes_[from] || received==volumes_[to])return 0.;
+    volumes_[from]=remaining;
+    volumes_[to]=received;
+    return moved;
+}
+
 std::optional<double> WaterStorage::transfer_m3(std::string_view port_id) const noexcept {
     const auto found=std::lower_bound(ports_.begin(),ports_.end(),port_id,
         [](const Port& port,std::string_view name){ return port.definition.id<name; });

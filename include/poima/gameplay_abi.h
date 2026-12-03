@@ -815,6 +815,17 @@ typedef struct PoimaGameSolarLightingServicesV1 {
     int32_t (POIMA_CALL *solar_lighting_set)(void*,const PoimaGameSolarLightingV1*,PoimaGameError*);
 } PoimaGameSolarLightingServicesV1;
 
+/* Tick-only reservoir exchange inside the active water region. IDs use the
+ * authored storage name grammar. Transfers in one Tick are ordered. */
+typedef struct PoimaGameReservoirContentsV1 {
+    double volume_m3, capacity_m3;
+} PoimaGameReservoirContentsV1;
+typedef struct PoimaGameReservoirExchangeServicesV1 {
+    PoimaGameSolarLightingServicesV1 solar;
+    int32_t (POIMA_CALL *reservoir_contents)(void*,const char*,uint32_t,PoimaGameReservoirContentsV1*,PoimaGameError*);
+    int32_t (POIMA_CALL *reservoir_exchange)(void*,const char*,uint32_t,const char*,uint32_t,double,double*,PoimaGameError*);
+} PoimaGameReservoirExchangeServicesV1;
+
 typedef struct PoimaGameCall {
     uint32_t version,operation; uint64_t handle;
     const char* text; void* state; uint32_t state_bytes,input_count;
@@ -910,6 +921,12 @@ static_assert(sizeof(PoimaGameSolarLightingV1)==72 && alignof(PoimaGameSolarLigh
     offsetof(PoimaGameSolarLightingV1,sky_gain)==56 && offsetof(PoimaGameSolarLightingV1,ambient)==60);
 static_assert(sizeof(PoimaGameSolarLightingServicesV1)==584 && alignof(PoimaGameSolarLightingServicesV1)==8 &&
     offsetof(PoimaGameSolarLightingServicesV1,wetness)==0 && offsetof(PoimaGameSolarLightingServicesV1,solar_lighting_set)==576);
+static_assert(sizeof(PoimaGameReservoirContentsV1)==16 && alignof(PoimaGameReservoirContentsV1)==8 &&
+    offsetof(PoimaGameReservoirContentsV1,capacity_m3)==8);
+static_assert(sizeof(PoimaGameReservoirExchangeServicesV1)==600 && alignof(PoimaGameReservoirExchangeServicesV1)==8 &&
+    offsetof(PoimaGameReservoirExchangeServicesV1,solar)==0 &&
+    offsetof(PoimaGameReservoirExchangeServicesV1,reservoir_contents)==584 &&
+    offsetof(PoimaGameReservoirExchangeServicesV1,reservoir_exchange)==592);
 static_assert(sizeof(PoimaGameReleasedItemAimV4)==208 && alignof(PoimaGameReleasedItemAimV4)==8 &&
     offsetof(PoimaGameReleasedItemAimV4,ray)==16 && offsetof(PoimaGameReleasedItemAimV4,hit)==88 &&
     offsetof(PoimaGameReleasedItemAimV4,item)==176 && offsetof(PoimaGameReleasedItemAimV4,sampled_tick)==192 &&

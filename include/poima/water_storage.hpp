@@ -11,6 +11,10 @@ namespace poima::water {
 
 nlohmann::json storage_definition_json(const StorageDefinition& definition);
 
+struct ReservoirContents {
+    double volume_m3, capacity_m3;
+};
+
 struct ReservoirSample {
     std::string_view id;
     ReservoirFootprint footprint;
@@ -40,6 +44,8 @@ public:
     WaterStorage(const StorageDefinition& definition, const Grid& grid);
     double volume_m3() const noexcept;
     double capacity_m3() const noexcept;
+    ReservoirContents contents(std::string_view id) const;
+    double exchange(std::string_view source, std::string_view destination, double requested_m3);
     std::optional<double> transfer_m3(std::string_view port_id) const noexcept;
     std::span<const std::size_t> placed() const noexcept { return placed_; }
     ReservoirSample sample(std::size_t i) const;
@@ -66,6 +72,7 @@ private:
         StoragePortDefinition definition;
         std::size_t from, to;
     };
+    std::size_t reservoir_index(std::string_view id) const;
     std::vector<ReservoirDefinition> reservoirs_;
     std::vector<std::size_t> placed_;
     std::vector<Cell> cells_;

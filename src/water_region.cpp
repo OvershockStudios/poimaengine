@@ -604,6 +604,11 @@ double Region::submersion_at(double x_m,double y_m,double z_m) const {
     return 0;
 }
 
+double Region::exchange_reservoirs(std::string_view source,std::string_view destination,double requested_m3) {
+    if(!storage_)throw std::invalid_argument("The active water region has no storage.");
+    return storage_->exchange(source,destination,requested_m3);
+}
+
 StepReport Region::step(std::span<const std::string_view> pressed, std::uint32_t rain_depth_nm,
                         std::optional<std::uint64_t> first_quantum,std::span<const WakeDriver> wake_drivers,
                         std::span<const double> occupied_cell_volumes_m3) {
