@@ -78,6 +78,13 @@ thumb or finger motion in the base clip.
 [Author a hinge clip](../ANIMATION_ASSETS.md#author-joint-rotation-clips) ·
 [Drive the layer weight](../RUNTIME_ANIMATION.md#layer-commands-and-weight-ramps)
 
+Review empty-handed idle independently of the equipped pose. Compare the
+digit silhouettes against a relaxed hand reference and inspect what the wrists
+and forearms contribute. An empty-hand correction can use its own joint mask
+and weight ramp. Bring that weight to zero before the first visible grip and
+restore it after the tool leaves view. Compare equipped transforms and contact
+with the layer disabled at the same ticks.
+
 ### Review a grip through an interrupted action
 
 Record `runtime.observe` with `entity_fields: ["world_matrix"]` for the
