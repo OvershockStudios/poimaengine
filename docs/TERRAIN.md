@@ -50,6 +50,9 @@ load the surface without the source recipe. Save the recipe in the source
 project for further editing. The [snow binding](#compact-snow-on-cooked-tiles)
 adds bounded deformation to a pair of cooked tiles.
 
+The [Hillside rock contact sample](../examples/terrain-contact-yard/README.md)
+shows a guarded prop correction with two fixed before-and-after camera views.
+
 Use the reviewed recipe for [grounded foliage placement](FOLIAGE_SCATTER.md)
 and the bound collider geometry for [navigation baking](NAVIGATION.md).
 After replacing tile geometry, bake and bind a new navigation asset before
