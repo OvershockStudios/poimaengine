@@ -307,6 +307,12 @@ Json render_diagnostics(const RenderDiagnostics& d) {
         result["volumetric_clouds"]={{"active",clouds.active},{"reason",clouds.reason},
             {"noise_bytes",clouds.noise_bytes},{"view_bytes",clouds.view_bytes},{"world_milliseconds",clouds.world_milliseconds}};
         if(d.volumetric_clouds_gpu.samples>0)result["volumetric_clouds"]["gpu"]=timing(d.volumetric_clouds_gpu);
+        if(!clouds.depth_reason.empty()) {
+            auto& depth=result["volumetric_clouds"]["depth_composition"];
+            const bool active=clouds.depth_reason=="active";
+            depth={{"active",active},{"reason",clouds.depth_reason},{"prefix_bytes",clouds.depth_prefix_bytes}};
+            if(active && d.world_media_composite_gpu.samples)depth["gpu"]=timing(d.world_media_composite_gpu);
+        }
     }
     if(d.cloud_shadows) {
         const auto& shadows=*d.cloud_shadows;
@@ -381,6 +387,7 @@ Json lighting_json(const SceneLighting& lighting) {
             atmosphere["clouds"]={{"base_height_m",clouds.base_height_m},{"thickness_m",clouds.thickness_m},
                 {"coverage",clouds.coverage},{"extinction_per_km",clouds.extinction_per_km},{"wind_m_per_s",clouds.wind_m_per_s}};
             if(clouds.shadow_strength)atmosphere["clouds"]["shadow_strength"]=*clouds.shadow_strength;
+            if(clouds.depth_composition)atmosphere["clouds"]["depth_composition"]=*clouds.depth_composition;
         }
     }
     if(lighting.environment.auto_exposure) {

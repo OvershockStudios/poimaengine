@@ -1743,7 +1743,7 @@ struct Context {
                 parameters.optics={atmosphere_profile->aerosol_strength,distance,0,0};
             }
         }
-        if(height_active || aerial_parameters || water_parameters) {
+        if(height_active || aerial_parameters || water_parameters || sky_pass.cloud_prefix()) {
             const auto new_color_bytes=fog.radiance() ? 0 : reconstruction_pixels()*8;
             const auto new_optics_bytes=aerial_parameters && fog.aerial_buffer_bytes()==0 ?
                 2*atmosphere::aerial_table_bytes : 0;
@@ -1770,14 +1770,15 @@ struct Context {
                 water_parameters ? environment.sampler : nullptr,
                 water_parameters ? water_reservoirs.Get() : nullptr,
                 water_parameters ? water_sheets.Get() : nullptr,
-                frame_constants.water_sky_direction[3]>0 ? sky_pass.atmosphere_view() : nullptr});
+                frame_constants.water_sky_direction[3]>0 ? sky_pass.atmosphere_view() : nullptr,
+                sky_pass.cloud_prefix(),sky_pass.cloud_prefix() ? sky_pass.cloud_prefix_sampler() : nullptr});
         }
         if(selected) {
             const auto light_count=static_cast<std::uint32_t>(std::ranges::count_if(fog_spots,[](auto ordinal){return ordinal!=0;}));
             diagnostics.height_fog=HeightFogDiagnostics{height_active,selected->density_per_m==0 ? "zero_density" : color_reason,
                 height_active ? fog.buffer_bytes() : 0,light_count};
         }
-        if(height_active || aerial_parameters || water_parameters)return;
+        if(height_active || aerial_parameters || water_parameters || sky_pass.cloud_prefix()) return;
         if(auto* source=fog.radiance()) {
             retire_frames(true);
             detach_world_outputs(source);
@@ -1832,6 +1833,21 @@ struct Context {
         depth_of_field.dispatch(*commands.Get(),profile,
             static_cast<float>(scene->near_plane),static_cast<float>(scene->far_plane),rect);
     }
+    std::string_view cloud_depth_reason(const SceneLighting& lighting) const {
+        const auto& environment=lighting.environment;
+        const auto& air=environment.atmosphere;
+        if(!air || !air->clouds || !air->clouds->depth_composition) return "";
+        if(!*air->clouds->depth_composition) return "disabled";
+        if(!scene_visible) return "scene_hidden";
+        if(samples!=1) return "multisample";
+        if(scene_debug_view!=SceneDebugView::color || !rigid_transform(scene->camera_world))
+            return "unsupported_view";
+        if(!scene->world_viewmodel_draws().empty()) return "world_depth_foreground";
+        if(reconstruction_mode!=ReconstructionMode::none) return "reconstruction";
+        if(air->aerial_perspective_m || scene->water_volume ||
+           (environment.height_fog && environment.height_fog->density_per_m>0)) return "other_world_media";
+        return "active";
+    }
     void observe_clouds(const SceneLighting& lighting) {
         pending_clouds.reset();
         const auto& atmosphere_profile=lighting.environment.atmosphere;
@@ -1844,6 +1860,9 @@ struct Context {
         pending_clouds=CloudDiagnostics{
             active,reason,active ? atmosphere::cloud_noise_bytes : 0,active ? atmosphere::cloud_view_bytes : 0,
             lighting.solar_lighting ? lighting.solar_lighting->world_milliseconds : 0};
+        const auto depth_reason=cloud_depth_reason(lighting);
+        pending_clouds->depth_reason=depth_reason=="active" && !active ? "clouds_inactive" : depth_reason;
+        if(sky_pass.cloud_prefix()) pending_clouds->depth_prefix_bytes=atmosphere::cloud_prefix_bytes;
     }
     void prepare_cloud_shadows(const SceneLighting& lighting) {
         pending_cloud_shadows.reset();
@@ -2360,7 +2379,8 @@ struct Context {
         for(std::size_t k=0;k<3;++k)frame_constants.camera[k]=number(scene->camera_world[12+k]);
         frame_constants.camera[3]=(format==vk::Format::eB8G8R8A8Srgb || format==vk::Format::eR8G8B8A8Srgb) ? 1.0f : 0.0f;
         const auto cloud_bytes=sky_pass.cloud_resident_bytes()+sky_pass.cloud_shadow_resident_bytes();
-        sky_pass.prepare(*checked.Get(), frame_buffer, sky_framebuffers, *scene, lighting, aspect, frame_constants.camera[3]);
+        sky_pass.prepare(*checked.Get(), frame_buffer, sky_framebuffers, *scene, lighting, aspect,
+            frame_constants.camera[3],cloud_depth_reason(lighting)=="active");
         if(sky_pass.cloud_resident_bytes()+sky_pass.cloud_shadow_resident_bytes()!=cloud_bytes)
             require_reconstruction_composition_budget(world_composition_mask_bytes(),0);
         observe_clouds(lighting);
@@ -3113,6 +3133,7 @@ struct Context {
         settings.screen_diffuse_half_resolution=settings.screen_diffuse_bounce && diffuse_bounce.gather();
         settings.screen_reflections=scene && scene_visible && reflections.radiance();
         settings.height_fog=scene && scene_visible && fog.radiance();
+        settings.cloud_depth=settings.height_fog && sky_pass.cloud_prefix();
         settings.depth_of_field=scene && scene_visible && depth_of_field.target();
         settings.aerial_perspective=settings.height_fog && aerial_parameters.has_value();
         settings.height_fog_spots=settings.height_fog && (fog_spots[0]!=0 || fog_spots[1]!=0);
@@ -3203,6 +3224,7 @@ struct Context {
                 f.cloud_noise=texture(sky_pass.cloud_noise(),
                     noise_ready ? rs::Lifetime::imported : rs::Lifetime::shared,noise_ready);
                 f.cloud_view=texture(sky_pass.cloud_view(),rs::Lifetime::shared,false);
+                if(settings.cloud_depth)f.cloud_prefix=texture(sky_pass.cloud_prefix(),rs::Lifetime::shared,false);
             }
             if(settings.cloud_shadows) {
                 const bool shadow_ready=!sky_pass.cloud_shadow_dirty();
@@ -4002,8 +4024,10 @@ struct Context {
                 else if(split_media)timestamp(render_vulkan_frame::world_media_split_query);
                 static const HeightFog clear_air{};
                 const auto& authored=scene->lighting.environment.height_fog;
+                const auto cloud_layer=sky_pass.cloud_layer_eye();
                 fog.dispatch(*commands.Get(),authored ? *authored : clear_air,fog_spots,
-                    aerial_parameters ? aerial_parameters->optics[1] : 0.f,water_parameters ? &*water_parameters : nullptr);
+                    aerial_parameters ? aerial_parameters->optics[1] : 0.f,water_parameters ? &*water_parameters : nullptr,
+                    plan.settings.cloud_depth ? &cloud_layer : nullptr);
                 timestamp(17);
                 break;
             }

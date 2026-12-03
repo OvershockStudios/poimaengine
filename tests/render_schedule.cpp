@@ -2410,6 +2410,29 @@ void atmosphere_contracts() {
         count(changed_sun_plan,PassId::atmosphere_view)==1,"Changed sky lighting must reuse the cloud noise");
     ++accepted;
 
+    auto depth_cloud_settings=deferred_cloud_settings;
+    depth_cloud_settings.cloud_depth=depth_cloud_settings.height_fog=true;
+    Fixture clouded_geometry(depth_cloud_settings);
+    setup(clouded_geometry,true,false);
+    setup_clouds(clouded_geometry,true);
+    const auto prefix=clouded_geometry.f.cloud_prefix=cloud_texture(clouded_geometry,Format::rgba16_float,
+        cloud_view_width,cloud_view_height,cloud_prefix_layers,false);
+    const auto clouded_plan=clouded_geometry.plan();
+    clouded_plan.validate();
+    ++accepted;
+    const auto bad_cloud_depth=[&](const char* name,auto mutate) {
+        auto changed=clouded_plan;
+        mutate(changed);
+        rejects(name,[&]{changed.validate();});
+    };
+    bad_cloud_depth("cloud prefix array has a missing segment",[&](auto& p){--p.frame.resources[prefix].layers;});
+    bad_cloud_depth("cloud prefix incorrectly remains registered while disabled",[](auto& p){p.settings.cloud_depth=false;});
+    bad_cloud_depth("cloud prefix lies dormant without a composition stage",[](auto& p){p.settings.height_fog=false;});
+    bad_cloud_depth("cloud prefix hides a composition target alias",[&](auto& p){p.frame.fogged_hdr=prefix;});
+    bad_cloud_depth("cloud prefix missing from opaque composition",[&](auto& p){
+        erase_access(p,PassId::height_fog,prefix,Use::sampled);
+    });
+
     auto bad_clouds=[&](const char* name,auto mutate) {
         auto changed=cloud_plan;
         mutate(changed);

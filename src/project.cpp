@@ -429,6 +429,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_aerial_perspective)result["needs_aerial_perspective"]=true;
     if(p.content.needs_volumetric_clouds)result["needs_volumetric_clouds"]=true;
     if(p.content.needs_cloud_shadows)result["needs_cloud_shadows"]=true;
+    if(p.content.needs_cloud_depth_composition)result["needs_cloud_depth_composition"]=true;
     if(p.content.needs_screen_reflections)result["needs_screen_reflections"]=true;
     if(p.content.needs_screen_contact_shadows)result["needs_screen_contact_shadows"]=true;
     if(p.content.needs_irradiance_volumes)result["needs_irradiance_volumes"]=true;
@@ -534,6 +535,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Aerial perspective requires a compatible Vulkan runtime.");
     require(!content.needs_volumetric_clouds || runtime.at("features").value("volumetric_clouds", false),
         "Volumetric clouds require a compatible Vulkan runtime.");
+    require(!content.needs_cloud_depth_composition || runtime.at("features").value("cloud_depth_composition", false),
+        "Project cloud depth composition requires a runtime with features.cloud_depth_composition.");
     require(!content.needs_cloud_shadows || runtime.at("features").value("cloud_shadows", false),
         "Cloud shadows require a compatible Vulkan runtime.");
     require(!content.needs_screen_reflections || runtime.at("features").value("screen_reflections", false),
@@ -700,7 +703,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","audio_foliage_rustle","audio_rain_gain","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
         "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
-        "particle_velocity_inheritance","particle_emission_toggle","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
+        "particle_velocity_inheritance","particle_emission_toggle","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","cloud_depth_composition","screen_reflections","depth_of_field","foliage_motion",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
         "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images","model_vertex_colors"},
@@ -827,6 +830,8 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "Runtime aerial perspective requires the atmospheric sky feature.");
     require(!features.value("volumetric_clouds",false) || features.value("atmosphere_sky",false),
         "Runtime volumetric clouds require the atmospheric sky feature.");
+    require(!features.value("cloud_depth_composition",false) || features.value("volumetric_clouds",false),
+        "Runtime cloud_depth_composition requires volumetric_clouds.");
     require(!features.value("cloud_shadows",false) || features.value("volumetric_clouds",false),
         "Runtime cloud shadows require the volumetric clouds feature.");
     require(features.at("simulation")==true && features.at("renderer")==true,"Game bundles require a simulation and renderer runtime.");return value;
@@ -870,6 +875,7 @@ struct VerifiedGame {
     bool needs_water_atmosphere_reflection=false;
     bool needs_volumetric_clouds=false;
     bool needs_cloud_shadows=false;
+    bool needs_cloud_depth_composition=false;
     bool needs_water_ripples=false;
     bool needs_water_wave_layers=false;
     bool needs_water_listener_audio=false;
@@ -992,6 +998,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.needs_aerial_perspective=content.needs_aerial_perspective;
     result.needs_volumetric_clouds=content.needs_volumetric_clouds;
     result.needs_cloud_shadows=content.needs_cloud_shadows;
+    result.needs_cloud_depth_composition=content.needs_cloud_depth_composition;
     result.needs_water_ripples=content.needs_water_ripples;
     result.needs_water_wave_layers=content.needs_water_wave_layers;
     result.needs_water_listener_audio=content.needs_water_listener_audio;
@@ -1629,6 +1636,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.needs_aerial_perspective)result["needs_aerial_perspective"]=true;
         if(game.needs_volumetric_clouds)result["needs_volumetric_clouds"]=true;
         if(game.needs_cloud_shadows)result["needs_cloud_shadows"]=true;
+        if(game.needs_cloud_depth_composition)result["needs_cloud_depth_composition"]=true;
         if(game.needs_water_ripples)result["needs_water_ripples"]=true;
         if(game.needs_water_wave_layers)result["needs_water_wave_layers"]=true;
         if(game.needs_water_listener_audio)result["needs_water_listener_audio"]=true;

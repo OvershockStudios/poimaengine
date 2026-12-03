@@ -5,6 +5,7 @@
 #include "poima/cloud_noise_cs.hpp"
 #include "poima/cloud_shadow_cs.hpp"
 #include "poima/cloud_view_cs.hpp"
+#include "poima/cloud_view_prefix_cs.hpp"
 #include "poima/render_schedule.hpp"
 #include "poima/scene.hpp"
 #include "render_embedded_shader.hpp"
@@ -108,8 +109,8 @@ void Pass::allocate_cloud_tables(nvrhi::IDevice& device) {
 }
 
 nvrhi::BindingSetDesc Pass::cloud_view_binding_desc(nvrhi::IBuffer* frame, nvrhi::ITexture* noise,
-    nvrhi::ITexture* density, nvrhi::ITexture* view) const {
-    return nvrhi::BindingSetDesc()
+    nvrhi::ITexture* density, nvrhi::ITexture* view, nvrhi::ITexture* prefix) const {
+    auto bindings = nvrhi::BindingSetDesc()
         .addItem(nvrhi::BindingSetItem::ConstantBuffer(1, frame))
         .addItem(nvrhi::BindingSetItem::PushConstants(0, sizeof(CloudParameters)))
         .addItem(nvrhi::BindingSetItem::Texture_SRV(0, noise))
@@ -117,6 +118,8 @@ nvrhi::BindingSetDesc Pass::cloud_view_binding_desc(nvrhi::IBuffer* frame, nvrhi
         .addItem(nvrhi::BindingSetItem::Sampler(0, cloud_noise_sampler_))
         .addItem(nvrhi::BindingSetItem::Sampler(1, atmosphere_sampler_))
         .addItem(nvrhi::BindingSetItem::Texture_UAV(0, view));
+    if (prefix) bindings.addItem(nvrhi::BindingSetItem::Texture_UAV(1, prefix));
+    return bindings;
 }
 
 nvrhi::BindingSetDesc Pass::cloud_shadow_binding_desc(nvrhi::ITexture* noise, nvrhi::ITexture* shadow) const {
@@ -142,6 +145,33 @@ void Pass::prepare_clouds(nvrhi::IDevice& device, nvrhi::IBuffer* frame, const S
     };
 
     if (!cloud_view_) allocate_cloud_tables(device);
+    if (cloud_depth_) {
+        if (!cloud_prefix_) {
+            auto prefix = make_cloud_texture(device, nvrhi::Format::RGBA16_FLOAT,
+                atmosphere::cloud_view_width, atmosphere::cloud_view_height, atmosphere::cloud_prefix_layers,
+                "Opaque-depth cloud radiance prefixes");
+            auto description = *cloud_view_layout_->getDesc();
+            description.addItem(nvrhi::BindingLayoutItem::Texture_UAV(1));
+            auto layout = device.createBindingLayout(description);
+            auto shader = create_embedded_shader(&device,
+                nvrhi::ShaderDesc(nvrhi::ShaderType::Compute).setEntryName("compute_main"), poima_cloud_view_prefix_cs);
+            require(bool(layout && shader), "Cloud prefix shader or layout creation failed.");
+            auto pipeline = device.createComputePipeline(nvrhi::ComputePipelineDesc()
+                .setComputeShader(shader).addBindingLayout(layout));
+            require(bool(pipeline), "Cloud prefix compute pipeline creation failed.");
+            cloud_prefix_ = std::move(prefix);
+            cloud_prefix_layout_ = std::move(layout);
+            cloud_prefix_compute_.pipeline = std::move(pipeline);
+        }
+        if (!cloud_prefix_compute_.bindings || cloud_prefix_frame_ != frame) {
+            auto bindings = device.createBindingSet(
+                cloud_view_binding_desc(frame, cloud_noise_, density_, cloud_view_, cloud_prefix_), cloud_prefix_layout_);
+            require(bool(bindings), "Cloud prefix compute bindings creation failed.");
+            cloud_prefix_compute_.bindings = std::move(bindings);
+            cloud_prefix_frame_ = frame;
+        }
+        return;
+    }
     if (cloud_view_compute_.bindings && cloud_frame_ == frame) return;
     auto bindings = device.createBindingSet(
         cloud_view_binding_desc(frame, cloud_noise_, density_, cloud_view_), cloud_view_layout_);
@@ -180,7 +210,8 @@ void Pass::prepare_cloud_shadow(nvrhi::IDevice& device, const AtmosphereSettings
 }
 
 std::uint64_t Pass::cloud_resident_bytes() const noexcept {
-    return cloud_view_ ? atmosphere::cloud_noise_bytes + atmosphere::cloud_view_bytes : 0;
+    return (cloud_view_ ? atmosphere::cloud_noise_bytes + atmosphere::cloud_view_bytes : 0) +
+        (cloud_prefix_ ? atmosphere::cloud_prefix_bytes : 0);
 }
 
 bool Pass::cloud_shadow_dirty() const noexcept {
@@ -205,7 +236,10 @@ void Pass::verify_cloud_bindings(const render_schedule::Schedule& plan) const {
     auto* clouds = texture(resources.cloud_view);
     require_bindings(cloud_noise_compute_.bindings,
         nvrhi::BindingSetDesc().addItem(nvrhi::BindingSetItem::Texture_UAV(0, noise)));
-    require_bindings(cloud_view_compute_.bindings, cloud_view_binding_desc(frame, noise, density, clouds));
+    require(plan.settings.cloud_depth == cloud_depth_, "Opaque cloud state differs from the validated schedule.");
+    const auto& integration = cloud_depth_ ? cloud_prefix_compute_ : cloud_view_compute_;
+    require_bindings(integration.bindings, cloud_view_binding_desc(frame, noise, density, clouds,
+        cloud_depth_ ? texture(resources.cloud_prefix) : nullptr));
     require_bindings(cloud_raster_.bindings, sky_binding_desc(frame, density, texture(resources.atmosphere_view), clouds));
     require(plan.settings.cloud_shadows == cloud_shadows_enabled_,
         "Cloud shadow state differs from its validated schedule.");
@@ -230,8 +264,9 @@ void Pass::compute_cloud_view(nvrhi::ICommandList& commands) {
     require(clouds_enabled_ && !cloud_view_recorded_ && (!cloud_noise_dirty() || cloud_noise_recorded_) &&
         (!atmosphere_density_dirty() || density_recorded_), "Volumetric cloud view dispatch needs current optical density and cloud noise.");
     nvrhi::ComputeState state;
-    state.pipeline = cloud_view_compute_.pipeline;
-    state.bindings.push_back(cloud_view_compute_.bindings);
+    const auto& integration = cloud_depth_ ? cloud_prefix_compute_ : cloud_view_compute_;
+    state.pipeline = integration.pipeline;
+    state.bindings.push_back(integration.bindings);
     commands.setComputeState(state);
     commands.setPushConstants(&cloud_parameters_, sizeof(CloudParameters));
     constexpr auto group = atmosphere::thread_group_size;

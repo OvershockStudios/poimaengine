@@ -37,6 +37,8 @@ struct Inputs {
     nvrhi::IBuffer* water_reservoirs = nullptr;
     nvrhi::IBuffer* water_sheets = nullptr;
     nvrhi::ITexture* water_atmosphere_view = nullptr;
+    nvrhi::ITexture* cloud_prefix = nullptr;
+    nvrhi::ISampler* cloud_sampler = nullptr;
     friend bool operator==(const Inputs&, const Inputs&) = default;
 };
 
@@ -87,7 +89,7 @@ public:
     void dispatch_aerial(nvrhi::ICommandList& commands, const AerialParameters& parameters) const;
     void dispatch(nvrhi::ICommandList& commands, const HeightFog& profile,
                   const std::array<std::uint32_t, 2>& spot_ordinals, float aerial_max_distance_m = 0,
-                  const WaterParameters* water = nullptr) const;
+                  const WaterParameters* water = nullptr, const std::array<float, 4>* cloud_layer = nullptr) const;
 
     nvrhi::ITexture* radiance() const noexcept { return fogged_hdr_.Get(); }
     nvrhi::ITexture* aerial_scattering() const noexcept {
@@ -106,11 +108,11 @@ private:
     };
 
     void prepare_aerial_tables(nvrhi::IDevice& device);
-    const Pipeline& prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water);
+    const Pipeline& prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water, bool clouds);
 
     nvrhi::TextureHandle fogged_hdr_, aerial_scattering_, aerial_transmittance_;
     nvrhi::SamplerHandle aerial_sampler_;
-    std::array<Pipeline,4> compositors_;
+    std::array<Pipeline,5> compositors_;
     Pipeline aerial_compute_;
     nvrhi::BindingSetHandle bindings_, aerial_bindings_;
     Inputs inputs_;

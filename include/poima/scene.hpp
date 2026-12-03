@@ -146,6 +146,7 @@ struct CloudSettings {
     float extinction_per_km=4;
     std::array<float,2> wind_m_per_s{};
     std::optional<float> shadow_strength;
+    std::optional<bool> depth_composition{};
 };
 struct AtmosphereSettings {
     double sea_level_m=0;

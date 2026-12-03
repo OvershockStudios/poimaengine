@@ -92,7 +92,7 @@ static SkySettings sky_value(const Json& value) {
     return result;
 }
 static CloudSettings cloud_value(const Json& value) {
-    fields(value,{"base_height_m","thickness_m","coverage","extinction_per_km","wind_m_per_s","shadow_strength"},
+    fields(value,{"base_height_m","thickness_m","coverage","extinction_per_km","wind_m_per_s","shadow_strength","depth_composition"},
         {"base_height_m","thickness_m","coverage","extinction_per_km","wind_m_per_s"});
     const auto number=[&](const char* name,double minimum,double maximum) {
         const auto& field=value.at(name);
@@ -108,6 +108,10 @@ static CloudSettings cloud_value(const Json& value) {
     CloudSettings result{number("base_height_m",250,12000),number("thickness_m",100,6000),number("coverage",0,1),
         number("extinction_per_km",0,32),wind.get<std::array<float,2>>(),std::nullopt};
     if(value.contains("shadow_strength"))result.shadow_strength=number("shadow_strength",0,1);
+    if(value.contains("depth_composition")) {
+        require(value.at("depth_composition").is_boolean(),"Cloud depth_composition must be Boolean.");
+        result.depth_composition=value.at("depth_composition").get<bool>();
+    }
     return result;
 }
 LightingEnvironment environment_value(const Json& value) {

@@ -308,6 +308,19 @@ void Schedule::validate(bool before_acquire) const {
             !valid(clouds,Format::rgba16_float,atmosphere::cloud_view_width,atmosphere::cloud_view_height,1))
             fail("invalid volumetric cloud textures");
         require_distinct_roles(frame.cloud_noise,frame.cloud_view,"cloud texture aliases another resource role");
+        if(settings.cloud_depth) {
+            required(frame.cloud_prefix);
+            const auto& prefix=resource(frame.cloud_prefix);
+            if(!settings.height_fog || settings.aerial_perspective || settings.reconstruction ||
+                settings.products_debug || frame.water_columns!=none ||
+                !valid(prefix,Format::rgba16_float,atmosphere::cloud_view_width,atmosphere::cloud_view_height,
+                    atmosphere::cloud_prefix_layers) || prefix.initialized)
+                fail("invalid opaque-depth cloud prefix route");
+            require_distinct_roles(frame.cloud_prefix,none,"cloud prefix texture aliases another resource role");
+            if(frame.cloud_prefix==frame.cloud_view || frame.cloud_prefix==frame.cloud_noise ||
+                frame.cloud_prefix==frame.cloud_shadow)
+                fail("cloud prefix aliases another cloud texture");
+        } else if(frame.cloud_prefix!=none)fail("cloud prefix texture without active depth-aware clouds");
         if(settings.cloud_shadows) {
             required(frame.cloud_shadow);
             const auto& map=resource(frame.cloud_shadow);
@@ -322,11 +335,12 @@ void Schedule::validate(bool before_acquire) const {
         for(auto role:{frame.atmosphere_density,frame.atmosphere_view,frame.aerial_scattering,frame.aerial_transmittance,
             frame.reflected_hdr,frame.reflection_roughness,frame.fogged_hdr,frame.sprite_hdr,frame.sprite_coverage,
             frame.display_ldr,frame.composition_mask,frame.exposure_state,frame.exposure_readback}) {
-            if(role!=none && (role==frame.cloud_noise || role==frame.cloud_view || role==frame.cloud_shadow))
+            if(role!=none && (role==frame.cloud_noise || role==frame.cloud_view || role==frame.cloud_shadow || role==frame.cloud_prefix))
                 fail("cloud texture aliases an optical or composition role");
         }
         cloud_noise_dirty=!noise.initialized;
-    } else if(frame.cloud_noise!=none || frame.cloud_view!=none || frame.cloud_shadow!=none || settings.cloud_shadows) {
+    } else if(frame.cloud_noise!=none || frame.cloud_view!=none || frame.cloud_shadow!=none || settings.cloud_shadows ||
+        frame.cloud_prefix!=none || settings.cloud_depth) {
         fail("cloud textures without active volumetric clouds");
     }
     const bool exposure_readback=frame.exposure_readback!=none;
@@ -413,7 +427,7 @@ void Schedule::validate(bool before_acquire) const {
         for(auto id:{frame.reflection_roughness,frame.reflected_hdr,frame.fogged_hdr,frame.focused_hdr,
             frame.composition_mask,frame.sprite_hdr,frame.sprite_coverage,frame.display_ldr,
             frame.exposure_state,frame.exposure_readback,frame.atmosphere_density,frame.atmosphere_view,
-            frame.aerial_scattering,frame.aerial_transmittance,frame.cloud_noise,frame.cloud_view,frame.cloud_shadow})
+            frame.aerial_scattering,frame.aerial_transmittance,frame.cloud_noise,frame.cloud_view,frame.cloud_shadow,frame.cloud_prefix})
             if(id!=none && (id==frame.diffuse_donor || id==frame.bounced_hdr || id==frame.diffuse_gather))fail(alias_error);
     } else if(settings.screen_diffuse_half_resolution || frame.diffuse_donor!=none ||
         frame.bounced_hdr!=none || frame.diffuse_gather!=none)
@@ -798,11 +812,13 @@ void Schedule::validate(bool before_acquire) const {
                 !matches(pass.accesses[0],frame.cloud_noise,Use::image_write,true))fail("invalid cloud noise precomputation");
         }
         if(pass.id==PassId::cloud_view) {
-            if(!settings.volumetric_clouds || pass.accesses.size()!=4 ||
+            if(!settings.volumetric_clouds || pass.accesses.size()!=(settings.cloud_depth ? 5u : 4u) ||
                 !matches(pass.accesses[0],frame.frame,Use::constant,false) ||
                 !matches(pass.accesses[1],frame.cloud_noise,Use::sampled,false) ||
                 !matches(pass.accesses[2],frame.atmosphere_density,Use::sampled,false) ||
-                !matches(pass.accesses[3],frame.cloud_view,Use::image_write,true))fail("invalid cloud integration bindings");
+                !matches(pass.accesses[3],frame.cloud_view,Use::image_write,true) ||
+                (settings.cloud_depth && !matches(pass.accesses[4],frame.cloud_prefix,Use::image_write,true)))
+                fail("invalid cloud integration bindings");
         }
         if(pass.id==PassId::cloud_shadow) {
             if(!cloud_shadow_dirty || pass.accesses.size()!=2 ||
@@ -970,7 +986,7 @@ void Schedule::validate(bool before_acquire) const {
                 (settings.screen_reflections && !screen_reflected))fail("unexpected or premature height fog pass");
             const auto inputs=4u+(world_media_reads_lighting(settings) ? 2u : 0u)+(settings.aerial_perspective ? 2u : 0u)+
                 (frame.water_columns!=none ? 3u : 0u)+(frame.water_reservoirs!=none ? 1u : 0u)+
-                (frame.water_sheets!=none ? 1u : 0u)+(settings.water_atmosphere_reflection ? 1u : 0u);
+                (frame.water_sheets!=none ? 1u : 0u)+(settings.water_atmosphere_reflection ? 1u : 0u) + (settings.cloud_depth ? 1u : 0u);
             if(pass.accesses.size()!=inputs ||
                 !has(surface_radiance(frame,settings),Use::sampled) || !has(frame.depth,Use::sampled) ||
                 !has(frame.frame,Use::constant) || !has(frame.fogged_hdr,Use::image_write))fail("invalid height fog bindings");
@@ -987,6 +1003,7 @@ void Schedule::validate(bool before_acquire) const {
                 fail("missing falling water input");
             if(settings.water_atmosphere_reflection && !has(frame.atmosphere_view,Use::sampled))
                 fail("missing water atmosphere reflection");
+            if(settings.cloud_depth && !has(frame.cloud_prefix,Use::sampled))fail("missing cloud prefix composition input");
             world_fogged=true;
         }
         if(pass.id==PassId::depth_of_field) {
@@ -1360,6 +1377,11 @@ void Schedule::validate(bool before_acquire) const {
                     a.use==Use::sampled && !a.initialize;
                 if(!produced && !consumed)fail("cloud texture used outside cloud integration or sky composition");
             }
+            if(settings.cloud_depth && a.resource==frame.cloud_prefix) {
+                const bool produced=pass.id==PassId::cloud_view && a.use==Use::image_write && a.initialize;
+                const bool consumed=pass.id==PassId::height_fog && a.use==Use::sampled && !a.initialize;
+                if(!produced && !consumed)fail("cloud prefix used outside integration or world composition");
+            }
             if(settings.cloud_shadows && a.resource==frame.cloud_shadow) {
                 const bool produced=pass.id==PassId::cloud_shadow && a.use==Use::image_write && a.initialize;
                 const bool consumed=direct_lighting && a.use==Use::sampled && !a.initialize;
@@ -1506,6 +1528,7 @@ Schedule build(FrameResources frame,Settings settings) {
         add(clouds,f.cloud_noise,Use::sampled);
         add(clouds,f.atmosphere_density,Use::sampled);
         add(clouds,f.cloud_view,Use::image_write,true);
+        if(settings.cloud_depth)add(clouds,f.cloud_prefix,Use::image_write,true);
     }
     if(settings.cloud_shadows && f.cloud_shadow!=none && !result.resource(f.cloud_shadow).initialized) {
         auto& shadow=pass(PassId::cloud_shadow);
@@ -1592,6 +1615,7 @@ Schedule build(FrameResources frame,Settings settings) {
             add(fog,f.ibl_brdf,Use::sampled);
             if(settings.water_atmosphere_reflection)add(fog,f.atmosphere_view,Use::sampled);
         }
+        if(settings.cloud_depth)add(fog,f.cloud_prefix,Use::sampled);
         add(fog,f.fogged_hdr,Use::image_write,true);
     }
     if(settings.depth_of_field) {

@@ -181,13 +181,14 @@ void Pass::prepare_raster(nvrhi::IDevice& device, nvrhi::IBuffer* frame,
 
 void Pass::prepare(nvrhi::IDevice& device, nvrhi::IBuffer* frame,
     std::span<const nvrhi::FramebufferHandle> framebuffers, const SceneSnapshot& scene,
-    const SceneLighting& lighting, double aspect, float srgb) {
+    const SceneLighting& lighting, double aspect, float srgb, bool cloud_depth) {
     const auto& sky = lighting.environment.sky;
     enabled_ = sky.enabled;
     constants_ = {};
     atmosphere_enabled_ = false;
     orbital_enabled_ = false;
     clouds_enabled_ = false;
+    cloud_depth_ = false;
     cloud_shadows_enabled_ = false;
     cloud_shadow_position_ = {};
     observer_height_m_ = 0;
@@ -267,6 +268,7 @@ void Pass::prepare(nvrhi::IDevice& device, nvrhi::IBuffer* frame,
         const auto& clouds = profile->clouds;
         clouds_enabled_ = clouds && clouds->coverage > 0 && clouds->extinction_per_km > 0;
         if (clouds_enabled_) {
+            cloud_depth_ = cloud_depth;
             const auto time = lighting.solar_lighting ? lighting.solar_lighting->world_milliseconds : 0;
             prepare_clouds(device, frame, scene, *profile, time);
             cloud_shadows_enabled_ = clouds->shadow_strength.value_or(0.0f) > 0 && sun_lit &&

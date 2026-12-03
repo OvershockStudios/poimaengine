@@ -147,7 +147,7 @@ struct FrameResources {
     ResourceId exposure_state=none,exposure_readback=none;
     ResourceId atmosphere_density=none,atmosphere_view=none;
     ResourceId aerial_scattering=none,aerial_transmittance=none;
-    ResourceId cloud_noise=none,cloud_view=none,cloud_shadow=none;
+    ResourceId cloud_noise=none,cloud_view=none,cloud_shadow=none,cloud_prefix=none;
     VisibilityBuffers visibility;
 };
 struct Settings {
@@ -164,7 +164,7 @@ struct Settings {
     bool water_caustics=false,water_shore_foam_sun=false;
     bool water_atmosphere_reflection=false;
     bool aerial_perspective=false;
-    bool volumetric_clouds=false,cloud_shadows=false;
+    bool volumetric_clouds=false,cloud_shadows=false,cloud_depth=false;
     bool spatial_aa=false;
     bool auto_exposure=false,exposure_history_valid=false;
 };

@@ -407,6 +407,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
                 if(atmosphere.contains("clouds")) {
                     result.needs_volumetric_clouds=true;
                     if(atmosphere.at("clouds").contains("shadow_strength"))result.needs_cloud_shadows=true;
+                    if(atmosphere.at("clouds").contains("depth_composition"))result.needs_cloud_depth_composition=true;
                 }
             }
             if(environment.contains("screen_reflections"))result.needs_screen_reflections=true;

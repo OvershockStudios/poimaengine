@@ -60,13 +60,13 @@ foreach(shader_target ${poima_water_ray_shader} smoke scene scene_products scene
         deferred_lighting_reflection_donor deferred_lighting_ao_reflection_donor
         deferred_lighting_color_reflection_donor deferred_lighting_color_ao_reflection_donor
         screen_diffuse_bounce screen_diffuse_bounce_half screen_diffuse_bounce_resolve
-        screen_reflections depth_of_field height_fog height_fog_aerial height_fog_water height_fog_water_aerial aerial_perspective auto_exposure
+        screen_reflections depth_of_field height_fog height_fog_clouds height_fog_aerial height_fog_water height_fog_water_aerial aerial_perspective auto_exposure
         ambient_occlusion ambient_occlusion_filter scene_output scene_output_ao scene_output_products scene_output_bloom scene_output_products_bloom scene_output_grade scene_output_grade_bloom
         scene_output_exposure scene_output_bloom_exposure scene_output_grade_exposure scene_output_grade_bloom_exposure
         scene_output_aces2 scene_output_bloom_aces2 scene_output_grade_aces2 scene_output_grade_bloom_aces2
         scene_output_exposure_aces2 scene_output_bloom_exposure_aces2 scene_output_grade_exposure_aces2 scene_output_grade_bloom_exposure_aces2
         displacement_control displacement_control_products displacement_camera displacement_camera_products displacement_shadow
-        spatial_aa bloom viewmodel_composite viewmodel_resolve sky sky_atmosphere sky_orbital sky_clouds atmosphere_density atmosphere_sky_view cloud_noise cloud_view cloud_shadow
+        spatial_aa bloom viewmodel_composite viewmodel_resolve sky sky_atmosphere sky_orbital sky_clouds atmosphere_density atmosphere_sky_view cloud_noise cloud_view cloud_view_prefix cloud_shadow
         shadow skinning gpu_visibility cluster_lights temporal_inputs temporal_composed_inputs temporal_sprite_inputs temporal_composed_sprite_inputs editor_overlay game_ui particle_sprite particle_sprite_temporal
         particle_sprite_water particle_sprite_temporal_water particle_sprite_spot particle_sprite_temporal_spot
         scene_colors scene_products_colors scene_deferred_colors scene_deferred_color_colors shadow_colors
@@ -79,7 +79,7 @@ elseif(shader MATCHES "^particle_sprite.*_spot$")
     set(shader_stages vs)
 elseif(shader MATCHES "^displacement_")
     set(shader_stages ds)
-elseif(shader MATCHES "^(skinning|gpu_visibility|cluster_lights|temporal(_composed)?(_sprite)?_inputs|deferred_lighting.*|ambient_occlusion.*|screen_diffuse_bounce.*|screen_reflections|depth_of_field|height_fog.*|water_ray_probe|aerial_perspective|auto_exposure|atmosphere_density|atmosphere_sky_view|cloud_(noise|view|shadow))$")
+elseif(shader MATCHES "^(skinning|gpu_visibility|cluster_lights|temporal(_composed)?(_sprite)?_inputs|deferred_lighting.*|ambient_occlusion.*|screen_diffuse_bounce.*|screen_reflections|depth_of_field|height_fog.*|water_ray_probe|aerial_perspective|auto_exposure|atmosphere_density|atmosphere_sky_view|cloud_(noise|view|view_prefix|shadow))$")
     set(shader_stages cs)
 elseif(shader MATCHES "^(scene_output_grade|spatial_aa)" OR shader MATCHES "^scene_output.*_(exposure|aces2)$" OR shader MATCHES "^sky_(atmosphere|orbital|clouds)$" OR shader MATCHES "^particle_sprite.*_water$")
     set(shader_stages ps)
@@ -180,8 +180,14 @@ foreach(stage IN LISTS shader_stages)
         elseif(shader STREQUAL "sky_orbital")
             list(APPEND shader_defines -DPOIMA_ORBITAL_ATMOSPHERE=1)
         endif()
+    elseif(shader STREQUAL "cloud_view_prefix")
+        set(shader_source "${CMAKE_SOURCE_DIR}/shaders/cloud_view.hlsl")
+        list(APPEND shader_defines -DPOIMA_CLOUD_DEPTH_PREFIX=1)
     elseif(shader MATCHES "^height_fog_.+$")
         set(shader_source "${CMAKE_SOURCE_DIR}/shaders/height_fog.hlsl")
+        if(shader STREQUAL "height_fog_clouds")
+            list(APPEND shader_defines -DPOIMA_OPAQUE_CLOUDS=1)
+        endif()
         if(shader MATCHES "_aerial$")
             list(APPEND shader_defines -DPOIMA_AERIAL_PERSPECTIVE=1)
         endif()
@@ -227,11 +233,11 @@ foreach(stage IN LISTS shader_stages)
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/water_ripple_normal.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/foliage_motion.hlsli" "${CMAKE_SOURCE_DIR}/shaders/surface_layer.hlsli")
     endif()
-    if(shader MATCHES "^(ambient_occlusion.*|deferred_lighting.*|scene_deferred.*|scene|scene_products|shadow|displacement_.*|cluster_lights|temporal(_composed)?(_sprite)?_inputs|sky(_atmosphere|_orbital|_clouds)?|screen_diffuse_bounce.*|screen_reflections|height_fog.*|water_ray_probe|aerial_perspective|cloud_view|particle_sprite.*_water)$")
+    if(shader MATCHES "^(ambient_occlusion.*|deferred_lighting.*|scene_deferred.*|scene|scene_products|shadow|displacement_.*|cluster_lights|temporal(_composed)?(_sprite)?_inputs|sky(_atmosphere|_orbital|_clouds)?|screen_diffuse_bounce.*|screen_reflections|height_fog.*|water_ray_probe|aerial_perspective|cloud_view(_prefix)?|particle_sprite.*_water)$")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/scene_frame.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/water_constants.hlsli")
     endif()
-    if(shader MATCHES "^(sky_atmosphere|sky_orbital|sky_clouds|atmosphere_density|atmosphere_sky_view|aerial_perspective|cloud_view)$")
+    if(shader MATCHES "^(sky_atmosphere|sky_orbital|sky_clouds|atmosphere_density|atmosphere_sky_view|aerial_perspective|cloud_view(_prefix)?|height_fog_clouds)$")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/atmosphere_lookup.hlsli")
     endif()
     if(shader MATCHES "^(aerial_perspective|height_fog.*_aerial)$")
@@ -255,7 +261,13 @@ foreach(stage IN LISTS shader_stages)
             "${CMAKE_SOURCE_DIR}/shaders/scene_shadow_filter.hlsli"
             "${CMAKE_SOURCE_DIR}/shaders/water_ripple_normal.hlsli")
     endif()
-    if(shader MATCHES "^cloud_(view|shadow)$")
+    if(shader MATCHES "^cloud_view(_prefix)?$" OR shader STREQUAL "height_fog_clouds")
+        list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/cloud_view_interval.hlsli")
+    endif()
+    if(shader STREQUAL "height_fog_clouds")
+        list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/cloud_opaque_lookup.hlsli")
+    endif()
+    if(shader MATCHES "^cloud_(view(_prefix)?|shadow)$")
         list(APPEND shader_dependencies "${CMAKE_SOURCE_DIR}/shaders/cloud_density.hlsli")
     endif()
     if(shader MATCHES "^(deferred_lighting.*|scene_deferred.*|scene|scene_products|shadow|temporal(_composed)?(_sprite)?_inputs)$")

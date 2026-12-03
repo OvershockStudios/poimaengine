@@ -24,10 +24,11 @@ guarded transaction to keep its sky and atmosphere settings together.
 | `extinction_per_km` | Optical density multiplier from 0 to 32 per kilometre. |
 | `wind_m_per_s` | Horizontal cloud motion along world X and Z, from −100 to 100 metres per second on each axis. |
 | `shadow_strength` | Optional strength from 0 to 1 for attenuation of direct sunlight on opaque surfaces. Zero clears the effect. |
+| `depth_composition` | Optional Boolean for clouds in front of opaque surfaces in supported 1× color views. Omission and false use the sky-only composition. |
 
 Omit the profile to use the atmospheric sky by itself. Coverage or extinction
 of zero also clears the layer. When the atmospheric sky is inactive, clouds
-fall back with it. Only `shadow_strength` can be omitted from a profile.
+fall back with it. The shadow and depth options can be omitted from a profile.
 
 ## Motion and light
 
@@ -48,13 +49,21 @@ Density fades between 36 and 48 km along the ray. The RGBA16F view stores
 premultiplied cloud light and transmittance. The two textures use 1,214,464
 logical bytes in total, including the retained density field.
 
-Clouds appear in the sky draw. Opaque scene geometry can occlude the sky
-normally. The layer's internal illumination includes self-shadowing. Its
-sky composition uses the background. Viewing cloud volume in front of
-opaque objects while flying through the layer requires depth-aware composition.
+By default, clouds appear in the sky draw and opaque geometry occludes them.
+The layer's internal illumination includes self-shadowing.
 Forward color supports 1× and 4× MSAA. Deferred color uses 1×. With FSR active,
 background pixels receive a reactive signal to reduce accumulation of moving
 cloud edges. Opaque-surface history keeps its regular behavior.
+
+With `depth_composition` enabled in a supported 1× view, the renderer stores
+24 cumulative light and transmittance samples per low-resolution cloud ray
+and applies the volume up to the distance of the opaque surface. The
+additional RGBA16F table uses 3,981,312 logical bytes. Opaque pixels before
+the cloud layer retain their incoming color. The feature uses the shared
+world-media output, which needs an additional eight bytes per render pixel
+when no other pass has allocated it. The renderer uses sky-only composition
+for active aerial perspective, height fog or optical water, image
+reconstruction, diagnostic views and world-depth foregrounds.
 
 ## Shadows on world geometry
 
@@ -87,6 +96,12 @@ reports available GPU timing for the cloud view integration.
 `world.dependencies`, project inspection and game inspection report
 `needs_volumetric_clouds`. Export with an installed Vulkan runtime that
 advertises `features.volumetric_clouds`.
+
+An authored `depth_composition` field requires
+`features.cloud_depth_composition`. When the field is present,
+`render_diagnostics.volumetric_clouds.depth_composition` reports activation,
+the fallback reason, prefix bytes and any available GPU timing for the
+opaque composition pass.
 
 When `shadow_strength` is authored, `render_diagnostics.cloud_shadows`
 reports activation, the selected light, the map generation and texture bytes.

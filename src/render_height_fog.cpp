@@ -6,6 +6,7 @@
 #include "poima/atmosphere_dimensions.hpp"
 #include "poima/height_fog_aerial_cs.hpp"
 #include "poima/height_fog_cs.hpp"
+#include "poima/height_fog_clouds_cs.hpp"
 #include "poima/height_fog_water_cs.hpp"
 #include "poima/height_fog_water_aerial_cs.hpp"
 #include "poima/render_schedule.hpp"
@@ -50,9 +51,11 @@ static_assert(sizeof(FogWaterConstants)==112 && sizeof(FogAerialWaterConstants)=
 static_assert(sizeof(AerialParameters) == 48 && offsetof(AerialParameters, sunlight_rgb) == 16 &&
               offsetof(AerialParameters, optics) == 32);
 
-constexpr std::size_t variant(bool aerial, bool water) { return (aerial ? 1u : 0u) + (water ? 2u : 0u); }
-constexpr std::uint32_t push_size(bool aerial, bool water) {
-    return (aerial ? sizeof(FogAerialConstants) : sizeof(FogConstants)) + (water ? sizeof(WaterParameters) : 0);
+constexpr std::size_t variant(bool aerial, bool water, bool clouds) {
+    return clouds ? 4u : (aerial ? 1u : 0u) + (water ? 2u : 0u);
+}
+constexpr std::uint32_t push_size(bool aerial, bool water, bool clouds) {
+    return ((aerial || clouds) ? sizeof(FogAerialConstants) : sizeof(FogConstants)) + (water ? sizeof(WaterParameters) : 0);
 }
 
 nvrhi::BindingSetDesc fog_binding_desc(const Inputs& inputs, nvrhi::ITexture* destination,
@@ -61,7 +64,7 @@ nvrhi::BindingSetDesc fog_binding_desc(const Inputs& inputs, nvrhi::ITexture* de
     nvrhi::BindingSetDesc desc;
     desc
         .addItem(nvrhi::BindingSetItem::ConstantBuffer(1, inputs.frame))
-        .addItem(nvrhi::BindingSetItem::PushConstants(0,push_size(inputs.atmosphere_density,inputs.water_columns)))
+        .addItem(nvrhi::BindingSetItem::PushConstants(0,push_size(inputs.atmosphere_density,inputs.water_columns,inputs.cloud_prefix)))
         .addItem(nvrhi::BindingSetItem::Texture_SRV(0, inputs.surface_hdr))
         .addItem(nvrhi::BindingSetItem::Texture_SRV(1, inputs.depth))
         .addItem(nvrhi::BindingSetItem::Texture_SRV(5, inputs.shadow))
@@ -71,6 +74,10 @@ nvrhi::BindingSetDesc fog_binding_desc(const Inputs& inputs, nvrhi::ITexture* de
         desc.addItem(nvrhi::BindingSetItem::Texture_SRV(2, scattering))
             .addItem(nvrhi::BindingSetItem::Texture_SRV(3, transmittance))
             .addItem(nvrhi::BindingSetItem::Sampler(0, sampler));
+    }
+    if (inputs.cloud_prefix) {
+        desc.addItem(nvrhi::BindingSetItem::Texture_SRV(4, inputs.cloud_prefix))
+            .addItem(nvrhi::BindingSetItem::Sampler(0, inputs.cloud_sampler));
     }
     if (inputs.water_columns) {
         desc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(7,inputs.water_columns))
@@ -324,13 +331,13 @@ nvrhi::BufferHandle allocate_water_sheets(nvrhi::IDevice& device) {
     return buffer;
 }
 
-const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water) {
-    auto& selected=compositors_[variant(aerial,water)];
+const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water, bool clouds) {
+    auto& selected=compositors_[variant(aerial,water,clouds)];
     if (selected.handle) return selected;
     nvrhi::BindingLayoutDesc desc;
     desc.setVisibility(nvrhi::ShaderType::Compute)
         .addItem(nvrhi::BindingLayoutItem::ConstantBuffer(1))
-        .addItem(nvrhi::BindingLayoutItem::PushConstants(0,push_size(aerial,water)))
+        .addItem(nvrhi::BindingLayoutItem::PushConstants(0,push_size(aerial,water,clouds)))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(0))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(1))
         .addItem(nvrhi::BindingLayoutItem::Texture_SRV(5))
@@ -339,6 +346,10 @@ const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aeri
     if (aerial) {
         desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(2))
             .addItem(nvrhi::BindingLayoutItem::Texture_SRV(3))
+            .addItem(nvrhi::BindingLayoutItem::Sampler(0));
+    }
+    if (clouds) {
+        desc.addItem(nvrhi::BindingLayoutItem::Texture_SRV(4))
             .addItem(nvrhi::BindingLayoutItem::Sampler(0));
     }
     if (water) {
@@ -351,7 +362,7 @@ const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aeri
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(11));
     }
     auto layout = device.createBindingLayout(desc);
-    auto pipeline=water ?
+    auto pipeline=clouds ? make_pipeline(device,layout,poima_height_fog_clouds_cs) : water ?
         (aerial ? make_pipeline(device,layout,poima_height_fog_water_aerial_cs)
                 : make_pipeline(device,layout,poima_height_fog_water_cs)) :
         (aerial ? make_pipeline(device,layout,poima_height_fog_aerial_cs)
@@ -447,7 +458,9 @@ void Pass::prepare(nvrhi::IDevice& device, const Inputs& inputs) {
     if (inputs.water_columns && (!inputs.water_specular || !inputs.water_brdf || !inputs.water_sampler ||
         !inputs.water_reservoirs || !inputs.water_sheets))
         throw std::runtime_error("Water optics require the prepared environment descriptors.");
-    const auto& compositor=prepare_compositor(device,inputs.atmosphere_density,inputs.water_columns);
+    if (inputs.cloud_prefix && (!inputs.cloud_sampler || inputs.atmosphere_density || inputs.water_columns))
+        throw std::runtime_error("Opaque-depth cloud composition requires a dry air-only media pass.");
+    const auto& compositor=prepare_compositor(device,inputs.atmosphere_density,inputs.water_columns,inputs.cloud_prefix);
     auto bindings = device.createBindingSet(
         fog_binding_desc(inputs, target, aerial_scattering_, aerial_transmittance_, aerial_sampler_), compositor.layout);
     if (!bindings) throw std::runtime_error("Atmospheric media compositor bindings creation failed.");
@@ -499,7 +512,9 @@ void Pass::verify_bindings(const render_schedule::Schedule& plan) const {
         .water_sampler=inputs_.water_sampler,
         .water_reservoirs=frame.water_reservoirs!=render_schedule::none ? buffer(frame.water_reservoirs) : inputs_.water_reservoirs,
         .water_sheets=frame.water_sheets!=render_schedule::none ? buffer(frame.water_sheets) : inputs_.water_sheets,
-        .water_atmosphere_view=plan.settings.water_atmosphere_reflection ? texture(frame.atmosphere_view) : nullptr
+        .water_atmosphere_view=plan.settings.water_atmosphere_reflection ? texture(frame.atmosphere_view) : nullptr,
+        .cloud_prefix=plan.settings.cloud_depth ? texture(frame.cloud_prefix) : nullptr,
+        .cloud_sampler=inputs_.cloud_sampler
     };
     const auto scattering = aerial ? texture(frame.aerial_scattering) : nullptr;
     const auto transmittance = aerial ? texture(frame.aerial_transmittance) : nullptr;
@@ -525,9 +540,11 @@ void Pass::dispatch_aerial(nvrhi::ICommandList& commands, const AerialParameters
 
 void Pass::dispatch(nvrhi::ICommandList& commands, const HeightFog& profile,
                     const std::array<std::uint32_t, 2>& spot_ordinals, float aerial_max_distance_m,
-                    const WaterParameters* water) const {
+                    const WaterParameters* water, const std::array<float, 4>* cloud_layer) const {
     if (profile.spot_lights.size() > spot_ordinals.size()) throw std::runtime_error("Height fog supports at most two spotlights.");
     const bool aerial = inputs_.atmosphere_density != nullptr;
+    if ((cloud_layer!=nullptr)!=(inputs_.cloud_prefix!=nullptr))
+        throw std::runtime_error("Cloud prefix parameters differ from the prepared compositor.");
     if ((water!=nullptr)!=(inputs_.water_columns!=nullptr))
         throw std::runtime_error("Water optics parameters differ from the prepared compositor.");
     if (aerial ? !(aerial_max_distance_m > 0) || !std::isfinite(aerial_max_distance_m) : aerial_max_distance_m != 0)
@@ -545,10 +562,13 @@ void Pass::dispatch(nvrhi::ICommandList& commands, const HeightFog& profile,
         constants.scattering[i] = profile.spot_lights[i].scattering;
     }
     nvrhi::ComputeState state;
-    state.pipeline=compositors_[variant(aerial,water!=nullptr)].handle;
+    state.pipeline=compositors_[variant(aerial,water!=nullptr,cloud_layer!=nullptr)].handle;
     state.bindings.push_back(bindings_);
     commands.setComputeState(state);
-    if (aerial && water) {
+    if (cloud_layer) {
+        const FogAerialConstants extended{constants,*cloud_layer};
+        commands.setPushConstants(&extended,sizeof(extended));
+    } else if (aerial && water) {
         const FogAerialWaterConstants extended{{constants,{aerial_max_distance_m,0,0,0}},*water};
         commands.setPushConstants(&extended,sizeof(extended));
     } else if (water) {

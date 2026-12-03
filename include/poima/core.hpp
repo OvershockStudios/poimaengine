@@ -363,6 +363,8 @@ struct CloudDiagnostics {
     bool active=false;
     std::string reason;
     std::uint64_t noise_bytes=0,view_bytes=0,world_milliseconds=0;
+    std::string depth_reason{};
+    std::uint64_t depth_prefix_bytes=0;
 };
 struct CloudShadowDiagnostics {
     bool active=false;

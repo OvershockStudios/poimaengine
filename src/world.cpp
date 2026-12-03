@@ -719,6 +719,7 @@ public:
             if(content.needs_aerial_perspective)result["needs_aerial_perspective"]=true;
             if(content.needs_volumetric_clouds)result["needs_volumetric_clouds"]=true;
             if(content.needs_cloud_shadows)result["needs_cloud_shadows"]=true;
+            if(content.needs_cloud_depth_composition)result["needs_cloud_depth_composition"]=true;
             if(content.needs_screen_reflections)result["needs_screen_reflections"]=true;
             if(content.needs_screen_contact_shadows)result["needs_screen_contact_shadows"]=true;
             if(content.needs_irradiance_volumes)result["needs_irradiance_volumes"]=true;

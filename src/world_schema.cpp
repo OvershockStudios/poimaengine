@@ -328,10 +328,11 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     auto clouds=object_schema({{"base_height_m",bounded_number(250,12000)},
         {"thickness_m",bounded_number(100,6000)},{"coverage",bounded_number(0,1)},
         {"extinction_per_km",bounded_number(0,32)},{"wind_m_per_s",std::move(cloud_wind)},
-        {"shadow_strength",bounded_number(0,1)}},
+        {"shadow_strength",bounded_number(0,1)},{"depth_composition",{{"type","boolean"}}}},
         {"base_height_m","thickness_m","coverage","extinction_per_km","wind_m_per_s"});
     clouds["description"]="Optional volumetric cloud layer. Base height is relative to atmospheric sea level. Wind advances the layer with committed solar world time.";
     clouds["properties"]["shadow_strength"]["description"]="Optional strength of cloud shadows on direct light from the linked sun. Zero disables cloud shadows.";
+    clouds["properties"]["depth_composition"]["description"]="Optional cloud composition in front of opaque surfaces in supported single-sample views.";
     auto atmosphere=object_schema({{"sea_level_m",bounded_number(-1e6,1e6)},
         {"planet_center_m",vector(bounded_number(-1e9,1e9),3)},
         {"aerosol_strength",bounded_number(0,4)},{"radiance_scale",bounded_number(0,64)},
@@ -1498,6 +1499,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"volumetric_clouds",{{"available",POIMA_RENDER_SMOKE != 0 && POIMA_SIMULATION != 0},
             {"profile","LightingEnvironment.atmosphere.clouds"},
             {"runtime_feature","volumetric_clouds"},{"render_diagnostics","volumetric_clouds"}}},
+        {"cloud_depth_composition",{{"available",POIMA_RENDER_SMOKE != 0 && POIMA_SIMULATION != 0},
+            {"profile","LightingEnvironment.atmosphere.clouds.depth_composition"},
+            {"runtime_feature","cloud_depth_composition"},{"render_diagnostics","volumetric_clouds"}}},
         {"cloud_shadows",{{"available",POIMA_RENDER_SMOKE != 0 && POIMA_SIMULATION != 0},
             {"profile","LightingEnvironment.atmosphere.clouds.shadow_strength"},
             {"runtime_feature","cloud_shadows"},{"render_diagnostics","cloud_shadows"}}}};

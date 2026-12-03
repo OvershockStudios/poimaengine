@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "scene_frame.hlsli"
 #include "world_media_view.hlsli"
+#if defined(POIMA_OPAQUE_CLOUDS)
+#include "cloud_opaque_lookup.hlsli"
+#endif
 
 Texture2D<float4> surface_radiance : register(t0);
 Texture2D<float> scene_depth : register(t1);
@@ -23,6 +26,9 @@ struct FogConstants {
     float4 distance_height; // start/end ray distances, base world Y, falloff per metre
     uint4 spot_ordinals; // one-based indices into the uploaded light buffer
     float4 scattering; // per-spot gains in XY, Henyey-Greenstein anisotropy in Z
+#if defined(POIMA_OPAQUE_CLOUDS)
+    float4 cloud_layer_eye; // cloud base, thickness and camera height, in kilometres
+#endif
 #if defined(POIMA_AERIAL_PERSPECTIVE)
     float4 aerial_distances; // maximum camera-ray distance in X, reserved YZW
 #endif
@@ -208,14 +214,14 @@ void compute_main(uint3 dispatch_id : SV_DispatchThreadID) {
     const uint2 pixel = dispatch_id.xy;
     if (any(pixel >= uint2(width, height))) return;
 
-#if defined(POIMA_AERIAL_PERSPECTIVE) || defined(POIMA_WATER_OPTICS)
+#if defined(POIMA_AERIAL_PERSPECTIVE) || defined(POIMA_WATER_OPTICS) || defined(POIMA_OPAQUE_CLOUDS)
     float4 surface = surface_radiance.Load(int3(pixel, 0));
 #else
     const float4 surface = surface_radiance.Load(int3(pixel, 0));
 #endif
     const float2 viewport_pixel = float2(pixel) + 0.5 - cluster_viewport.xy;
     if (any(viewport_pixel < 0.0) || any(viewport_pixel >= cluster_viewport.zw)
-#if !defined(POIMA_AERIAL_PERSPECTIVE) && !defined(POIMA_WATER_OPTICS)
+#if !defined(POIMA_AERIAL_PERSPECTIVE) && !defined(POIMA_WATER_OPTICS) && !defined(POIMA_OPAQUE_CLOUDS)
         || fog.ambient_density.w <= 0.0
 #endif
     ) {
@@ -256,6 +262,10 @@ void compute_main(uint3 dispatch_id : SV_DispatchThreadID) {
         surface_distance=view_z*ray_scale;
     }
     if (surface_distance>=0.0) {
+#if defined(POIMA_OPAQUE_CLOUDS)
+        const float4 cloud = cloud_prefix_at(uv, ray, surface_distance, fog.cloud_layer_eye.xyz);
+        surface.rgb = clamp(surface.rgb * cloud.a + cloud.rgb, -65504.0, 65504.0);
+#endif
 #if defined(POIMA_AERIAL_PERSPECTIVE)
         const AerialPerspectiveSample optics = aerial_sample(aerial_scattering, aerial_transmittance,
             aerial_sampler, uv, surface_distance, fog.aerial_distances.x);
@@ -264,7 +274,7 @@ void compute_main(uint3 dispatch_id : SV_DispatchThreadID) {
         end = min(end, surface_distance);
     }
     if (end <= start
-#if defined(POIMA_AERIAL_PERSPECTIVE) || defined(POIMA_WATER_OPTICS)
+#if defined(POIMA_AERIAL_PERSPECTIVE) || defined(POIMA_WATER_OPTICS) || defined(POIMA_OPAQUE_CLOUDS)
         || fog.ambient_density.w <= 0.0
 #endif
     ) {

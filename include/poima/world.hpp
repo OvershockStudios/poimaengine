@@ -103,6 +103,7 @@ struct WorldPackageContent {
     bool needs_water_atmosphere_reflection=false;
     bool needs_volumetric_clouds=false;
     bool needs_cloud_shadows=false;
+    bool needs_cloud_depth_composition=false;
 };
 enum class WorldRequestScope { standalone, shared_headless, shared_editor };
 struct WorldRuntimeStatus {

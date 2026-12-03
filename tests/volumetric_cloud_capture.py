@@ -67,13 +67,16 @@ class CloudContract(AtmosphereContract):
             component(PANEL, 'PbrMaterial', dict(base_color=[0, 0, 0], emissive=PANEL_COLOR, roughness=.75,
                                                 metallic=0, double_sided=False)))
 
-    def check_authoring(self, client, *, has_cloud_shadows):
+    def check_authoring(self, client, *, has_cloud_shadows, has_cloud_depth):
         catalog = client.call('world.describe', dict(view='component', name='LightingEnvironment'))
         atmosphere = catalog['components']['LightingEnvironment']['properties']['atmosphere']
         schema = atmosphere['properties']['clouds']
         assert 'clouds' not in atmosphere['required'] and schema['additionalProperties'] is False, schema
         assert set(schema['required']) == set(CLOUD), schema
         optional = {'shadow_strength'} if has_cloud_shadows else set()
+        if has_cloud_depth:
+            optional.add('depth_composition')
+            assert schema['properties']['depth_composition']['type'] == 'boolean'
         assert set(schema['properties']) == set(CLOUD) | optional, schema
         if has_cloud_shadows:
             strength = schema['properties']['shadow_strength']
@@ -92,6 +95,8 @@ class CloudContract(AtmosphereContract):
                    ('long wind', CLOUD | dict(wind_m_per_s=[0, 0, 0])),
                    ('outside wind', CLOUD | dict(wind_m_per_s=[-100.01, 100])),
                    ('boolean wind', CLOUD | dict(wind_m_per_s=[False, 0]))]
+        if has_cloud_depth:
+            invalid.append(('string depth_composition', CLOUD | dict(depth_composition='true')))
         for name, (low, high) in BOUNDS.items():
             invalid.extend(((f'{name} below range', CLOUD | {name: low - .01}),
                             (f'{name} above range', CLOUD | {name: high + .01})))
@@ -416,7 +421,8 @@ class CloudContract(AtmosphereContract):
         self.measurements['captures'] = {}
         with self.owner('author volumetric clouds') as (client, _):
             self.create_witnesses(client)
-            self.check_authoring(client, has_cloud_shadows='cloud_shadows' in features)
+            self.check_authoring(client, has_cloud_shadows='cloud_shadows' in features,
+                                 has_cloud_depth='cloud_depth_composition' in features)
             if self.args.gpu is None:
                 self.edit(client, self.env(CLOUD_PROFILE))
                 self.check_selection(client)
