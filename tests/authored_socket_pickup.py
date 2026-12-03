@@ -29,14 +29,16 @@ CONTACT, LIFT = 12, 24
 ROOT_OFFSET = [0,-.18,-.60]
 
 
-def configure(owner, prop, fitted):
-    action = owner.rpc('asset.animation.author', dict(asset=fitted['asset'], clips=[
-        dict(name='Reach then lift', tracks=[dict(node=ROOT, keys=[
+def configure(owner, prop, fitted, arm_track=None, *, contact_tick=CONTACT, lift_tick=LIFT):
+    if arm_track is None:
+        arm_track = dict(node=ROOT, keys=[
             dict(time=tick/60, rotation=qz(angle))
-            for tick, angle in ((0,0),(CONTACT,21),(LIFT,-4))
-        ])])]))
+            for tick, angle in ((0,0),(contact_tick,21),(lift_tick,-4))
+        ])
+    action = owner.rpc('asset.animation.author', dict(asset=fitted['asset'], clips=[
+        dict(name='Reach then lift', tracks=[arm_track])]))
     clip = action['clips'][0]['index']
-    wrist = owner.rpc('asset.animation.sample', dict(asset=action['asset'], clip=clip, time=CONTACT/60))['items'][0]
+    wrist = owner.rpc('asset.animation.sample', dict(asset=action['asset'], clip=clip, time=contact_tick/60))['items'][0]
     position = [a+b for a,b in zip(ROOT_OFFSET,wrist['world'][12:15],strict=True)]
     ops = [
         dict(op='entity.create',id=CAMERA,name='Static review camera'),
@@ -60,10 +62,10 @@ def configure(owner, prop, fitted):
                                seconds=fitted['opening']['seconds']),
                   pickup_contact=dict(frame,surface=surface),place_contact=frame,
                   sequence=[*seeks(range(1,6),lambda _:1), *seeks(range(4,-1,-1),lambda _:1),
-                    *seeks(range(1,CONTACT+1),lambda t:1-t/CONTACT),dict(command='pick'),
-                    *seeks(range(CONTACT+1,LIFT+1),lambda _:0),
-                    *seeks(range(LIFT-1,CONTACT-1,-1),lambda _:0),dict(command='place'),
-                    *seeks(range(CONTACT-1,-1,-1),lambda t:1-t/CONTACT)])
+                    *seeks(range(1,contact_tick+1),lambda t:1-t/contact_tick),dict(command='pick'),
+                    *seeks(range(contact_tick+1,lift_tick+1),lambda _:0),
+                    *seeks(range(lift_tick-1,contact_tick-1,-1),lambda _:0),dict(command='place'),
+                    *seeks(range(contact_tick-1,-1,-1),lambda t:1-t/contact_tick)])
     return native.transact(owner,ops,0)['revision'],recipe
 
 

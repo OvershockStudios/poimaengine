@@ -65,9 +65,10 @@ physical keyboard interaction nor visual contact and clearance.
 
 To check an existing Pickup Station export with a selected compatible native
 executable, use `--verify-bundle`. This runs the station's semantic input and
-save checks against the retained manifest and its inventoried content. It
-leaves the bundle in place and records the selected executable and manifest
-hashes. Use this mode to compare host compatibility while keeping the
+save checks against the retained manifest and its inventoried content.
+The expected transfer ticks come from the manifest's authored contact
+and lift ticks. The runner leaves the bundle in place and records the
+selected executable and manifest hashes. Use this mode to compare host compatibility while keeping the
 bundle fixed.
 
 ```sh
@@ -82,3 +83,27 @@ filesystem, use `--save-root` to give the Windows runtime a separate new
 save directory. Keep both paths outside the game bundle. For ordinary
 distribution, open `launch.cmd` from the exported Windows game to use its
 included runtime.
+
+## Tune the authored contact timing
+
+The station bakes two-tick acceleration and braking ramps into the
+[shoulder track](easing.py). The reach and carry each use 15 ticks.
+That adds 50 ms per span at 60 Hz compared with the original 12-tick
+linear track. The contact and held poses stay fixed. Their surrounding
+samples slow down, so the wrist turns back more gradually at both
+transfers. The same clip is sampled in reverse during a cancel or lower.
+
+To compare with the original, pass `--arm-timing linear` to the builder and
+use a different output directory. The `eased-original-duration` timing is
+retained for comparison with ramps at the original 12-tick spans. After both native verifications pass,
+compare their committed poses:
+
+```sh
+python tests/authored_pickup_easing.py \
+  build/linear-station/standalone-proof.json \
+  build/eased-station/standalone-proof.json
+```
+
+The witness measures the transfer and cancel reversals in the original
+single-axis arm and compares peak wrist rotation and travel. Review the
+actual player camera separately to judge the pacing and silhouette.

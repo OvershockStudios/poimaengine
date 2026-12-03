@@ -12,7 +12,7 @@ import subprocess
 import sys
 import time
 
-from animated_grip_handoff import arm_markers, authored
+from animated_grip_handoff import ROOT as SHOULDER, arm_markers, authored
 from authored_socket_pickup import CONTACT, LIFT, REST, configure
 from hand_contact_fit import CAMERA, DRAW, ITEM, RIG, WRIST
 from runtime_attachment import close_matrix
@@ -21,6 +21,8 @@ import world_physical_contract as native
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'/'python'))
+sys.path.insert(0, str(ROOT/'examples'/'authored-pickup'))
+from easing import eased_hinge_track
 from poima_client import RpcError, WorldClient
 
 PLAYER, FLOOR = uid(221), uid(222)
@@ -34,7 +36,14 @@ def author_station(args):
     world, prop, fit = authored(args)
     profile = args.output/'controls.poima-input.json'
     with closing(native.Session(args.output/'station', world=world)) as owner:
-        revision, recipe = configure(owner, prop, fit)
+        contact_tick, lift_tick = (15, 30) if args.arm_timing == 'eased' else (CONTACT, LIFT)
+        track = None
+        if args.arm_timing != 'linear':
+            track = eased_hinge_track(SHOULDER, axis=[0, 0, 1],
+                                      keys=[(0, 0), (contact_tick, 21), (lift_tick, -4)],
+                                      limits_deg=(-4, 21))
+        revision, recipe = configure(owner, prop, fit, track,
+                                     contact_tick=contact_tick,lift_tick=lift_tick)
         ops = [
             dict(op='entity.create', id=PLAYER, name='Station player'),
             native.component(PLAYER, 'Transform', transform()),
@@ -64,7 +73,7 @@ def author_station(args):
         for row, name in zip(press[1:], ('cancel_pickup','save_station','load_station'), strict=True):
             assert [a['name'] for a in row['actions'] if a['pressed']] == [name]
         write(args.output/'input-check.json', profile_inputs)
-    return world, profile, recipe
+    return world, profile, recipe, contact_tick, lift_tick
 
 
 def build(args):
@@ -72,12 +81,12 @@ def build(args):
     source.mkdir()
     author_args = argparse.Namespace(**vars(args))
     author_args.output = source
-    world, profile, recipe = author_station(author_args)
+    world, profile, recipe, contact_tick, lift_tick = author_station(author_args)
     target = source/'gameplay'
     shutil.copytree(args.descriptor.parent,target)
     values = dict(Player=PLAYER, Rig=RIG, Socket=WRIST, Rest=REST, Item=ITEM, HandDrawable=DRAW,
                   ActionClip=recipe['clip'], OpeningClip=recipe['opening']['clip'],
-                  FingerLayer=recipe['opening']['slot'], ContactTick=CONTACT, LiftTick=LIFT,
+                  FingerLayer=recipe['opening']['slot'], ContactTick=contact_tick, LiftTick=lift_tick,
                   OpeningSeconds=recipe['opening']['seconds'], PositionLimitM=.0001,
                   RotationLimitDegrees=.02, PadLimitM=.003)
     manifest = source/'project.poimaproject'
@@ -155,27 +164,39 @@ def drive(game, inputs):
     return [game.step(**entry) for entry in inputs]
 
 
+def verification_schedule(contact_tick, lift_tick):
+    if (type(contact_tick) is not int or type(lift_tick) is not int or
+            not 4 < contact_tick < lift_tick <= 600 or lift_tick-contact_tick <= 3):
+        raise ValueError('Authored contact and lift ticks must leave time to cancel both transfers.')
+    # Cancel an open reach; use again, lift, cancel one lower, then put down.
+    commands = ([dict(use=True)] + [{}]*3 + [dict(cancel=True)] + [{}]*4 +
+                [dict(use=True)] + [{}]*(lift_tick-1) + [dict(use=True)] + [{}]*2 +
+                [dict(cancel=True)] + [{}]*3 + [dict(use=True)] + [{}]*lift_tick)
+    pick_tick = 9 + contact_tick
+    held_tick = 9 + lift_tick
+    place_tick = held_tick + 7 + (lift_tick-contact_tick)
+    return commands, pick_tick, held_tick, place_tick
+
+
 def verify(args, bundle):
+    configuration = json.loads((bundle/'game.json').read_bytes())
+    authored_values = configuration['gameplay']['values']
+    contact_tick, lift_tick = authored_values['ContactTick'], authored_values['LiftTick']
+    commands, pick_tick, held_tick, place_tick = verification_schedule(contact_tick, lift_tick)
     saves = args.save_root or args.output/'saves'
     saves.mkdir()
-    record = {}
     before = inventory(bundle)
-    configuration = json.loads((bundle/'game.json').read_bytes())
     executable = args.binary if args.verify_bundle else bundle/configuration['engine']['executable']
 
     def open_game(label):
         return WorldClient.open_game(executable,native.native(bundle/'game.json'),
             save_root=native.native(saves),trace_directory=args.output/label)
 
-    # Cancel an open reach; use again, lift, cancel one lower, then put down.
-    commands = ([dict(use=True)] + [{}]*3 + [dict(cancel=True)] + [{}]*4 +
-                [dict(use=True)] + [{}]*23 + [dict(use=True)] + [{}]*2 +
-                [dict(cancel=True)] + [{}]*3 + [dict(use=True)] + [{}]*24)
-    pick_tick, place_tick = 21, 52
     checkpoints={}
     with open_game('standalone') as client:
         game=Game(client,saves)
         initial=game.observe()
+        assert (initial['values']['ContactTick'], initial['values']['LiftTick']) == (contact_tick, lift_tick)
         observations=[]
         for entry in commands:
             row=game.step(**entry)
@@ -190,8 +211,8 @@ def verify(args, bundle):
     assert at(9)['values']['Phase']==0 and at(9)['values']['Cancels']==1
     assert all(row['structure']==0 for row in observations[:pick_tick-1])
     assert at(pick_tick)['values']['Phase']==2 and at(pick_tick)['bindings'][0]['anchor']==WRIST
-    assert at(33)['values']['Phase']==4
-    assert at(40)['values']['Phase']==4 and at(40)['values']['Cancels']==2
+    assert at(held_tick)['values']['Phase']==4
+    assert at(held_tick+7)['values']['Phase']==4 and at(held_tick+7)['values']['Cancels']==2
     assert at(place_tick)['values']['Phase']==6 and at(place_tick)['bindings'][0]['anchor']==REST
     assert observations[-1]['values']['Phase']==0
     assert (observations[-1]['values']['Picks'],observations[-1]['values']['Places'],
@@ -230,7 +251,7 @@ def check_author_configuration(args, project):
     for label, overrides, error in (
         ('zero-init', {}, None),
         ('missing-rest', dict(Rest='0'*32), 'Pickup requires Rig, Socket, Rest, Item and HandDrawable.'),
-        ('invalid-clock', dict(ContactTick=LIFT), 'Pickup requires 1 <= ContactTick < LiftTick <= 600.'),
+        ('invalid-clock', dict(ContactTick=values['LiftTick']), 'Pickup requires 1 <= ContactTick < LiftTick <= 600.'),
         ('tight-pad', dict(PadLimitM=0), None),
     ):
         with WorldClient.open(args.binary,native.native(world),trace_directory=args.output/label) as client:
@@ -256,7 +277,7 @@ def check_author_configuration(args, project):
                 assert client.call('runtime.step',request)['tick']==1
                 if label=='tight-pad':
                     game=Game(client,None)
-                    for _ in range(CONTACT-1):
+                    for _ in range(values['ContactTick']-1):
                         result=game.step()
                     assert result['outcomes'][0]['status']=='surface_miss'
                     assert result['bindings']==[] and result['structure']==0
@@ -276,13 +297,15 @@ def main():
     parser.add_argument('--verify-bundle',type=Path,metavar='GAME_JSON',
                         help='Replay an existing game with --binary without rebuilding its bundle.')
     parser.add_argument('--save-root',type=Path,help='New external directory for saves during verification.')
+    parser.add_argument('--arm-timing',choices=['eased','linear','eased-original-duration'],
+                        help='Timing for a newly authored station (default: eased).')
     args=parser.parse_args()
     if not __debug__:
         parser.error('Verification requires Python assertions.')
     args.output=args.output.resolve()
     if args.verify_bundle:
-        if args.runtime or args.descriptor or args.build_only:
-            parser.error('--verify-bundle cannot be combined with build inputs or --build-only.')
+        if args.runtime or args.descriptor or args.build_only or args.arm_timing:
+            parser.error('--verify-bundle cannot be combined with build inputs, --build-only or --arm-timing.')
         manifest=args.verify_bundle.resolve()
         if manifest.name!='game.json' or not manifest.is_file():
             parser.error('--verify-bundle requires an existing game.json.')
@@ -293,6 +316,7 @@ def main():
         if not (args.runtime and args.descriptor):
             parser.error('Supply both --runtime and --descriptor to build a bundle.')
         bundle_root=args.output/'game'
+        args.arm_timing=args.arm_timing or 'eased'
     if args.save_root:
         args.save_root=args.save_root.resolve()
         if args.build_only:

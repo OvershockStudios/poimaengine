@@ -258,3 +258,26 @@ Separate authoring-session controls verified dormant zero initialization and
 diagnosed missing rest and invalid clip timing when Use was pressed.
 The check retained 1,273 native request/reply pairs. It did not create
 render captures or exercise physical keys in a player window.
+
+### Soften the station's authored wrist reversals
+
+The original linear clip reverses the wrist from +1.750° to −2.083°
+per tick at pickup and reverses the signs on put-down. Baking two-tick
+ramps with the same 12-tick spans reduced that join to 1.150°/tick,
+but made both exercised cancels more abrupt. The fixture exposes that
+control with `--arm-timing eased-original-duration`. The station uses two
+15-tick spans with the same marker poses. This adds 50 ms per span at
+60 Hz, or 100 ms from initiating the reach to completing the lift.
+
+| Windows 0.0.523 standalone, committed wrist observation | Linear | Same-duration ramps | Longer ramps |
+| --- | ---: | ---: | ---: |
+| Angular velocity change at pickup or place (degrees/tick) | 3.833 | 1.150 | 0.885 |
+| Angular velocity change when canceling the reach (degrees/tick) | 3.500 | 4.200 | 3.231 |
+| Angular velocity change when canceling the lower (degrees/tick) | 4.167 | 5.000 | 3.846 |
+| Peak angular travel (degrees/tick) | 2.083 | 2.500 | 1.923 |
+| Peak wrist translation (mm/tick) | 7.672 | 9.206 | 7.082 |
+
+All three runs use the same compiled module. The longer ramps preserve
+the pickup and place marker matrices and pass the complete Use, Cancel,
+F5/F9, cold-restore, and immutable bundle checks. The comparison represents
+committed motion on the procedural one-axis arm.

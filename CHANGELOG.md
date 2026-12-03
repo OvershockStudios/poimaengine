@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.603
+
+- [Pickup Station](examples/authored-pickup/README.md#tune-the-authored-contact-timing) eases the wrist into pickup and placement. The original timing is available for comparison, and the verifier reads the timing from each exported game.
+
 ## 0.0.602
 
 - When the Preview channel has no downloadable engine, the [Windows launcher](docs/WINDOWS_LAUNCHER.md) offers the waitlist and reveals the option to install a supplied ZIP. An offline service and an empty Stable channel each have their own message.
