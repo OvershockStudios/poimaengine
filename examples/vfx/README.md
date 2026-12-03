@@ -57,4 +57,6 @@ Use the Beacon pulse preview and apply commands with
 `soft-disc` texture binding. Bind `release-embers` to an input action or
 supply its pressed edge in replay. At birth and after 12 and 24 ticks,
 inspect `presentation.linear_rgb` for the changing visible color and
-`linear_rgba` for the fixed birth color.
+`linear_rgba` for the fixed birth color. See the [Windows tint and recovery
+qualification](../../docs/evidence/particle-lifetime-tint.md) for the
+matched fixture and its measured pixel values.
