@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.519
+
+- Windows Creator projects opened without gameplay build tools can write playtest checks, verify standalone builds and keep passing versions for Play. Reopening with the tools installed enables compiled C# gameplay for the same project. [Windows Creator workflow](docs/WINDOWS_PREVIEW.md)
+
 ## 0.0.518
 
 - Viewed from underwater, the surface can reflect submerged objects visible to the camera. Water profiles can enable this on individual regions. [Underwater reflections](docs/SHALLOW_WATER.md#reflect-visible-underwater-geometry-at-a-total-internal-reflection-exit)
