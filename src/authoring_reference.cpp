@@ -112,11 +112,15 @@ struct Guide {
 };
 
 const auto& guides() {
-    static const std::array<Guide, 4> entries{{
+    static const std::array<Guide, 8> entries{{
         {"creator-gameplay", "Build and verify gameplay from the creator", creator_gameplay},
         {"managed-gameplay", "C# gameplay in the native runtime", managed_gameplay},
         {"game-ui", "Native game UI foundation", game_ui},
         {"game-verification", "Verify gameplay in an exported game", game_verification},
+        {"ai-gameplay", "Poima AI gameplay helpers", ai_gameplay},
+        {"ai-behavior-tree", "Deterministic NPC behavior trees", ai_behavior_tree},
+        {"weather-cycle", "Weather and solar time package", weather_cycle},
+        {"navigation", "Navigation", navigation},
     }};
     return entries;
 }

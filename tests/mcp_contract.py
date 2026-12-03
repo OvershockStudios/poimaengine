@@ -778,20 +778,24 @@ class McpContract(unittest.TestCase):
                                                     'idempotentHint': True, 'openWorldHint': False})
         catalog = client.tool('poima_reference')
         self.assertEqual(catalog, client.world(method))
-        examples = Path(__file__).resolve().parents[1] / 'docs'
-        expected = {'creator-gameplay': 'CREATOR_GAMEPLAY.md', 'managed-gameplay': 'MANAGED_GAMEPLAY.md',
-                    'game-ui': 'GAME_UI.md', 'game-verification': 'GAME_VERIFICATION.md'}
+        source = Path(__file__).resolve().parents[1]
+        expected = {'creator-gameplay': 'docs/CREATOR_GAMEPLAY.md', 'managed-gameplay': 'docs/MANAGED_GAMEPLAY.md',
+                    'game-ui': 'docs/GAME_UI.md', 'game-verification': 'docs/GAME_VERIFICATION.md',
+                    'ai-gameplay': 'packages/ai/README.md', 'ai-behavior-tree': 'packages/ai/BEHAVIOR_TREE.md',
+                    'weather-cycle': 'docs/WEATHER_CYCLE.md', 'navigation': 'docs/NAVIGATION.md'}
         self.assertEqual(set(discovery['methods'][method]['properties']['guide']['enum']), set(expected))
         self.assertIn('section', discovery['methods'][method]['properties'])
         self.assertEqual({guide['guide'] for guide in catalog['guides']}, set(expected))
         for guide in catalog['guides']:
             key = guide['guide']
-            data = (examples / expected[key]).read_bytes()
+            data = (source / expected[key]).read_bytes()
             with self.subTest(guide=key):
+                self.assertNotIn('text', guide)
                 self.assertEqual(guide['sha256'], hashlib.sha256(data).hexdigest())
                 self.assertEqual(guide['bytes'], len(data))
                 outline = client.tool('poima_reference', {'guide': key})
                 self.assertEqual(outline, client.world(method, {'guide': key}))
+                self.assertEqual(set(outline), set(guide) | {'engine_version', 'headings'})
                 headings = outline['headings']
                 self.assertTrue(headings)
                 lines = data.splitlines(keepends=True)
@@ -815,12 +819,17 @@ class McpContract(unittest.TestCase):
         sections = (
             ('creator-gameplay', '## Publish and attach', '## Check the playable build', 5),
             ('managed-gameplay', '## Control two-bone IK from C#', '## Control planar root motion from C#', 17),
-            ('game-verification', '## Write a suite', '## Run and inspect', 180),
+            ('game-verification', '## Write a suite', '## Diagnose a failed Use check', 180),
             ('game-ui', '# Native game UI foundation', None, 180),
+            ('ai-gameplay', '## Daily routines', '## Paired greetings', 17),
+            ('ai-behavior-tree', '## Define and step a tree', '## Scheduling and traces', 11),
+            ('weather-cycle', '## Commit horizontal wind', '## Author a seasonal climate', 7),
+            ('navigation', '## Bind a world', '## Query from compiled gameplay', 10),
+            ('navigation', '## Query from compiled gameplay', '## Author and observe runtime obstacles', 9),
         )
         for key, heading, end_heading, page_lines in sections:
             with self.subTest(guide=key, section=heading):
-                data = (examples / expected[key]).read_bytes()
+                data = (source / expected[key]).read_bytes()
                 lines = data.splitlines(keepends=True)
                 start = next(i for i, line in enumerate(lines, 1) if line.rstrip() == heading.encode())
                 end = (next(i for i, line in enumerate(lines, 1) if line.rstrip() == end_heading.encode()) - 1

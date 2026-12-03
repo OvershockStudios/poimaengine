@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.583
+
+- Agents can read individual sections of the AI, behavior tree, weather and navigation guides through `poima_reference`. Each guide exposes a heading index and paginated text.
+
 ## 0.0.582
 
 - Agents can install `poima.ai` and `poima.weather` directly into a project through the existing source-package tool. A repeated install recognizes identical files, and a conflicting install preserves the project’s edits.

@@ -92,9 +92,18 @@ Store changing clocks and NPC progress in the game's native-owned state.
 For fixed configuration, declare immutable helpers such as
 `WeatherSchedule` and `DailyRoutine` as `static readonly` fields.
 
-Read `authoring-sources/ai/README.md` for deterministic NPC helpers and
-`reference/WEATHER_CYCLE.md` for weather scheduling, solar time and rain.
-Use `reference/NAVIGATION.md` for native navigation binding and queries.
+Use `poima_reference` to read the API section you need.
+
+| Guide | Start with section | Installed file |
+|---|---|---|
+| `ai-gameplay` | Daily routines | `authoring-sources/ai/README.md` |
+| `ai-behavior-tree` | Define and step a tree | `authoring-sources/ai/BEHAVIOR_TREE.md` |
+| `weather-cycle` | Sample a day and its weather | `reference/WEATHER_CYCLE.md` |
+| `navigation` | Bind a world | `reference/NAVIGATION.md` |
+
+For compiled navigation, read **Query from compiled gameplay** in
+`navigation`. To stage wind, read **Commit horizontal wind** in
+`weather-cycle`. Follow `next_line` with the same guide and section.
 Check the live owner and target runtime before using an engine service.
 Native navigation requires a navigation-enabled runtime and a compatible
 baked binding. C# route queries use `INavigationGame`. C# wind staging
