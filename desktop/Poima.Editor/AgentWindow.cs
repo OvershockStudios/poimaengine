@@ -147,6 +147,13 @@ internal sealed class AgentChat : UserControl
             allowEdits.Content = "Allow Poima world calls without asking";
             ToolTip.SetTip(allowEdits, "Pre-approve Codex calls to Poima's world tools for this connection.");
             var settings = new StackPanel { Spacing = 6 };
+            var standalone = new Button { Content = "Connect a standalone agent…" };
+            standalone.Click += async (_, _) =>
+            {
+                if (TopLevel.GetTopLevel(this) is Window owner)
+                    await new StandaloneAgentWindow(engine.Text ?? "", endpoint, ProviderName).ShowDialog(owner);
+            };
+            settings.Children.Add(standalone);
             settings.Children.Add(executable); settings.Children.Add(agyExecutable); settings.Children.Add(claudeExecutable);
             settings.Children.Add(model); settings.Children.Add(thread);
             settings.Children.Add(allowEdits);

@@ -144,6 +144,21 @@ requires a new ID. A passing result appears in **Review proposed build**.
 The creator approves its exact verified build before it becomes playable.
 [Combine and play the selected scenes](PROJECT_RECOVERY.md#check-selected-scenes-in-the-creator)
 
+### Connect a standalone agent to open Creator
+
+In Windows Creator, open **Connection settings** and select **Connect a
+standalone agent**. Choose Codex, Claude Code, or Antigravity and select
+**Copy configuration**. The dialog shows where to use the snippet in your
+agent. It uses the bundled Windows engine and the active project's endpoint.
+
+Keep Creator open while the external agent works. Review tool approvals
+in the external agent and remove or update the copied configuration when
+you finish. Creator displays the snippet and can copy it to the clipboard.
+You decide which agent settings to edit.
+
+The [Windows connection trial](evidence/m2-creator-standalone-agent.md)
+checked the three configuration formats against the live Creator project.
+
 ### Connect from a CLI
 
 Use absolute paths to the engine executable and the project's manifest. With

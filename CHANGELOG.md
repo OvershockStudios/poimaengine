@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.595
+
+- Creator can show the configuration for connecting a standalone Codex, Claude Code or Antigravity client to the open project. [Windows connection checks](docs/evidence/m2-creator-standalone-agent.md)
+
 ## 0.0.594
 
 - C# gameplay can sample the committed water surface, floor, submersion and available current at a world position during a fixed tick. [Filling Habitat](examples/filling-habitat/README.md) follows a rising basin and checks when a reservoir transfer becomes visible to gameplay.

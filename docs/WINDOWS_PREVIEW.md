@@ -207,6 +207,10 @@ and finish in the Claude Code window or browser. For Antigravity, select
 **Sign in to Antigravity** if you need to add or change your account.
 [Agent setup](https://github.com/OvershockStudios/poimaengine/blob/main/docs/AGENT_CLIENTS.md)
 
+To use a standalone agent alongside Creator, choose **Connect a standalone
+agent** in **Connection settings**. You can copy the configuration for the
+currently open project and keep working in Creator. [Standalone agent setup](AGENT_CLIENTS.md#connect-a-standalone-agent-to-open-creator)
+
 If Codex asks to use a Poima tool, review the operation in chat and select
 **Approve once** or **Decline**. The card shows the tool and its arguments.
 Open **Connection settings** for model selection, executable paths and
