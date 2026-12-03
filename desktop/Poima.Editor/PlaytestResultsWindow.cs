@@ -87,10 +87,7 @@ internal sealed class PlaytestResultsWindow : Window
                 var label = check.GetProperty("label").GetString();
                 checks.Children.Add(Text($"{label} ({(checkPassed ? "passed" : "failed")})"));
                 if (!checkPassed)
-                {
-                    var observed = Observation(check);
-                    checks.Children.Add(Text($"Tick {check.GetProperty("tick").GetInt64()}. {observed}", muted: true));
-                }
+                    checks.Children.Add(Text($"Tick {check.GetProperty("tick").GetInt64()}. {PlaytestCheckExplanation.Describe(check)}", muted: true));
             }
             if (group.TryGetProperty("issue", out var issue))
                 checks.Children.Add(Text($"Playtest stopped. {issue.GetProperty("message").GetString()}", muted: true));
@@ -144,12 +141,4 @@ internal sealed class PlaytestResultsWindow : Window
         Text = text, TextWrapping = TextWrapping.Wrap,
         Foreground = EditorTheme.Brush(muted ? "#B4ACB2" : "#F2EDEE"),
     };
-
-    private static string Observation(JsonElement check)
-    {
-        if (!check.GetProperty("observed").GetBoolean()) return "The expected value was missing.";
-        if (check.GetProperty("actual_omitted").GetBoolean()) return "The recorded value was too large to show.";
-        var actual = check.GetProperty("actual").GetRawText();
-        return $"Observed {(actual.Length > 200 ? actual[..200] + "…" : actual)}";
-    }
 }

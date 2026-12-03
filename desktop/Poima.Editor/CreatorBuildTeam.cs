@@ -707,7 +707,8 @@ internal sealed class CreatorBuildTeam
         reply["playable"] = Current.Passing == result.Build;
         reply["failures"] = JsonSerializer.SerializeToNode(result.Failures.Select(failure => new
         {
-            group = failure.Group, check = failure.Check, tick = failure.Tick, issue = failure.Issue
+            group = failure.Group, check = failure.Check, tick = failure.Tick, issue = failure.Issue,
+            explanation = failure.Explanation
         }));
         return reply;
     }
@@ -725,7 +726,8 @@ internal sealed class CreatorBuildTeam
             {
                 var first = group.GetProperty("checks").EnumerateArray().FirstOrDefault(check => !check.GetProperty("passed").GetBoolean());
                 failures.Add(first.ValueKind == JsonValueKind.Object
-                    ? new(name, Limit(first.GetProperty("label").GetString()!, 256), first.GetProperty("tick").GetInt64(), null)
+                    ? new(name, Limit(first.GetProperty("label").GetString()!, 256), first.GetProperty("tick").GetInt64(), null,
+                        PlaytestCheckExplanation.Describe(first))
                     : new(name, null, null, null));
             }
             if (failures.Count == MaximumVerificationFailures) break;

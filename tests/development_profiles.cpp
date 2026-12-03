@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Real self-child adapter contract. Fixture markers are not Native AOT artifacts.
 #include "development_service.hpp"
+#include "game_verification_report.hpp"
 #include "poima/development_profiles.hpp"
 #include <atomic>
 #include <chrono>
@@ -50,6 +51,37 @@ void directory_link(const fs::path& target,const fs::path& link,std::error_code&
     fs::create_directory_symlink(target,link,error);
 #endif
 }
+void verification_expectation_contract(){
+    constexpr auto suite=R"({
+        "format":"poima.game-verification","version":1,
+        "groups":[{"name":"Arrival","sequence":[{"expect":{
+            "label":"Arrives at the target","method":"runtime.inspect","path":"/tick","equals":2
+        }}]}]
+    })";
+    auto report=Json::parse(R"({
+        "groups_total":1,"groups_passed":0,"passed":false,
+        "groups":[{"name":"Arrival","ticks":0,"passed":false,"checks":[{
+            "label":"Arrives at the target","method":"runtime.inspect","path":"/tick","tick":0,
+            "passed":false,"observed":true,"actual":0,"actual_omitted":false
+        }]}]
+    })");
+    poima::validate_game_verification_groups(report,suite);
+    auto& preview=report["groups"][0]["checks"][0]["expectation"];
+    const Json correct={{"operator","equals"},{"value",2},{"value_omitted",false}};
+    preview=correct;
+    poima::validate_game_verification_groups(report,suite);
+    const Json forgeries={{"operator","between"},{"value",2.0},{"value_omitted",true}};
+    for(const auto& [field,value]:forgeries.items()){
+        preview=correct;
+        preview[field]=value;
+        bool rejected=false;
+        try{poima::validate_game_verification_groups(report,suite);}
+        catch(const std::runtime_error& error){
+            rejected=std::string_view(error.what())=="Verification check expectation differs from the suite.";
+        }
+        check(rejected,"The verifier accepted a forged expectation preview.");
+    }
+}
 int child(int argc,char** argv){
     Json arguments=Json::array();for(int index=1;index<argc;++index)arguments.push_back(argv[index]);
     const bool exporting=argc>2 && std::string(argv[1])=="project" && std::string(argv[2])=="build";
@@ -75,6 +107,7 @@ int contract_main(int argc,char** argv){
 #endif
     try{
         if(argc>1)return child(argc,argv);
+        verification_expectation_contract();
         const auto executable=fs::canonical(fs::absolute(path(argv[0])));
         const auto root=fs::canonical(fs::temp_directory_path())/path("poima-profile-\xE2\x98\x83-"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
         fs::create_directories(root/"projects");fs::create_directories(root/"outputs");fs::create_directories(root/"tooling");fs::create_directories(root/"runtime");

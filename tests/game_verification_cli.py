@@ -160,6 +160,8 @@ def main():
     suite(fail_spec, [{'name': 'Wrong expected values', 'sequence': [
         expect('Incorrect position', '/world_matrix/14', 'equals', 500),
         expect('Absent field differs from null', '/missing', 'equals', None),
+        expect('Large expected value is omitted', '/world_matrix/14', 'equals', 'x' * 300),
+        expect('An exact array is supported', '/world_matrix/14', 'equals', [0, 1]),
         voice('Incorrect emitting voice count', '/emitting', 1),
     ]}, second])
     failure = run('failed', packaged, 'game', 'verify', game, '--suite', fail_spec, code=4)['result']
@@ -170,6 +172,14 @@ def main():
     wrong_voice = failure['groups'][0]['checks'][2]
     require(wrong_voice['observed'] and wrong_voice['tick'] == 0 and wrong_voice['actual'] == 0 and
             not wrong_voice['passed'], 'Wrong sound count did not produce a failed logical observation')
+
+    failed_checks = failure['groups'][0]['checks']
+    require([check['expectation'] for check in failed_checks] == [
+        {'operator': 'equals', 'value': 500, 'value_omitted': False},
+        {'operator': 'equals', 'value': None, 'value_omitted': False},
+        {'operator': 'equals', 'value': None, 'value_omitted': True},
+        {'operator': 'equals', 'value': [0, 1], 'value_omitted': False},
+    ], 'Failure report lost the exact or bounded expected values')
 
     def reach_checks(x, target):
         def probe(label, distance, path, comparison, value):
@@ -201,7 +211,9 @@ def main():
             clear_checks[0]['actual'] == clear, 'Clear ray did not hit the intended collider within reach')
     require([check['passed'] for check in far_checks] == [False, True, False] and
             not far_checks[0]['observed'] and far_checks[1]['actual'] == far and
-            math.isclose(far_checks[2]['actual'], 3.8, abs_tol=1e-6), 'Far target did not produce distinct range evidence')
+            math.isclose(far_checks[2]['actual'], 3.8, abs_tol=1e-6) and
+            far_checks[2]['expectation'] == {'operator': 'between', 'value': [0, reach], 'value_omitted': False},
+            'Far target did not produce distinct range evidence')
     require([check['passed'] for check in blocked_checks] == [False, False, True] and
             blocked_checks[0]['actual'] == blocked_checks[1]['actual'] == blocker and
             math.isclose(blocked_checks[2]['actual'], .55, abs_tol=1e-6), 'Blocked approach did not identify the nearer collider')

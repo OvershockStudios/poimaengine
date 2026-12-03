@@ -275,6 +275,13 @@ bool matches_expectation(const Json& value,const Json& expect) {
         value.get<double>()<=range[1].get<double>();
 }
 
+Json describe_expectation(const Json& expect) {
+    const auto* predicate=expect.contains("equals") ? "equals" : "between";
+    const auto& value=expect.at(predicate);
+    const bool omitted=expect.contains("equals") && value.dump().size()>256;
+    return {{"operator",predicate},{"value",omitted ? Json(nullptr) : value},{"value_omitted",omitted}};
+}
+
 Json evaluate_group(const GameDefinition& game,const Json& group) {
     Json result={{"name",group.at("name")},{"passed",true},{"ticks",0},{"checks",Json::array()}};
     std::size_t index=0;
@@ -311,7 +318,8 @@ Json evaluate_group(const GameDefinition& game,const Json& group) {
             const bool omitted=value.dump().size()>2048;
             result["checks"].push_back({{"label",expect.at("label")},{"tick",current.tick},{"passed",matches},
                 {"method",method},{"path",expect.at("path")},{"observed",present},
-                {"actual",omitted ? Json(nullptr) : value},{"actual_omitted",omitted}});
+                {"actual",omitted ? Json(nullptr) : value},{"actual_omitted",omitted},
+                {"expectation",describe_expectation(expect)}});
             if(!matches)result["passed"]=false;
         }
     }catch(const std::exception& error) {
@@ -360,6 +368,11 @@ void validate_game_verification_groups(const Json& report,std::string_view suite
             const auto& check=checks.at(index++);
             for(const auto* key:{"label","method","path"})
                 require(check.at(key)==expect.at(key),"Verification check differs from the suite.");
+            // Older reports lack a predicate preview. When a preview is present,
+            // require the exact bounded projection of the authored suite value.
+            if(check.contains("expectation"))
+                require(check.at("expectation").dump()==describe_expectation(expect).dump(),
+                    "Verification check expectation differs from the suite.");
             require(check.at("tick").is_number_integer() && check.at("tick")==tick,
                 "Verification check tick differs from the suite.");
             const bool observed=check.at("observed").get<bool>();

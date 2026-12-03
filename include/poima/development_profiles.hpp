@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <functional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,7 +25,7 @@ struct Profile {
     std::filesystem::path authoring_pack;
     std::string authoring_manifest_sha256;
     std::function<std::string(const std::filesystem::path&,const std::filesystem::path&,const std::string&)> verification_suite;
-    std::function<std::string(const std::filesystem::path&,const std::string&)> verify_checks;
+    std::function<std::string(const std::filesystem::path&,const std::string&,std::string_view)> verify_checks;
     std::function<std::string(const std::filesystem::path&,const std::filesystem::path&,const std::string&)> build_candidate;
     std::function<std::string(const std::filesystem::path&,const std::filesystem::path&,const std::filesystem::path&,const std::string&)> retain_candidate;
 };
