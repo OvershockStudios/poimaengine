@@ -113,14 +113,14 @@ def segment_observation(client, guard, args, source, entry, visual, tiles):
     eye, end = source['from_world'], source['to_world']
     length = math.dist(eye, end)
     direction = [(b-a)/length for a,b in zip(eye,end,strict=True)]
-    opaque = client.call('runtime.raycast', guard | dict(origin=eye,direction=direction,distance=length))['hit']
+    collider = client.call('runtime.raycast', guard | dict(origin=eye,direction=direction,distance=length))['hit']
     row = dict(label=source['label'], segment=source, water_entry=entry,
-               reported_visual_foam=visual, first_opaque_hit=opaque)
+               reported_visual_foam=visual, first_collider_hit=collider)
     if entry is None:
         return row | dict(status='no_water_entry')
     x,y,z = entry['position_m']
-    if opaque and opaque['distance'] <= math.dist(eye, [x,y,z]):
-        return row | dict(status='camera_blocked')
+    if collider and collider['distance'] <= math.dist(eye, [x,y,z]):
+        return row | dict(status='collider_at_or_before_water_entry')
     if 'coarse_bed_height_m' not in visual or 'visual_bed_height_m' not in visual:
         return row | dict(status='no_local_foam_bed')
     support = terrain_hit(client, guard, args, x, z)
@@ -236,7 +236,7 @@ def main():
         compared = [row for row in segment_rows if row['status'] == 'compared']
         result['visual_foam_segments'] = segment_rows
         result['visual_foam_summary'] = dict(
-            compared=len(compared), camera_blocked=sum(row['status'] == 'camera_blocked' for row in segment_rows),
+            compared=len(compared), collider_at_or_before_water_entry=sum(row['status'] == 'collider_at_or_before_water_entry' for row in segment_rows),
             mean_absolute_coarse_error_m=statistics.mean(abs(row['coarse_bed_minus_cooked_m'])
                                                          for row in compared) if compared else None,
             mean_absolute_visual_error_m=statistics.mean(abs(row['visual_bed_minus_cooked_m'])

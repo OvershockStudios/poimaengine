@@ -57,7 +57,7 @@ class VisualFoamSegment(unittest.TestCase):
     ground = dict(entity='bound-tile', distance=21.8, position=[0, -1.8, 0])
     args = SimpleNamespace(ray_top_m=20, ray_length_m=40)
 
-    def test_visible_entry_compares_both_beds_to_same_ground(self):
+    def test_entry_without_prior_collider_compares_both_beds_to_same_ground(self):
         client = Mock()
         client.call.side_effect = [{'hit': None}, {'hit': self.ground}]
         sample = audit.segment_observation(client, {}, self.args, self.source, self.entry,
@@ -68,22 +68,22 @@ class VisualFoamSegment(unittest.TestCase):
         self.assertAlmostEqual(sample['visual_bed_minus_cooked_m'], -.1)
         self.assertEqual(client.call.call_count, 2)
 
-    def test_opaque_first_hit_excludes_segment_from_comparison(self):
+    def test_collider_first_hit_excludes_segment_from_comparison(self):
         client = Mock()
         client.call.return_value = {'hit': {'distance': 1.0}}
         sample = audit.segment_observation(client, {}, self.args, self.source, self.entry,
                                            self.visual, {'bound-tile'})
-        self.assertEqual(sample['status'], 'camera_blocked')
+        self.assertEqual(sample['status'], 'collider_at_or_before_water_entry')
         self.assertNotIn('cooked_depth_m', sample)
         self.assertEqual(client.call.call_count, 1)
 
-    def test_no_water_entry_keeps_opaque_hit_without_depth_claim(self):
+    def test_no_water_entry_keeps_collider_hit_without_depth_claim(self):
         client = Mock()
         client.call.return_value = {'hit': {'distance': 1.0}}
         sample = audit.segment_observation(client, {}, self.args, self.source, None,
                                            {'reason':'no_entry'}, {'bound-tile'})
         self.assertEqual(sample['status'], 'no_water_entry')
-        self.assertEqual(sample['first_opaque_hit']['distance'], 1.0)
+        self.assertEqual(sample['first_collider_hit']['distance'], 1.0)
         self.assertNotIn('cooked_depth_m', sample)
 
 

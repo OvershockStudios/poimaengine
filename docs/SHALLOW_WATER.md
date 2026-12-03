@@ -1204,10 +1204,12 @@ On hosts that advertise `runtime.water.inspect.visual_foam`, add
 `--visual-foam-segments segments.json` or use it in place of `--points`.
 The file contains an array of objects with a unique `label`, a world-space
 `from_world` point and a `to_world` point. Each segment is 0.001–10,000 m.
-The tool shares the runtime tick across queries, checks the first opaque
-hit along each segment, and compares the coarse and visual foam beds at
-its unobstructed local water entry. It keeps blocked and missed segments
-in the report as controls. A retained host without the optional method
+The tool shares the runtime tick across queries. It reports the first
+collider hit along each segment, including segments with no water entry. It
+compares both foam beds to the cooked terrain at a local water entry only
+when there is no collider at or before that entry. Collision proxies can
+differ from rendered geometry. Pixel visibility requires separate rendered
+depth evidence. A retained host without the optional method
 field still supports the point audit. Explicit segment requests on such
 hosts exit before starting simulation.
 
