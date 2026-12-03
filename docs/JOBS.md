@@ -186,8 +186,42 @@ POIMA_JOB_WORKERS=2 python3 tests/snow_compaction_contract.py BUILD/poima --head
 
 The timing uses the GCC 16.2.0 `-O0 -DNDEBUG` Linux development build with
 the candidate runtime object linked against the existing native archives. It
-covers ticks that rebuilt both tiles. Single-tile throughput, optimized
-release performance and rendered frame times remain unmeasured.
+covers ticks that rebuilt both tiles.
+
+### Optimized Linux follow-up
+
+A second matched run used Clang 21.1.8 with `-O1 -DNDEBUG` on the same
+laptop. The Poima 0.0.550 headless build (`918fdd32`) supplied the native
+archives. The candidate replaced only the runtime object with the snow
+scheduling change (`cd780a75`). The five-pass, two-dirty-tile workload above
+produced these timings:
+
+| Workers | Measured ticks | Preparation p50 / p95 | Native batch p50 / p95 |
+| --- | ---: | ---: | ---: |
+| 0 | 128 | 1.453 / 1.826 ms | 1.505 / 1.878 ms |
+| 1 | 64 | 1.490 / 1.775 ms | 1.536 / 1.845 ms |
+| 2 | 128 | 0.812 / 1.120 ms | 0.852 / 1.206 ms |
+
+All 128 scheduled pairs overlapped. Complete save archives matched across
+the five passes and a replay of the same authored world on the original
+optimized executable. The scheduled candidate also passed the headless
+snow rollback and fresh-process continuation contract.
+
+A separate native stress harness used that optimized runtime. It exhausted
+the frame group and task budgets independently for 16 steps each and raced
+an earlier group's retirement with admission on 64 more. All 64 attempted
+submissions by the non-owner thread rejected. Only the creating owner can
+submit or shut down an executor. Other threads can retire existing groups,
+which reduces occupancy between the capacity check and submission.
+
+Test-only linker wrappers exercised cancellation after real mesh work, a
+failure after the east tile mesh was computed, and a nested submit from a
+tile callback. All three attempts preserved the complete saved state and
+selected collision rays. The same stamp succeeded on retry. Single-tile
+work and a stopped executor both used the owner path. This follow-up covers
+optimized headless ticks on one Linux build. Single-tile throughput and
+rendered frame times remain unmeasured. The injected concurrency cases did
+not run under a thread sanitizer.
 
 ## Qualification and timing
 
