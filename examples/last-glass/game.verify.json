@@ -1,0 +1,565 @@
+{
+  "format": "poima.game-verification",
+  "version": 1,
+  "groups": [
+    {
+      "name": "Power attempt fails and continued pushing leaves the greenhouse closed",
+      "sequence": [
+        {
+          "step": {
+            "ticks": 20,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The manual vent starts physically closed",
+            "method": "runtime.raycast",
+            "params": {
+              "origin": [
+                2.35,
+                1.2,
+                -4.2
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "distance": 2.4,
+              "ignore": [
+                "00000000000000000000000000000002"
+              ]
+            },
+            "path": "/hit/entity",
+            "equals": "0000000000000000000000000000006c"
+          }
+        },
+        {
+          "expect": {
+            "label": "The failure label starts hidden",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cb"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": false
+          }
+        },
+        {
+          "expect": {
+            "label": "The success label starts hidden",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cc"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": false
+          }
+        },
+        {
+          "step": {
+            "ticks": 35,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  -1,
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "step": {
+            "ticks": 125,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The power shutter still has a collider",
+            "method": "runtime.raycast",
+            "params": {
+              "origin": [
+                -2.35,
+                1.2,
+                -4.2
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "distance": 2.4,
+              "ignore": [
+                "00000000000000000000000000000002"
+              ]
+            },
+            "path": "/hit/entity",
+            "equals": "0000000000000000000000000000006b"
+          }
+        },
+        {
+          "expect": {
+            "label": "Forward input stops at the jammed shutter",
+            "method": "runtime.entity",
+            "params": {
+              "id": "00000000000000000000000000000002"
+            },
+            "path": "/world_matrix/14",
+            "between": [
+              -5.65,
+              -5.1
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The failure explanation appears",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cb"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": true
+          }
+        },
+        {
+          "expect": {
+            "label": "The feedback identifies the jam and the mint route",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cb"
+            },
+            "path": "/elements/0/text",
+            "equals": "POWER SHUTTER SEIZED. Back away, then push the loose cover in the mint bay."
+          }
+        },
+        {
+          "expect": {
+            "label": "Failure alone cannot mark the vent open",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cc"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": false
+          }
+        },
+        {
+          "step": {
+            "ticks": 120,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "step": {
+            "ticks": 25,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "Remaining at the jam leaves the manual vent closed",
+            "method": "runtime.raycast",
+            "params": {
+              "origin": [
+                2.35,
+                1.2,
+                -4.2
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "distance": 2.4,
+              "ignore": [
+                "00000000000000000000000000000002"
+              ]
+            },
+            "path": "/hit/entity",
+            "equals": "0000000000000000000000000000006c"
+          }
+        },
+        {
+          "expect": {
+            "label": "Continuing to press the jammed shutter never wins",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cc"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "Backtrack and physically push open the manual vent",
+      "sequence": [
+        {
+          "step": {
+            "ticks": 20,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The manual vent starts physically closed",
+            "method": "runtime.raycast",
+            "params": {
+              "origin": [
+                2.35,
+                1.2,
+                -4.2
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "distance": 2.4,
+              "ignore": [
+                "00000000000000000000000000000002"
+              ]
+            },
+            "path": "/hit/entity",
+            "equals": "0000000000000000000000000000006c"
+          }
+        },
+        {
+          "expect": {
+            "label": "The failure label starts hidden",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cb"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": false
+          }
+        },
+        {
+          "expect": {
+            "label": "The success label starts hidden",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cc"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": false
+          }
+        },
+        {
+          "step": {
+            "ticks": 35,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  -1,
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "step": {
+            "ticks": 125,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The power shutter still has a collider",
+            "method": "runtime.raycast",
+            "params": {
+              "origin": [
+                -2.35,
+                1.2,
+                -4.2
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "distance": 2.4,
+              "ignore": [
+                "00000000000000000000000000000002"
+              ]
+            },
+            "path": "/hit/entity",
+            "equals": "0000000000000000000000000000006b"
+          }
+        },
+        {
+          "expect": {
+            "label": "Forward input stops at the jammed shutter",
+            "method": "runtime.entity",
+            "params": {
+              "id": "00000000000000000000000000000002"
+            },
+            "path": "/world_matrix/14",
+            "between": [
+              -5.65,
+              -5.1
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The failure explanation appears",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cb"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": true
+          }
+        },
+        {
+          "expect": {
+            "label": "The feedback identifies the jam and the mint route",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cb"
+            },
+            "path": "/elements/0/text",
+            "equals": "POWER SHUTTER SEIZED. Back away, then push the loose cover in the mint bay."
+          }
+        },
+        {
+          "expect": {
+            "label": "Failure alone cannot mark the vent open",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cc"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": false
+          }
+        },
+        {
+          "step": {
+            "ticks": 48,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  -1
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "step": {
+            "ticks": 70,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  1,
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The cover is still present before the player pushes",
+            "method": "runtime.raycast",
+            "params": {
+              "origin": [
+                2.35,
+                1.2,
+                -4.2
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "distance": 2.4,
+              "ignore": [
+                "00000000000000000000000000000002"
+              ]
+            },
+            "path": "/hit/entity",
+            "equals": "0000000000000000000000000000006c"
+          }
+        },
+        {
+          "step": {
+            "ticks": 80,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The player clears the manual opening",
+            "method": "runtime.raycast",
+            "params": {
+              "origin": [
+                2.35,
+                1.2,
+                -4.2
+              ],
+              "direction": [
+                0,
+                0,
+                -1
+              ],
+              "distance": 2.4,
+              "ignore": [
+                "00000000000000000000000000000002"
+              ]
+            },
+            "path": "/hit",
+            "equals": null
+          }
+        },
+        {
+          "expect": {
+            "label": "The loose cover moved beyond the sill",
+            "method": "runtime.entity",
+            "params": {
+              "id": "0000000000000000000000000000006c"
+            },
+            "path": "/world_matrix/14",
+            "between": [
+              -9,
+              -7
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The player reached the exterior apron",
+            "method": "runtime.entity",
+            "params": {
+              "id": "00000000000000000000000000000002"
+            },
+            "path": "/world_matrix/14",
+            "between": [
+              -8,
+              -7
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "Success appears after the player crosses the reopened vent",
+            "method": "runtime.ui.inspect",
+            "params": {
+              "id": "000000000000000000000000000000cc"
+            },
+            "path": "/elements/0/effective_visible",
+            "equals": true
+          }
+        },
+        {
+          "step": {
+            "ticks": 120,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "step": {
+            "ticks": 35,
+            "inputs": [
+              {
+                "entity": "00000000000000000000000000000002",
+                "move": [
+                  0,
+                  0
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "expect": {
+            "label": "The late walk remains on the apron",
+            "method": "runtime.entity",
+            "params": {
+              "id": "00000000000000000000000000000002"
+            },
+            "path": "/ground",
+            "equals": "on_ground"
+          }
+        }
+      ]
+    }
+  ]
+}

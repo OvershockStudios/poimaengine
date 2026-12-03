@@ -1,0 +1,13 @@
+{
+  "audio": false,
+  "entry": {
+    "camera": "00000000000000000000000000000003",
+    "controller": "00000000000000000000000000000002",
+    "world": "world.json"
+  },
+  "format": "poima.project",
+  "input_profile": "settings/default.poima-input.json",
+  "name": "Last Glass",
+  "project_id": "bf14cb66c583d564d18e324dad18d54a",
+  "version": 1
+}
