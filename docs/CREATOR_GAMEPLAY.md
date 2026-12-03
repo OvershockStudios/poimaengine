@@ -201,12 +201,55 @@ relocated export, save it to an isolated external root, then restore it
 in a fresh native process. This check uses stable UI IDs and compares the
 restored HUD, controller, and camera observations with the saved tick.
 [Windows course save evidence](evidence/m2-windows-goal-course-save-637.md)
-
-On hosts with focused inspection, the regression places an earlier
-unrelated HUD label to check that the suite still selects the finish.
+On hosts with focused inspection, the regression places the instruction
+before the finish label and checks both stable IDs when the transition is
+available. Pass `--require-instruction-transition` when qualifying the
+instruction transition itself. The check fails before editing the course
+if the host does not advertise the field.
 Pass `--legacy` with an older host that lacks goals to check discovery on
 an unchanged starter. [Course regression](../tests/creator_goal_course.py) ·
 [Native MCP goal course evidence](evidence/m2-compiler-free-goal-course.md)
+
+## Retire the active instruction on completion
+
+On a host that advertises `goal.properties.hide_label` under the label
+schema, author the instruction below and set the finish message's
+`element.goal.hide_label` to the same stable ID. Preview and commit both
+edits in one `world.transact`. The active instruction and finish message
+then change visibility together at the arrival tick. On an older host,
+keep the original finish-label example until the field is advertised.
+
+```json
+{
+  "op": "ui.element.set",
+  "id": "00000000000000000000000000000001",
+  "element": {
+    "parent": null,
+    "name": "Course instruction",
+    "kind": "label",
+    "text": "Jump the barrier",
+    "action": null,
+    "visible": true,
+    "enabled": true
+  }
+}
+```
+
+Keep the finish-message checks and add these checks for the instruction
+at the same committed ticks.
+
+```json
+{
+  "blocked": [
+    {"expect": {"label": "The obstacle still needs a jump", "method": "runtime.ui.inspect", "params": {"id": "00000000000000000000000000000001"}, "path": "/elements/0/effective_visible", "equals": true}}
+  ],
+  "arrival": [
+    {"expect": {"label": "The completed course retires the jump instruction", "method": "runtime.ui.inspect", "params": {"id": "00000000000000000000000000000001"}, "path": "/elements/0/effective_visible", "equals": false}}
+  ]
+}
+```
+
+[Objective transition and save behavior](GAME_UI.md#replace-the-active-instruction-when-a-goal-completes)
 
 ## Make a prop complete an objective without a compiler
 
@@ -555,6 +598,11 @@ try the attached game. Build and adoption approvals authorize running the
 project's selected tools.
 
 ## Check the playable build
+
+For a sound cue, check its logical voice with `runtime.audio.voices` after
+the intended step or input. Check the expected emitter or clip, then listen
+separately when the brief calls for audible feedback.
+[Verify logical sound feedback](GAME_VERIFICATION.md#check-logical-sound-feedback)
 
 Call `development.profiles` through `poima_call` with empty `params`. Inspect
 the current project's `creator` entry for `verification_suite` and `candidate`.

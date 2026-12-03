@@ -225,6 +225,7 @@ void append_region_scene(const Region& region, SceneSnapshot& scene) {
             .shore_foam_transport=foam_transport.has_value(),
             .surface_swell=!region.surface_swell().empty(),.surface_wakes=region.wakes().has_value(),
             .swell_variation=region.swell_variation(),.columns={}};
+        volume.foam_bed=region.foam_bed();
         if (optics->offshore) {
             const auto swell=region.surface_swell();
             for (std::size_t i=0;i<swell.size();++i)

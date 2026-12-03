@@ -39,6 +39,7 @@ struct Inputs {
     nvrhi::ITexture* water_atmosphere_view = nullptr;
     nvrhi::ITexture* cloud_prefix = nullptr;
     nvrhi::ISampler* cloud_sampler = nullptr;
+    nvrhi::IBuffer* water_foam_bed = nullptr;
     friend bool operator==(const Inputs&, const Inputs&) = default;
 };
 
@@ -108,11 +109,11 @@ private:
     };
 
     void prepare_aerial_tables(nvrhi::IDevice& device);
-    const Pipeline& prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water, bool clouds);
+    const Pipeline& prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water, bool clouds, bool bed);
 
     nvrhi::TextureHandle fogged_hdr_, aerial_scattering_, aerial_transmittance_;
     nvrhi::SamplerHandle aerial_sampler_;
-    std::array<Pipeline,5> compositors_;
+    std::array<Pipeline,7> compositors_;
     Pipeline aerial_compute_;
     nvrhi::BindingSetHandle bindings_, aerial_bindings_;
     Inputs inputs_;

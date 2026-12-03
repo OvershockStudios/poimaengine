@@ -1200,6 +1200,19 @@ sampled surface. Rendered foam also depends on interface,
 coverage, animation, visibility and light. Inspect the opaque terrain
 height before interpreting a submerged point under dry land as visible water.
 
+On hosts that advertise `runtime.water.inspect.visual_foam`, add
+`--visual-foam-segments segments.json` or use it in place of `--points`.
+The file contains an array of objects with a unique `label`, a world-space
+`from_world` point and a `to_world` point. Each segment is 0.001–10,000 m.
+The tool shares the runtime tick across queries. It reports the first
+collider hit along each segment, including segments with no water entry. It
+compares both foam beds to the cooked terrain at a local water entry only
+when there is no collider at or before that entry. Collision proxies can
+differ from rendered geometry. Pixel visibility requires separate rendered
+depth evidence. A retained host without the optional method
+field still supports the point audit. Explicit segment requests on such
+hosts exit before starting simulation.
+
 A 256-metre water cell fitted against 64-metre terrain triangles can place a
 shallow band over a deeper bed. For a focused coastal shot, choose a smaller,
 terrain-aligned finite grid around the visible shoreline and use the existing
@@ -1267,6 +1280,86 @@ Compare empty and sprite views at the same committed tick so the animated
 foam phase stays fixed. The [sprite profile fixture](../tests/water_sprite_foam_profile_capture.py)
 checks omitted, zero-opacity, and enabled foam at that tick.
 [Underside qualification](evidence/m2-shore-foam-underside-483.json)
+
+#### Refine the shoreline foam bed locally
+
+Add one optional `foam_bathymetry` rectangle to `world.water.plan`
+and `world.water.cook` when a fitted water region's coarse bed puts
+foam on terrain that drops away sharply. Keep the original grid,
+terrain bindings, stage and optics, including `optics.follow_terrain`
+and `optics.shore_foam`. The patch samples the reviewed terrain's
+committed triangle heights and changes procedural shoreline foam
+depth after an existing local water entry.
+
+```json
+{
+  "foam_bathymetry": {
+    "origin_x_m": -120,
+    "origin_z_m": 180,
+    "spacing_m": 1,
+    "fade_m": 8,
+    "samples_x": 129,
+    "samples_z": 129
+  }
+}
+```
+
+Use world metres for the minimum X and Z corner. The extent on each
+axis is its sample count minus one, multiplied by spacing. Specify
+3 to 129 samples on each axis, spacing of at least 0.25 m and finer
+than the water cells, and an extent no larger than 512 m on either
+axis. Keep the entire rectangle inside the reviewed water grid.
+The smooth transition to the coarse bed starts at the edge and
+reaches full weight at `fade_m` metres. Use at least one lattice
+spacing and at most half the shorter extent. Height samples use
+integer millimetres in the cooked package and share the existing
+256 KiB water asset limit.
+
+Review the same plan SHA-256 during cook and install the resulting
+`.pwater` v30 asset with `water.set`. An omitted patch retains legacy
+artifact and rendering paths. The patch leaves flood accounting,
+fitted surface entry, offshore coverage, refraction and transported
+foam unchanged. Where the coarse surface provides no first entry,
+the patch provides no foam. At a confirmed entry with positive
+patch weight, a blended bed at or above the water surface also
+suppresses shoreline foam. Water saves are still pinned to the
+authored asset identity.
+
+`project.inspect` reports `needs_water_foam_bathymetry` for a patched
+region. Export requires a compatible Vulkan runtime advertising
+`features.water_foam_bathymetry`. The renderer uploads one immutable
+region-local bed buffer, with a maximum payload of 66,596 bytes.
+Scene changes without an active patch release the cache. A replacement
+patch or new device prepares a new upload.
+
+For an agent-readable check, use `runtime.water.inspect` with the
+current session and tick, bounded `segments`, and `visual_foam: true`.
+The reply adds a parallel row for each segment. Fitted local entries
+include coarse and blended bed heights, foam depth and bathymetry
+weight. A missing entry, the offshore plane, and reservoirs have
+explicit reasons. `depth_eligible` means the fitted CPU reference is
+inside the profile's depth range and the authored opacity is positive.
+`emerged_bed` identifies a weighted bed at or above the entry while the
+coarse water intersection remains present.
+Pixel visibility and final foam coverage also depend on scene depth,
+view angle, pattern and lighting. Use a retained camera replay to
+judge the appearance.
+
+Run the synthetic clean-export regression against a matching native
+tool and a feature-capable installed Windows runtime.
+
+```sh
+python3 tests/world_water_contract.py ./path/to/poima.exe \
+  --runtime-root ./path/to/installed-runtime --foam-bathymetry \
+  --evidence ./foam-bed-export.json
+```
+
+Add `--windows-interop` from WSL. The test exercises guarded plan and
+cook, rejects runtime manifests with the feature missing or disabled,
+checks the exported asset hash and opens the relocated game with the
+source recipe and original project path unavailable. It compares the
+authored and exported CPU foam references, including a full-weight
+sample, a faded sample and a missing entry. GPU capture is separate.
 
 ### Carry foam with shallow flow
 

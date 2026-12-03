@@ -121,6 +121,59 @@ void use_goals() {
     d[2].goal=GoalZone{{0,0,0},{1,1,1}};
     rejects([&]{validate_definition(d);});
 }
+void goal_instruction_transition() {
+    auto authored=Json::parse(definition_json(fixture()));
+    const std::string area(32,'5'),use(32,'6');
+    const std::string target(32,'7');
+    authored[c]["text"]="Follow the instruction";
+    authored[area]=authored[c];
+    authored[area].update(Json{{"text","Arrived"},{"visible",false},
+        {"goal",{{"min",{1,2,3}},{"max",{2,3,4}},{"hide_label",c}}}});
+    authored[use]=authored[c];
+    authored[use].update(Json{{"text","Switch pressed"},{"visible",false},
+        {"use_goal",{{"target",target},{"reach",2.},{"hide_label",c}}}});
+    const auto def=parse_definition(authored.dump());
+    check(Json::parse(definition_json(def))==authored,"Goal transition lost authored ID metadata.");
+    Model live(def);
+    const auto pending=live.save();
+    const std::array<std::array<double,3>,1> outside{{{0.,2.,3.}}}, inside{{{1.,2.,3.}}};
+    const std::array<UseGoalHit,1> miss{{{target,3.}}}, hit{{{target,1.}}};
+    check(live.goal_reveals(outside,miss).empty() && live.save()==pending,
+        "An incomplete objective changed instruction visibility.");
+    const auto edits=live.goal_reveals(inside,hit);
+    check(edits.size()==3 && std::count_if(edits.begin(),edits.end(),[&](const auto& e){
+        return e.id==c && e.visible==false;
+    })==1,"Simultaneous objectives did not deduplicate their instruction hide.");
+    Model replay(def);replay.load(pending);
+    replay.edit(0,replay.goal_reveals(inside,hit));
+    live.edit(0,edits);
+    const auto completed=live.save();
+    check(live.revision()==1 && completed==replay.save() &&
+        !live.inspect()[2].visible && live.inspect()[4].visible && live.inspect()[5].visible,
+        "Goal completion did not publish both reveals and the hidden instruction in one revision.");
+    Model restored(def);restored.load(completed);
+    check(restored.save()==completed && restored.goal_reveals(inside,hit).empty(),
+        "Loading an already completed goal re-applied its transition.");
+
+    auto authored_hidden=authored;authored_hidden[c]["visible"]=false;
+    Model hidden(parse_definition(authored_hidden.dump()));
+    const auto reveal_only=hidden.goal_reveals(inside,hit);
+    check(reveal_only.size()==2,"An already hidden instruction was edited.");
+    hidden.edit(0,reveal_only);
+    check(hidden.revision()==1 && !hidden.inspect()[2].visible,"An initially hidden instruction reappeared.");
+    auto authored_visible=authored;authored_visible[area]["visible"]=true;
+    Model visible(parse_definition(authored_visible.dump()));
+    check(visible.inspect()[2].visible && visible.goal_reveals(inside,miss).empty(),
+        "An initially visible completion label caused an implicit hide.");
+
+    for(const auto& bad:{Json(nullptr),Json(std::string(32,'0')),Json(a),Json(b),Json(area),
+                        Json(use),Json(std::string(32,'8'))}) {
+        auto trial=authored;trial[area]["goal"]["hide_label"]=bad;
+        rejects([&]{(void)parse_definition(trial.dump());});
+    }
+    auto retired=authored;retired.erase(c);
+    rejects([&]{(void)parse_definition(retired.dump());});
+}
 void diagnostics() {
     auto authored=Json::parse(definition_json(fixture()));
     auto expect=[&](const Json& input,const std::string& element,const std::string& path,
@@ -172,4 +225,4 @@ void diagnostics() {
     check(definition_json(parse_definition(authored.dump()))==authored.dump(),"Diagnostics changed successful canonical bytes.");
 }
 }
-int main() {try{validation();metadata();state();goals();use_goals();diagnostics();std::cout<<"Logical UI definition, frozen typed layout/style, goal bounds, modal eligibility, atomic edits, UTF-8 budgets, strict snapshots and bounded diagnostics passed.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}
+int main() {try{validation();metadata();state();goals();use_goals();goal_instruction_transition();diagnostics();std::cout<<"Logical UI definition, frozen typed layout/style, goal bounds, modal eligibility, atomic edits, UTF-8 budgets, strict snapshots and bounded diagnostics passed.\n";return 0;}catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

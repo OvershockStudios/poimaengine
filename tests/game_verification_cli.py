@@ -113,6 +113,10 @@ def main():
         return {'expect': {'label': label, 'method': 'runtime.entity', 'params': {'id': controller},
                            'path': path, comparison: value}}
 
+    def voice(label, path, value):
+        return {'expect': {'label': label, 'method': 'runtime.audio.voices',
+                           'params': {'limit': 1}, 'path': path, 'equals': value}}
+
     def suite(path, groups):
         path.write_text(json.dumps({'format': 'poima.game-verification', 'version': 1, 'groups': groups}) + '\n',
                         encoding='utf-8')
@@ -121,8 +125,11 @@ def main():
         {'expect': {'label': 'Read the instruction by its stable ID', 'method': 'runtime.ui.inspect',
                     'params': {'id': instruction}, 'path': '/elements/0/text',
                     'equals': 'Walk toward the far end'}},
+        voice('No voice is emitting before input', '/emitting', 0),
+        voice('Inspecting voices leaves the next handle unchanged', '/next_voice', 1),
         {'step': {'ticks': 15, 'inputs': [{'entity': controller, 'move': [0, 1]}]}},
         expect('Walk advances the controller', '/world_matrix/14', 'between', [0.5, 1.8]),
+        voice('No sound is retained in this silent starter', '/retained', 0),
     ]}
     second = {'name': 'Start fresh', 'sequence': [expect('Independent start position', '/world_matrix/14', 'equals', 2)]}
     specification, report = out / 'pass.json', out / 'report.json'
@@ -136,6 +143,9 @@ def main():
             'Passed response lacks completed native steps')
     require(passed['groups'][0]['checks'][0]['actual'] == 'Walk toward the far end',
             'Read-only verification did not observe the ID-selected instruction')
+    voice_checks = [check for check in passed['groups'][0]['checks'] if check['method'] == 'runtime.audio.voices']
+    require([(check['tick'], check['actual']) for check in voice_checks] == [(0, 0), (0, 1), (15, 0)],
+            'Voice observations did not preserve the committed ticks or logical sound state')
     require(run('passed-repeat', packaged, *params)['result'] == passed, 'Same suite reported different observations')
     report_sha = sha(report)
     require(run('report-exists', packaged, *params, '--report', report, code=4)['result'] is None and sha(report) == report_sha,
@@ -150,12 +160,17 @@ def main():
     suite(fail_spec, [{'name': 'Wrong expected values', 'sequence': [
         expect('Incorrect position', '/world_matrix/14', 'equals', 500),
         expect('Absent field differs from null', '/missing', 'equals', None),
+        voice('Incorrect emitting voice count', '/emitting', 1),
     ]}, second])
     failure = run('failed', packaged, 'game', 'verify', game, '--suite', fail_spec, code=4)['result']
     require(not failure['passed'] and failure['groups_passed'] == 1 and failure['groups_total'] == 2,
             'A failed group was ignored or prevented independent verification')
     require(failure['groups'][0]['checks'][0]['actual'] == 2 and not failure['groups'][0]['checks'][1]['observed'],
             'Failure observations are incomplete')
+    wrong_voice = failure['groups'][0]['checks'][2]
+    require(wrong_voice['observed'] and wrong_voice['tick'] == 0 and wrong_voice['actual'] == 0 and
+            not wrong_voice['passed'], 'Wrong sound count did not produce a failed logical observation')
+
     def reach_checks(x, target):
         def probe(label, distance, path, comparison, value):
             return {'expect': {'label': label, 'method': 'runtime.raycast',
@@ -274,6 +289,13 @@ def main():
           'method': 'runtime.gameplay.edit', 'path': '', 'equals': {}}}]}])
     require(run('mutation', packaged, 'game', 'verify', game, '--suite', malformed, code=4)['result'] is None,
             'A mutation was admitted as an expectation')
+    for operation in ('runtime.audio.replay', 'runtime.audio.capture'):
+        suite(malformed, [{'name': 'Audio side effect', 'sequence': [{'expect': {
+            'label': 'Audio presentation is unavailable to a verification observer',
+            'method': operation, 'path': '', 'equals': {}}}]}])
+        declined = run(operation, packaged, 'game', 'verify', game, '--suite', malformed, code=4)
+        require(declined['result'] is None and any(row['message'] == f'Unsupported verification observation: {operation}'
+                for row in declined['diagnostics']), f'{operation} was not refused by observation admission')
     require(inventory == {str(path.relative_to(bundle)): sha(path) for path in bundle.rglob('*') if path.is_file()},
             'Qualification modified the relocated bundle')
     print(json.dumps({'passed': True, 'platform': os.name, 'passed_groups': passed['groups_passed'],

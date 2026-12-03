@@ -86,21 +86,26 @@ void goal_completion() {
     camera.transform.position={0,1.6,0};
     RuntimeEntityDefinition npc;npc.id="npc";npc.transform.position={.9,1,1};npc.character=CharacterController{};
     authored.entities={floor,player,camera,npc};
+    const ui::GoalZone finish{{-1,-.1,.8},{1,.5,1.3},id(101)};
     authored.ui.push_back(element(107,100,ui::Kind::label,"Course complete!",false));
-    authored.ui.back().goal=ui::GoalZone{{-1,-.1,.8},{1,.5,1.3}};
+    authored.ui.back().goal=finish;
+    authored.ui.push_back(element(108,100,ui::Kind::label,"Checkpoint reached",false));
+    authored.ui.back().goal=finish;
     const auto authored_json=ui::definition_json(authored.ui);
     authored.ui=ui::parse_definition(authored_json);
     check(ui::definition_json(authored.ui)==authored_json,"Goal definition did not round-trip.");
 
     Runtime runtime(authored);
     runtime.step(40,{});
-    check(!inspect(runtime,107).visible && runtime.ui_model().revision()==0,
+    check(!inspect(runtime,107).visible && !inspect(runtime,108).visible &&
+        inspect(runtime,101).visible && runtime.ui_model().revision()==0,
         "The goal completed with its only player outside the zone.");
     auto continued=Runtime::from_snapshot(authored,content,runtime.save_snapshot(content));
     RuntimeInput forward;forward.entity=player.id;forward.move={0,1};
     runtime.step(16,{forward});continued->step(16,{forward});
     check(inspect(runtime,107).effective_visible && inspect(runtime,107).text=="Course complete!" &&
-        runtime.ui_model().revision()==1,"The authored completion message did not appear once.");
+        inspect(runtime,108).visible && !inspect(runtime,101).visible &&
+        runtime.ui_model().revision()==1,"Simultaneous goal labels did not complete one UI transition.");
     check(runtime.ui_model().save()==continued->ui_model().save() &&
         runtime.inspect().tick==continued->inspect().tick,
         "Goal UI replay after a pending save differed.");
@@ -122,16 +127,19 @@ void goal_completion() {
         completed->entity(player.id).local.position[2]>1.3,
         "Goal completion did not persist after exiting or reloading.");
     Runtime fresh(authored);
-    check(!inspect(fresh,107).visible && fresh.ui_model().revision()==0,"A new game inherited an earlier goal.");
+    check(!inspect(fresh,107).visible && !inspect(fresh,108).visible && inspect(fresh,101).visible &&
+        fresh.ui_model().revision()==0,"A new game inherited an earlier goal transition.");
     auto inside=authored;
     inside.entities[1].transform.position={0,.1,1};
     Runtime rollback(inside),one_tick(inside);
     one_tick.step(1,{});
-    check(inspect(one_tick,107).visible,"First tick of the rollback fixture did not reach the goal.");
+    check(inspect(one_tick,107).visible && inspect(one_tick,108).visible && !inspect(one_tick,101).visible,
+        "First tick of the rollback fixture did not publish the complete goal transition.");
     const auto before=rollback.save_snapshot(content);
     rejects([&]{rollback.step(2,{}, {}, {}, {},{{1,99,{},{}}});});
-    check(rollback.save_snapshot(content)==before && !inspect(rollback,107).visible,
-        "A later simulation failure retained the first tick's goal state.");
+    check(rollback.save_snapshot(content)==before && !inspect(rollback,107).visible &&
+        !inspect(rollback,108).visible && inspect(rollback,101).visible,
+        "A later simulation failure retained part of the first tick's goal state.");
     rollback.step(1,{});
     check(rollback.save_snapshot(content)==one_tick.save_snapshot(content),"Goal replay after rollback diverged.");
 }
@@ -147,7 +155,7 @@ void use_goal_completion() {
     target.collider=BoxCollider{{.25f,.5f,.25f},BodyMotion::Static};
     authored.entities={floor,player,camera,target};
     authored.ui.push_back(element(108,100,ui::Kind::label,"Switch used",false));
-    authored.ui.back().use_goal=ui::UseGoal{target.id,.8};
+    authored.ui.back().use_goal=ui::UseGoal{target.id,.8,id(101)};
     RuntimeInput use;use.entity=player.id;use.use=true;
     RuntimeInput forward;forward.entity=player.id;forward.move={0,1};
 
@@ -155,7 +163,7 @@ void use_goal_completion() {
     runtime.step(40,{});
     auto advance=forward;advance.use=true;
     runtime.step(32,{advance});
-    check(!inspect(runtime,108).visible && runtime.ui_model().revision()==0,
+    check(!inspect(runtime,108).visible && inspect(runtime,101).visible && runtime.ui_model().revision()==0,
         "An out-of-range Use fired again after reaching the target during its batch.");
     auto continued=Runtime::from_snapshot(authored,content,runtime.save_snapshot(content));
     runtime.step(1,{});continued->step(1,{});
@@ -163,11 +171,11 @@ void use_goal_completion() {
         "Standing in range or loading replayed a prior Use edge.");
     const auto before=runtime.save_snapshot(content);
     rejects([&]{runtime.step(2,{use}, {}, {}, {},{{1,99,{},{}}});});
-    check(runtime.save_snapshot(content)==before && !inspect(runtime,108).visible,
-        "A rejected later tick retained the first Use reveal.");
+    check(runtime.save_snapshot(content)==before && !inspect(runtime,108).visible && inspect(runtime,101).visible,
+        "A rejected later tick retained the first Use transition.");
     runtime.step(1,{use});continued->step(1,{use});
     check(inspect(runtime,108).effective_visible && inspect(runtime,108).text=="Switch used" &&
-        runtime.ui_model().revision()==1 && runtime.ui_model().save()==continued->ui_model().save(),
+        !inspect(runtime,101).visible && runtime.ui_model().revision()==1 && runtime.ui_model().save()==continued->ui_model().save(),
         "A fresh focused Use did not reveal and persist the same UI after load.");
     const auto completed=Runtime::from_snapshot(authored,content,runtime.save_snapshot(content));
     check(completed->ui_model().save()==runtime.ui_model().save(),"A completed Use goal did not survive load.");

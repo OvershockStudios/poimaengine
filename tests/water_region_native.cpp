@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "poima/water_region.hpp"
+#include "water_asset.hpp"
 
 #include <algorithm>
 #include <array>
@@ -50,6 +51,102 @@ RegionDefinition canal() {
         .exchanges = {{{3, 0}, 0, .24}, {{0, 0}, .6, 0}},
         .plan_sha256 = std::string(64, 'a'),
     };
+}
+
+void local_foam_bathymetry_preserves_cooked_water() {
+    using namespace poima::water;
+    const std::string terrain_pin(64,'1');
+    const std::vector<TileBinding> tiles{{std::string(32,'2'),std::string(64,'3')}};
+    std::array<float,81> heights{};
+    // This terrain node is between the coarse grid's centers and corners.
+    constexpr unsigned fine_center=3*9+3;
+    heights[fine_center]=-3;
+    const std::array<double,3> origin{20,40,-30};
+    const poima::terrain::Heightfield terrain({9,9,8,origin},heights);
+    const Json grid{{"cells_x",2},{"cells_z",2},{"cell_size_m",4.0},
+        {"origin_x_m",20.0},{"origin_z_m",-30.0},{"relaxation_per_second",6.0}};
+    const Json optics{{"extinction_per_m",{.1,.1,.1}},{"scattered_radiance",{.2,.2,.2}},
+        {"follow_terrain",true},{"shore_foam",{{"depth_m",2.0},{"opacity",.8}}}};
+    Json parameters{{"grid",grid},{"optics",optics},{"initial_depths_m",{1.0,1.0,1.0,1.0}}};
+    const auto cook=[&](const Json& request) { return compile_region_asset(request,terrain,terrain_pin,tiles); };
+    const Json legacy{{"format","poima.water.region"},{"version",10},{"terrain_recipe_sha256",terrain_pin},
+        {"tiles",Json::array({{{"entity",tiles[0].entity},{"asset",tiles[0].asset}}})},
+        {"grid",grid},{"optics",optics},{"initial_depths_m",{1.0,1.0,1.0,1.0}},
+        {"floor_heights_m",std::vector<double>(4,40.0)},{"shore_corner_heights_m",std::vector<double>(9,40.0)},
+        {"faces",Json::array()},{"exchanges",Json::array()}};
+    const auto stock_bytes=cook(parameters);
+    require(stock_bytes==legacy.dump(),"Omitted foam bathymetry changed the v10 water bytes.");
+    parameters["foam_bathymetry"]={{"origin_x_m",21.0},{"origin_z_m",-29.0},{"spacing_m",1.0},
+        {"fade_m",2.0},{"samples_x",5},{"samples_z",5}};
+    const auto patched_bytes=cook(parameters);
+    auto comparable=Json::parse(patched_bytes);
+    require(comparable.at("version")==30,"Cooked foam bathymetry has the wrong artifact version.");
+    comparable["version"]=10;
+    comparable.erase("foam_bathymetry");
+    require(comparable.dump()==stock_bytes,"Patched water changed fields outside its visual payload.");
+
+    const Region stock(decode_region_asset(stock_bytes).definition);
+    const Region patched(decode_region_asset(patched_bytes).definition);
+    require(patched.foam_bed()!=nullptr,"Cooked water lost its foam bed.");
+    const auto& bed=*patched.foam_bed();
+    const auto check_entry=[&](double x,double z) {
+        const auto a=stock.surface_entry({x,45,z},{x,35,z});
+        const auto b=patched.surface_entry({x,45,z},{x,35,z});
+        require(a && b && a->cell && b->cell && a->cell->x==b->cell->x && a->cell->z==b->cell->z &&
+            a->fraction==b->fraction && a->position_m==b->position_m && a->normal==b->normal &&
+            a->position_m[1]==41,"Visual bathymetry changed the finite optical entry.");
+        const auto legacy_depth=stock.foam_depth_reference(*a);
+        const auto visual_depth=patched.foam_depth_reference(*b);
+        require(legacy_depth && visual_depth,"Local entry lacks a foam reference.");
+        return std::array{*legacy_depth,*visual_depth};
+    };
+    const auto center=check_entry(23,-27);
+    require(center[0].depth_m==1 && center[0].depth_eligible && center[1].depth_m==4 &&
+        !center[1].depth_eligible && center[1].bathymetry_weight==1,"Fine center depth or eligibility differs.");
+    const auto fade=check_entry(22.5,-27);
+    require(std::abs(fade[1].visual_bed_height_m-38.734375)<1e-10 &&
+        fade[1].bathymetry_weight==.84375,"Fine bed is not smoothly blended across the fade.");
+    const auto edge=check_entry(21,-27);
+    require(edge[1].bathymetry_weight==0 && edge[1].depth_m==edge[0].depth_m,
+        "Foam bathymetry changed the exact patch edge.");
+    require(!patched.surface_entry({19,45,-26},{19,35,-26}),"Foam bathymetry created a water entry.");
+
+    auto moved=bed;
+    moved.origin_x_m+=1000;
+    moved.origin_z_m-=2000;
+    for(auto& height:moved.heights_mm) height+=12500;
+    require(pack_foam_bed(moved,{1020,52.5,-2030})==pack_foam_bed(bed,origin) &&
+        sample_foam_bed(moved,1023,-2027,52.5)==sample_foam_bed(bed,23,-27,40)+12.5,
+        "Translated and relocated foam bathymetry changed the local packet or depth.");
+
+    for (float hump:{.75f,1.0f,1.25f}) {
+        auto raised=heights;
+        raised[fine_center]=hump;
+        const poima::terrain::Heightfield raised_terrain({9,9,8,origin},raised);
+        const auto raised_bytes=compile_region_asset(parameters,raised_terrain,terrain_pin,tiles);
+        const Region raised_region(decode_region_asset(raised_bytes).definition);
+        const auto entry=raised_region.surface_entry({23,45,-27},{23,35,-27});
+        const auto base_entry=stock.surface_entry({23,45,-27},{23,35,-27});
+        require(entry && base_entry && entry->position_m==base_entry->position_m &&
+            entry->fraction==base_entry->fraction && entry->normal==base_entry->normal,
+            "An emerged fine bed altered a coarse water entry.");
+        const auto foam=raised_region.foam_depth_reference(*entry);
+        const bool emerged=hump>=1;
+        require(foam && foam->bathymetry_weight==1 && foam->visual_bed_height_m==40+hump &&
+            foam->depth_m==std::max(0.f,1-hump) && foam->emerged_bed==emerged &&
+            foam->depth_eligible==!emerged,"Shallow, equal or emerged fine bed has incorrect foam eligibility.");
+    }
+
+    auto invalid=parameters;
+    invalid["foam_bathymetry"]["origin_x_m"]=19;
+    rejects<std::invalid_argument>([&]{cook(invalid);},"Out-of-grid foam bathymetry was cooked.");
+    invalid=parameters;
+    invalid["foam_bathymetry"]["spacing_m"]=std::numeric_limits<double>::infinity();
+    rejects<std::invalid_argument>([&]{cook(invalid);},"Nonfinite patch spacing was cooked.");
+    auto corrupt=Json::parse(patched_bytes);
+    corrupt["foam_bathymetry"]["heights_mm"][0]=nullptr;
+    rejects<std::invalid_argument>([&]{decode_region_asset(corrupt.dump());},
+        "An invalid cooked foam bathymetry sample was decoded.");
 }
 
 void flood_through_authored_actions() {
@@ -1089,6 +1186,7 @@ void overflow_weirs_obey_crest_and_tailwater() {
 
 int main() {
     try {
+        local_foam_bathymetry_preserves_cooked_water();
         flood_through_authored_actions();
         invalid_definitions_are_rejected();
         foam_transport_state_restores_atomically();

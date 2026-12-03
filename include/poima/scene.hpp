@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
+
+#include "poima/water_foam_bed.hpp"
 #include "poima/ui.hpp"
 #include "poima/ui_model.hpp"
 #include "poima/collision_queries.hpp"
@@ -427,6 +429,7 @@ struct SceneWaterVolume {
     std::vector<SceneWaterBox> reservoirs{};
     std::vector<SceneWaterSheet> sheets{};
     std::vector<SceneImpactFoam> impact_foam{};
+    std::shared_ptr<const water::FoamBed> foam_bed;
 };
 // An immutable presentation copy; no pointers into authored or simulation state.
 struct SceneSnapshot {

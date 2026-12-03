@@ -176,7 +176,10 @@ def main():
     runtime_options = parser.add_mutually_exclusive_group()
     runtime_options.add_argument('--runtime', type=Path, help='Matching game-UI-enabled distribution for standalone verification.')
     runtime_options.add_argument('--runtime-descriptor', type=Path, help='Matching native runtime.json for authored-world checks only.')
-    parser.add_argument('--legacy', action='store_true', help='Require an older host without goal discovery.')
+    capability = parser.add_mutually_exclusive_group()
+    capability.add_argument('--legacy', action='store_true', help='Require an older host without goal discovery.')
+    capability.add_argument('--require-instruction-transition', action='store_true',
+                            help='Fail before course edits unless goal discovery advertises hide_label.')
     parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--verify-completed-save', action='store_true',
                         help='Save the completed relocated course and reopen it in a fresh native process.')
@@ -200,6 +203,7 @@ def main():
     native, Client = client_api['native'], client_api['Client']
     course, suite = guide_blocks('Add a jump-and-finish course without a compiler')
     discover, label, checks = guide_blocks('Show a finish message when the player reaches the pad')
+    hud, instruction_checks = guide_blocks('Retire the active instruction on completion')
     def receipt(name, value):
         (args.output/f'{name}.json').write_text(json.dumps(value,indent=2)+'\n', encoding='utf-8')
 
@@ -258,6 +262,12 @@ def main():
         ui = next(item for item in variants if item['properties']['op']['const'] == 'ui.element.set')
         elements = ui['properties']['element']['oneOf']
         labels = next(item for item in elements if item['properties']['kind']['const'] == 'label')
+        goal_properties = labels['properties'].get('goal', {}).get('properties', {})
+        transition = 'hide_label' in goal_properties
+        if args.require_instruction_transition and not transition:
+            assert client.world('world.inspect') == world_before and world.read_bytes() == original
+            receipt('transition-refusal', dict(hide_label_advertised=False, authored_bytes_unchanged=True))
+            raise SystemExit('Required instruction transition is missing from goal discovery: hide_label.')
         supported = 'goal' in labels['properties']
         assert supported != args.legacy, supported
         if args.legacy:
@@ -274,10 +284,10 @@ def main():
         if args.verify_completed_save and not focused_ui:
             raise SystemExit('--verify-completed-save requires stable UI ID inspection.')
         finish_id = label['id']
-        hud = dict(op='ui.element.set', id='0'*31+'1',
-                   element=dict(parent=None, name='Course HUD', kind='label', text='Jump the barrier',
-                                action=None, visible=True, enabled=True))
         assert hud['id'] < finish_id
+        if transition:
+            assert focused_ui
+            label['element']['goal']['hide_label'] = hud['id']
         goal_ops = [hud, label] if focused_ui else [label]
         for index, operations in enumerate((course, goal_ops)):
             revision = client.world('world.inspect')['revision']
@@ -286,6 +296,10 @@ def main():
             if index:
                 client.world('world.transact', dict(request, base_revision=revision-1), error=-32009)
                 assert world.read_bytes() == saved
+                if transition:
+                    client.world('world.transact', dict(request, request_id=uuid.uuid4().hex,
+                                                        ops=[label], preview=True), error=-32602)
+                    assert world.read_bytes() == saved
             preview = client.world('world.transact', dict(request, preview=True))
             assert not preview['committed'] and world.read_bytes() == saved
             receipt(f'preview-{index}', preview)
@@ -297,12 +311,19 @@ def main():
         expected_ui_ids = [op['id'] for op in goal_ops]
         assert authored_ui['next_after'] is None
         assert [row['id'] for row in authored_ui['elements']] == expected_ui_ids
+        if transition:
+            saved = world.read_bytes()
+            client.world('world.transact', dict(request_id=uuid.uuid4().hex,
+                base_revision=authored_ui['revision'], ops=[dict(op='ui.element.remove', id=hud['id'])]), error=-32602)
+            assert world.read_bytes() == saved
         for group, key in zip(suite['groups'], ('blocked', 'arrival'), strict=True):
             for entry in checks[key]:
                 assert entry['expect']['params'] == {'id': finish_id}
                 if not focused_ui:
                     entry['expect']['params'] = {}
                 group['sequence'].append(entry)
+            if transition:
+                group['sequence'].extend(instruction_checks[key])
 
         old_suite = client.world('project.verification.read', selector)
         suite_text = json.dumps(suite, indent=2)+'\n'
@@ -333,7 +354,8 @@ def main():
                         check = entry['expect']
                         reply = client.world(check['method'], dict(check['params'], session_id=session, tick=tick))
                         if check['method'] == 'runtime.ui.inspect':
-                            assert [row['id'] for row in reply['elements']] == [finish_id]
+                            expected_id = check['params'].get('id', finish_id)
+                            assert [row['id'] for row in reply['elements']] == [expected_id]
                         actual = pointer(reply, check['path'])
                         if 'equals' in check:
                             assert equal_scalar(actual, check['equals']), (check, actual)
@@ -393,7 +415,8 @@ def main():
                 receipt('save-continuation', continuation)
     assert descriptor_path.read_bytes() == descriptor_bytes
     receipt('qualification', dict(native_mcp=True, authored_checks=len(observed),
-                                  focused_ui=focused_ui, authored_ui_ids=expected_ui_ids,
+                                  focused_ui=focused_ui, hides_instruction=transition,
+                                  authored_ui_ids=expected_ui_ids,
                                   standalone_verified=args.runtime is not None,
                                   runtime_descriptor_sha256=hashlib.sha256(descriptor_bytes).hexdigest(),
                                   suite_sha256=hashlib.sha256(suite_path.read_bytes()).hexdigest()))

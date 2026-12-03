@@ -400,6 +400,11 @@ struct Context {
     height_fog::Pass fog;
     std::array<std::uint32_t,2> fog_spots{};
     nvrhi::BufferHandle water_columns,water_reservoirs,water_sheets;
+    nvrhi::BufferHandle foam_bed_buffer;
+    std::shared_ptr<const water::FoamBed> cached_foam_bed;
+    std::array<double,3> foam_bed_origin{};
+    std::vector<float> foam_bed_packet;
+    bool foam_bed_uploaded=false;
     std::vector<height_fog::WaterView::Reservoir> optical_reservoirs;
     std::vector<height_fog::WaterView::Sheet> optical_sheets;
     std::optional<height_fog::WaterParameters> water_parameters;
@@ -553,6 +558,7 @@ struct Context {
         deferred_lighting.release_gpu();material_base=nullptr;material_surface=nullptr;material_correspondence=nullptr;
         temporal_inputs.release_gpu();
         depth_of_field={};fog={};reflections={};diffuse_bounce={};water_columns=nullptr;water_reservoirs=nullptr;water_sheets=nullptr;
+        clear_foam_bed();
 #ifdef POIMA_WATER_RAY_PROBE
         water_ray={};
 #endif
@@ -1608,6 +1614,12 @@ struct Context {
             static_cast<float>(sun-lighting.lights.begin()+1),0,0};
         return "active";
     }
+    void clear_foam_bed() noexcept {
+        foam_bed_buffer=nullptr;
+        cached_foam_bed.reset();
+        std::vector<float>().swap(foam_bed_packet);
+        foam_bed_uploaded=false;
+    }
     void prepare_height_fog(const SceneLighting& lighting,float water_normal_mode) {
         diagnostics.height_fog.reset();
         aerial_parameters.reset();
@@ -1636,6 +1648,8 @@ struct Context {
             !rigid_transform(scene->camera_world) ? "camera_non_rigid" :
             !scene->world_viewmodel_draws().empty() ? "world_depth_foreground" : "active";
         const bool height_active=selected && selected->density_per_m>0 && color_reason=="active";
+        if(color_reason!="active" || !scene->water_volume || !scene->water_volume->foam_bed)
+            clear_foam_bed();
         if(const auto& water=scene->water_volume) {
             const auto& camera=scene->camera_world;
             const auto sky_gain=lighting.solar_lighting ? lighting.solar_lighting->sky_gain : 1.0f;
@@ -1651,6 +1665,21 @@ struct Context {
             std::uint32_t sheet_count=0,foam_count=0;
             if (color_reason=="active") {
                 water_parameters=view.parameters;
+                if(water->foam_bed && (cached_foam_bed!=water->foam_bed || foam_bed_origin!=water->origin_m)) {
+                    const auto& bed=*water->foam_bed;
+                    require(water::valid_foam_bed_layout(bed) && water::valid_foam_bed_samples(bed),
+                        "Invalid foam bed data.");
+                    auto packet=water::pack_foam_bed(bed,water->origin_m);
+                    auto buffer=checked->createBuffer(nvrhi::BufferDesc().setByteSize(packet.size()*sizeof(float))
+                        .setStructStride(sizeof(float)).setInitialState(nvrhi::ResourceStates::ShaderResource)
+                        .setKeepInitialState(true).setDebugName("Shoreline foam bathymetry"));
+                    require(buffer!=nullptr,"Foam bathymetry buffer allocation failed.");
+                    foam_bed_buffer=std::move(buffer);
+                    foam_bed_packet=std::move(packet);
+                    foam_bed_origin=water->origin_m;
+                    cached_foam_bed=water->foam_bed;
+                    foam_bed_uploaded=false;
+                }
                 optical_reservoirs=std::move(view.reservoirs);
                 optical_sheets=std::move(view.sheets);
                 sheet_count=view.sheet_count;
@@ -1721,6 +1750,8 @@ struct Context {
                     color_reason=="active" && view.continuous_columns>0,continuity->max_stage_step_m,
                     view.continuous_columns,view.camera_fitted_surface_m,view.camera_hydraulic_stage_m};
             pending_water_optics->foam_surface=water->optics.foam_surface;
+            if (water->foam_bed) pending_water_optics->foam_bathymetry_bytes=
+                color_reason=="active" ? foam_bed_packet.size()*sizeof(float) : 0;
         }
         if(wants_aerial) {
             const auto reason=color_reason=="active" && !sky_pass.atmosphere_enabled() ?
@@ -1771,7 +1802,8 @@ struct Context {
                 water_parameters ? water_reservoirs.Get() : nullptr,
                 water_parameters ? water_sheets.Get() : nullptr,
                 frame_constants.water_sky_direction[3]>0 ? sky_pass.atmosphere_view() : nullptr,
-                sky_pass.cloud_prefix(),sky_pass.cloud_prefix() ? sky_pass.cloud_prefix_sampler() : nullptr});
+                sky_pass.cloud_prefix(),sky_pass.cloud_prefix() ? sky_pass.cloud_prefix_sampler() : nullptr,
+                water_parameters && scene->water_volume->foam_bed ? foam_bed_buffer.Get() : nullptr});
         }
         if(selected) {
             const auto light_count=static_cast<std::uint32_t>(std::ranges::count_if(fog_spots,[](auto ordinal){return ordinal!=0;}));
@@ -3287,6 +3319,8 @@ struct Context {
             if(settings.depth_of_field)f.focused_hdr=texture(depth_of_field.target(),rs::Lifetime::shared,false);
             if(water_parameters)f.water_columns=buffer(water_columns,rs::Lifetime::shared,false,
                 scene->water_volume->columns.size()*rs::water_column_bytes);
+            if(water_parameters && scene->water_volume->foam_bed)
+                f.water_foam_bed=buffer(foam_bed_buffer,rs::Lifetime::shared,foam_bed_uploaded,foam_bed_packet.size()*sizeof(float));
             if(!optical_reservoirs.empty())f.water_reservoirs=buffer(water_reservoirs,rs::Lifetime::shared,false,
                 optical_reservoirs.size()*rs::water_reservoir_bytes);
             if(!optical_sheets.empty())f.water_sheets=buffer(water_sheets,rs::Lifetime::shared,false,
@@ -3922,6 +3956,8 @@ struct Context {
                         commands->writeBuffer(planned_buffer(resources.water_columns),columns.data(),
                             columns.size()*render_schedule::water_column_bytes);
                     }
+                    if(resources.water_foam_bed!=render_schedule::none && !plan.resource(resources.water_foam_bed).initialized)
+                        commands->writeBuffer(planned_buffer(resources.water_foam_bed),foam_bed_packet.data(),foam_bed_packet.size()*sizeof(float));
                     if(resources.water_reservoirs!=render_schedule::none)
                         commands->writeBuffer(planned_buffer(resources.water_reservoirs),optical_reservoirs.data(),
                             optical_reservoirs.size()*render_schedule::water_reservoir_bytes);
@@ -4176,6 +4212,7 @@ struct Context {
             RenderSubmission{diagnostics.frame_execution.renderer_id,slot.submission} : RenderSubmission{};
         slot.performance=performance;slot.performance_ticket={};
         if(accepted) {
+            if(plan.frame.water_foam_bed!=render_schedule::none) foam_bed_uploaded=true;
             if(scene)scene_assets.link_preparation_submission(submission);
             profile_scope.set_render_submission(submission);
             submit_scope.set_render_submission(submission);

@@ -2,6 +2,14 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.639
+
+- [Shoreline foam](docs/SHALLOW_WATER.md) can use a bounded cooked bed patch for local water depth. Foam leaves an emerged portion of that bed clear.
+- The [shoreline audit](docs/SHALLOW_WATER.md) can compare fitted depths and opt-in visual foam segments with collision hits on cooked terrain.
+- A [native goal label](docs/GAME_UI.md) can hide its earlier instruction when the objective completes.
+- [Exported game checks](docs/GAME_VERIFICATION.md#check-logical-sound-feedback) can verify logical voice state at committed ticks. Discovery lists the allowed observation methods.
+- [Placement review](docs/PLACEMENT_AUDIT.md) can compare cooked prop bearings with captured opaque depth while guarding against mixed scene and runtime revisions.
+
 ## 0.0.638
 
 - A [goal label](docs/GAME_UI.md) can reveal an objective when the player aims at its collider within reach and presses Use. A nearer collider blocks the interaction.

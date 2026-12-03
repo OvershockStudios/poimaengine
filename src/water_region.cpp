@@ -271,7 +271,7 @@ Region::Region(const RegionDefinition& definition)
       surface_wave_layers_(definition.surface_wave_layers), listener_audio_(definition.listener_audio),
       optics_(definition.optics), shore_corner_heights_m_(definition.shore_corner_heights_m),
       surface_swell_(definition.surface_swell), swell_variation_(definition.swell_variation),currents_(definition.currents),
-      body_displacement_(definition.body_displacement) {
+      body_displacement_(definition.body_displacement),foam_bed_(definition.foam_bed) {
     const auto& config=grid_.config();
     if (definition.storage) {
         storage_.emplace(*definition.storage, grid_);
@@ -305,6 +305,16 @@ Region::Region(const RegionDefinition& definition)
             throw std::invalid_argument("Terrain-fit water requires one finite height per grid corner.");
     } else if (!shore_corner_heights_m_.empty()) {
         throw std::invalid_argument("Water corner heights require terrain fitting.");
+    }
+    if (foam_bed_) {
+        const auto& bed=*foam_bed_;
+        const auto& grid=grid_.config();
+        if (!optics_ || !optics_->follow_terrain || !optics_->shore_foam || !valid_foam_bed_layout(bed) ||
+            !valid_foam_bed_samples(bed) || bed.spacing_m>=grid.cell_size_m ||
+            bed.origin_x_m<grid.origin_x_m || bed.origin_z_m<grid.origin_z_m ||
+            bed.origin_x_m+(bed.samples_x-1)*bed.spacing_m>grid.origin_x_m+grid.cells_x*grid.cell_size_m ||
+            bed.origin_z_m+(bed.samples_z-1)*bed.spacing_m>grid.origin_z_m+grid.cells_z*grid.cell_size_m)
+            throw std::invalid_argument("Invalid shoreline foam bathymetry.");
     }
     if (surface_ripples_)
         validate_surface_ripples(*surface_ripples_);
@@ -551,6 +561,21 @@ std::optional<CellSample> Region::sample_world(double x_m,double z_m,
         *surface_normal=std::array{-gradient[0]*scale,scale,-gradient[1]*scale};
     }
     return sample;
+}
+
+std::optional<FoamDepthReference> Region::foam_depth_reference(const SurfaceEntry& entry) const {
+    if (!entry.cell || !optics_ || !optics_->shore_foam || !optics_->follow_terrain)
+        return std::nullopt;
+    const auto [x,y,z]=entry.position_m;
+    const auto column=sample_world(x,z);
+    if (!column) return std::nullopt;
+    const double coarse=column->floor_height_m;
+    double weight=0;
+    const double visual=foam_bed_ ? sample_foam_bed(*foam_bed_,x,z,coarse,&weight) : coarse;
+    const double depth=std::max(0.0,y-visual);
+    const auto& foam=*optics_->shore_foam;
+    const bool emerged=weight>0 && visual>=y;
+    return FoamDepthReference{coarse,visual,depth,weight,!emerged && foam.opacity>0 && depth<foam.depth_m,emerged};
 }
 
 std::optional<std::array<double,2>> Region::offshore_levels(double x_m,double z_m) const noexcept {
