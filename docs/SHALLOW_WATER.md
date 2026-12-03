@@ -1170,6 +1170,42 @@ support it. For verification, compare same-tick `resolved_hdr` probes on
 both sides of an overhead shadow. Check that dry probes and opaque
 `raw_hdr` and depth match the control.
 
+### Audit the shoreline fit before rendering
+
+Use `tools/water_shoreline_fit_audit.py` to compare a local terrain-fitted
+water region with the same cooked terrain colliders at selected world XZ
+positions. The tool opens a native headless session, advances to the requested
+committed tick, samples the fitted water column and casts a downward ray.
+It compares sample heights only when the first hit belongs to a terrain tile
+bound by the water package. Local land, props and offshore half-planes can
+make a query inconclusive. Choose a ray start above the targeted terrain and
+a ray length that reaches below the bed.
+
+```bash
+python tools/water_shoreline_fit_audit.py /path/to/poima \
+  --world /path/to/world.json --points points.json \
+  --ray-top-m 150 --ray-length-m 400 --tick 0 --output shoreline-audit.json
+```
+
+`points.json` contains an array of 1–64 finite `[x, z]` coordinates in metres.
+Use `--windows-interop` to launch a Windows binary from WSL. Add
+`--trace-directory` to retain the native request and response stream.
+
+The report records the signed fitted-minus-cooked bed offset and compares
+the two depths from the same committed water surface. With active shore foam
+it reports the depth-band disagreement at each sample. These checks isolate
+the fit under the sampled surface. Rendered foam also depends on interface,
+coverage, animation, visibility and light. Inspect the opaque terrain
+height before interpreting a submerged point under dry land as visible water.
+
+A 256-metre water cell fitted against 64-metre terrain triangles can place a
+shallow band over a deeper bed. For a focused coastal shot, choose a smaller,
+terrain-aligned finite grid around the visible shoreline and use the existing
+offshore profile for continuation where appropriate. Recheck a separate
+shore segment and both sides of the new join. Changing a finite region changes
+its simulation bounds and can affect shoreline and foam elsewhere in the
+world. Qualify those bounds separately before replacing a wider region.
+
 ### Add shoreline foam
 
 Set `shore_foam` inside `optics` when planning and cooking a water region.
