@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.568
+
+- Creator can [play a kept C# build](docs/WINDOWS_PREVIEW.md#build-c-gameplay) in its own window while a newer edit is broken. Closing the player returns to the original project with that edit intact.
+- The WSL Windows release builder can launch its pinned Python sample publisher from an ext4 working folder.
+
 ## 0.0.567
 
 - [Aquatic foliage](docs/FOLIAGE_SCATTER.md) bends with local water velocity. Each plant can sample the current at an authored height and limit its tip displacement.

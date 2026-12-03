@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.567**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.568**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+In a [Windows Creator recovery trial](WINDOWS_PREVIEW.md#build-c-gameplay), the original project held a failed C# edit while a separate player loaded the kept assembly and presented three frames. Stop closed that player normally. Reopening Creator and altering the kept DLL made playback fail before a player window opened. The source, scene and project manifest retained their hashes throughout. The trial paired updated managed components with the 0.0.520 native runtime. Five separate child-process tests cover missing readiness, early exit, explicit cancellation and successful presentation.
 
 [Current-driven foliage](evidence/m2-foliage-water-current-560.json) followed opposing native water flows and stayed still above the surface. In three matched NVIDIA views, the median projected tip displacement among 24 aquatic plants was 36–42 pixels between strong current response and zero response. The pumped scene also exposed seams in the upper water surface in both settings.
 
