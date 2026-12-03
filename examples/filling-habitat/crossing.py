@@ -9,6 +9,8 @@ from run import Habitat, ticket
 
 ACTOR, PLAYER, CAMERA = 40, 50, 51
 CHECKPOINT, EARLY_CHECKPOINT, END = 175, 49, 300
+RETARGET_TICK, ROUTE_CHECKPOINT, NAVIGATION_END = 63, 115, 330
+ROUTE_COMPONENT = "d802d69829c44d9fa03c3b0128077d08"
 PROBES = [[-.65 + 3.75 * i / 15, 0, .5] for i in range(16)]
 EDGE_PROBES = [[.25, 0, .5], [1.75, 0, .5]]
 BANK_HEIGHT = .35
@@ -21,6 +23,7 @@ def uid(value):
 class Crossing(Habitat):
     def __init__(self, args, world, label):
         self.world = world
+        self.navigation = getattr(args, "navigation", False)
         super().__init__(args, world, label)
 
     def configure_saves(self):
@@ -32,6 +35,9 @@ class Crossing(Habitat):
         return super().module(kind)
 
     def author(self, scenario):
+        if self.navigation:
+            manifest = json.loads((Path(__file__).parent / "navigation/components.json").read_text())
+            self.call("component.schema.import", request_id=ticket(), base_revision=0, manifest=manifest)
         heights = [bed(z) for z in range(-4, 4) for _ in range(10)]
         recipe = json.dumps(dict(format="poima.terrain.heightfield", version=1, samples_x=10, samples_z=8,
                                  tile_cells=16, origin_m=[-4, 0, -4], spacing_m=[1, 1], heights_m=heights))
@@ -64,8 +70,13 @@ class Crossing(Habitat):
         if scenario == "partial":
             box(7, "Disconnected landing", [8, -.10, .5], [2, .20, 2], [.78, .53, .14])
             component(7, "BoxCollider", half_extents=[.5] * 3, motion="static", mass=1, friction=.7, restitution=0)
+        if scenario == "retarget":
+            box(8, "Bank trail crate", [1.0, BANK_HEIGHT + .24, -.98], [.65, .48, .64], [.57, .38, .20])
+            component(8, "BoxCollider", half_extents=[.5] * 3, motion="static", mass=1, friction=.7, restitution=0)
         entity(ACTOR, "Courier", [-2.5, 0, .5])
         component(ACTOR, "CharacterController", radius=.26, height=1.65, speed=2, jump_speed=4, camera=None)
+        if self.navigation:
+            component(ACTOR, "game:" + ROUTE_COMPONENT, **{uid(1): [], uid(2): 0})
         box(41, "Courier work coat", [0, .89, 0], [.40, 1.23, .34], [.93, .47, .16], ACTOR)
         box(42, "Courier head", [0, 1.52, -.06], [.27, .27, .25], [.73, .55, .35], ACTOR)
         for n, x in ((43, -.11), (44, .11)):
@@ -118,13 +129,19 @@ class Crossing(Habitat):
     def snapshot(self):
         state = self.call("runtime.gameplay.inspect", session_id=self.session, tick=self.tick)["module"]["values"]
         pose = self.pose()
-        return dict(state=state, matrix=pose["world_matrix"], velocity=pose["velocity"])
+        snapshot = dict(state=state, matrix=pose["world_matrix"], velocity=pose["velocity"])
+        if self.navigation:
+            component = self.call("runtime.component.get", session_id=self.session, tick=self.tick,
+                                  id=uid(ACTOR), type=ROUTE_COMPONENT)
+            snapshot["route"] = component["values"]
+            snapshot["component_revision"] = component["component_revision"]
+        return snapshot
 
-    def restore_crossing(self, checkpoint):
+    def restore_crossing(self, checkpoint, kind="FloodCrossingGame"):
         restored = self.call("save.load", request_id=ticket(), configuration_generation=self.configure_saves(),
                              slot="filling-habitat", expected_generation=1, revision=self.call("world.inspect")["revision"],
                              expected_session_id=None, expected_tick=None, expected_gameplay_revision=None,
-                             new_session_id=self.session, gameplay=self.module())
+                             new_session_id=self.session, gameplay=self.module(kind))
         self.tick = restored["tick"]
         assert self.tick == checkpoint, restored
 
@@ -214,12 +231,20 @@ def navigation_trial(run, scenario):
     largest_backward_step = 0
     refusal_ticks = 0
     refusal_pose = None
-    for _ in range(330 if not disconnected else 100):
+    interrupted_from = None
+    reload_revision = None
+    for _ in range(NAVIGATION_END if not disconnected else 100):
+        if scenario == "retarget" and run.tick == RETARGET_TICK:
+            interrupted_from = run.snapshot()
+            assert interrupted_from["state"]["Route"] == 1 and interrupted_from["state"]["Plans"] == 1, interrupted_from
+            assert interrupted_from["state"]["CornerX"] > 3 and interrupted_from["state"]["HasCorner"] == 1
+            run.call("runtime.gameplay.edit", session_id=run.session, request_id=ticket(),
+                     expected_tick=run.tick, expected_revision=1, values=dict(RequestBank=1))
         if fork is None and math.hypot(previous[0] + .65, previous[2] - .5) < .06:
             goal = [8, 0, .5] if disconnected else [3.1, 0, .5]
             native = run.call("runtime.navigation.path", session_id=run.session, tick=run.tick,
                               structure_revision=0, entity=uid(ACTOR), goal=goal,
-                              extents=[.45, .65, .45], max_corners=24)
+                              extents=[.45, .65, .45], max_corners=10)
             fork = dict(tick=run.tick, path=native["path"], edge_depths=ford_depth(run)[1])
         run.step()
         pose = run.pose()
@@ -231,6 +256,19 @@ def navigation_trial(run, scenario):
         previous = [x, y, z]
         margin = math.hypot(max(0, -x, x - 2), max(0, -z, z - 1)) - .26
         minimum_margin = min(minimum_margin, margin)
+        if scenario == "retarget" and run.tick == ROUTE_CHECKPOINT:
+            checkpoint = run.snapshot()
+            state = checkpoint["state"]
+            assert state["Route"] == 2 and state["Interruptions"] == 1 and state["HasCorner"] == 1, checkpoint
+            assert checkpoint["route"][uid(2)] > 0 and len(checkpoint["route"][uid(1)]) >= 9, checkpoint
+            selected[run.tick] = checkpoint
+            run.call("save.write", request_id=ticket(), configuration_generation=run.configure_saves(),
+                     slot="filling-habitat", expected_generation=0, session_id=run.session, expected_tick=run.tick,
+                     expected_gameplay_revision=2, expected_component_revision=checkpoint["component_revision"])
+            reloaded = run.call("runtime.gameplay.load", session_id=run.session, request_id=ticket(),
+                                expected_tick=run.tick, expected_revision=2, **run.module("FloodNavigationGame"))
+            reload_revision = reloaded["revision"]
+            assert reload_revision == 3 and run.snapshot() == checkpoint, reloaded
         if disconnected and fork is not None:
             sample = run.snapshot()
             state = sample["state"]
@@ -255,18 +293,30 @@ def navigation_trial(run, scenario):
     else:
         assert fork["path"]["status"] == "complete", fork
         assert final["PrimaryStatus"] == 0 and final["PrimaryCorners"] > 1 and final["PrimaryReads"] > 2, final
-        assert final["Arrived"] == 1 and final["Refused"] == 0 and math.dist(previous, [3.1, 0, .5]) < .1, final
+        assert final["Arrived"] == 1 and final["Refused"] == 0 and math.hypot(previous[0] - 3.1, previous[2] - .5) <= .061, final
         if scenario == "dry":
             assert final["PrimaryDepth"] <= .10 and final["PrimaryWater"] == 1, final
             assert (final["Route"], final["Leg"], final["Plans"], final["BankReads"]) == (1, 1, 1, 0), final
         else:
-            assert final["PrimaryDepth"] > .10 and final["PrimaryWater"] == 2, final
-            assert final["Route"] == 2 and final["Plans"] >= 5, final
-            assert final["BankPaths"] >= 4 and final["BankReads"] > 4 and minimum_margin > .25, final
+            assert final["Route"] == 2 and final["Plans"] == 5, final
+            assert final["BankPaths"] == 4 and final["BankReads"] > 4, final
+            if scenario == "interior":
+                assert final["PrimaryDepth"] > .10 and final["PrimaryWater"] == 2 and minimum_margin > .25, final
+            else:
+                assert interrupted_from and final["Interruptions"] == 1 and final["PrimaryWater"] == 1, final
     return dict(navigation_asset=asset, fork=fork, observations=selected,
                 minimum_capsule_clearance_m=minimum_margin if scenario == "interior" else None,
                 largest_backward_step_m=largest_backward_step if scenario == "dry" else None,
-                stationary_refusal_ticks=refusal_ticks)
+                stationary_refusal_ticks=refusal_ticks, interrupted_from=interrupted_from, reload_revision=reload_revision)
+
+
+def replay_navigation_checkpoint(run, reference):
+    run.restore_crossing(ROUTE_CHECKPOINT, "FloodNavigationGame")
+    assert run.snapshot() == reference[run.tick], run.snapshot()
+    while run.tick < NAVIGATION_END:
+        run.step()
+        if run.tick in reference:
+            assert run.snapshot() == reference[run.tick], (run.tick, run.snapshot(), reference[run.tick])
 
 
 def main():
@@ -284,7 +334,7 @@ def main():
     args.output.mkdir()
     if args.navigation:
         evidence = {}
-        for label in ("dry", "interior", "partial"):
+        for label in ("dry", "interior", "partial", "retarget"):
             world = args.output / (label + "-world")
             world.mkdir()
             with Crossing(args, world, label) as run:
@@ -293,6 +343,9 @@ def main():
                     raise RuntimeError("This runtime needs committed water sampling and a native navigation backend.")
                 run.author(label)
                 evidence[label] = navigation_trial(run, label)
+            if label == "retarget":
+                with Crossing(args, world, "retarget-cold") as run:
+                    replay_navigation_checkpoint(run, evidence[label]["observations"])
         (args.output / "navigation-summary.json").write_text(json.dumps(evidence, indent=2) + "\n")
         return 0
     worlds = ["rising"] if args.play else ["rising", "dry", "interior", "receding"]

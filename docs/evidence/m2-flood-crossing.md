@@ -172,3 +172,33 @@ waypoint control with no backward step and the same dry arrival.
 
 The updated unmodified managed assembly SHA-256 is
 `5d5753b850e3d2031d1e28ce14e5b952154bc3ac3b6dfdc0c1db98851b735a5f`.
+
+### Persisted native corners and interruption
+
+The optional navigation project uses `NavigationFollower` to admit a bounded
+copy of complete native corners and advance its saved cursor. The combined
+Linux host ran the dry, interior-water, partial-path and live-retarget
+scenarios plus a cold restore. The five native processes closed normally
+after 3,007 requests.
+
+At tick 63 the retarget case had a two-corner ford route and an active
+target at the delivery landing. A guarded gameplay edit requested the bank
+while the courier was still approaching the ford. The courier cleared
+the old route, queried from its live controller pose and detoured around
+a static crate. The checkpoint at tick 115 retained six Detour corners
+for the current bank leg and a cursor of one. Compatible CoreCLR reload
+at that tick preserved its fields, route component, pose and velocity.
+
+A fresh process loaded the checkpoint and matched all 23 selected
+observations through tick 330, including the copied coordinates, cursor,
+component revision, controller matrix and velocity. The courier arrived
+by sampled tick 280 within 6.1 cm of the delivery in the horizontal plane.
+The direct, flooded and partial controls retained their previous outcomes.
+The separate Filling Habitat and authored-route replays also passed.
+
+The managed helper tests cover copied ownership, ordered advancement,
+different intermediate and final tolerances, vertical arrival, malformed
+saved values, insufficient storage and incomplete routes. The native
+replay uses the retained combined Linux executable. The new navigation
+assembly SHA-256 is
+`4e8e5ad9fb734c1c0e0bbab8b609162b74243ccaddac28fd57953bb1764af930`.

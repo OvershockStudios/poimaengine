@@ -8,5 +8,6 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../packages/ai/WaterCrossing.cs" Link="WaterCrossing.cs" />
+    <Compile Remove="FloodNavigation.cs;navigation/**/*.cs" />
   </ItemGroup>
 </Project>

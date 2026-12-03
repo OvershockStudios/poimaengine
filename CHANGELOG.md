@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.626
+
+- The optional [navigation follower](packages/ai/NAVIGATION_FOLLOWER.md) lets C# gameplay keep its place along a Detour route. Flood Navigation uses it to redirect a moving courier and resume the new route from a saved game.
+
 ## 0.0.625
 
 - [Audio stem review](docs/AUDIO.md#review-stems-across-a-moving-listener-transition) measures individual cues in selected replay windows. It reports left and right levels separately and measures how closely the stems reconstruct the full mix.

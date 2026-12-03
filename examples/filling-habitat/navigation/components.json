@@ -1,0 +1,30 @@
+{
+    "format": "poima.components",
+    "version": 1,
+    "schemas": [
+        {
+            "id": "d802d69829c44d9fa03c3b0128077d08",
+            "name": "FloodRoute",
+            "version": 2,
+            "fields": [
+                {
+                    "id": "00000000000000000000000000000001",
+                    "name": "Coordinates",
+                    "kind": "array",
+                    "element_kind": "float32",
+                    "capacity": 30,
+                    "default": [],
+                    "unit": ""
+                },
+                {
+                    "id": "00000000000000000000000000000002",
+                    "name": "Cursor",
+                    "kind": "int32",
+                    "default": 0,
+                    "unit": ""
+                }
+            ],
+            "fingerprint": "b7802ca7259606a7542be9821c84c3f1868376eae83ff9f6ca2f561a778136be"
+        }
+    ]
+}

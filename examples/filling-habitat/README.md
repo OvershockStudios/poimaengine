@@ -81,18 +81,29 @@ through WSL. The renderer needs to be enabled in the chosen runtime.
 
 ### Detour route trial
 
-Run `crossing.py --navigation` with the same CoreCLR options and a runtime
-with simulation, committed water sampling and the native navigation
-backend. This headless trial bakes and binds the authored collision mesh
-before starting gameplay. The courier queries Detour from its current
-controller position, assesses the complete ford path, and queries and
-follows each leg of the raised alternative when the ford is too deep.
-The bank waypoints identify route goals, while the movement targets are
-corners returned by each native query.
+Build the navigation module, then run `crossing.py --navigation` with the
+CoreCLR options above and the resulting `Poima.FloodNavigationGame.dll`.
+Use a runtime with simulation, committed water sampling and navigation.
 
-The dry scenario checks that the accepted direct route uses one plan and
-makes no backward step. A separate scenario requests a destination on a
-disconnected landing. The verifier compares the compiled query result with
-a native `runtime.navigation.path` observation. It checks every tick after
-refusal for an unchanged pose, one total plan, zero water reads and no
-accepted movement corner.
+```sh
+dotnet build examples/filling-habitat/navigation/Poima.FloodNavigationGame.csproj -c Release
+```
+
+The separate module owns a typed, saved route component. The regular
+Filling Habitat and authored-route crossing continue to use
+`Poima.FillingHabitatGame.dll`. Use a new navigation run directory to
+create checkpoints with the route component from this version.
+
+This headless trial bakes and binds the authored collision mesh before
+starting gameplay. The courier queries Detour from its current controller
+position and assesses the complete ford path. If the ford is too deep, the
+courier queries each leg of the raised alternative. Bank waypoints
+identify goals, while the [route follower](../../packages/ai/NAVIGATION_FOLLOWER.md)
+steps through the copied native corners.
+
+The verifier also checks a dry route for forward progress and a
+disconnected landing for a stationary refusal. In an interruption case,
+a live bank request replaces the accepted ford path. A crate forces a
+multi-corner bank path. The verifier saves its corners and cursor during
+the turn, checks compatible managed reload and compares the fresh
+process's continuation against the original.

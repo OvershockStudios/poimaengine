@@ -71,12 +71,12 @@ public sealed class FloodCrossingGame : Game<FloodCrossingState>, IWaterSampleGa
         context.SetCharacterInput(Courier, 0, 0);
     }
 
-    internal static bool Walk(GameContext context, WorldTransform pose, Vector3d target)
+    internal static bool Walk(GameContext context, WorldTransform pose, Vector3d target, double arrivalRadius = .06)
     {
         double dx = target.X - pose.Position.X;
         double dz = target.Z - pose.Position.Z;
         double distance = Math.Sqrt(dx * dx + dz * dz);
-        if (distance < .06)
+        if (distance <= arrivalRadius)
             return false;
         double yaw = Math.Atan2(-pose.Forward.X, -pose.Forward.Z);
         double desired = Math.Atan2(-dx, -dz);

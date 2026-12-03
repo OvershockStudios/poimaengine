@@ -1,5 +1,7 @@
 # Poima AI gameplay helpers
 
+[Follow a navigation route](NAVIGATION_FOLLOWER.md) to steer a character through Detour corners and keep its progress across saves.
+
 [Assess water along a route](WATER_CROSSING.md) with bounded gameplay queries before committing to a crossing.
 
 
