@@ -1363,6 +1363,8 @@ if(POIMA_BUILD_TESTS)
             set_tests_properties(audio_bus_ducking_contract PROPERTIES TIMEOUT 180)
             add_test(NAME audio_foliage_rustle_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/audio_foliage_rustle.py" "$<TARGET_FILE:poima>")
             set_tests_properties(audio_foliage_rustle_contract PROPERTIES TIMEOUT 180)
+            add_test(NAME audio_foliage_rustle_restore COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/audio_foliage_rustle_restore.py" "$<TARGET_FILE:poima>")
+            set_tests_properties(audio_foliage_rustle_restore PROPERTIES TIMEOUT 180)
             add_test(NAME water_listener_audio_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/water_listener_audio_contract.py"
                 "$<TARGET_FILE:poima>" --output "${CMAKE_CURRENT_BINARY_DIR}/water-listener-audio-contract")
             set_tests_properties(water_listener_audio_contract PROPERTIES TIMEOUT 180)
