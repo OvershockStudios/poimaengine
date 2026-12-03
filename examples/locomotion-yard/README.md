@@ -370,6 +370,43 @@ paths for the binary, source, license and output. Results contain the original
 wire logs and a report in millimetres. Use the pinned original inputs in the
 [character library guide](../../docs/CHARACTER_LIBRARY.md#original-source).
 
+### Keep more outgoing stride during the stop
+
+For the same fitted Knight route, set `outgoing_rate_scale=.75` and
+`blend_ticks=20` in `knight_stop_writes` if the zero-rate hold lands too
+far back for the action. The first stationary tick reduces the walk clock
+to 75% of its fitted pace. The following tick starts Idle and keeps that
+reduced clock advancing on the outgoing side of the blend. If walking
+resumes after that first stationary tick, the recipe restores the fitted pace
+without restarting the clip. After Idle starts, it uses the existing
+crossfade back to walk.
+
+In the native Linux 0.0.599 replay, the partial-rate recipe held the left
+landing within 2 mm of the immediate 16-tick crossfade at 1× and 20 mm
+at 0.75×. It reduced the one-tick tangential replant and peak sole travel
+at both paces. These are metre-based samples from the calibrated sole
+point on one rolling terrain path.
+
+| Walk rate | Tangential replant step | Peak 3D sole step after stop | Plant delay at 60 Hz |
+| --- | ---: | ---: | ---: |
+| 1× | 23.26 → 17.67 mm | 52.45 → 39.32 mm | 3 ticks, 50 ms |
+| 0.75× | 32.11 → 20.60 mm | 37.15 → 30.06 mm | 4 ticks, 67 ms |
+
+The blend completes five ticks (83 ms) later, counting the rate-change
+tick. At 1× the normal step at contact increases from 1.24 to 1.52 mm.
+The standing right sole stays within 0.001 mm of its anchored support.
+Select the recipe per action after checking the delayed plant at normal
+speed. Add `--partial-rate` to the same native stop fixture command to
+reproduce the paired replay and interruption checks.
+
+A matched Windows 0.0.523 AMD Vulkan replay rendered 33 pairs at each
+pace from the original side camera at 60 ticks per second. The frames
+matched pixel for pixel through the body stop. A still review found a
+small visible leading-boot difference during the 1× settle and similar
+end silhouettes at both paces. Armor and equipment partly obscure the
+sole boundary. The selected stills do not establish whether the extra
+plant time reads as lingering at normal speed.
+
 ### Fit a manual sole placement
 
 Use [`fit_sole_contact.py`](fit_sole_contact.py) to choose a placement for one

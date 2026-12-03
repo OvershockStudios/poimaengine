@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.630
+
+- The [Knight stop recipe](examples/locomotion-yard/README.md#keep-more-outgoing-stride-during-the-stop) can preserve part of the outgoing stride during a walk-to-idle blend. The guide compares landing position, sole travel and contact timing at two walking speeds.
+
 ## 0.0.629
 
 - The [Creator gameplay guide](docs/CREATOR_GAMEPLAY.md#add-a-jump-and-finish-course-without-a-compiler) includes a precompiled starter recipe for a jump barrier, finish gate and landing pad, with checks an agent can run on the exported game.

@@ -104,14 +104,26 @@ class KnightStop(LocomotionContract):
         if hold_source:
             held = history[stop + 1]['animation']
             fade = history[stop + 2]['animation']['transition']
-            assert held['speed'] == 0 and held['time'] == history[stop]['animation']['time']
-            assert fade['source_speed'] == 0 and fade['source_time'] == held['time']
+            outgoing_rate = rate * self.outgoing_rate_scale
+            assert held['speed'] == outgoing_rate
+            assert math.isclose(held['time'] - history[stop]['animation']['time'],
+                                outgoing_rate / 60, abs_tol=1e-12)
+            assert fade['source_speed'] == outgoing_rate
+            assert math.isclose(fade['source_time'] - held['time'], outgoing_rate / 60, abs_tol=1e-12)
         return stop, history
 
-    @staticmethod
-    def writes(observed, moving, rate):
+    @property
+    def outgoing_rate_scale(self):
+        return .75 if self.args.partial_rate else 0
+
+    @property
+    def stop_blend_ticks(self):
+        return 20 if self.args.partial_rate else FADE
+
+    def writes(self, observed, moving, rate):
         return knight_stop_writes(RIG, observed, moving=moving, walk=WALK, idle=IDLE,
-            walk_rate=rate, blend_ticks=FADE)
+            walk_rate=rate, blend_ticks=self.stop_blend_ticks,
+            outgoing_rate_scale=self.outgoing_rate_scale)
 
     def check_resume(self, client, session, stopped, rate):
         tick, observed = stopped['tick'], stopped['animation']
@@ -136,13 +148,15 @@ class KnightStop(LocomotionContract):
         assert resumed['clip'] == WALK and resumed['speed'] == rate
         assert resumed['transition']['source_clip'] == IDLE
         assert math.isclose(resumed['time'], rate / 60, abs_tol=1e-12)
-        for _ in range(FADE):
+        for _ in range(self.stop_blend_ticks):
             step(True)
         assert observed['transition'] is None
 
         before_hold = observed
         held = step(False)
-        assert held['clip'] == WALK and held['speed'] == 0 and held['time'] == before_hold['time']
+        assert held['clip'] == WALK and held['speed'] == rate * self.outgoing_rate_scale
+        assert math.isclose(held['time'] - before_hold['time'],
+                            held['speed'] / 60, abs_tol=1e-12)
         unheld = step(True)
         assert unheld['clip'] == WALK and unheld['transition'] is None
         assert math.isclose(unheld['time'] - held['time'], rate / 60, abs_tol=1e-12)
@@ -190,7 +204,8 @@ def foot_metrics(stop, history):
 def compare(args, rate):
     takes = {}
     resume = None
-    for label, hold in [('crossfade', False), ('hold_then_crossfade', True)]:
+    policy = 'partial_rate_then_crossfade' if args.partial_rate else 'hold_then_crossfade'
+    for label, hold in [('crossfade', False), (policy, True)]:
         root = args.output / f'{rate:g}-{label}'
         root.mkdir()
         fixture = KnightStop(args, root)
@@ -207,12 +222,18 @@ def compare(args, rate):
     assert all(row['actor'] == baseline[stop]['actor'] for row in baseline[stop:])
     original = foot_metrics(stop, baseline)
     revised = foot_metrics(stop, revised)
-    assert revised['plant_tick'] == original['plant_tick'] + 1, (original, revised)
+    if args.partial_rate:
+        assert 1 <= revised['plant_tick'] - original['plant_tick'] <= 4, (original, revised)
+    else:
+        assert revised['plant_tick'] == original['plant_tick'] + 1, (original, revised)
     assert revised['tangent_step_mm'] < original['tangent_step_mm'], (original, revised)
     assert revised['peak_sole_step_mm'] < original['peak_sole_step_mm'], (original, revised)
     assert max(original['supporting_sole_drift_mm'], revised['supporting_sole_drift_mm']) < .001
-    return dict(rate=rate, stop_tick=stop, crossfade=original, hold_then_crossfade=revised,
-        landing_shift_mm=1000 * math.dist(original['plant_point_in_support_m'], revised['plant_point_in_support_m']),
+    landing_shift_mm = 1000 * math.dist(original['plant_point_in_support_m'], revised['plant_point_in_support_m'])
+    if args.partial_rate:
+        assert landing_shift_mm < 20 and revised['normal_step_mm'] < 2, (original, revised)
+    return dict(rate=rate, stop_tick=stop, crossfade=original,
+        landing_shift_mm=landing_shift_mm, **{policy: revised},
         resumed_travel_m=resume['resumed_travel_m'],
         resumed_clip_time_s={key: resume[key]['time'] for key in
             ('after_idle', 'during_hold', 'during_idle_fade', 'next_walk_tick')})
@@ -224,6 +245,8 @@ def main():
     for name in ('source', 'license', 'output'):
         parser.add_argument('--' + name, type=Path, required=True)
     parser.add_argument('--windows-interop', action='store_true')
+    parser.add_argument('--partial-rate', action='store_true',
+        help='Compare a calibrated 75%% outgoing rate and 20-tick fade.')
     args = parser.parse_args()
     args.output.mkdir()
     evidence = dict(passed=False, sha256={name: file_hash(getattr(args, name))
