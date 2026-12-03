@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.613
+
+- The optional AI package now lists [water-crossing guidance](packages/ai/WATER_CROSSING.md) under the MCP reference ID `ai-water-crossing`. Windows authoring packages include the same guide beside the C# helper.
+
 ## 0.0.612
 
 - [Hand pose authoring](docs/WINDOWS_HAND_AUTHORING.md) can turn a measured pose into a new clip and adjust selected finger joints in their local axes. The authoring command rechecks the review against the target model before cooking.

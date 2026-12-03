@@ -82,7 +82,7 @@ def optional_gameplay_sources(source):
         if not sources or any(path.is_symlink() or not path.is_file() for path in sources):
             raise ValueError('Missing or linked optional gameplay source: '+name)
         files.update({f'authoring-sources/{name}/{path.name}': path.read_bytes() for path in sources})
-    for name in ('README.md', 'BEHAVIOR_TREE.md'):
+    for name in ('README.md', 'BEHAVIOR_TREE.md', 'WATER_CROSSING.md'):
         files[f'authoring-sources/ai/{name}'] = (source/'packages/ai'/name).read_bytes()
     return files
 

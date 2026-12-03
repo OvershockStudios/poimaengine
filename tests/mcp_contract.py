@@ -575,7 +575,7 @@ class McpContract(unittest.TestCase):
                                                'params': dict(params, **overrides)}, error)
 
         expected_guides = {
-            'poima.ai': ['ai-gameplay', 'ai-behavior-tree'],
+            'poima.ai': ['ai-gameplay', 'ai-behavior-tree', 'ai-water-crossing'],
             'poima.weather': ['weather-cycle'],
         }
         for package_id, guides in expected_guides.items():
@@ -868,6 +868,7 @@ class McpContract(unittest.TestCase):
         expected = {'creator-gameplay': 'docs/CREATOR_GAMEPLAY.md', 'managed-gameplay': 'docs/MANAGED_GAMEPLAY.md',
                     'game-ui': 'docs/GAME_UI.md', 'game-verification': 'docs/GAME_VERIFICATION.md',
                     'ai-gameplay': 'packages/ai/README.md', 'ai-behavior-tree': 'packages/ai/BEHAVIOR_TREE.md',
+                    'ai-water-crossing': 'packages/ai/WATER_CROSSING.md',
                     'weather-cycle': 'docs/WEATHER_CYCLE.md', 'navigation': 'docs/NAVIGATION.md'}
         self.assertEqual(set(discovery['methods'][method]['properties']['guide']['enum']), set(expected))
         self.assertIn('section', discovery['methods'][method]['properties'])

@@ -374,6 +374,11 @@ class InstalledPayloadTests(unittest.TestCase):
                                  [path.name for path in project_sources])
                 for source in project_sources:
                     self.assertEqual(bundle.read(base+source.name), source.read_bytes())
+            ai_path = prefix+'authoring-sources/ai/'
+            ai_readme = bundle.read(ai_path+'README.md')
+            self.assertIn(b'(WATER_CROSSING.md)', ai_readme)
+            guide = Path(bundle.extract(ai_path+'WATER_CROSSING.md', self.root/'extracted-guide'))
+            self.assertEqual(guide.read_bytes(), (ROOT/'packages/ai/WATER_CROSSING.md').read_bytes())
             for guide in ('WEATHER_CYCLE.md', 'NAVIGATION.md'):
                 self.assertEqual(bundle.read(prefix+'reference/'+guide), (ROOT/'docs'/guide).read_bytes())
             self.assertIn(b'authoring-sources/ai', bundle.read(prefix+'reference/CREATOR_GAMEPLAY.md'))
