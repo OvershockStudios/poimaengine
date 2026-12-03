@@ -478,3 +478,45 @@ positions at runtime. It also checks a missing joint and a joint belonging to
 the opposite wrist. A rotation clip preserves the chosen local rotations.
 Reproducing an animated reference with keyed finger translations or scales
 also requires those channels on the destination pose.
+
+## Author selected joints from a reviewed hand pose
+
+Pass a complete `measure_pose.py` report to `author_measured_pose.py`.
+Choose one wrist side and the named digit segments you intend to change.
+The command checks the supplied cooked asset hash and resamples the named
+reference and comparison on that asset. A missing joint, wrong wrist,
+incomplete review, or changed report stops before any clip is written.
+
+```json
+{
+  "asset": "<same cooked model hash as the review>",
+  "side": "left",
+  "name": "Open-hand adjustment",
+  "joints": [
+    {"digit": "index", "segment": 2, "sample": "comparison"},
+    {"digit": "thumb", "segment": 1, "sample": "reference",
+     "adjustment": {"axis": [0, 0, 1], "degrees": 18}}
+  ]
+}
+```
+
+```text
+python examples/hand-grip/author_measured_pose.py --binary <poima> --world <world.json> --review <review.json> --recipe <recipe.json>
+```
+
+Segments are one-based in the reviewed proximal-to-distal chain. Each one
+takes its local rotation from the selected sample. An optional unit-axis
+adjustment applies a signed rotation in that joint's reviewed local axes.
+The native cooker appends a zero-time rotation clip to a derived model,
+retains the existing clips, and emits only the selected joints as tracks.
+The returned asset and clip can be sampled or instantiated through the
+ordinary native animation APIs. Unselected joints use their original rest
+pose when sampling this standalone clip. Original authored clip transforms
+remain available on their existing indices.
+
+To layer the pose over existing playback, also supply
+`"compatible_clips": [<base clip index>]` in the recipe. This uses the
+existing static-grip compatibility checks and returns a separate masked
+override layer at weight zero. The recipe rejects a compatible clip that
+keys translation or scale on any selected joint. Use
+`--windows-interop` when running a Windows binary from WSL.

@@ -385,7 +385,7 @@ class InstalledPayloadTests(unittest.TestCase):
                 'hand/README.md': 'docs/WINDOWS_HAND_AUTHORING.md',
                 'hand/tools/python/poima_client/__init__.py': 'tools/python/poima_client/__init__.py',
             }
-            for script in ('author.py', 'fit_planar.py', 'measure_pose.py'):
+            for script in ('author.py', 'author_measured_pose.py', 'fit_planar.py', 'measure_pose.py'):
                 source_path = 'examples/hand-grip/'+script
                 resources['hand/'+source_path] = source_path
             for path, source in resources.items():

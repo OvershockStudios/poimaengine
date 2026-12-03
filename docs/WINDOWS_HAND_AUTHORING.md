@@ -40,6 +40,48 @@ out-of-order joints. With `--require-complete`, a partial report is still
 printed and the command exits with code 2. Joint measurements do not
 measure the deformed finger-pad surface.
 
+## Author a pose from a complete review
+
+Pass the JSON report from `measure --require-complete` as `--review` and a
+separate pose recipe as `--recipe`. Use the same saved world and cooked
+model hash. The recipe selects one wrist by `side` and each joint by its
+reviewed digit and one-based segment index. Choose the `reference` sample
+or a recorded `comparison`. An optional adjustment gives a unit axis in
+the joint's local frame and an angle from −90 to 90 degrees.
+
+```json
+{
+  "asset": "<same cooked model SHA-256 as the review>",
+  "side": "right",
+  "name": "Index grip pose",
+  "joints": [
+    {"digit": "index", "segment": 1, "sample": "reference"},
+    {
+      "digit": "index",
+      "segment": 2,
+      "sample": "comparison",
+      "adjustment": {"axis": [1, 0, 0], "degrees": 12}
+    }
+  ]
+}
+```
+
+```powershell
+$hand = 'D:\Poima\poima-hand.cmd'
+$review = & $hand measure --world 'D:\Project\world.json' --profile 'D:\Project\hand.json' --require-complete
+if ($LASTEXITCODE -ne 0) { throw 'The hand review did not complete.' }
+[System.IO.File]::WriteAllText('D:\Project\hand-review.json', ($review -join "`n"))
+& $hand pose --world 'D:\Project\world.json' --review 'D:\Project\hand-review.json' --recipe 'D:\Project\pose.json'
+```
+
+The command re-measures the imported model and requires the complete
+report and wrist mapping to match. It rejects renamed or duplicate
+selections, an unavailable sample, a mismatched asset, or a changed
+report before cooking. It derives rotations from the fresh measurement,
+then returns the new cooked model digest and clip index. Supplying
+`compatible_clips` with base clip indices also returns a masked layer.
+Apply the returned model and layer separately to update the scene.
+
 ## Stage a grip or fit a planar handle
 
 `stage` takes an existing calibrated grip profile with explicit node
@@ -53,8 +95,8 @@ replaces the source model or applies the layer to the scene.
 & 'D:\Poima\poima-hand.cmd' fit --world 'D:\Project\world.json' --recipe 'D:\Project\handle.json'
 ```
 
-The measurement profile, calibrated grip profile and planar recipe have
-different schemas. Use the existing
+The measurement profile, pose recipe, calibrated grip profile and planar
+recipe have different schemas. Use the existing
 [hand authoring examples](https://github.com/OvershockStudios/poimaengine/tree/main/examples/hand-grip)
 for their fields and the native layer application steps.
 
@@ -80,5 +122,11 @@ The 0.0.602 native executable SHA-256 was
 `9c94931ab4a65fb2dee3f0de874307be712d3945bbdd7e419ffc9aaadea0602e`.
 The embedded Python executable SHA-256 was
 `7c2fc2b303a4ee3cc14cc17b47bc6e8bca98c78792edd123b846a560da44b203`.
+The same Windows overlay ran `pose` against a fresh measurement and
+matched the direct writer's JSON, clip 22 and cooked model SHA-256
+`6a0cc8d58aaa734fb247e01287a79c9456cee39f06f9ba6bfa2214420d9f9b90`.
+Changing a rotation in the supplied review failed before a new asset
+was written. The scene file remained byte-identical.
+
 The package inventory check covers the wrapper and dependencies through
 `python3 tests/desktop_native_payload.py`.
