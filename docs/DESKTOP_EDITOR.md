@@ -230,6 +230,14 @@ stopped with zero presented frames. Finally it opens B in the native player
 and checks its presented frames and loaded assembly. The scratch directory retains the wire transcript, build receipts,
 native replies, and `report.json`.
 
+Add `-WithDevelopmentPreviewExport` with a package that supports C#
+development export. The runner checks that an edit made after Play prevents
+export, restores the tested source, and moves the resulting folder to a path
+with spaces. It hides the authored project and the staged Creator package,
+then runs the folder's `Play.cmd` twice from a separate working directory
+with a nonempty replay. The two native reports record the exact assembly,
+presented frames, gameplay values, and fresh startup state.
+
 ## C# gameplay iteration
 
 **Window → C# Gameplay** configures a prebuilt game assembly for this editor session. Play loads it before ticking; paused controls inspect and edit typed fields or reload a compatible assembly while retaining state. The same guarded operations are available to agents. See [C# gameplay in the editor](EDITOR_GAMEPLAY.md) for configuration, reload, draft and failure behavior. Compile through your IDE or `dotnet build`; automatic compilation and persistent launch profiles remain unfinished.

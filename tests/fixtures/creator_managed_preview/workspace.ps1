@@ -206,8 +206,14 @@ function Exercise-ManagedPreview {
         $report.checks.managed_preview.native = $runtime
         $report.checks.managed_preview.presented_frames = $presented.views.game.frames_presented
         Invoke-Control 'Stop preview'
+        if ($WithDevelopmentPreviewExport) {
+            $development = Export-TestDevelopmentPreview $b
+        }
         Close-Owner
         $report.checks.managed_preview.editor_exit = $owner.ExitCode
+        if ($WithDevelopmentPreviewExport) {
+            Exercise-DevelopmentRecipient $development $b
+        }
     }
     finally {
         if ($owner -and !$owner.HasExited) {
@@ -218,4 +224,102 @@ function Exercise-ManagedPreview {
             }
         }
     }
+}
+
+function Export-TestDevelopmentPreview($Built) {
+    $label = 'Export C# development build'
+    $null = Wait-For $label { Find-Control $label -Enabled } 20
+    $sourceBytes = [IO.File]::ReadAllBytes($source)
+    try {
+        [IO.File]::AppendAllText($source, [Environment]::NewLine + '// External edit after the preview')
+        if ((Inspect-Project).revision -ne $Built.revision) { throw 'The C# edit changed the scene revision.' }
+        Invoke-Control $label
+        $null = Wait-For 'stale development export refusal' {
+            $status = Find-ControlId 'preview-status'
+            $status -and $status.Current.Name -like '*starter C# source changed*'
+        }
+        if (Get-ChildItem -LiteralPath $projects -Directory -Filter '* - C# Development Build *') {
+            throw 'Creator published a folder for stale source.'
+        }
+    }
+    finally { [IO.File]::WriteAllBytes($source, $sourceBytes) }
+
+    Invoke-Control $label
+    $null = Wait-For 'the tested development export' {
+        $status = Find-ControlId 'preview-status'
+        $status -and $status.Current.Name -like 'C# development build saved.*'
+    } 45
+    $folders = @(Get-ChildItem -LiteralPath $projects -Directory -Filter '* - C# Development Build *')
+    if ($folders.Count -ne 1) { throw 'Expected exactly one development export.' }
+    $folder = $folders[0].FullName
+    $metadata = Get-Content -LiteralPath (Join-Path $folder 'development-preview.json') -Raw | ConvertFrom-Json
+    $game = Join-Path $folder 'Game\game.json'
+    if ($metadata.assembly_sha256 -cne $Built.assembly_sha256 -or
+        $metadata.source_manifest_sha256 -cne $Built.manifest_sha256 -or
+        $metadata.source_world_sha256 -cne $Built.world_sha256 -or $metadata.project_id -cne $Built.project_id -or
+        $metadata.revision -ne $Built.revision -or
+        $metadata.scene_bundle_sha256 -cne (Get-FileHash -LiteralPath $game).Hash.ToLowerInvariant() -or
+        $metadata.assembly_sha256 -cne (Get-FileHash -LiteralPath (Join-Path $folder 'Managed\ProjectGameplay.dll')).Hash.ToLowerInvariant()) {
+        throw 'The exported folder did not bind the tested assembly and scene.'
+    }
+    $report.checks.managed_preview.development_export = [ordered]@{ stale_refused = $true; metadata = $metadata }
+    return $folder
+}
+
+function Exercise-DevelopmentRecipient($Development, $Built) {
+    $receiving = (New-Item -ItemType Directory -Path (Join-Path $run 'receiving folder')).FullName
+    $relocated = Join-Path $receiving 'Portable CSharp Game'
+    Move-Item -LiteralPath $Development -Destination $relocated
+    Move-Item -LiteralPath (Split-Path -Parent $manifest) -Destination (Join-Path $run 'unavailable authored project')
+    Move-Item -LiteralPath $stage -Destination (Join-Path $run 'unavailable Creator package')
+    if ((Test-Path -LiteralPath $manifest) -or (Test-Path -LiteralPath $stage)) {
+        throw 'A build-time path is still available to the recipient.'
+    }
+    $working = (New-Item -ItemType Directory -Path (Join-Path $run 'separate working directory')).FullName
+    $replay = Join-Path $run 'recipient replay.json'
+    '[{"ticks":1,"use":true},{"ticks":14,"move":[0,1]},{"ticks":1,"use":true}]' |
+        Set-Content -LiteralPath $replay -Encoding ASCII
+    $launcher = Join-Path $relocated 'Play.cmd'
+    $runtimeRoot = Split-Path -Parent $sdk
+    $launches = @()
+    foreach ($attempt in @('first', 'restart')) {
+        $playReport = Join-Path $run "recipient-$attempt.json"
+        $start = [Diagnostics.ProcessStartInfo]::new("$env:SystemRoot\System32\cmd.exe")
+        $start.Arguments = ('/d /s /c ""{0}" -Replay "{1}" -Report "{2}""' -f $launcher, $replay, $playReport)
+        $start.WorkingDirectory = $working
+        $start.UseShellExecute = $false
+        $start.RedirectStandardInput = $true
+        $start.RedirectStandardOutput = $true
+        $start.RedirectStandardError = $true
+        $start.EnvironmentVariables['PATH'] = "$env:SystemRoot\System32;$env:SystemRoot"
+        $start.EnvironmentVariables['DOTNET_ROOT_X64'] = $runtimeRoot
+        $start.EnvironmentVariables['DOTNET_ROOT'] = $runtimeRoot
+        $player = [Diagnostics.Process]::Start($start)
+        try {
+            $player.StandardInput.Close()
+            $stdout = $player.StandardOutput.ReadToEndAsync()
+            $stderr = $player.StandardError.ReadToEndAsync()
+            if (!$player.WaitForExit(90000)) {
+                $report.checks.managed_preview.development_export.forced_recipient_cleanup = $true
+                & "$env:SystemRoot\System32\taskkill.exe" /PID $player.Id /T /F |
+                    Set-Content -LiteralPath (Join-Path $run "recipient-$attempt.cleanup.txt")
+                throw "The relocated player did not exit for $attempt."
+            }
+            $stdout.GetAwaiter().GetResult() | Set-Content -LiteralPath (Join-Path $run "recipient-$attempt.stdout.txt")
+            $stderr.GetAwaiter().GetResult() | Set-Content -LiteralPath (Join-Path $run "recipient-$attempt.stderr.txt")
+            if ($player.ExitCode -ne 0) { throw "The relocated player exited $($player.ExitCode) for $attempt." }
+        }
+        finally { $player.Dispose() }
+        $landed = Get-Content -LiteralPath $playReport -Raw | ConvertFrom-Json
+        $metadata = $report.checks.managed_preview.development_export.metadata
+        if ($landed.native_exit -ne 0 -or !$landed.play.success -or $landed.play.frames_presented -lt 1 -or
+            $landed.play.tick -ne 16 -or $landed.play.stop_reason -cne 'replay_complete' -or
+            $landed.assembly_sha256 -cne $Built.assembly_sha256 -or $landed.scene_bundle_sha256 -cne $metadata.scene_bundle_sha256 -or
+            $landed.initial_values.Uses -ne 43 -or $landed.observed_values.Uses -ne 45) {
+            throw "Unexpected relocated C# outcome for $attempt."
+        }
+        $launches += $landed
+    }
+    $report.checks.managed_preview.development_export.relocated = $true
+    $report.checks.managed_preview.development_export.launches = $launches
 }
