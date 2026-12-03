@@ -102,6 +102,27 @@ handle face and counts missed projections as `outside_face`. An
 Use this report to review the selected patch and its coverage before
 running committed runtime surface measurements.
 
+## Review wrist and finger limits against neutral
+
+Set the saved AnimationRig's clip, sample time and layers to the pose you
+want to check. The review opens a fresh native session and reads the
+committed pose at tick zero. Supply the rig entity ID, its cooked model
+hash, the wrist and a list of wrist or descendant joints. The neutral
+sample can be model rest or an explicit clip and time on the same asset.
+Each joint limit uses radians. An optional XYZW `limit_frame` gives the
+calibrated local limit axes. See the
+[neutral-relative review profile](https://github.com/OvershockStudios/poimaengine/tree/main/examples/hand-grip#review-wrist-and-finger-limits-against-neutral)
+for a complete example.
+
+```powershell
+& 'D:\Poima\poima-hand.cmd' review --world 'D:\Project\world.json' --profile 'D:\Project\limits.json' --require-within
+```
+
+The command reports native limit status and the suggested correction for
+each joint, with degree summaries for inspection. It leaves the authored
+pose unchanged. With `--require-within`, an out-of-limit or indeterminate
+result prints the JSON report and exits with code 2.
+
 ## Stage a grip or fit a planar handle
 
 `stage` takes an existing calibrated grip profile with explicit node
@@ -147,6 +168,12 @@ matched the direct writer's JSON, clip 22 and cooked model SHA-256
 `6a0cc8d58aaa734fb247e01287a79c9456cee39f06f9ba6bfa2214420d9f9b90`.
 Changing a rotation in the supplied review failed before a new asset
 was written. The scene file remained byte-identical.
+
+The installed-layout `review` dispatch was checked with the retained
+Linux native runtime. The three-joint control exited 0 and the sample
+with two violations exited 2. The reports matched the native fixture
+apart from their fresh session IDs, and both world files were unchanged.
+This command has not yet been run with the Windows packaged interpreter.
 
 The package inventory check covers the wrapper and dependencies through
 `python3 tests/desktop_native_payload.py`.

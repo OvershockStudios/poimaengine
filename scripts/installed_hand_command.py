@@ -13,6 +13,7 @@ COMMANDS = {
     'measure': 'measure_pose.py',
     'pose': 'author_measured_pose.py',
     'probe': 'probe_fingertip.py',
+    'review': 'review_limits.py',
     'stage': 'author.py',
     'fit': 'fit_planar.py',
 }
@@ -21,7 +22,7 @@ COMMANDS = {
 def main():
     parser = argparse.ArgumentParser(prog='poima-hand.cmd', description=__doc__)
     parser.add_argument('command', choices=COMMANDS,
-                        help='Measure joints, author a pose, probe a fingertip, stage a layer, or fit planar contacts.')
+                        help='Measure joints, author a pose, probe contact, review joint limits, stage a layer, or fit a grip.')
     parser.add_argument('arguments', nargs=argparse.REMAINDER, help='See the selected command with --help.')
     args = parser.parse_args()
     sys.path.insert(0, str(EXAMPLES))

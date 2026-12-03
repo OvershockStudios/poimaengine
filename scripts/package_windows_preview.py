@@ -64,7 +64,8 @@ def hand_authoring_files(source):
         'hand/command.py': source/'scripts/installed_hand_command.py',
         'hand/README.md': source/'docs/WINDOWS_HAND_AUTHORING.md',
     }
-    for name in ('measure_pose.py', 'author_measured_pose.py', 'author.py', 'fit_planar.py', 'probe_fingertip.py'):
+    for name in ('measure_pose.py', 'author_measured_pose.py', 'author.py', 'fit_planar.py',
+                 'probe_fingertip.py', 'review_limits.py'):
         path = f'examples/hand-grip/{name}'
         files[f'hand/{path}'] = source/path
     client = source/'tools/python/poima_client'

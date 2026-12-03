@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.622
+
+- The Windows authoring package includes [the hand joint reviewer](docs/WINDOWS_HAND_AUTHORING.md). Use `poima-hand.cmd review` to run a profile against an authored world.
+
 ## 0.0.621
 
 - Agents can [check an imported wrist and individual finger joints against a neutral pose](examples/hand-grip/README.md#review-wrist-and-finger-limits-against-neutral). The report identifies which authored rotation limits the pose exceeds and gives the angular correction for each joint.
