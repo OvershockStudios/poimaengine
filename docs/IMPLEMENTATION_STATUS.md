@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.539**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.540**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A scripted Codex app-server peer exercised the SDK-only starter C# tool in Windows Creator. It prepared an edited build from chat. Play refused a superseded build before presentation even though the world revision stayed constant, then loaded the rebuilt assembly and the runtime reported the replacement value. The trial used a simulated SDK-only tool selection on a Windows host with both toolchains installed. Authenticated provider and clean-machine qualification remain open. [Creator setup and scope](WINDOWS_PREVIEW.md#build-c-gameplay)
 
 Offline room irradiance baking accepts 96–3,072 samples per face. In a headless narrow-emitter fixture, increasing the count from 96 to 768 reduced absolute red irradiance error from 0.01554 to 0.00082 against an independent reference. A fully blocked control received zero. A separate stock Windows Vulkan comparison in the Courtyard verified that a localized volume preserved the lit patch and removed spill at a column-masked patch in two views. [Room lighting](DIFFUSE_BOUNCE.md)
 

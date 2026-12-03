@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.540
+
+- In a Windows Creator workspace with the .NET SDK, creators can let Codex edit the starter C# file and prepare a preview from chat. Play checks the source and project against the build receipt. Competing writes preserve the winning edit, and interrupted writes can recover the original file. [C# preview workflow](docs/WINDOWS_PREVIEW.md#build-c-gameplay)
+
 ## 0.0.539
 
 - The [Courtyard lighting example](docs/DIFFUSE_BOUNCE.md#compare-a-bake-in-the-courtyard) shows how to tune offline sampling and localize indirect light in a covered walkway. Two fixed cameras reveal what happens to the lit wall and the shadow behind the neighboring column.
