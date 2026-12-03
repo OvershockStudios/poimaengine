@@ -378,7 +378,8 @@ class InstalledPayloadTests(unittest.TestCase):
             ai_readme = bundle.read(ai_path+'README.md')
             self.assertIn(b'(WATER_CROSSING.md)', ai_readme)
             self.assertIn(b'(NAVIGATION_FOLLOWER.md)', ai_readme)
-            for guide in ('WATER_CROSSING.md', 'NAVIGATION_FOLLOWER.md'):
+            self.assertIn(b'(DAILY_DESTINATIONS.md)', ai_readme)
+            for guide in ('WATER_CROSSING.md', 'NAVIGATION_FOLLOWER.md', 'DAILY_DESTINATIONS.md'):
                 installed = Path(bundle.extract(ai_path+guide, self.root/'extracted-guide'))
                 self.assertEqual(installed.read_bytes(), (ROOT/'packages/ai'/guide).read_bytes())
             self.assertIn(ai_path+'NavigationFollower.cs', bundle.namelist())

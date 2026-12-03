@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.632
+
+- The Windows authoring package includes the [daily destinations recipe](packages/ai/DAILY_DESTINATIONS.md) alongside the AI sources, so the guide can be opened locally from the package README.
+
 ## 0.0.631
 
 - The optional [AI package](packages/ai/DAILY_DESTINATIONS.md) can assign daily activity windows to destination entities. In the [Night Market example](examples/routine-yard/market/README.md), a vendor walks to a stall, keeps it open across midnight, and closes it before heading home.
