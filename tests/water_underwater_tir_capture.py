@@ -17,6 +17,7 @@ from world_terrain_contract import encode, file_hash, rpc
 from world_water_contract import WaterContract, component, success, uid
 
 SURFACE = 1.75
+DRY_GAP = (-4., -3.)
 EYE = (0., 1.25, -1.)
 PITCH = 11.
 MOVED_EYE=(EYE[0]+.12,EYE[1],EYE[2])
@@ -161,7 +162,8 @@ class Capture(WaterContract):
         self.parameters=dict(terrain=dict(source=recipe.name),tile_entities=[TILE],
             expected_terrain_recipe_sha256=terrain['recipe_sha256'],
             grid=dict(cells_x=16,cells_z=16,cell_size_m=1,origin_x_m=-8,origin_z_m=-16,
-                      relaxation_per_second=0),initial_depths_m=[SURFACE]*(16*16))
+                      relaxation_per_second=0),initial_depths_m=[0. if self.args.dry_gap and DRY_GAP[0] <= z-15.5 < DRY_GAP[1]
+                                else SURFACE for z in range(16) for _ in range(16)])
         return revision
 
     def parameters_for(self, revision, mode):
@@ -320,7 +322,8 @@ class Capture(WaterContract):
                 stock=json.loads(self.args.stock.read_bytes())['measurements']['omitted']
                 for before,after in zip(stock['observations'],self.measurements['omitted']['observations'],strict=True):
                     assert before['sha256']==after['sha256'] and before['probes']==after['probes']
-            self.measurements['witnesses']=compare(self.measurements)
+            compare_frames=compare_dry_gap if self.args.dry_gap else compare
+            self.measurements['witnesses']=compare_frames(self.measurements)
 
 
 def channels(a,b,tolerance=.0015):
@@ -389,6 +392,34 @@ def compare(measurements):
     return all_rows
 
 
+def compare_dry_gap(measurements):
+    """Keep submerged receivers visible, but separate them from the TIR leg."""
+    observations=[]
+    for eye, old, disabled, enabled in zip(
+            (EYE, MOVED_EYE), *(measurements[mode]['observations'] for mode in MODES), strict=True):
+        assert old['sha256']==disabled['sha256']
+        assert old['probes']==disabled['probes']
+        before, after=indexed(old), indexed(enabled)
+        witnesses=[]
+        for kind in ('red','blue'):
+            for evidence in enabled['cohorts'][kind]:
+                pixel=tuple(evidence['pixel'])
+                receiver=evidence['receiver']
+                interface=advance(eye,direction(pixel,PITCH),evidence['entry_m'])
+                assert interface[2]>DRY_GAP[1] and receiver['position'][2]<DRY_GAP[0],evidence
+                target=before[tuple(receiver['pixel'])]
+                if not channels(target['raw_hdr'],receiver['color'],.004):
+                    continue
+                a,b=before[pixel],after[pixel]
+                assert a['depth']==b['depth'] and a['raw_hdr']==b['raw_hdr'],pixel
+                assert channels(a['resolved_hdr'],SCATTER) and a['resolved_hdr']==b['resolved_hdr'],(pixel,a,b)
+                witnesses.append(dict(kind=kind,pixel=pixel,receiver=receiver['pixel'],
+                                      interface_z_m=interface[2],dry_interval_m=DRY_GAP))
+        assert {witness['kind'] for witness in witnesses}=={'red','blue'},witnesses
+        observations.append(dict(tick=enabled['receipt']['tick'],witnesses=witnesses))
+    return observations
+
+
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('binary',type=Path)
@@ -403,6 +434,7 @@ def main():
     cli.add_argument('--previous-runtime',type=Path)
     cli.add_argument('--profile-passes',action='store_true')
     cli.add_argument('--aerial',action='store_true')
+    cli.add_argument('--dry-gap',action='store_true')
     args=cli.parse_args()
     if not 1<=args.frames<=128:
         cli.error('--frames must be between 1 and 128.')
