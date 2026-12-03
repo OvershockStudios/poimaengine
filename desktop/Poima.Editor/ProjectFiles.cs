@@ -26,6 +26,10 @@ internal static class ProjectFiles
     public static string PreviewSample => Path.Combine(AppContext.BaseDirectory, "samples", "Collection Room", "game.json");
     public static string PreviewRuntime => Path.Combine(Path.GetDirectoryName(PreviewSample)!, "runtime");
 
+    internal static string? InputProfileDigest(ProjectLocation project) => project.InputProfile is { } profile
+        ? WindowsManagedPreview.Hash(Path.GetFullPath(profile, project.Root))
+        : null;
+
     public static bool IsManifest(string path) =>
         string.Equals(Path.GetExtension(path), Extension, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Path.GetFileName(path), LegacyManifestName, StringComparison.OrdinalIgnoreCase);

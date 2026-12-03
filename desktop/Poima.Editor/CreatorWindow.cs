@@ -434,10 +434,10 @@ internal sealed class CreatorWindow : Window
                 throw new InvalidOperationException("Build the starter C# preview before playtesting it.");
             var current = await OpenCurrentProject();
             identity.RequireCurrent(current);
-            var tested = TestedDevelopmentPreview.From(prepared, current);
             var observed = await WindowsManagedPreviewPlaytest.RunAsync(project.Manifest, prepared, identity, sdk, request, cancellation);
             if (!closing && ReferenceEquals(compiledPreview, prepared))
-                testedDevelopmentPreview = tested;
+                testedDevelopmentPreview = TestedDevelopmentPreview.From(prepared, current,
+                    observed["input_profile_sha256"]?.GetValue<string>());
             observed["creator_export_action"] = "Export C# development build";
             UpdateControls();
             return observed;
@@ -556,7 +556,9 @@ internal sealed class CreatorWindow : Window
             if (model.RuntimeId is not null)
                 throw new InvalidOperationException("Stop the current playtest before starting a new preview.");
             model.SetGameCamera(current.Camera);
-            game.SelectProfile(current.InputProfile);
+            var input = preview is not null ? DevelopmentPreviewExport.CapturePlayerInput(preview, current) :
+                (Path: current.InputProfile, Sha256: (string?)null);
+            game.SelectProfile(input.Path);
             var configured = host.Call("desktop.gameplay.inspect");
             if (preview is not null)
             {
@@ -614,7 +616,7 @@ internal sealed class CreatorWindow : Window
             host.RefreshState();
             viewport.Child = new VulkanView(host, "game", game);
             previewSession = session;
-            activeDevelopmentPreview = preview is not null ? TestedDevelopmentPreview.From(preview, current) : null;
+            activeDevelopmentPreview = preview is not null ? TestedDevelopmentPreview.From(preview, current, input.Sha256) : null;
             waitingForPreviewFrame = true;
         }
         catch (Exception failure)

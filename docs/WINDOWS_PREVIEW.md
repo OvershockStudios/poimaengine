@@ -84,7 +84,10 @@ settings** before starting a new Codex chat. The tool reads and replaces only
 The agent can playtest the exact prepared assembly in a separate headless
 session on a temporary project checkpoint. It can send up to 16 semantic
 steps and 120 ticks in total using movement and Use, then read the initial
-and final gameplay values, committed player positions and the assembly hash. The game code runs with
+and final gameplay values, committed player positions and the assembly hash.
+These semantic inputs drive simulation independently of keyboard and
+controller bindings. The development export uses the input profile from the
+playtest checkpoint or the profile captured for manual Play. The game code runs with
 your Windows account permissions. Choose **Play C# preview** to see and
 control the game, or **Play** to open the saved project. If the source or
 saved project changes, ask the agent to build a fresh preview.

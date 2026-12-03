@@ -7,19 +7,16 @@ namespace Poima.Editor;
 internal sealed record TestedDevelopmentPreview(WindowsManagedPreview Build, string ProjectId, long Revision,
     string ManifestSha256, string WorldSha256, string? InputProfileSha256)
 {
-    internal static TestedDevelopmentPreview From(WindowsManagedPreview build, ProjectLocation project) =>
-        new(build, project.ProjectId, project.Revision, project.ManifestSha256, project.WorldSha256, InputDigest(project));
+    internal static TestedDevelopmentPreview From(WindowsManagedPreview build, ProjectLocation project, string? inputProfileSha256) =>
+        new(build, project.ProjectId, project.Revision, project.ManifestSha256, project.WorldSha256, inputProfileSha256);
 
     internal void RequireScene(ProjectLocation project)
     {
         if (ProjectId != project.ProjectId || Revision != project.Revision || ManifestSha256 != project.ManifestSha256 ||
-            WorldSha256 != project.WorldSha256 || InputProfileSha256 != InputDigest(project))
+            WorldSha256 != project.WorldSha256 || InputProfileSha256 != ProjectFiles.InputProfileDigest(project))
             throw new InvalidOperationException("The saved project changed after the C# preview ran. Build and play it again.");
     }
 
-    private static string? InputDigest(ProjectLocation project) => project.InputProfile is { } profile
-        ? WindowsManagedPreview.Hash(Path.GetFullPath(profile, project.Root))
-        : null;
 }
 
 internal static class DevelopmentPreviewExport
@@ -40,6 +37,16 @@ internal static class DevelopmentPreviewExport
     }
 
     private static bool HasLocalDebugPath(string path) => Path.GetFileName(path) != path || Path.IsPathRooted(path);
+
+    internal static (string? Path, string? Sha256) CapturePlayerInput(WindowsManagedPreview preview, ProjectLocation project)
+    {
+        if (project.InputProfile is not { } profile) return (null, null);
+        var frozen = Path.Combine(preview.Directory, $"input-{Guid.NewGuid():N}.poima-input.json");
+        using (var source = File.OpenRead(Path.GetFullPath(profile, project.Root)))
+        using (var copy = new FileStream(frozen, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            source.CopyTo(copy);
+        return (frozen, WindowsManagedPreview.Hash(frozen));
+    }
 
     internal static async Task<string> CreateAsync(ProjectLocation project, TestedDevelopmentPreview tested,
         ManagedPreviewIdentity? agentSource, string parent, CancellationToken cancellation)
@@ -71,6 +78,9 @@ internal static class DevelopmentPreviewExport
             var game = Path.Combine(stage, "Game");
             await ProjectFiles.Command(cancellation, "build", snapshot.Manifest, "--output", game,
                 "--runtime", runtime).ConfigureAwait(false);
+            if (tested.InputProfileSha256 is { } testedInput &&
+                WindowsManagedPreview.Hash(Path.Combine(game, "content", "default.poima-input.json")) != testedInput)
+                throw new InvalidDataException("The exported input profile differs from the tested preview.");
             Directory.Delete(checkpoint, recursive: true);
 
             var managed = Directory.CreateDirectory(Path.Combine(stage, "Managed")).FullName;

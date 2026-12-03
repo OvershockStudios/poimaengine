@@ -52,6 +52,7 @@ internal static class WindowsManagedPreviewPlaytest
             var snapshot = await ProjectFiles.Open(captured.GetProperty("source_manifest").GetString()!, deadline.Token)
                 .ConfigureAwait(false);
             identity.RequireCurrent(snapshot);
+            var inputProfileSha256 = ProjectFiles.InputProfileDigest(snapshot);
             identity.RequireCurrent(await ProjectFiles.Open(manifest, deadline.Token).ConfigureAwait(false));
             var controller = snapshot.Controller ?? throw new InvalidOperationException("The saved project has no player controller.");
 
@@ -109,6 +110,7 @@ internal static class WindowsManagedPreviewPlaytest
                 ["state"] = "completed", ["mode"] = "headless", ["project_id"] = snapshot.ProjectId,
                 ["revision"] = snapshot.Revision, ["manifest_sha256"] = snapshot.ManifestSha256,
                 ["world_sha256"] = snapshot.WorldSha256, ["source_sha256"] = identity.SourceSha256,
+                ["input_profile_sha256"] = inputProfileSha256,
                 ["assembly_sha256"] = preview.Sha256, ["ticks"] = tick, ["step_end_ticks"] = boundaries,
                 ["initial_values"] = initial, ["observed_values"] = final["module"]!["values"]!.DeepClone(),
                 ["initial_player"] = playerBefore, ["observed_player"] = playerAfter
