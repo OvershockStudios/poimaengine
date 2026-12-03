@@ -322,6 +322,14 @@ The Locomotion Yard's original Knight route accepts `--knight-footsteps` and
 uses the existing licensed Kenney concrete takes. The input and game code are
 the same as its ordinary Knight route.
 
+Run these manual native audio checks from the repository root with Python 3,
+an audio-enabled simulation build, and the original licensed `Knight.glb`
+pinned in [character library intake](CHARACTER_LIBRARY.md). Keep the pinned
+Kenney recipe files under `examples/relay-yard/audio`. Choose a fresh output
+directory for each command to retain the RPC traces, WAVs, and save archives.
+These checks run separately from CTest because they require the local Knight
+source fixture.
+
 ```sh
 python3 tests/planted_footsteps_audio.py build/linux-game/poima \
   /path/to/original/Knight.glb /tmp/planted-footstep-observation
