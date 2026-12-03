@@ -245,4 +245,5 @@ creator remains open.
 [0.0.310 first gameplay build and cancellation](evidence/m2-windows-first-build-310.json),
 [0.0.331 first play and compact launcher](evidence/m2-launcher-first-run-331.json),
 [0.0.485 to 0.0.520 controlled-feed update](evidence/m2-launcher-release-pair-520.md),
-[0.0.520 to 0.0.548 package audit and installed checks](evidence/m2-windows-preview-548-package.md).
+[0.0.520 to 0.0.548 package audit and installed checks](evidence/m2-windows-preview-548-package.md),
+[0.0.602 Windows package build and independent archive audit](evidence/m2-windows-preview-602-package.md).
