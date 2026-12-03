@@ -459,12 +459,15 @@ function Check-StarterVerification($Workspace, $ProjectPath) {
     Invoke-Button $Workspace 'Export Windows build'
     $null = Wait-For 'completed starter checks' { Element $Workspace 'View playtest results' } 120
     $result = & $cli project history $history --project-id $project.project_id | ConvertFrom-Json
-    if ($LASTEXITCODE -ne 0 -or !$result.result.latest_check.passed) {
+    $attempt = $result.result.latest_check
+    if ($LASTEXITCODE -ne 0 -or !$attempt.passed) {
         throw 'The installed starter checks did not pass.'
     }
-    $verification = Get-Content -Raw -LiteralPath $result.result.latest_check.report | ConvertFrom-Json
-    if (!$verification.passed -or $verification.groups_passed -ne 3 -or $verification.suite_sha256 -cne (Hash $suite)) {
-        throw 'The verification did not run all three groups of the authored starter suite.'
+    $verification = Get-Content -Raw -LiteralPath $attempt.report | ConvertFrom-Json
+    if (!$verification.passed -or $verification.groups_total -ne 3 -or $verification.groups_passed -ne 3 -or
+        $verification.suite_sha256 -cne (Hash $suite) -or $verification.bundle_sha256 -cne (Hash $attempt.game_manifest) -or
+        $verification.project_id -cne $project.project_id -or $verification.revision -ne $attempt.revision) {
+        throw 'The verification did not bind all three starter groups to the exported game.'
     }
     $report.checks.starter_verified = $verification
 }
