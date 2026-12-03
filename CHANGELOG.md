@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.600
+
+- [Pickup Station](examples/authored-pickup/README.md) can replay a retained Windows export with a selected engine and check that its contents stay intact. [Filling Habitat](examples/filling-habitat/README.md) also accepts a Native AOT descriptor for testing compiled water reads.
+
 ## 0.0.599
 
 - The [GPU comparison report](docs/PROFILER.md#compare-moving-capture-arms) pairs timings at matching camera poses and ticks, separates warmup and dropped samples, and flags unusually slow repeats.

@@ -34,3 +34,22 @@ requires a diagnostic naming the missing service. It also compares typed
 initial point responses from both hosts.
 
 [Native qualification](../../docs/evidence/m2-gameplay-water-sample.md)
+
+## Verify a published Native AOT module
+
+Pass the descriptor published for `Poima.Examples.FillingHabitatGame` to run
+the same basin, reservoir and cold-restore checks without a managed bridge.
+Use the target OS's runtime with the `water_sample_v1` gameplay service.
+
+```sh
+python3 examples/filling-habitat/run.py \
+  --binary "$WINDOWS_POIMA" --native-descriptor "$FILLING_DESCRIPTOR" \
+  --windows-interop --output /mnt/d/poima-checks/filling-habitat
+```
+
+Use `--windows-interop` when running Python in WSL with a Windows executable.
+Use a new output directory on a mounted Windows drive so the Windows
+runtime can create ordinary local save files. Invoke the script without
+`--windows-interop` when Python and Poima run on the same operating system.
+The unbound-world, sample-budget and optional older-host cases use separate
+CoreCLR game types in the earlier invocation.

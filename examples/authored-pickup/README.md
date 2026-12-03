@@ -60,3 +60,25 @@ attachment outcomes, full-size carry and return, cancellation in both
 directions, and cold saves during reach and both transfer boundaries.
 It uses the bundle's native game service. Those checks cover neither
 physical keyboard interaction nor visual contact and clearance.
+
+## Replay an existing export on another host
+
+To check an existing Pickup Station export with a selected compatible native
+executable, use `--verify-bundle`. This runs the station's semantic input and
+save checks against the retained manifest and its inventoried content. It
+leaves the bundle in place and records the selected executable and manifest
+hashes. Use this mode to compare host compatibility while keeping the
+bundle fixed.
+
+```sh
+python tests/authored_pickup_game.py --binary "$WINDOWS_POIMA" \
+  --verify-bundle /path/to/pickup-station/game/game.json \
+  --windows-interop --output /mnt/d/poima-checks/pickup-station
+```
+
+Use `--windows-interop` only from WSL with a Windows executable. Put external
+save files on a local Windows volume. When retaining reports on WSL's
+filesystem, use `--save-root` to give the Windows runtime a separate new
+save directory. Keep both paths outside the game bundle. For ordinary
+distribution, open `launch.cmd` from the exported Windows game to use its
+included runtime.

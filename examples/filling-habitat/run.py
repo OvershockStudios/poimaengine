@@ -5,6 +5,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import sys
 import uuid
 
@@ -27,8 +28,13 @@ class Habitat:
         self.args = args
         self.session = ticket()
         self.tick = 0
-        self.owner = WorldClient.open(str(args.binary), str(outer / "world.json"),
+        self.owner = WorldClient.open(str(args.binary), self.native(outer / "world.json"),
                                       trace_directory=str(args.output / name), close_timeout=10)
+
+    def native(self, path):
+        if self.args.windows_interop:
+            return subprocess.check_output(["wslpath", "-w", str(path)], text=True, timeout=10).strip()
+        return str(path)
 
     def __enter__(self):
         return self
@@ -90,14 +96,18 @@ class Habitat:
         return plan["plan_sha256"]
 
     def module(self, kind="FillingHabitatGame"):
-        return dict(hostfxr=str(self.args.hostfxr), bridge=str(self.args.bridge), assembly=str(self.args.assembly),
-                    type="Poima.Examples." + kind)
+        if self.args.native_descriptor:
+            return dict(descriptor=self.native(self.args.native_descriptor),
+                        expected_descriptor_sha256=self.args.descriptor_sha256)
+        return dict(hostfxr=self.native(self.args.hostfxr), bridge=self.native(self.args.bridge),
+                    assembly=self.native(self.args.assembly), type="Poima.Examples." + kind)
 
     def start_runtime(self):
         self.call("runtime.start", session_id=self.session, revision=self.call("world.inspect")["revision"])
 
     def load_game(self, kind="FillingHabitatGame"):
-        return self.call("runtime.gameplay.load", session_id=self.session, request_id=ticket(),
+        method = "runtime.gameplay.load_native" if self.args.native_descriptor else "runtime.gameplay.load"
+        return self.call(method, session_id=self.session, request_id=ticket(),
                          expected_tick=0, expected_revision=0, **self.module(kind))
 
     def initial_water(self):
@@ -136,7 +146,7 @@ class Habitat:
     def configure_saves(self):
         saves = self.args.output / "saves"
         saves.mkdir(exist_ok=True)
-        return self.call("save.configure", request_id=ticket(), expected_generation=0, root=str(saves))["generation"]
+        return self.call("save.configure", request_id=ticket(), expected_generation=0, root=self.native(saves))["generation"]
 
     def save(self):
         return self.call("save.write", request_id=ticket(), configuration_generation=self.configure_saves(),
@@ -165,12 +175,21 @@ def expect_error(call, contains):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    for field in ("binary", "hostfxr", "bridge", "assembly", "output"):
+    for field in ("binary", "output"):
         parser.add_argument("--" + field, required=True, type=lambda value: Path(value).resolve())
-    parser.add_argument("--legacy-binary", type=lambda value: Path(value).resolve())
+    for field in ("hostfxr", "bridge", "assembly", "legacy-binary", "native-descriptor"):
+        parser.add_argument("--" + field, type=lambda value: Path(value).resolve())
+    parser.add_argument("--windows-interop", action="store_true", help="Use a Windows executable from WSL.")
     args = parser.parse_args()
     if not __debug__:
         parser.error("Verification requires Python assertions.")
+    managed = (args.hostfxr, args.bridge, args.assembly)
+    if args.native_descriptor:
+        if any(managed) or args.legacy_binary:
+            parser.error("--native-descriptor uses the single AOT module. Omit CoreCLR options and --legacy-binary.")
+        args.descriptor_sha256 = hashlib.sha256(args.native_descriptor.read_bytes()).hexdigest()
+    elif not all(managed):
+        parser.error("Supply --native-descriptor or all of --hostfxr, --bridge and --assembly.")
     args.output.mkdir()
     world = args.output / "basin"
     world.mkdir()
@@ -179,7 +198,11 @@ def main():
         basin.start_runtime()
         initial_basin_water = basin.initial_water()
         loaded = basin.load_game()
-        assert loaded["revision"] == 1 and loaded["module"]["backend"] == "coreclr", loaded
+        backend = "native_aot" if args.native_descriptor else "coreclr"
+        assert loaded["revision"] == 1 and loaded["module"]["backend"] == backend, loaded
+        if args.native_descriptor:
+            diagnostics = loaded["module"]["native_diagnostics"]
+            assert diagnostics["dynamic_code_supported"] is False and diagnostics["dynamic_code_compiled"] is False
         samples = {}
         while basin.tick < END:
             sample = basin.check_step()
@@ -194,35 +217,41 @@ def main():
         while basin.tick < END:
             restored = basin.check_step()
             assert restored == samples[basin.tick], (basin.tick, restored, samples[basin.tick])
-    unbound = args.output / "unbound"
-    unbound.mkdir()
-    with Habitat(args, unbound, "unbound-game") as world_without_water:
-        world_without_water.start_runtime()
-        initial_unbound_water = world_without_water.initial_water()
-        world_without_water.load_game("WaterSampleUnboundGame")
-        world_without_water.step()
-        game = world_without_water.call("runtime.gameplay.inspect", session_id=world_without_water.session, tick=1)
-        assert game["module"]["values"]["Observed"] == 1, game
-    with Habitat(args, unbound, "budget") as budget:
-        budget.start_runtime()
-        budget.load_game("WaterSampleBudgetGame")
-        before = budget.call("runtime.gameplay.inspect", session_id=budget.session, tick=0)
-        expect_error(budget.step, "Gameplay water sample budget exceeded")
-        assert budget.tick == 0 and budget.call("runtime.gameplay.inspect", session_id=budget.session, tick=0) == before
-    hashes = {key: hashlib.sha256(getattr(args, key).read_bytes()).hexdigest() for key in
-              ("binary", "hostfxr", "bridge", "assembly")}
-    if args.legacy_binary:
-        args.binary = args.legacy_binary
-        with Habitat(args, unbound, "legacy-refusal") as legacy:
-            legacy.start_runtime()
-            assert legacy.initial_water() == initial_unbound_water
-            expect_error(lambda: legacy.load_game("WaterSampleUnboundGame"), "water_sample_v1")
-        with Habitat(args, world, "legacy-water-points") as legacy:
-            legacy.start_runtime()
-            assert legacy.initial_water() == initial_basin_water
-        hashes["legacy_binary"] = hashlib.sha256(args.legacy_binary.read_bytes()).hexdigest()
+    if args.native_descriptor:
+        descriptor = json.loads(args.native_descriptor.read_bytes())
+        hashes = dict(binary=hashlib.sha256(args.binary.read_bytes()).hexdigest(),
+                      native_descriptor=args.descriptor_sha256,
+                      native_library=hashlib.sha256((args.native_descriptor.parent / descriptor["library"]).read_bytes()).hexdigest())
+    else:
+        unbound = args.output / "unbound"
+        unbound.mkdir()
+        with Habitat(args, unbound, "unbound-game") as world_without_water:
+            world_without_water.start_runtime()
+            initial_unbound_water = world_without_water.initial_water()
+            world_without_water.load_game("WaterSampleUnboundGame")
+            world_without_water.step()
+            game = world_without_water.call("runtime.gameplay.inspect", session_id=world_without_water.session, tick=1)
+            assert game["module"]["values"]["Observed"] == 1, game
+        with Habitat(args, unbound, "budget") as budget:
+            budget.start_runtime()
+            budget.load_game("WaterSampleBudgetGame")
+            before = budget.call("runtime.gameplay.inspect", session_id=budget.session, tick=0)
+            expect_error(budget.step, "Gameplay water sample budget exceeded")
+            assert budget.tick == 0 and budget.call("runtime.gameplay.inspect", session_id=budget.session, tick=0) == before
+        hashes = {key: hashlib.sha256(getattr(args, key).read_bytes()).hexdigest() for key in
+                  ("binary", "hostfxr", "bridge", "assembly")}
+        if args.legacy_binary:
+            args.binary = args.legacy_binary
+            with Habitat(args, unbound, "legacy-refusal") as legacy:
+                legacy.start_runtime()
+                assert legacy.initial_water() == initial_unbound_water
+                expect_error(lambda: legacy.load_game("WaterSampleUnboundGame"), "water_sample_v1")
+            with Habitat(args, world, "legacy-water-points") as legacy:
+                legacy.start_runtime()
+                assert legacy.initial_water() == initial_basin_water
+            hashes["legacy_binary"] = hashlib.sha256(args.legacy_binary.read_bytes()).hexdigest()
     (args.output / "summary.json").write_text(json.dumps(
-        dict(plan_sha256=digest, checkpoint=MID, end=END, exact_cold_replay=True, samples=samples, sha256=hashes),
+        dict(plan_sha256=digest, checkpoint=MID, end=END, exact_cold_replay=True, backend=backend, samples=samples, sha256=hashes),
         indent=2) + "\n", encoding="utf-8")
     return 0
 

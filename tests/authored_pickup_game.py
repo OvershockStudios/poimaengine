@@ -156,12 +156,12 @@ def drive(game, inputs):
 
 
 def verify(args, bundle):
-    saves = args.output/'saves'
+    saves = args.save_root or args.output/'saves'
     saves.mkdir()
     record = {}
     before = inventory(bundle)
     configuration = json.loads((bundle/'game.json').read_bytes())
-    executable = bundle/configuration['engine']['executable']
+    executable = args.binary if args.verify_bundle else bundle/configuration['engine']['executable']
 
     def open_game(label):
         return WorldClient.open_game(executable,native.native(bundle/'game.json'),
@@ -267,18 +267,53 @@ def check_author_configuration(args, project):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    for flag in ('binary','runtime','descriptor','output'):
+    for flag in ('binary','output'):
         parser.add_argument('--'+flag,type=Path,required=True)
+    for flag in ('runtime','descriptor'):
+        parser.add_argument('--'+flag,type=Path)
     parser.add_argument('--windows-interop',action='store_true')
     parser.add_argument('--build-only',action='store_true')
+    parser.add_argument('--verify-bundle',type=Path,metavar='GAME_JSON',
+                        help='Replay an existing game with --binary without rebuilding its bundle.')
+    parser.add_argument('--save-root',type=Path,help='New external directory for saves during verification.')
     args=parser.parse_args()
+    if not __debug__:
+        parser.error('Verification requires Python assertions.')
     args.output=args.output.resolve()
+    if args.verify_bundle:
+        if args.runtime or args.descriptor or args.build_only:
+            parser.error('--verify-bundle cannot be combined with build inputs or --build-only.')
+        manifest=args.verify_bundle.resolve()
+        if manifest.name!='game.json' or not manifest.is_file():
+            parser.error('--verify-bundle requires an existing game.json.')
+        bundle_root=manifest.parent
+        if args.output.is_relative_to(bundle_root):
+            parser.error('--output must be outside the existing game bundle.')
+    else:
+        if not (args.runtime and args.descriptor):
+            parser.error('Supply both --runtime and --descriptor to build a bundle.')
+        bundle_root=args.output/'game'
+    if args.save_root:
+        args.save_root=args.save_root.resolve()
+        if args.build_only:
+            parser.error('--save-root requires verification.')
+        if args.save_root.is_relative_to(bundle_root) or args.save_root==args.output:
+            parser.error('--save-root must be outside the game bundle and separate from --output.')
+        if args.save_root.exists():
+            parser.error('--save-root must be a new directory.')
     args.output.mkdir()
     native.ARGS,native.DEADLINE,native.MAX_CALLS=args,time.monotonic()+160,1000
-    bundle=build(args)
-    if not args.build_only:
-        check_author_configuration(args,args.output/'source')
-        write(args.output/'standalone-proof.json',verify(args,bundle))
+    if args.verify_bundle:
+        bundle=manifest.parent
+        proof=verify(args,bundle)
+        proof['executed_host_sha256']=hashlib.sha256(args.binary.read_bytes()).hexdigest()
+        proof['existing_game_manifest_sha256']=hashlib.sha256(manifest.read_bytes()).hexdigest()
+        write(args.output/'standalone-proof.json',proof)
+    else:
+        bundle=build(args)
+        if not args.build_only:
+            check_author_configuration(args,args.output/'source')
+            write(args.output/'standalone-proof.json',verify(args,bundle))
     print(bundle/'game.json')
 
 
