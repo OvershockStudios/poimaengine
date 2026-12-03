@@ -47,7 +47,8 @@ assigning an asset. Refresh the first page to see imports that sort before
 your current cursor. In Creator, **Search assets by name** applies the same
 filter. Clear it to browse all assets, including entries without a label.
 Creator reads pages in a background native process. You can change or clear
-the search while a page loads. Results from an earlier query are discarded.
+the search while a page loads. Creator cancels earlier reads and discards
+their results before loading the new page.
 
 The read-only CLI command `poima asset-catalog <world.json>` accepts one
 `asset.catalog` parameter object on standard input, up to 4,096 bytes, and

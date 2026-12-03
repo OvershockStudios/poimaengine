@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Run with the Creator and native CLI from the same engine source.
-param([Parameter(Mandatory=$true)][string]$Editor, [Parameter(Mandatory=$true)][string]$Output)
+param(
+    [Parameter(Mandatory=$true)][string]$Editor,
+    [Parameter(Mandatory=$true)][string]$Output,
+    [ValidateRange(0,4096)][int]$StressEntries = 0
+)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type @'
@@ -100,6 +104,18 @@ function Find-AssetWindow($title) {
     return [Windows.Automation.AutomationElement]::RootElement.FindAll(
         [Windows.Automation.TreeScope]::Children,$condition) | Where-Object { $_.Current.Name -like $title } | Select-Object -First 1
 }
+function Find-CatalogChild {
+    $child = Get-CimInstance -ClassName Win32_Process -Filter "ParentProcessId=$($owner.Id) AND Name='poima.exe'" |
+        Where-Object { $_.CommandLine -match '\basset-catalog\b' } | Select-Object -First 1
+    if ($child) {
+        try {
+            $active = [Diagnostics.Process]::GetProcessById($child.ProcessId)
+            $null = $active.Handle
+            if (!$active.HasExited) { return $active }
+            $active.Dispose()
+        } catch [ArgumentException] { } catch [InvalidOperationException] { }
+    }
+}
 function Invoke-AssetButton($control) {
     $control.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
@@ -149,7 +165,37 @@ try {
     }
     $value.SetValue('')
     $null = Wait-AssetCondition 'the unfiltered continuation' { Find-AssetControl $dialog 'Load more' }
-    Invoke-AssetButton (Find-AssetControl $dialog 'Done')
+    if ($StressEntries -gt 0) {
+        # Only these stress candidates use stand-in package filenames. All
+        # visible matching images above were imported by the native engine.
+        $store = Join-Path (Split-Path -Parent $manifest) 'world.json.assets'
+        for ($i = 0; $i -lt $StressEntries; ++$i) {
+            $candidate = Join-Path $store ($i.ToString('x64') + '.pimage')
+            [IO.File]::WriteAllBytes($candidate,[byte[]]@())
+            [IO.File]::WriteAllText("$candidate.label",'"Unrelated stress image"')
+        }
+        $value.SetValue('unmatched abandoned search')
+        $child = Wait-AssetCondition 'a live native catalog child' { Find-CatalogChild }
+        try {
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $value.SetValue('Shelf Zulu')
+            $report.replacement_input_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
+            if (!$child.WaitForExit(10000) -or $child.ExitCode -eq 0) { throw 'The superseded catalog child was not cancelled.' }
+            $report.superseded_native_exit = $child.ExitCode
+        } finally { $child.Dispose() }
+        $match = Wait-AssetCondition 'the newest result after retiring a live native query' { Find-AssetControl $dialog 'Shelf Zulu (image)' }
+        if ($match.Current.HelpText -cne $ids[64]) { throw 'The newest query lost its cooked identity.' }
+
+        $value.SetValue('unmatched search before closing')
+        $child = Wait-AssetCondition 'a live native child before closing the dialog' { Find-CatalogChild }
+        try {
+            Invoke-AssetButton (Find-AssetControl $dialog 'Done')
+            if (!$child.WaitForExit(10000) -or $child.ExitCode -eq 0) { throw 'The asset window left an active native query.' }
+            $report.closed_native_exit = $child.ExitCode
+        } finally { $child.Dispose() }
+    } else {
+        Invoke-AssetButton (Find-AssetControl $dialog 'Done')
+    }
     $null = Wait-AssetCondition 'return to Creator after closing the asset dialog' {
         [AssetSearchTestWindow]::FindDialog($creatorHandle, 'Import assets') -eq [IntPtr]::Zero
     }
