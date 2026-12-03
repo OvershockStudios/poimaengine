@@ -4,6 +4,12 @@ Updated 2026-12-02 for **0.0.530**. Capability discovery reports what is availab
 
 ## Current limits
 
+[Routine Yard](../examples/routine-yard/README.md) uses authored daily hours
+and a temporary reassignment to route a keeper among four stations. Windows
+CoreCLR replay restores the clock, interruption and in-progress route in the
+same and a fresh process. Four NVIDIA Vulkan readbacks place the keeper at
+the expected station. The sample covers one active NPC. [Replay evidence](evidence/m2-routine-yard.md)
+
 An opt-in geometry trace recorded 696 bytes of cold geometry copies, 156 bytes on a later LOD reveal and zero bytes on warm reuse in a small fixture on AMD forward and NVIDIA deferred. Images matched with tracing on and off. These observations cover the profiler candidate on the 0.0.523 source base. Representative scene overhead still needs measurement. [Profiler](PROFILER.md)
 
 Flat-base terrain contact planning uses a selected rigid primitive and explicit support colliders. A Windows native fixture verified two corrections on a slope and preserved a third prop’s intentional 0.20 m clearance. [Ground placement workflow and mesh limits](GROUND_PLACEMENTS.md)

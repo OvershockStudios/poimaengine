@@ -197,3 +197,44 @@ kinematic pose after each selected tick. It checks both wrap directions,
 braking and reversing, rejected-tick rollback and exact fresh-process
 continuation. The [qualification record](../../docs/evidence/m2-yaw-steering-387.json)
 identifies the tested runtime and compiler configurations.
+
+## Daily routines
+
+Use `DailyRoutine` for a game-authored schedule that repeats every local day.
+
+```csharp
+var schedule = new DailyRoutine([
+    new(6 * 60, gardenActivity),
+    new(14 * 60, workshopActivity),
+    new(22 * 60, homeActivity)
+]);
+var plan = schedule.Resolve(localMinute, state.RequestedActivity);
+```
+
+Construct the schedule once and share it across actors using the same hours.
+It owns a copy of 1–1,440 entries. Each start is a whole minute in 0–1,439 and
+must be strictly later than the previous start. Positive activity IDs are
+game-owned and may repeat. A start is inclusive. Before the first start, the
+previous day's last activity continues across midnight.
+
+Sample the routine with a local minute from the game's clock. If the game uses
+`Poima.Weather.WeatherClock`, divide `DateAt(worldMilliseconds).MillisecondsOfDay`
+by 60,000. Minute selection is stateless, uses integer comparisons and samples
+the current activity after a time jump. Games that need to account for elapsed
+work or process each skipped transition should do so in their own simulation.
+
+Pass zero for ordinary scheduling. A positive interruption selects a temporary
+activity while the scheduled activity keeps following the clock. Clear the
+interruption to resume whatever is scheduled at that moment. An interruption
+may name the scheduled activity and will still be reported as active. Validate
+the game-owned IDs when mapping them to destinations or actions. Out-of-range
+minutes and negative interruptions throw `ArgumentOutOfRangeException`.
+Malformed ordered entries throw `ArgumentException`, and an entry count
+outside 1–1,440 throws `ArgumentOutOfRangeException`.
+
+Persist the world clock and the interruption in named gameplay fields. If a
+game plans routes only when the effective activity changes, persist that
+activity, the route and its cursor as well. The compiled
+[Routine Yard](../../examples/routine-yard/README.md) shows the native
+navigation and save integration. The standalone managed checks run with
+`dotnet run --project tests/ai_daily_routine/Poima.DailyRoutine.Tests.csproj -c Release`.
