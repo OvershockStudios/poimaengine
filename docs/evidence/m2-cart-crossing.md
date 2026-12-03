@@ -44,3 +44,25 @@ blocked need separate qualification.
 | Component manifest | `9af84542903070ae186f2e61489637cbd2fedf4f6429728670b8a8cac90603cd` |
 | Replay runner | `d4f80c465236c8d4cc45c7dad0efcb15c24b39880f9f7b9c45daaa74d3e7d140` |
 | Saved checkpoint | `85b61f5a368be71cb8112fae45c6ba6948119410462b65685a351eb1a1f3fba2` |
+
+## Source package and guide discovery
+
+The retained Linux 0.0.572 host was relinked with the combined source-package
+catalog and native guides. The native installer and a Windows authoring ZIP
+projection agreed with all ten AI and four weather C# files in the checkout.
+The projection used retained authoring tools and placeholder native Windows
+binaries. All thirteen files shared with the [earlier projection](m2-source-package-authoring-parity.json)
+kept their original bytes. The new `CrossingYield.cs` was the only added C# file.
+
+The earlier AI digest was rejected with `-32009` on a fresh project. No
+destination or staging directory appeared. The new digest installed all ten
+AI files, and the project manifest and world matched their original bytes.
+The catalog's `ai-gameplay` link led to the **Moving-obstacle crossings**
+section through the native reference service.
+
+| Package artifact | SHA-256 |
+|---|---|
+| AI source inventory, ten files | `827f9c19d0c73e815b4b72039fe30af63c680d44b70d7f97d5820f090f9e50a2` |
+| `CrossingYield.cs` | `06f1ddc5a9ced7d01d5b57ffa2fadbb5721cd181a51838f25766735ce279c88f` |
+| Linux project-tool overlay | `78715b7217eef4f7197899cc13aada9bd97c1372bf5c738ed5fae8efb5b978f5` |
+| Windows authoring ZIP projection | `8aa920533c4933001ad9446c303ec7f1a50e6f5bd9450aabf188aec7919d85eb` |
