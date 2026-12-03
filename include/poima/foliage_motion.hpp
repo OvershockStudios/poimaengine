@@ -35,6 +35,7 @@ struct FoliageMotionSample {
     double touch_weight=0;
 };
 
+double foliage_wind_tip_speed(const FoliageMotion& motion, const Matrix4& world, std::uint64_t tick);
 void validate_foliage_motion(const FoliageMotion& motion);
 FoliageMotionSample sample_foliage_motion(const FoliageMotion& motion,
     const std::array<double, 16>& world, std::uint64_t tick,

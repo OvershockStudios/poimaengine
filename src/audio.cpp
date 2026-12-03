@@ -134,7 +134,7 @@ AudioReport audio_detail::AudioObserver::observe(const AudioSnapshot& s,std::uin
         const float bus_gain=source.emitter.bus_gain();
         check(std::isfinite(bus_gain) && bus_gain>=0 && bus_gain<=1,
             "Audio bus gain must be in [0,1].");
-        check(std::isfinite(source.flow_gain()) && source.flow_gain()>=0 && source.flow_gain()<=1,
+        check(std::isfinite(source.modulation_gain()) && source.modulation_gain()>=0 && source.modulation_gain()<=1,
             "Water-driven audio gain must be in [0,1].");
         sources.emplace_back();IPLSourceSettings source_settings{};source_settings.flags=IPL_SIMULATIONFLAGS_DIRECT;status(iplSourceCreate(simulator.value,&source_settings,&sources.back().value));iplSourceAdd(sources.back().value,simulator.value);
         IPLSimulationInputs inputs{};inputs.flags=IPL_SIMULATIONFLAGS_DIRECT;inputs.directFlags=static_cast<IPLDirectSimulationFlags>(IPL_DIRECTSIMULATIONFLAGS_DISTANCEATTENUATION|IPL_DIRECTSIMULATIONFLAGS_AIRABSORPTION|IPL_DIRECTSIMULATIONFLAGS_OCCLUSION|IPL_DIRECTSIMULATIONFLAGS_TRANSMISSION);
@@ -215,7 +215,7 @@ AudioReport audio_detail::AudioObserver::observe(const AudioSnapshot& s,std::uin
         IPLBinauralEffectParams spatial_params{};spatial_params.direction=vector(direction);spatial_params.interpolation=IPL_HRTFINTERPOLATION_BILINEAR;spatial_params.spatialBlend=1;spatial_params.hrtf=hrtf.value;
         const auto& emitter=source.emitter;
         const auto& clip=emitter.clip->samples;
-        const float gain=emitter.gain*emitter.bus_gain()*source.flow_gain();
+        const float gain=emitter.gain*emitter.bus_gain()*source.modulation_gain();
         for(std::uint32_t first=0;first<frames;first+=audio_block) {
             for(std::uint32_t k=0;k<audio_block;++k) { const auto sample=first+k;mono[k]=sample>=delay && (emitter.loop || sample-delay<clip.size()) ? clip[(sample-delay)%clip.size()]*gain : 0; }
             iplDirectEffectApply(filter.value,&params,&input,&middle);iplBinauralEffectApply(spatial.value,&spatial_params,&middle,&output);
@@ -229,7 +229,7 @@ AudioReport audio_detail::AudioObserver::observe(const AudioSnapshot& s,std::uin
         const auto& source=s.sources[i];
         // A muted route contributes nothing. The HRTF can produce numerical
         // noise even from a zero input buffer, so skip its mix altogether.
-        if(source.emitter.bus_gain()==0 || source.flow_gain()==0)continue;
+        if(source.emitter.bus_gain()==0 || source.modulation_gain()==0)continue;
         auto params=direct[i];params.flags=static_cast<IPLDirectEffectFlags>(IPL_DIRECTEFFECTFLAGS_APPLYDISTANCEATTENUATION|IPL_DIRECTEFFECTFLAGS_APPLYAIRABSORPTION|IPL_DIRECTEFFECTFLAGS_APPLYOCCLUSION|IPL_DIRECTEFFECTFLAGS_APPLYTRANSMISSION);
         params.transmissionType=IPL_TRANSMISSIONTYPE_FREQDEPENDENT;
         const auto& path=report.paths[i];
@@ -254,7 +254,7 @@ AudioReport audio_detail::AudioObserver::observe(const AudioSnapshot& s,std::uin
                 if(report.paths[i].sending_room!=room.entity)continue;
                 const auto& source=s.sources[i];
                 const auto& clip=source.emitter.clip->samples;
-                const auto gain=source.emitter.gain*source.emitter.bus_gain()*source.flow_gain();
+                const auto gain=source.emitter.gain*source.emitter.bus_gain()*source.modulation_gain();
                 for(std::uint32_t k=0;k<count;++k)
                     if(source.emitter.loop || first+k<clip.size())excitation[k]+=clip[(first+k)%clip.size()]*gain;
             }

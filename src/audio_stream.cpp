@@ -148,7 +148,7 @@ struct AudioStream::Impl {
         apply(samples.first(split),previous_room);
         apply(samples.subspan(split),room);
     }
-    struct FlowEnvelope {
+    struct SourceEnvelope {
         // A rendering block can contain the end of the previous simulation tick.
         std::array<float,3> targets;
         std::uint64_t tick;
@@ -164,7 +164,7 @@ struct AudioStream::Impl {
                               std::lerp(targets[1],targets[2],weight);
         }
     };
-    std::map<std::string,FlowEnvelope> flow_envelopes;
+    std::map<std::string,SourceEnvelope> source_envelopes;
     struct DuckEnvelope {
         double applied_multiplier=1;
         std::array<float,audio_block> targets, gains;
@@ -238,7 +238,7 @@ struct AudioStream::Impl {
             auto& signal=excitation[static_cast<std::size_t>(room-observation.room_returns.begin())];
             const auto& clip=voice.sound.clip->samples;
             const float gain=voice.sound.bus_gain()*voice.sound.gain*voice.gain;
-            const auto* flow=voice.sound.water_flow ? &flow_envelopes.at(voice.emitter) : nullptr;
+            const auto* flow=(voice.sound.water_flow || voice.sound.foliage_rustle) ? &source_envelopes.at(voice.emitter) : nullptr;
             const auto* duck=duck_gain(voice.sound);
             for(auto sample=std::max(first_sample,begin);sample<std::min(first_sample+frames,end);++sample) {
                 float input=clip[(sample-begin)%clip.size()]*gain*(flow ? flow->gain(sample) : 1.f);
@@ -264,18 +264,18 @@ struct AudioStream::Impl {
         }
         mix_room_returns(samples.subspan(prefix*2),states,paths,cursor+prefix);
     }
-    void sample_flow(const AudioSnapshot& next,std::uint64_t tick) {
+    void sample_source_envelopes(const AudioSnapshot& next,std::uint64_t tick) {
         for (const auto& source:next.sources) {
-            if (!source.water_flow) continue;
-            const auto gain=source.flow_gain();
-            auto [entry,inserted]=flow_envelopes.try_emplace(source.entity,FlowEnvelope{{gain,gain,gain},tick});
+            if (!source.water_flow && !source.foliage_rustle) continue;
+            const auto gain=source.modulation_gain();
+            auto [entry,inserted]=source_envelopes.try_emplace(source.entity,SourceEnvelope{{gain,gain,gain},tick});
             if (!inserted) {
                 auto& envelope=entry->second;
                 envelope.targets={envelope.targets[1],envelope.targets[2],gain};
                 envelope.tick=tick;
             }
         }
-        std::erase_if(flow_envelopes,[tick](const auto& entry) { return entry.second.tick!=tick; });
+        std::erase_if(source_envelopes,[tick](const auto& entry) { return entry.second.tick!=tick; });
     }
     IPLContext context=nullptr;IPLHRTF hrtf=nullptr;
     struct DspPath {
@@ -367,14 +367,14 @@ struct AudioStream::Impl {
     }
     template<class Path>
     void render_secondary(std::span<float> mix,const SoundVoice& state,SecondaryVoice<Path>& branch,
-                          const FlowEnvelope* flow,float target,float* meter_mix) {
+                          const SourceEnvelope* flow,float target,float* meter_mix) {
         render_path(mix,state,branch.dsp,branch.path.direction,
                     audio_detail::acoustic_secondary_filter(branch.path),flow,meter_mix,branch.audibility,target);
         branch.audibility=target;
     }
     template<class Path>
     void update_secondary(std::span<float> mix,const SoundVoice& state,std::unique_ptr<SecondaryVoice<Path>>& current,
-                          const std::optional<Path>& selected,const FlowEnvelope* flow,std::uint64_t& handoffs,float* meter_mix) {
+                          const std::optional<Path>& selected,const SourceEnvelope* flow,std::uint64_t& handoffs,float* meter_mix) {
         if(current && selected && same_secondary(current->path,*selected,current->dsp.delay)) {
             current->path=*selected;
             render_secondary(mix,state,*current,flow,1,meter_mix);
@@ -396,7 +396,7 @@ struct AudioStream::Impl {
         }
     }
     void render_path(std::span<float> mix,const SoundVoice& state,DspPath& dsp,const std::array<double,3>& direction,
-                     IPLDirectEffectParams params,const FlowEnvelope* flow,float* meter_mix,float start_audibility=1,float end_audibility=1) {
+                     IPLDirectEffectParams params,const SourceEnvelope* flow,float* meter_mix,float start_audibility=1,float end_audibility=1) {
         if(dsp.done)return;
         const auto begin=state.start_tick*audio_tick_frames+dsp.delay;
         const auto emission_end=state.end_sample();
@@ -459,9 +459,9 @@ struct AudioStream::Impl {
             params.distanceAttenuation=current.distance_gain;params.occlusion=current.occlusion;
             std::copy(current.air.begin(),current.air.end(),params.airAbsorption);
             std::copy(current.transmission.begin(),current.transmission.end(),params.transmission);
-            const FlowEnvelope* flow=nullptr;
-            if (voice.state.sound.water_flow)
-                flow=&flow_envelopes.at(voice.state.emitter);
+            const SourceEnvelope* flow=nullptr;
+            if (voice.state.sound.water_flow || voice.state.sound.foliage_rustle)
+                flow=&source_envelopes.at(voice.state.emitter);
             float* meter_mix=meter && voice.state.sound.bus_gain()!=0 ? meter->target(voice.state.sound) : nullptr;
             render_path(mix,voice.state,voice.direct,current.direction,params,flow,meter_mix);
             update_secondary(mix,voice.state,voice.reflected,current.reflection,flow,stats.reflection_handoffs,meter_mix);
@@ -488,7 +488,7 @@ AudioStream::AudioStream(std::uint64_t tick,const AudioSnapshot& initial):impl_(
     check(audio_available(),"Audio stream is not built.");auto& s=*impl_;s.start=s.cursor=s.committed=tick*audio_tick_frames;s.snapshot=initial;s.stats.path_updates=1;
 #if POIMA_AUDIO
     s.paths=s.observer.observe(initial);
-    s.sample_flow(initial,tick);
+    s.sample_source_envelopes(initial,tick);
     s.record_portal_observation();
     s.configure_room_returns();
     s.room=initial.room;
@@ -526,7 +526,7 @@ std::vector<float> AudioStream::advance(std::uint64_t tick,const AudioSnapshot& 
     check(tick*audio_tick_frames-s.committed<=audio_tick_frames,"Feed committed audio one simulation tick at a time.");
 #if POIMA_AUDIO
     if (tick * audio_tick_frames > s.committed) {
-        s.sample_flow(snapshot,tick);
+        s.sample_source_envelopes(snapshot,tick);
         s.sample_room(snapshot.room);
     }
     if (s.water_filter && tick * audio_tick_frames > s.committed) {

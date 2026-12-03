@@ -817,10 +817,26 @@ struct Runtime::Impl {
             require(water_region && water_region->storage() && water_region->storage()->transfer_m3(profile.port),
                 "Water-driven audio references an unknown storage port.");
         };
-        for (const auto& entity:definition.entities) validate_audio_flow(entity);
+        for (const auto& entity:definition.entities) {
+            validate_audio_flow(entity);
+            if(!entity.emitter || !entity.emitter->foliage_rustle)continue;
+            const auto& profile=*entity.emitter->foliage_rustle;
+            require(!entity.emitter->water_flow && !profile.stems.empty() && profile.stems.size()<=4 &&
+                profile.onset_speed_m_s>=0 && profile.full_speed_m_s>profile.onset_speed_m_s &&
+                profile.full_speed_m_s<=120 && profile.floor_gain>=0 && profile.floor_gain<=1,
+                "Invalid foliage rustle response.");
+            std::set<std::string> distinct;
+            for(const auto& stem:profile.stems) {
+                const auto found=std::ranges::find(definition.entities,stem,&RuntimeEntityDefinition::id);
+                require(distinct.insert(stem).second && found!=definition.entities.end() &&
+                    found->mesh && found->mesh->foliage_motion && found->mesh->foliage_motion->wind,
+                    "Foliage rustle needs distinct authored foliage wind stems.");
+            }
+        }
         particle_sprites=particles::build_sprite_catalog(definition);
         for(const auto& recipe:templates)for(const auto& entity:recipe.entities) {
             validate_audio_flow(entity);
+            require(!entity.emitter || !entity.emitter->foliage_rustle,"Foliage rustle requires an authored world emitter.");
             require(!entity.collider || !entity.collider->navigation_obstacle,"Navigation obstacles require authored world entities.");
             if(entity.camera && entity.camera->viewmodel_clearance) {
                 require(entity.camera->viewmodel.has_value(),"Viewmodel clearance requires a foreground lens.");validate_viewmodel_clearance_profile(*entity.camera->viewmodel_clearance);
@@ -2875,7 +2891,30 @@ AudioSnapshot Runtime::audio_snapshot(const std::string& listener) const {
     }
     for(auto e:impl_->topology->order)if(auto* emitter=impl_->registry.try_get<AudioEmitter>(e);emitter && emitter->enabled) {
         const auto& n=impl_->registry.get<Node>(e);
-        result.sources.push_back({n.id,*emitter,n.world,audio_detail::sample_water_flow(*emitter,water_region())});
+        AudioSource source{n.id,*emitter,n.world,audio_detail::sample_water_flow(*emitter,water_region())};
+        if(const auto& rule=emitter->foliage_rustle) {
+            AudioFoliageRustleSample sample;
+            double squared_speed=0;
+            for(const auto& stem:rule->stems) {
+                const auto found=impl_->topology->identities.find(stem);
+                const auto* mesh=found==impl_->topology->identities.end() ? nullptr :
+                    impl_->registry.try_get<RuntimeMesh>(found->second);
+                if(!mesh || !mesh->foliage_motion || !mesh->foliage_motion->wind) {
+                    sample.stem_speeds.emplace_back();
+                    continue;
+                }
+                const auto& world=impl_->registry.get<Node>(found->second).world;
+                const double speed=foliage_wind_tip_speed(*mesh->foliage_motion,world,impl_->tick);
+                sample.stem_speeds.emplace_back(speed);
+                squared_speed+=speed*speed;
+            }
+            sample.rms_speed=std::sqrt(squared_speed/static_cast<double>(rule->stems.size()));
+            const double response=std::clamp((sample.rms_speed-rule->onset_speed_m_s)/
+                (rule->full_speed_m_s-rule->onset_speed_m_s),0.0,1.0);
+            sample.gain=static_cast<float>(std::lerp(static_cast<double>(rule->floor_gain),1.0,response));
+            source.foliage_rustle=std::move(sample);
+        }
+        result.sources.push_back(std::move(source));
     }
     return result;
 }

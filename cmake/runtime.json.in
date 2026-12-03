@@ -44,6 +44,7 @@
     "audio_water_flow": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "planted_footsteps": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_bus_ducking": @POIMA_RUNTIME_SIMULATION_AUDIO@,
+    "audio_foliage_rustle": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "scene_particles": @POIMA_RUNTIME_SIMULATION@,
     "particle_velocity_inheritance": @POIMA_RUNTIME_SIMULATION@,
     "surface_marks": @POIMA_RUNTIME_SIMULATION@,

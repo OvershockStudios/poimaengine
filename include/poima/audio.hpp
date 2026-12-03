@@ -29,6 +29,11 @@ struct AudioWaterFlowProfile {
     WaterFlowDirection direction;
 };
 inline constexpr double min_audio_full_discharge_m3_s=.000001, max_audio_full_discharge_m3_s=1'000'000;
+struct AudioFoliageRustle {
+    std::vector<std::string> stems;
+    double onset_speed_m_s=0, full_speed_m_s=1;
+    float floor_gain=0;
+};
 struct AudioEmitter {
     std::string asset;
     std::shared_ptr<const AudioClip> clip;
@@ -39,6 +44,7 @@ struct AudioEmitter {
     float bus_gain() const { return bus ? bus->gain : 1.0f; }
     std::optional<AudioWaterFlowProfile> water_flow{};
     std::optional<AudioBusDucking> ducking{};
+    std::optional<AudioFoliageRustle> foliage_rustle{};
 };
 struct AcousticGeometry {
     std::string entity;
@@ -47,12 +53,19 @@ struct AcousticGeometry {
     AcousticMaterial material;
 };
 struct AudioWaterFlowSample { double discharge_m3_s;float gain; };
+struct AudioFoliageRustleSample {
+    std::vector<std::optional<double>> stem_speeds;
+    double rms_speed=0;
+    float gain=0;
+};
 struct AudioSource {
     std::string entity;
     AudioEmitter emitter;
     Matrix4 world;
     std::optional<AudioWaterFlowSample> water_flow{};
+    std::optional<AudioFoliageRustleSample> foliage_rustle{};
     float flow_gain() const { return water_flow ? water_flow->gain : 1.0f; }
+    float modulation_gain() const { return foliage_rustle ? foliage_rustle->gain : flow_gain(); }
 };
 struct AudioWaterMedium {
     double cutoff_hz;

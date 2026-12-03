@@ -417,7 +417,7 @@ AudioPortal audio_portal_value(const Json& value) {
     return portal;
 }
 AudioEmitter emitter_value(const Json& v) {
-    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking"},{"asset","gain","loop","enabled"});
+    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle"},{"asset","gain","loop","enabled"});
     require(v.at("asset").is_string() && valid_asset_id(v.at("asset").get<std::string>()),"AudioEmitter needs a clip content hash.");
     require(v.at("gain").is_number() && std::isfinite(v.at("gain").get<double>()) && v.at("gain")>=0 && v.at("gain")<=4,"Audio gain must be in [0,4].");
     require(v.at("loop").is_boolean() && v.at("enabled").is_boolean(),"Audio loop/enabled must be Boolean.");
@@ -428,6 +428,32 @@ AudioEmitter emitter_value(const Json& v) {
         require(bus.is_string() && audio_buses::valid_name(bus.get_ref<const std::string&>()),
             "AudioEmitter bus must be a valid named route.");
         emitter.bus=AudioBusRoute{bus.get<std::string>()};
+    }
+    if (v.contains("foliage_rustle")) {
+        require(!v.contains("water_flow"),"Foliage rustle and water flow cannot drive the same emitter.");
+        const auto& rustle=v.at("foliage_rustle");
+        fields(rustle,{"stems","onset_speed_m_s","full_speed_m_s","floor_gain"},
+            {"stems","onset_speed_m_s","full_speed_m_s"});
+        const auto& stems=rustle.at("stems");
+        require(stems.is_array() && !stems.empty() && stems.size()<=4,"Foliage rustle needs one to four stems.");
+        AudioFoliageRustle profile;
+        for(const auto& stem:stems) {
+            const auto id=identifier(stem);
+            require(std::ranges::find(profile.stems,id)==profile.stems.end(),"Foliage rustle stems must be distinct.");
+            profile.stems.push_back(id);
+        }
+        const auto number=[&](const char* field,double default_value) {
+            const auto value=rustle.value(field,Json(default_value));
+            require(value.is_number() && std::isfinite(value.get<double>()),"Foliage rustle response must be finite.");
+            return value.get<double>();
+        };
+        profile.onset_speed_m_s=number("onset_speed_m_s",0);
+        profile.full_speed_m_s=number("full_speed_m_s",1);
+        const auto floor=number("floor_gain",0);
+        require(profile.onset_speed_m_s>=0 && profile.full_speed_m_s>profile.onset_speed_m_s &&
+            profile.full_speed_m_s<=120 && floor>=0 && floor<=1,"Invalid foliage rustle speed range or floor gain.");
+        profile.floor_gain=static_cast<float>(floor);
+        emitter.foliage_rustle=std::move(profile);
     }
     if (v.contains("ducking")) {
         const auto& duck=v.at("ducking");
@@ -900,6 +926,9 @@ static const Json* authored_foliage_motion(const Json& components) {
     return motion==mesh->end() ? nullptr : &*motion;
 }
 static void validate_template_foliage_motion(const Json& components) {
+    if(components.contains("AudioEmitter"))
+        require(!components.at("AudioEmitter").contains("foliage_rustle"),
+            "Foliage rustle requires an authored world emitter outside the spawn catalog.");
     const auto* motion=authored_foliage_motion(components);
     require(!motion || !motion->contains("touch"),"Foliage touch requires an authored world drawable outside the spawn catalog.");
 }
@@ -1492,6 +1521,13 @@ void validate(const Json& doc) {
             if(emitter.at("enabled")==true)require(++audio_sources<=max_audio_sources,"At most 64 enabled audio emitters.");
             if(emitter.contains("bus"))require(buses.contains(emitter.at("bus").get_ref<const std::string&>()),
                 "AudioEmitter on "+id+" refers to an absent audio bus.");
+            if(emitter.contains("foliage_rustle"))
+                for(const auto& stem:emitter.at("foliage_rustle").at("stems")) {
+                    const auto target=entities.find(stem.get_ref<const std::string&>());
+                    require(target!=entities.end(),"Foliage rustle stem does not exist.");
+                    const auto* motion=authored_foliage_motion(target->at("components"));
+                    require(motion && motion->contains("wind"),"Foliage rustle stem needs authored foliage wind.");
+                }
             if(emitter.contains("ducking"))
                 require(buses.contains(emitter.at("ducking").at("target_bus").get_ref<const std::string&>()),
                     "AudioEmitter on "+id+" ducks an absent audio bus.");

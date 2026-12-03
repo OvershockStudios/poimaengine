@@ -659,6 +659,7 @@ public:
             if(content.needs_particle_water_flow)result["needs_particle_water_flow"]=true;
             if(content.needs_audio_water_flow)result["needs_audio_water_flow"]=true;
             if(content.needs_audio_bus_ducking)result["needs_audio_bus_ducking"]=true;
+            if(content.needs_audio_foliage_rustle)result["needs_audio_foliage_rustle"]=true;
             if(content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
             if(content.needs_water_currents)result["needs_water_currents"]=true;
             if(content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -1129,6 +1130,10 @@ public:
                 const water::Region region(asset.definition);
                 snapshot.water_medium=audio_detail::listener_water_medium(&region,snapshot.listener);
             }
+            std::optional<AudioSnapshot> live_rustle;
+            if(live && std::ranges::any_of(source_definition.entities,[](const auto& entity) {
+                return entity.emitter && entity.emitter->enabled && entity.emitter->foliage_rustle;
+            })) live_rustle=runtime_->audio_snapshot(listener);
             Json geometry=Json::array();
             for(const auto& e:source_definition.entities) {
                 if(e.audio_room) {
@@ -1137,9 +1142,14 @@ public:
                     snapshot.room_volumes.push_back({e.id,world,*e.audio_room});
                 }
                 if(e.audio_portal)snapshot.portals.push_back({e.id,pose(e.id),*e.audio_portal});
-                if(e.emitter && e.emitter->enabled)
-                    snapshot.sources.push_back({e.id,*e.emitter,pose(e.id),
+                if(e.emitter && e.emitter->enabled) {
+                    if(live_rustle) {
+                        const auto found=std::ranges::find(live_rustle->sources,e.id,&AudioSource::entity);
+                        require(found!=live_rustle->sources.end(),"Live audio emitter is missing.");
+                        snapshot.sources.push_back(*found);
+                    }else snapshot.sources.push_back({e.id,*e.emitter,pose(e.id),
                         audio_detail::sample_water_flow(*e.emitter,live ? runtime_->water_region() : nullptr)});
+                }
                 if(!e.acoustics || !e.acoustics->enabled)continue;
                 AcousticGeometry g;g.entity=e.id;g.world=pose(e.id);g.material=*e.acoustics;
                 std::string shape;
@@ -1170,6 +1180,17 @@ public:
                 paths[i]["gain"]=snapshot.sources[i].emitter.gain;paths[i]["loop"]=snapshot.sources[i].emitter.loop;paths[i]["clip_frames"]=snapshot.sources[i].emitter.clip->samples.size();
                 const auto& source=snapshot.sources[i];
                 describe_audio_routing(paths[i],source.emitter);
+                if(const auto& rustle=source.foliage_rustle) {
+                    const auto& rule=*source.emitter.foliage_rustle;
+                    auto stems=Json::array();
+                    for(std::size_t j=0;j<rule.stems.size();++j)
+                        stems.push_back({{"entity",rule.stems[j]},
+                            {"speed_m_s",rustle->stem_speeds[j] ? Json(*rustle->stem_speeds[j]) : Json(nullptr)}});
+                    paths[i]["foliage_rustle"]={{"stems",std::move(stems)},{"rms_speed_m_s",rustle->rms_speed},
+                        {"gain",rustle->gain},{"floor_gain",rule.floor_gain},
+                        {"onset_speed_m_s",rule.onset_speed_m_s},{"full_speed_m_s",rule.full_speed_m_s}};
+                    paths[i]["effective_gain"]=source.emitter.gain*source.emitter.bus_gain()*rustle->gain;
+                }
                 if (source.water_flow) {
                     const auto& profile=*source.emitter.water_flow;
                     const char* direction=profile.direction==WaterFlowDirection::Both ? "both" :

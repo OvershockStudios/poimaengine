@@ -86,6 +86,17 @@ FoliageMotionSample sample_foliage_motion(const FoliageMotion& motion, const Mat
     return result;
 }
 
+double foliage_wind_tip_speed(const FoliageMotion& motion, const Matrix4& world, std::uint64_t tick) {
+    if(!motion.wind || motion.wind->tip_m==0)return 0;
+    auto wind_only=motion;
+    wind_only.touch.reset();
+    const auto period=motion.wind->period_ticks;
+    const auto phase=tick%period;
+    const auto here=sample_foliage_motion(wind_only,world,phase,{}).world_tip_offset_m;
+    const auto before=sample_foliage_motion(wind_only,world,(phase+period-1)%period,{}).world_tip_offset_m;
+    return 60*std::hypot(here[0]-before[0],here[1]-before[1],here[2]-before[2]);
+}
+
 Bounds foliage_displaced_bounds(Bounds bounds, const Matrix4& world, const FoliageMotionSample& pose) {
     const auto& [x,z,root,inverse_height]=pose.deformation;
     if(x==0 && z==0)return bounds;

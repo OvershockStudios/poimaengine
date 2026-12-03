@@ -390,7 +390,10 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"full_discharge_m3_s",bounded_number(min_audio_full_discharge_m3_s,max_audio_full_discharge_m3_s)},
         {"direction",{{"enum",{"forward","reverse","both"}},{"default","forward"}}}},{"port","full_discharge_m3_s"});
     water_flow["description"]="Optional gain multiplier driven by the committed signed storage-port discharge. Selected positive discharge divided by the full-gain rate, clamped to one.";
-    const Json emitter=object_schema({{"asset",asset_id},{"gain",{{"type","number"},{"minimum",0},{"maximum",4}}},{"loop",{{"type","boolean"}}},{"enabled",{{"type","boolean"}}},{"bus",audio_bus_name},{"water_flow",std::move(water_flow)},
+    const auto rustle=object_schema({{"stems",{{"type","array"},{"items",id},{"minItems",1},{"maxItems",4},{"uniqueItems",true}}},
+        {"onset_speed_m_s",bounded_number(0,120)},{"full_speed_m_s",bounded_number(0,120)},
+        {"floor_gain",bounded_number(0,1)}},{"stems","onset_speed_m_s","full_speed_m_s"});
+    const Json emitter=object_schema({{"asset",asset_id},{"gain",{{"type","number"},{"minimum",0},{"maximum",4}}},{"loop",{{"type","boolean"}}},{"enabled",{{"type","boolean"}}},{"bus",audio_bus_name},{"water_flow",std::move(water_flow)},{"foliage_rustle",rustle},
         {"ducking",object_schema({{"target_bus",audio_bus_name},
             {"gain",{{"type","number"},{"minimum",0},{"exclusiveMaximum",1}}}},{"target_bus","gain"})}}, {"asset","gain","loop","enabled"});
     Json hit_variants=Json::array();
@@ -526,7 +529,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"then",Json{{"required",Json::array({"revision"})}}}
     });
     references_schema["description"]="Read current authored typed asset references without package I/O. Asset and owner filters are exclusive; continuation requires the returned revision. This evolving API is outside authoring-core v1.";
-    Json result = {{"protocol_version", 1}, {"schema_revision", 273}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
+    Json result = {{"protocol_version", 1}, {"schema_revision", 274}, {"transport", "JSON-RPC 2.0; one request per line; no batches"},
         {"methods", {
             {"world.describe", {{"type","object"},{"description","Full discovery by default; catalog lists names, while method/component/section retrieves one entry and mutation selects transaction operation schemas. Read the invariants section before mutations."},{"oneOf",Json::array({
                 object_schema({{"view",{{"enum",{"full","catalog"}},{"default","full"}}}}),
@@ -1221,6 +1224,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     result["particle_water_flow"]={{"available",Runtime::available()},{"component","ParticleEmitter.water_flow"},
         {"max_particles_per_tick",max_water_flow_particles_per_tick},{"runtime_feature","particle_water_flow"},
         {"observation","runtime.particles.inspect"}};
+    result["audio_foliage_rustle"]={{"available",Runtime::available() && audio_available()},
+        {"component","AudioEmitter.foliage_rustle"},{"runtime_feature","audio_foliage_rustle"},
+        {"observation","runtime.audio.inspect"},{"max_stems",4},{"envelope_frames",audio_tick_frames}};
     result["audio_water_flow"]={{"available",Runtime::available() && audio_available()},
         {"component","AudioEmitter.water_flow"},{"runtime_feature","audio_water_flow"},
         {"observation","runtime.audio.inspect"},{"envelope_frames",audio_tick_frames}};
