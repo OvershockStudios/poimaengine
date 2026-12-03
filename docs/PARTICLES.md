@@ -89,7 +89,7 @@ runtime advertising `features.particle_emission_toggle`.
 
 Run the [moving spray fixture](../tests/particle_emission_toggle.py) with
 a simulation-enabled CLI. It switches attached and detached sources,
-checks that the later sources keep their saved fractional phase, and
+checks that the resumed rate uses the saved fractional phase, and
 compares exact archives after cold continuation. Supply `--runtime-root`
 to repeat the check from a relocated game with the authoring project
 unavailable. From WSL, add `--windows-interop --output <windows-path>`.

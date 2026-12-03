@@ -23,27 +23,28 @@ CAMERA = uid(151)
 CAMERA_POSITION = [0, 1.7, 0]
 ORIGINS = ([-1.5, 1.4, -4], [1.5, 1.4, -4])
 MOVED = ([-1.1, 2.0, -4], [1.9, 2.0, -4])
-SIZE = .16
+SIZE = .12
 RATE = 31
+SPEED = .9
 
 
 def emitter(index):
     return dict(spawn_space='local', simulation_space=('local', 'world')[index],
                 seed=f'{index+41:016x}', lifetime_ticks=20, size_m=SIZE, linear_rgb=COLORS[index],
-                live_limit=8, offset_m=fixed([.25, 0, 0]), velocity_m_s=fixed([.6, 0, 0]),
+                live_limit=8, offset_m=fixed([.25, 0, 0]), velocity_m_s=fixed([SPEED, 0, 0]),
                 emitting=False, particles_per_second=RATE, emission_toggle_action=ACTION)
 
 
 def expected_particle(index, birth, tick):
     age = tick - birth
-    distance = .25 + .6 * age / 60
+    distance = .25 + SPEED * age / 60
     # The sources have finished a quarter turn by tick 10. Older world births
     # keep their original horizontal direction while local particles rotate.
     turned = tick >= 10 and (index == 0 or birth >= 10)
     x, y, z = MOVED[index] if turned else ORIGINS[index]
     if turned:
-        return [x, y + distance, z], [0, .6, 0]
-    return [x + distance, y, z], [.6, 0, 0]
+        return [x, y + distance, z], [0, SPEED, 0]
+    return [x + distance, y, z], [SPEED, 0, 0]
 
 
 def verify_mask(points, centers, half_width, channel):
