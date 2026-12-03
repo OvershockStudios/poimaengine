@@ -308,8 +308,18 @@ def fault_replay(yard):
         raise AssertionError("Expected the second callback to reject the batch.")
     assert yard.snapshot() == before
     yard.control("resume")
-    yard.step(2)
+    yard.step()
+    first_tick = yard.snapshot()
+    saved = yard.control("save")
+    assert saved["save_serviced"] and saved["save_operation"]["state"] == 3
+    yard.step()
     after = yard.snapshot()
+    restored = yard.control("load")
+    assert restored["runtime_replaced"] and restored["save_operation"]["state"] == 3
+    assert yard.snapshot() == first_tick
+    yard.step()
+    assert yard.snapshot() == after
+    yard.evidence["observations"]["restored_first_tick"] = first_tick
     assert after["state"] == dict(Ticks=2, AllowCommit=1)
     assert next(t for t in after["water"]["reservoirs"] if t["id"] == "vessel")["volume_m3"] == .004
     assert math.isclose(after["total"], before["total"], rel_tol=0, abs_tol=1e-12)

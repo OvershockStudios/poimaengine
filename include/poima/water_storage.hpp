@@ -88,7 +88,20 @@ private:
         const std::array<double,max_water_reservoirs>& volumes) const noexcept;
     void apply_transfer(const Step& next) noexcept;
     std::optional<WaterSheetSample> sheet_sample(const Grid& grid,std::size_t port) const;
-    std::array<double, max_water_reservoirs> volumes_{};
+    using Volumes=std::array<double,max_water_reservoirs>;
+    struct Exchange {
+        std::size_t from,to;
+        double requested_m3;
+    };
+    struct ExchangeReceipt {
+        Volumes before{};
+        std::array<Exchange,max_reservoir_exchanges> commands{};
+        std::size_t count=0;
+    };
+    double apply_exchange(Volumes& volumes,const Exchange& command) const;
+    ExchangeReceipt read_exchange_receipt(const nlohmann::json& value,std::uint64_t tick,Volumes& replayed) const;
+    Volumes volumes_{};
+    ExchangeReceipt pending_exchanges_{},last_exchanges_{};
     std::array<double, max_water_ports> openness_{}, transfers_{};
 };
 

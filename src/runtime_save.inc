@@ -697,6 +697,8 @@ std::unique_ptr<Runtime> Runtime::restore_snapshot_data(const RuntimeDefinition&
     if(definition.water) {
         water_extension=std::move(data.at("water"));
         data.erase("water");
+        if(water_extension.contains("storage") && water_extension.at("storage").contains("exchanges"))
+            require(!data.at("gameplay").is_null(),"Reservoir exchanges require committed gameplay.");
     }
     require(data.contains("snow")==definition.snow.has_value(),"Snapshot snow membership differs from frozen content.");
     SaveJson snow_extension;

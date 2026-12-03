@@ -958,7 +958,7 @@ void directed_reservoir_exchange_conserves_water() {
         .config={.cells_x=1,.cells_z=1}, .floor_heights_m={0}, .initial_depths_m={0},
         .plan_sha256=std::string(64,'a'),
         .storage=StorageDefinition{
-            {{"cistern",0,1,1,.012}, {"vessel",0,1,.004,0}, {"trough",0,1,.006,.004}},
+            {{"cistern",0,1,1,.012}, {"vessel",0,1,.004,0}, {"trough",0,1,.007,.004}},
             {{"closed",std::string("cistern"),Cell{0,0},0.,1.,1.,0.,{},1.}},
         },
     };
@@ -971,15 +971,75 @@ void directed_reservoir_exchange_conserves_water() {
     require(yard.save()==original,"A rejected exchange altered saved state.");
     require(yard.exchange_reservoirs("cistern","vessel",.01)==.004,"Fill did not clamp to vessel capacity.");
     require(yard.exchange_reservoirs("cistern","vessel",.003)==0.,"Full vessel admitted water.");
-    require(yard.exchange_reservoirs("vessel","trough",.004)==.002,"Pour did not clamp to available space.");
-    require(yard.storage()->contents("vessel").volume_m3==.002 &&
-        yard.storage()->contents("trough").volume_m3==.006,"The excess pour did not stay in the vessel.");
+    require(yard.exchange_reservoirs("vessel","trough",.004)==.003,"Pour did not clamp to available space.");
+    require(std::abs(yard.storage()->contents("vessel").volume_m3-.001)<1e-15 &&
+        yard.storage()->contents("trough").volume_m3==.007,"The excess pour did not stay in the vessel.");
     const auto report=yard.step();
     require(std::abs(report.volume_after_m3-.016)<1e-15 && report.supplied_m3==0. && report.drained_m3==0.,
         "Directed exchange changed the combined hydraulic ledger.");
+    const auto directed=yard.save();
     Region cold(definition);
-    cold.restore(yard.save(),1);
-    require(cold.save()==yard.save(),"Directed contents differ after restoring the region.");
+    cold.restore(directed,1);
+    require(cold.save()==directed,"Directed contents differ after restoring the region.");
+    auto forged=directed;
+    forged["storage"]["exchanges"]["commands"][0]["requested_m3"]=.001;
+    rejects<std::invalid_argument>([&]{cold.restore(forged,1);},"A changed exchange volume survived restore.");
+    require(cold.save()==directed,"Invalid exchange changed the previous region.");
+    forged=directed;
+    auto& reordered=forged["storage"]["exchanges"]["commands"];
+    std::swap(reordered[0],reordered[1]);
+    rejects<std::invalid_argument>([&]{cold.restore(forged,1);},"Swapped first-tick exchange order survived restore.");
+    forged=directed;
+    // Keep the same total and valid capacities but falsify the authored start.
+    forged["storage"]["exchanges"]["before_m3"]={.011,.005,0.};
+    rejects<std::invalid_argument>([&]{cold.restore(forged,1);},"A wrong first-tick starting volume survived restore.");
+    forged=directed;
+    auto& excess=forged["storage"]["exchanges"]["commands"];
+    const auto example=excess[0];
+    while (excess.size()<=max_reservoir_exchanges)excess.push_back(example);
+    rejects<std::invalid_argument>([&]{cold.restore(forged,1);},"An over-budget exchange receipt survived restore.");
+    forged=directed;
+    forged["storage"].erase("exchanges");
+    rejects<std::invalid_argument>([&]{cold.restore(forged,1);},"Missing receipt bypassed first-tick balance.");
+    require(cold.save()==directed,"Invalid first-tick saves altered existing storage.");
+    yard.step();
+    require(!yard.save()["storage"].contains("exchanges"),"Inactive tick retained an exchange receipt.");
+    cold.restore(yard.save(),2);
+    require(cold.save()==yard.save(),"Inactive tick failed restore after a directed exchange.");
+
+    Region legacy(definition);
+    require(legacy.exchange_reservoirs("vessel","cistern",.002)==0.,"Empty donor transferred water.");
+    (void)legacy.storage()->contents("cistern");
+    legacy.step();
+    const auto no_exchange=legacy.save();
+    require(!no_exchange["storage"].contains("exchanges"),"Legacy shape acquired an empty exchange receipt.");
+    cold.restore(no_exchange,1);
+    require(cold.save().dump()==no_exchange.dump(),"No-exchange first-tick save changed canonical bytes.");
+}
+
+void high_range_exchange_and_passive_flow_restore() {
+    using namespace poima::water;
+    const RegionDefinition definition{
+        .config={.cells_x=1,.cells_z=1}, .floor_heights_m={0}, .initial_depths_m={0},
+        .plan_sha256=std::string(64,'a'),
+        .storage=StorageDefinition{
+            {{"a",0,1,1e6,900000}, {"b",0,1,1e6,0}, {"c",0,1,1e6,0}},
+            {{"open",std::string("a"),Cell{0,0},0.,1.,1.,1.,{},1.}},
+        },
+    };
+    Region region(definition);
+    require(region.exchange_reservoirs("a","b",500000.)==500000. &&
+        region.exchange_reservoirs("a","c",.000001)==.000001 &&
+        region.exchange_reservoirs("b","a",500000.)==500000.,
+        "High-dynamic-range transfers were not admitted.");
+    rejects<std::logic_error>([&]{(void)region.save();},"Pending exchanges produced an uncommitted save.");
+    const auto report=region.step();
+    require(std::abs(report.volume_after_m3-900000.)<1e-9 &&
+        region.storage()->contents("c").volume_m3==.000001 &&
+        region.storage()->transfer_m3("open")==step_seconds,"Passive flow differs after ordered exchanges.");
+    Region cold(definition);
+    cold.restore(region.save(),1);
+    require(cold.save().dump()==region.save().dump(),"High-range receipt and open passive port failed first-tick restore.");
 }
 
 void overflow_weirs_obey_crest_and_tailwater() {
@@ -1048,6 +1108,7 @@ int main() {
         finite_storage_ports_reverse_and_survive_restore();
         placed_reservoirs_share_physics_water_levels();
         directed_reservoir_exchange_conserves_water();
+        high_range_exchange_and_passive_flow_restore();
         overflow_weirs_obey_crest_and_tailwater();
         std::cout << "Water region tests passed.\n";
     } catch (const std::exception& error) {

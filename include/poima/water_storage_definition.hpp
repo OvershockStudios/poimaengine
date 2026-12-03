@@ -12,6 +12,7 @@ namespace poima::water {
 
 inline constexpr std::size_t max_water_reservoirs = 32;
 inline constexpr std::size_t max_water_ports = 128;
+inline constexpr std::size_t max_reservoir_exchanges = 8;
 inline constexpr std::size_t max_water_sheets = 8;
 inline constexpr double max_reservoir_capacity_m3 = 1'000'000;
 inline constexpr double max_reservoir_area_m2 = 1'000'000;

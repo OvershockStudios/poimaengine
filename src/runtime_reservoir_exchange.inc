@@ -25,7 +25,7 @@
         return callback(error,[&] {
             auto& self=*static_cast<Impl*>(context);
             self.require_tick();
-            require(self.reservoir_exchanges++<8,"Gameplay reservoir exchange budget exceeded.");
+            require(self.reservoir_exchanges++<water::max_reservoir_exchanges,"Gameplay reservoir exchange budget exceeded.");
             require(moved && self.water_region && self.water_region->storage(),"Reservoir exchange needs active water storage and output.");
             // The enclosing fixed-step batch owns the water checkpoint and restores
             // it if gameplay, physics or the hydraulic step rejects the batch.

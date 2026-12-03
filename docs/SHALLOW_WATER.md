@@ -549,9 +549,14 @@ exchanges are Tick-only and have native budgets of 16 and 8 attempts per Tick,
 respectively. Each admitted exchange is visible to subsequent reservoir reads
 in that callback. The hydraulic step then evaluates passive ports against the
 updated volumes and separately reports actual passive discharge. The normal
-native batch rollback covers both kinds of movement. Contents use the existing
-water snapshot and the existing region balance, with no external supply or
-drain attributable to the exchange. Placed reservoirs update their authored
+native batch rollback covers both kinds of movement. The storage snapshot
+records the last tick's pre-exchange contents in reservoir ID order and up
+to eight accepted commands in execution order. Save validation replays
+the capacity-limited exchange commands and accounts for the separate passive
+port deltas. At tick one the pre-exchange contents must match the authored
+start. A tick without an accepted exchange retains the existing snapshot shape. The region
+balance records no external supply or drain for internal exchange. Placed
+reservoirs update their authored
 water surfaces. An unplaced inventory has no world-space water surface and
 does not register submersion around the moving item.
 

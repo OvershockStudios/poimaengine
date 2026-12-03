@@ -53,7 +53,7 @@ void policy() {
     check(compatibility_error(collections,available_contract()).empty(),"Collection game rejected by capable runtime.");
     check(compatibility_error(baseline,available_contract()).empty(),"Collection capability broke old scalar game.");
     check(collections.services_version==7 && collections.services_bytes==176,"Collection feature changed baseline ABI.");
-    const auto capable=available_contract();
+    const auto capable=available_contract(true,false);
     auto previous_wetness_host=capable;
     previous_wetness_host.services_bytes=surface_wetness_services_bytes;
     std::erase(previous_wetness_host.features,std::string(solar_lighting_feature));
@@ -375,7 +375,7 @@ void policy() {
     check(surface_mark_texture_services_bytes==560u,"Frozen textured mark extent changed.");
     check(surface_mark_timed_services_bytes==568u,"Frozen timed mark extent changed.");
     check(surface_wetness_services_bytes==576u,"Frozen surface wetness extent changed.");
-    check(capable.services_version==7 && capable.services_bytes==reservoir_exchange_services_bytes && capable.services_bytes==600u &&
+    check(capable.services_version==7 && capable.services_bytes==solar_lighting_services_bytes && capable.services_bytes==584u &&
         std::find(capable.features.begin(),capable.features.end(),solar_lighting_feature)!=capable.features.end() &&
         std::find(capable.features.begin(),capable.features.end(),surface_wetness_feature)!=capable.features.end() &&
         std::find(capable.features.begin(),capable.features.end(),surface_mark_timed_feature)!=capable.features.end() &&
@@ -393,13 +393,16 @@ void policy() {
         std::find(capable.features.begin(),capable.features.end(),hit_regions_feature)!=capable.features.end() &&
         std::find(capable.features.begin(),capable.features.end(),two_bone_ik_feature)!=capable.features.end() &&
         std::find(capable.features.begin(),capable.features.end(),physical_rig_feature)!=capable.features.end(),"Runtime did not declare its actual named service extent.");
+    const auto exchange_capable=available_contract();
+    check(exchange_capable.services_bytes==reservoir_exchange_services_bytes && exchange_capable.services_bytes==600u,
+        "Storage-enabled host did not declare its current ABI extent.");
     auto exchange=baseline;exchange.services_bytes=reservoir_exchange_services_bytes;
     exchange.features.push_back(reservoir_exchange_feature);
-    check(compatibility_error(exchange,capable).empty(),"Named reservoir exchange requirement rejected.");
+    check(compatibility_error(exchange,exchange_capable).empty(),"Named reservoir exchange requirement rejected.");
     check(!compatibility_error(exchange,available_contract(true,false)).empty(),"A world with no storage grants reservoir exchange.");
-    auto opaque_exchange=capable;std::erase(opaque_exchange.features,std::string(reservoir_exchange_feature));
+    auto opaque_exchange=exchange_capable;std::erase(opaque_exchange.features,std::string(reservoir_exchange_feature));
     check(!compatibility_error(exchange,opaque_exchange).empty(),"Opaque extent grants reservoir exchange.");
-    auto short_exchange=capable;short_exchange.services_bytes=solar_lighting_services_bytes;
+    auto short_exchange=exchange_capable;short_exchange.services_bytes=solar_lighting_services_bytes;
     check(!compatibility_error(baseline,short_exchange).empty(),"Host declares reservoir exchange beyond its actual extent.");
     auto animation=baseline;animation.services_bytes=192;animation.features.push_back(animation_feature);
     check(compatibility_error(animation,capable).empty(),"Negotiated animation extension rejected.");

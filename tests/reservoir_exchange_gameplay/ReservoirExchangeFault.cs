@@ -40,7 +40,12 @@ public sealed class ReservoirExchangeFault : Game<ReservoirExchangeFaultState>, 
 
     public override void Control(ref ReservoirExchangeFaultState state, ControlContext context)
     {
-        if (context.Action != "resume") throw new InvalidOperationException("Expected rollback retry control.");
-        state.AllowCommit = 1;
+        switch (context.Action)
+        {
+            case "resume": state.AllowCommit = 1; break;
+            case "save": context.TryRequestSave("reservoir-first-tick"); break;
+            case "load": context.TryRequestLoad("reservoir-first-tick"); break;
+            default: throw new InvalidOperationException("Unknown reservoir fixture control.");
+        }
     }
 }

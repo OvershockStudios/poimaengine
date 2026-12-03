@@ -230,17 +230,30 @@ ReservoirContents WaterStorage::contents(std::string_view id) const {
     return {volumes_[index],reservoirs_[index].capacity_m3};
 }
 
-double WaterStorage::exchange(std::string_view source,std::string_view destination,double requested_m3) {
-    if(source==destination || !std::isfinite(requested_m3) || requested_m3<=0 || requested_m3>max_reservoir_capacity_m3)
+double WaterStorage::apply_exchange(Volumes& volumes,const Exchange& command) const {
+    const auto [from,to,requested]=command;
+    if(from==to || !bounded(requested,0.,max_reservoir_capacity_m3) || requested==0.)
         throw std::invalid_argument("Water exchange needs distinct reservoirs and a positive finite request in range.");
-    const auto from=reservoir_index(source),to=reservoir_index(destination);
-    const double room=reservoirs_[to].capacity_m3-volumes_[to];
-    const double moved=std::min({requested_m3,volumes_[from],room});
-    const double remaining=volumes_[from]-moved;
-    const double received=moved==room ? reservoirs_[to].capacity_m3 : volumes_[to]+moved;
-    if(remaining==volumes_[from] || received==volumes_[to])return 0.;
-    volumes_[from]=remaining;
-    volumes_[to]=received;
+    const double room=reservoirs_[to].capacity_m3-volumes[to];
+    const double moved=std::min({requested,volumes[from],room});
+    const double remaining=volumes[from]-moved;
+    const double received=moved==room ? reservoirs_[to].capacity_m3 : volumes[to]+moved;
+    if(remaining==volumes[from] || received==volumes[to])return 0.;
+    volumes[from]=remaining;
+    volumes[to]=received;
+    return moved;
+}
+
+double WaterStorage::exchange(std::string_view source,std::string_view destination,double requested_m3) {
+    const Exchange command{reservoir_index(source),reservoir_index(destination),requested_m3};
+    auto next=volumes_;
+    const auto moved=apply_exchange(next,command);
+    if(moved==0.)return 0.;
+    if(pending_exchanges_.count>=max_reservoir_exchanges)
+        throw std::invalid_argument("Water storage exchange budget exceeded.");
+    if(pending_exchanges_.count==0)pending_exchanges_.before=volumes_;
+    pending_exchanges_.commands[pending_exchanges_.count++]=command;
+    volumes_=next;
     return moved;
 }
 
@@ -418,6 +431,8 @@ void WaterStorage::apply_transfer(const Step& next) noexcept {
 
 void WaterStorage::commit(const Step& next,const Grid& grid) noexcept {
     apply_transfer(next);
+    last_exchanges_=pending_exchanges_;
+    pending_exchanges_={};
     for (auto& foam : foam_ports_) {
         const auto& port=ports_[foam.port];
         const auto& sheet=*port.definition.sheet;
@@ -471,9 +486,19 @@ Json WaterStorage::inspect(const Grid* grid) const {
 }
 
 Json WaterStorage::save() const {
+    if (pending_exchanges_.count)
+        throw std::logic_error("Finish the water tick before saving reservoir exchanges.");
     Json state={{"volumes_m3", std::vector(volumes_.begin(), volumes_.begin() + reservoirs_.size())},
         {"openness", std::vector(openness_.begin(), openness_.begin() + ports_.size())},
         {"transfers_m3", std::vector(transfers_.begin(), transfers_.begin() + ports_.size())}};
+    if (last_exchanges_.count) {
+        auto commands=Json::array();
+        for (const auto& command:std::span(last_exchanges_.commands).first(last_exchanges_.count))
+            commands.push_back({{"from",reservoirs_[command.from].id},{"to",reservoirs_[command.to].id},
+                {"requested_m3",command.requested_m3}});
+        const auto before=std::span(last_exchanges_.before).first(reservoirs_.size());
+        state["exchanges"]={{"before_m3",std::vector(before.begin(),before.end())},{"commands",std::move(commands)}};
+    }
     if (!foam_ports_.empty()) {
         auto values=Json::array();
         for (const auto& foam:foam_ports_) values.push_back({foam.core,foam.fringe});
@@ -482,17 +507,51 @@ Json WaterStorage::save() const {
     return state;
 }
 
+WaterStorage::ExchangeReceipt WaterStorage::read_exchange_receipt(const Json& value,std::uint64_t tick,
+    Volumes& replayed) const {
+    if (!tick || !value.is_object() || value.size()!=2 || !value.contains("before_m3") || !value.contains("commands"))
+        throw std::invalid_argument("Invalid saved reservoir exchange receipt.");
+    const auto& before=value.at("before_m3");
+    const auto& commands=value.at("commands");
+    if (!before.is_array() || before.size()!=reservoirs_.size() || !commands.is_array() ||
+            commands.empty() || commands.size()>max_reservoir_exchanges)
+        throw std::invalid_argument("Saved reservoir exchange receipt exceeds its bounds.");
+    ExchangeReceipt receipt;
+    for (std::size_t i=0;i<reservoirs_.size();++i) {
+        const auto volume=read_number(before,i);
+        if (!bounded(volume,0.,reservoirs_[i].capacity_m3) || (tick==1 && volume!=reservoirs_[i].initial_volume_m3))
+            throw std::invalid_argument("Reservoir contents before exchange do not match the authored bounds.");
+        receipt.before[i]=volume;
+    }
+    replayed=receipt.before;
+    for (const auto& row:commands) {
+        if (!row.is_object() || row.size()!=3 || !row.contains("from") || !row.at("from").is_string() ||
+                !row.contains("to") || !row.at("to").is_string() || !row.contains("requested_m3") ||
+                !row.at("requested_m3").is_number())
+            throw std::invalid_argument("Invalid saved reservoir exchange command.");
+        const Exchange command{reservoir_index(row.at("from").get_ref<const std::string&>()),
+            reservoir_index(row.at("to").get_ref<const std::string&>()),row.at("requested_m3").get<double>()};
+        if (apply_exchange(replayed,command)==0.)
+            throw std::invalid_argument("Saved reservoir exchange command has no admitted volume.");
+        receipt.commands[receipt.count++]=command;
+    }
+    return receipt;
+}
+
 void WaterStorage::restore(const Json& state,std::uint64_t tick,const Grid& grid) {
     const auto has_array = [&](const char* key, std::size_t size) {
         const auto field = state.find(key);
         return field != state.end() && field->is_array() && field->size() == size;
     };
-    if (!state.is_object() || state.size() != (foam_ports_.empty() ? 3u : 4u) || !has_array("volumes_m3", reservoirs_.size()) ||
-            !has_array("openness", ports_.size()) || !has_array("transfers_m3", ports_.size()) ||
+    const bool has_exchanges=state.contains("exchanges");
+    if (!state.is_object() || state.size() != (foam_ports_.empty() ? 3u : 4u)+has_exchanges ||
+            !has_array("volumes_m3", reservoirs_.size()) || !has_array("openness", ports_.size()) ||
+            !has_array("transfers_m3", ports_.size()) ||
             (!foam_ports_.empty() && !has_array("impact_foam",foam_ports_.size())))
         throw std::invalid_argument("Saved water storage shape does not match the plan.");
+    Volumes replayed{},delta{};
+    const auto exchanges=has_exchanges ? read_exchange_receipt(state.at("exchanges"),tick,replayed) : ExchangeReceipt{};
     Step next;
-    std::array<double, max_water_reservoirs> delta{};
     for (std::size_t i = 0; i < ports_.size(); ++i) {
         const auto& port = ports_[i];
         next.openness[i] = read_number(state.at("openness"), i);
@@ -512,7 +571,8 @@ void WaterStorage::restore(const Json& state,std::uint64_t tick,const Grid& grid
         const auto tolerance = 32 * std::numeric_limits<double>::epsilon() * std::max(1., tank.capacity_m3);
         if (!bounded(volume, 0, tank.capacity_m3) || !bounded(previous, -tolerance, tank.capacity_m3 + tolerance) ||
                 (!tick && volume != tank.initial_volume_m3) ||
-                (tick == 1 && std::abs(previous - tank.initial_volume_m3) > tolerance))
+                (tick == 1 && !has_exchanges && std::abs(previous - tank.initial_volume_m3) > tolerance) ||
+                (has_exchanges && volume!=std::clamp(replayed[i]+delta[i],0.,tank.capacity_m3)))
             throw std::invalid_argument("Saved reservoir volume is outside its capacity or does not balance.");
         next.volumes[i] = volume;
     }
@@ -529,6 +589,8 @@ void WaterStorage::restore(const Json& state,std::uint64_t tick,const Grid& grid
             throw std::invalid_argument("Saved impact foam is outside its wet coverage bounds.");
     }
     apply_transfer(next);
+    last_exchanges_=exchanges;
+    pending_exchanges_={};
     foam_ports_.swap(foam_levels);
 }
 

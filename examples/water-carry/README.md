@@ -62,3 +62,7 @@ pass its assembly with `--fault-assembly`. This separate test game rejects an
 unknown reservoir, stages a valid exchange and fails on the next tick of
 the same native batch. The verifier compares the snapshots before and after
 rejection, then runs the same operation successfully.
+
+The [qualification record](../../docs/evidence/m2-water-carry.md) reports
+the Linux CoreCLR replay, first-tick rollback and save checks, and retained
+archive comparison.
