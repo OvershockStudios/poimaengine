@@ -188,3 +188,56 @@ documented PCF recipes. [Qualification results](../../docs/evidence/m2-traversal
 Scripted gameplay, image readbacks and relocation are separate scopes. They do
 not qualify physical input, controller comfort, frame rate, general characters
 or a complete FPS.
+
+## Optional low tread for the imported courier
+
+Build the same project with `-p:PoimaCourierStep=true`, use a separate output
+directory, and generate its component manifest from that assembly. This
+opt-in build declares the additional `LocomotionRunEntry` schema
+(`bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb77`). Continue to use the standard build
+for existing cooked worlds with the original two schemas.
+
+Supply the [pinned original KayKit Knight and license](../../docs/CHARACTER_LIBRARY.md#original-source)
+as `--source-directory` and add `--courier-step phase-aligned`. The courier
+uses a separate lane with a 100 mm high, 420 mm deep collision tread. Its
+existing capsule and navigation own the crossing. The same idle and run
+playback rules apply, with an authored entry time for the first outbound
+run. The entry uses native collision to confirm the named tread and checks
+the courier is leaving the marked start in the expected direction. A run
+that starts elsewhere begins at the ordinary clip time. The authored
+`LocomotionRunEntry` links the support and cooked clip and supplies the
+entry time and radius. The marker transform supplies the entry location
+and heading. This sample uses one entry marker in the world.
+
+Use `--courier-step source` to author the same lane with the original
+zero-time run entry. Both modes leave the route, movement inputs, playback
+rate, first-person course and original skinned model intact. Take changes
+still use the existing inertial transition.
+
+For a different tread, pass `--courier-step-profile` with a JSON file. For
+example, `{"height_m": 0.09, "depth_m": 0.4, "run_start_seconds": 0.612}`
+authors a 90 mm high, 400 mm deep tread without recompiling the game.
+That profile reduced the worst sampled penetration from 109.8 mm to 11.8 mm
+in the same Windows CoreCLR run. The authoring command checks the entry against the inspected cooked run
+duration. Choose the time against matched source and calibrated runs for
+that geometry. Compare signed gaps to the same collision tread for the same
+vertices, the maximum marker step from sample to sample, and horizontal
+travel whenever a marker stays within 10 mm of that support. Keep failed or
+worse timing trials alongside the selected candidate.
+
+For a same-path playback check, use the same binary, assembly, manifest,
+hostfxr, bridge and Knight paths as above:
+
+```text
+python tests/traversal_yard_courier_step.py --binary <poima> --source-directory <Knight-inputs> --manifest <manifest> --assembly <game-dll> --hostfxr <hostfxr> --bridge <bridge> --output <fresh-results>
+```
+
+The test compares exact committed actor matrices and playback rates, plus
+fixed native skinned heel and toe vertices paired with downward collision
+rays. In the Windows 0.0.548 replay, the worst sampled tread penetration
+fell from 109.3 mm to 7.0 mm. The phase-aligned trace still has a brief
+near-surface scuff. The replay records each near-support segment's actual
+horizontal travel so a skim is visible in the measurements. The same
+`--courier-step-profile` option measures alternative geometry and phase
+using the existing runtime and DLL. `--gpu 0` adds paired side frames at the original 60 Hz fixed-tick
+cadence. Use `--windows-interop` from WSL.

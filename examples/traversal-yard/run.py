@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT/'tools/python'))
 from poima_client import WorldClient, RpcError
 from poima_client.transport import JsonRpcProcess
 
+
 _old_path = ROOT/'examples/locomotion-yard/run.py'
 _spec = importlib.util.spec_from_file_location('poima_traversal_intake', _old_path)
 if _spec is None or _spec.loader is None:
@@ -42,6 +43,62 @@ LIFT_POSITIONS = {221: (1.5, .1, 6.0), 222: (1.5, 1.3, 6.0)}
 LIFT_TICKS, RAMP_SLOPE = 90, -.3
 SAMPLES, SHADOW_FILTER = 4, 'pcf3_fractional'
 SUN, ENVIRONMENT = 240, 241
+
+COURIER_TREAD, COURIER_PHASE_MARKER, COURIER_CAMERA = 260, 261, 262
+COURIER_HOME, COURIER_DELIVERY = (-2.3, -5.0), (2.3, -5.0)
+COURIER_PROFILE_SCHEMA = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb77'
+COURIER_PROFILE_DEFAULT = dict(height_m=.10, depth_m=.42, run_start_seconds=.61)
+COURIER_CLIMB = .16
+
+
+def courier_profile(path=None):
+    profile = COURIER_PROFILE_DEFAULT if path is None else json.loads(Path(path).read_text(encoding='utf-8'))
+    if not isinstance(profile, dict) or profile.keys() != COURIER_PROFILE_DEFAULT.keys():
+        raise ValueError('Courier step profile requires height_m, depth_m and run_start_seconds.')
+    for name, lower, upper in (('height_m', .05, .15), ('depth_m', .30, 1.20), ('run_start_seconds', 0., 60.)):
+        value = profile[name]
+        if type(value) not in (float, int) or not lower <= value <= upper:
+            raise ValueError(f'Courier step profile {name} must be in [{lower}, {upper}].')
+    return profile
+
+
+def courier_step_ops(source_config, phase_aligned, profile, run_clip):
+    def create(number, name):
+        return dict(op='entity.create', id=uid(number), name=name, parent=None)
+
+    def component(number, kind, value):
+        return dict(op='component.set', id=uid(number), type=kind, value=value)
+
+    def transform(number, position, scale=(1, 1, 1), rotation=(0, 0, 0, 1)):
+        return component(number, 'Transform', dict(position=list(position), scale=list(scale), rotation=list(rotation)))
+
+    config = dict(source_config)
+    for index, value in ((5, 20), (6, COURIER_HOME[0]), (7, COURIER_HOME[1]), (8, COURIER_DELIVERY[0]), (9, COURIER_DELIVERY[1])):
+        config[uid(index)] = value
+    height, depth = profile['height_m'], profile['depth_m']
+    departure = (0, -math.sqrt(.5), 0, math.sqrt(.5))
+    operations = [
+        create(COURIER_TREAD, 'Low courier tread'),
+        transform(COURIER_TREAD, (0, height / 2, COURIER_HOME[1]), (depth, height, 3)),
+        component(COURIER_TREAD, 'MeshRenderer', dict(primitive='box', visible=True, albedo=[.62, .30, .16])),
+        component(COURIER_TREAD, 'BoxCollider', dict(half_extents=[.5, .5, .5], motion='static',
+                                            mass=1, friction=.7, restitution=0)),
+        transform(ACTOR, (COURIER_HOME[0], 0, COURIER_HOME[1]), rotation=departure),
+        component(ACTOR, 'game:' + CONFIG, config),
+        create(COURIER_CAMERA, 'Courier side camera'),
+        transform(COURIER_CAMERA, (0, 1.12, -8.7), rotation=(0, 1, 0, 0)),
+        component(COURIER_CAMERA, 'Camera', dict(vertical_fov=43, near=.05, far=35)),
+    ]
+    if phase_aligned:
+        operations.extend([
+            create(COURIER_PHASE_MARKER, 'Authored courier run entry'),
+            transform(COURIER_PHASE_MARKER, (COURIER_HOME[0], 0, COURIER_HOME[1]), rotation=departure),
+            component(COURIER_PHASE_MARKER, 'game:' + COURIER_PROFILE_SCHEMA, {
+                uid(1): uid(COURIER_TREAD), uid(2): run_clip,
+                uid(3): profile['run_start_seconds'], uid(4): .2,
+            }),
+        ])
+    return operations
 
 
 def need(value, message):
@@ -166,20 +223,38 @@ class OwnedGame(intake.OwnedGame):
         return result
 
     def author(self, source_directory):
+        step_mode = getattr(self.args, 'courier_step', None)
+        if step_mode:
+            self.args.source_profile = 'kaykit-knight-original-glb-v1'
+            self.args.native_bounds = True
+        if step_mode and not any(row['id'] == COURIER_PROFILE_SCHEMA for row in self.manifest['schemas']):
+            raise ValueError('Build Traversal Yard with -p:PoimaCourierStep=true and regenerate its component manifest.')
         result = super().author(source_directory)
         npc = self.rpc('entity.get', dict(revision=result['revision'], id=uid(ACTOR)))
         controller = copy.deepcopy(npc['value']['components']['CharacterController']);controller['locomotion'] = {}
         original = json.loads(self.world.read_bytes())
         ops = course_ops(original['ui'])+[dict(op='component.set', id=uid(ACTOR), type='CharacterController', value=controller)]
+        climb = 0
+        if step_mode:
+            source_config = npc['value']['components']['game:' + CONFIG]
+            profile = courier_profile(getattr(self.args, 'courier_step_profile', None))
+            clip = result['clips']['Run']
+            if profile['run_start_seconds'] >= clip['duration']:
+                raise ValueError('Courier entry time must be inside the inspected cooked run loop.')
+            ops.extend(courier_step_ops(source_config, step_mode == 'phase-aligned', profile, clip['index']))
+            climb = COURIER_CLIMB
         changed = self.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=result['revision'], ops=ops))
         # Navigation carries a complete authored topology guard, including the
         # new course. Its agent remains the courier; a static bake does not
         # promise pathfinding across a moving lift.
-        navigation = self.rpc('world.navigation.bake', dict(revision=changed['revision'], profile=dict(**result['capsule'], climb=0)))['asset']
+        navigation = self.rpc('world.navigation.bake', dict(revision=changed['revision'], profile=dict(**result['capsule'], climb=climb)))['asset']
         published = self.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=changed['revision'],
             ops=[dict(op='navigation.set', asset=navigation)]))
         result['navigation'] = navigation;result['revision'] = published['revision']
         result['course'] = dict(start=list(START), targets={uid(n): list(p) for n, p in TARGETS.items()}, lift_ticks=LIFT_TICKS)
+        if step_mode:
+            result['course']['courier_step'] = dict(mode=step_mode, tread=uid(COURIER_TREAD),
+                camera=uid(COURIER_CAMERA), profile=profile)
         return result
 
     def config(self):
@@ -233,9 +308,16 @@ def main():
     content.add_argument('--prepared-world', type=Path)
     for name in ('hostfxr', 'bridge', 'assembly', 'descriptor'):
         parser.add_argument('--'+name, type=Path)
+    parser.add_argument('--courier-step', choices=('source', 'phase-aligned'),
+                        help='Use the pinned Knight on the optional low-tread courier lane.')
+    parser.add_argument('--courier-step-profile', type=Path, help='Optional JSON tread dimensions and run entry time.')
     parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--gpu', type=int, default=-1)
     args = parser.parse_args()
+    if args.courier_step_profile and not args.courier_step:
+        parser.error('Select --courier-step when supplying its calibration profile.')
+    if args.courier_step and args.prepared_world:
+        parser.error('Author the courier step lane from its pinned original Knight source directory.')
     if bool(args.descriptor) == bool(args.assembly) or (not args.descriptor and not (args.hostfxr and args.bridge)):
         parser.error('Supply a native descriptor OR an assembly with hostfxr and bridge.')
     if args.output.exists():

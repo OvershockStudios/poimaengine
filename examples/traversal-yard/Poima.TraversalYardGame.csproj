@@ -3,5 +3,8 @@
   <ItemGroup>
     <ProjectReference Include="../../managed/Poima.Gameplay/Poima.Gameplay.csproj" />
   </ItemGroup>
+  <ItemGroup Condition="'$(PoimaCourierStep)' != 'true'">
+    <Compile Remove="CourierRunEntry.cs" />
+  </ItemGroup>
   <Import Project="../../managed/Poima.Components.targets" />
 </Project>

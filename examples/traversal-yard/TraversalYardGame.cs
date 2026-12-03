@@ -51,7 +51,7 @@ public struct TraversalState
 }
 
 [GameModule("poima.examples.traversal-yard")]
-public sealed class TraversalYardGame : Game<TraversalState>, INavigationGame, ICharacterInputGame, IInertialAnimationGame, IInputActionsGame, ICharacterStanceGame, ICameraLensGame
+public sealed partial class TraversalYardGame : Game<TraversalState>, INavigationGame, ICharacterInputGame, IInertialAnimationGame, IInputActionsGame, ICharacterStanceGame, ICameraLensGame
 {
     // Actor300 owns the native capsule; visual400 is its authored child.
     // Observer player100 and its camera remain separate from courier control.
@@ -107,6 +107,8 @@ public sealed class TraversalYardGame : Game<TraversalState>, INavigationGame, I
         return angle;
     }
 
+    static partial void ApplyRunEntry(in TraversalState state,GameContext context,int clip,ref double time);
+
     static void Animate(ref TraversalState state,GameContext context,in LocomotionVisualConfig config)
     {
         var observed=context.GetAnimationExtended(config.Visual)
@@ -122,11 +124,13 @@ public sealed class TraversalYardGame : Game<TraversalState>, INavigationGame, I
 
         if(bindingChanged || clipChanged)
         {
-            // A clip change starts its authored loop at zero. Binding to an
-            // already matching clip preserves its committed clock. Changes in
-            // movement can interrupt a fade, but rate-only changes never do.
+            // The marked run entry can seed the first swing. Binding to an
+            // already matching clip preserves its committed clock. Rate
+            // corrections keep the existing phase and never restart a fade.
+            double time=clipChanged ? 0 : current.Time;
+            if(clipChanged && mode==Running)ApplyRunEntry(in state,context,clip,ref time);
             context.SetAnimation(config.Visual,clip,AnimationTransitionMode.Inertial,
-                time:clipChanged ? 0 : current.Time,speed:rate,loop:true,playing:true,
+                time:time,speed:rate,loop:true,playing:true,
                 blendTicks:(uint)config.BlendTicks);
             state.AnimationRate=rate;
             ++state.AnimationChanges;
