@@ -79,6 +79,35 @@ These reports retain the original rays and indicate where to inspect the
 pose or bearing geometry. To apply to one selected rock, create a fresh
 proposal from a plan containing only that target.
 
+## Review dense near-base geometry
+
+Use `review-near-base` with the same input as `plan-near-base` when the
+selected band contains more than 32 distinct vertex footprints. It reads up
+to 4,096 cooked vertices per primitive and measures at most 32 rays per
+selected entity. The review records evidence for manual placement and
+cannot be applied as a grounding proposal.
+
+```sh
+python tools/ground_placements.py review-near-base PATH_TO_POIMA near-base.json \
+  --world PATH_TO_WORLD --output coverage.json --trace-directory coverage-wire
+```
+
+The tool uses the authored pose to spread points across the world XZ
+footprint. It starts from the lowest world-space candidate, the footprint's
+X and Z extremes, and a candidate near its center. It fills remaining
+slots with the candidate whose nearest selected point is farthest away.
+Equal distances use the sorted local vertex order. The frozen runtime verifies
+the same authored pose before the report is published.
+
+Each coverage row gives the candidate, selected and unprobed footprint
+counts. It also gives the largest horizontal distance from an unprobed
+candidate to its nearest selected point, and the local coordinate of an
+unprobed candidate at that distance. The native audit records which selected
+rays hit an intended collider. A missing ray still counts as a selected
+location. These distances describe cooked vertex sampling. Gaps between
+vertices, unsampled triangles, geometry outside the near-base band and
+features smaller than the probe spacing can still need inspection.
+
 ## Propose
 
 Supply a [placement audit plan](PLACEMENT_AUDIT.md#run-a-headless-audit)
@@ -220,3 +249,13 @@ its pose. The terrain-edge overhang had a missing hit, and another rock had
 both excess clearance and embedding with no common vertical shift. Both
 were refused. Add `--windows-interop` when launching the Windows CLI from
 WSL.
+
+Run `python tests/terrain_dense_contact_review.py PATH_TO_POIMA --output NEW_DIRECTORY`
+for the dense review fixture. The stock Windows 0.0.523 headless CLI cooked
+3,744 vertices for the original asymmetric rock. The review chose 32 of
+625 distinct near-base footprints, measured a roughly 0.35 m gap above a
+central terrain depression and reported missing rays past a terrain edge.
+The intact-ground control passed its sampled tolerances. The fixture
+independently checks each ray against the authored heightfield triangles and
+each reported coverage distance against the original rock vertices. Use
+`--windows-interop` from WSL.

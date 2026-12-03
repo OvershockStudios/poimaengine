@@ -187,7 +187,7 @@ def suggest(client, authored, target, contact, placement, limit, session):
                          proposed_transform=prior | dict(position=position),shifted_rays=shifted)
 
 
-def base_plan(client, revision, source, *, near_base=False):
+def base_plan(client, revision, source, *, near_base=False, distributed=False):
     kind = 'near-base' if near_base else 'flat-base'
     check(isinstance(source, dict) and set(source) == {'format', 'targets'} and
           source['format'] == f'poima.{kind}-contact-input.v1', f'Expected a {kind} contact input v1.')
@@ -199,7 +199,7 @@ def base_plan(client, revision, source, *, near_base=False):
         fields.add('base_band_m')
     authored = Authored(client, revision)
     meshes = {}
-    planned = []
+    planned, coverage = [], []
     for target in targets:
         check(isinstance(target, dict) and set(target) == fields, f'Invalid {kind} target fields.')
         entity_id, node = target['entity'], target['node']
@@ -212,7 +212,13 @@ def base_plan(client, revision, source, *, near_base=False):
         check(not near_base or number(band, .001, 1000), 'Expected a base band of .001–1000 local meters.')
         if binding not in meshes:
             meshes[binding] = cooked_vertices(client, *binding)
-        base = base_vertices(meshes[binding], band)
+        base = base_vertices(meshes[binding], band, distributed=distributed)
+        if distributed:
+            matrix = authored.matrix(entity_id)
+            base, selection = distribute_footprints(base, matrix)
+            coverage.append(dict(entity=entity_id, asset=mesh['asset'], primitive=mesh['primitive'],
+                                 base_band_m=band, cooked_vertices=len(meshes[binding]),
+                                 authored_world_matrix=matrix, **selection))
         tolerances = {name: target[name] for name in sample_fields}
         samples = [dict(name=f'base vertex {index}', role='contact', local=list(vertex), **tolerances)
                    for index, vertex in enumerate(base, start=1)]
@@ -220,7 +226,7 @@ def base_plan(client, revision, source, *, near_base=False):
                             support_entities=target['support_entities'], samples=samples))
     plan = dict(format='poima.placement-audit-plan.v1', targets=planned)
     parse_plan(plan)
-    return plan
+    return plan, coverage
 
 
 def cooked_vertices(client, asset, primitive, node):
@@ -243,7 +249,7 @@ def cooked_vertices(client, asset, primitive, node):
     return vertices
 
 
-def base_vertices(vertices, band):
+def base_vertices(vertices, band, *, distributed=False):
     bottom = min(point[1] for point in vertices)
     lowest = {}
     for point in vertices:
@@ -254,12 +260,67 @@ def base_vertices(vertices, band):
                 lowest[x, z] = point
     base = sorted(lowest.values())
     region = 'near-base band' if band else 'local minimum-Y plane'
-    check(3 <= len(base) <= 32, f'Expected 3–32 distinct vertex footprints in the {region}.')
+    if distributed:
+        check(len(base) >= 3, f'Expected at least three distinct vertex footprints in the {region}.')
+    else:
+        check(3 <= len(base) <= 32, f'Expected 3–32 distinct vertex footprints in the {region}.')
     first, second = base[:2]
     check(any((second[0] - first[0]) * (point[2] - first[2]) !=
               (second[2] - first[2]) * (point[0] - first[0]) for point in base[2:]),
           f'Expected noncollinear footprints in the {region}.')
     return base
+
+
+def distribute_footprints(base, matrix):
+    points = [transform(matrix, vertex) for vertex in base]
+    xz = [(x, z) for x, _, z in points]
+    candidates = range(len(base))
+    left, right = (select(candidates, key=lambda i: xz[i][0]) for select in (min, max))
+    front, back = (select(candidates, key=lambda i: xz[i][1]) for select in (min, max))
+    center = ((xz[left][0] + xz[right][0]) / 2, (xz[front][1] + xz[back][1]) / 2)
+    central = min(candidates, key=lambda i: math.dist(xz[i], center))
+    lowest = min(candidates, key=lambda i: points[i][1])
+    nearest = [math.inf] * len(base)
+    selected = []
+
+    def select(index):
+        if nearest[index] > 0:
+            selected.append(index)
+            for other, point in enumerate(xz):
+                nearest[other] = min(nearest[other], math.dist(xz[index], point))
+
+    for index in (lowest, left, right, front, back, central):
+        select(index)
+    while len(selected) < 32:
+        index = max(candidates, key=nearest.__getitem__)
+        if nearest[index] == 0:
+            break
+        select(index)
+
+    omitted = len(base) - len(selected)
+    selected_set = set(selected)
+    farthest = max((i for i in candidates if i not in selected_set), key=nearest.__getitem__, default=None)
+    coverage = dict(near_base_vertex_footprints=len(base), selected_footprints=len(selected),
+                    unprobed_footprints=omitted,
+                    max_unprobed_distance_world_xz_m=nearest[farthest] if omitted else 0,
+                    farthest_unprobed_local=base[farthest] if omitted else None)
+    return [base[i] for i in selected], coverage
+
+
+def review_near_base(client, world, data):
+    revision = world['revision']
+    plan, coverage = base_plan(client, revision, data, near_base=True, distributed=True)
+    with frozen_runtime(client, revision) as session:
+        evidence = audit(client, plan['targets'], session, 0)
+        identity = evidence['runtime_before']
+        check(identity['world_id'] == world['world_id'] and identity['authored_revision'] == revision
+              and not identity['source_stale'], 'Runtime did not load the pinned authored revision.')
+        for contact, row in zip(evidence['targets'], coverage, strict=True):
+            check(contact['entity'] == row['entity'] and
+                  math.dist(contact['entity_reply']['world_matrix'], row['authored_world_matrix']) <= POINT_EPSILON,
+                  'Runtime pose differs from the authored footprint pose.')
+    return dict(format='poima.near-base-coverage-review.v1', authored_world=world,
+                coverage=coverage, evidence=evidence)
 
 
 def compute(client, world, targets, limit):
@@ -439,7 +500,7 @@ def execute(client, mode, proposal, world, digest, locator):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode',choices=('plan-flat-base','plan-near-base','propose','apply','rollback'))
+    parser.add_argument('mode',choices=('plan-flat-base','plan-near-base','review-near-base','propose','apply','rollback'))
     parser.add_argument('binary',type=Path)
     parser.add_argument('input',type=Path,help='Mesh witness inputs, an audit plan for propose, or a grounding proposal for apply or rollback')
     source = parser.add_mutually_exclusive_group(required=True)
@@ -466,7 +527,10 @@ def main():
                                   trace_directory=args.trace_directory) as client:
                 world = inspect(client)
                 if args.mode in ('plan-flat-base', 'plan-near-base'):
-                    report = base_plan(client, world['revision'], data, near_base=args.mode == 'plan-near-base')
+                    report, _ = base_plan(client, world['revision'], data, near_base=args.mode == 'plan-near-base')
+                elif args.mode == 'review-near-base':
+                    report = review_near_base(client, world, data)
+                    report.update(executable_sha256=digest, world_locator=locator)
                 elif args.mode=='propose':
                     decisions,evidence = compute(client,world,parse_plan(data),limit)
                     report = dict(format=FORMAT,authored_world=world,world_locator=locator,
