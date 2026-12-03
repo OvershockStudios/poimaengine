@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.576
+
+- Static opaque, untextured imported meshes can reflect or block light in the [room irradiance baker](docs/WINDOWS_ROOM_IRRADIANCE.md). Select an entity with `--mesh`.
+- The [GPU pass ranking tool](docs/PROFILER.md) ranks non-overlapping GPU work from a completed capture and reports how many submissions contained each pass.
+
 ## 0.0.575
 
 - The [room irradiance baker](docs/WINDOWS_ROOM_IRRADIANCE.md) accepts static spotlights. Their direction, inner and outer cone angles, intensity and range determine how much light reaches nearby surfaces.

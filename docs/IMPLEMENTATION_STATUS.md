@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.575**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.576**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+An imported test panel baked with red irradiance 0.12742 against a projected-area reference of 0.12589. An intervening mesh reduced the measured contribution to zero. The Windows room-bake command extracted from a lighting-package fixture reproduced the panel result and applied the volume through the retained 0.0.528 native host at revision 10. The baker supports selected static opaque, untextured mesh surfaces.
+
+In the Windows Creator recovery trial, a manual export kept the passing recovered project automatically. After relocating the ZIP and hiding the authoring workspace, the bundled 0.0.548 verifier passed the three starter groups. All 58 inventory hashes matched.
 
 The Windows room-bake command accepted a static spotlight in a two-zone test over the 0.0.528 native authoring host. The lit zone reached 0.74724 red irradiance, while the excluded neighbor and a turned-away spotlight control both gave zero. The command committed the resulting room volume at revision 5. This is an offline bake with box geometry.
 
