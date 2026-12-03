@@ -327,6 +327,13 @@ prepare room irradiance for one or more zones in a saved scene. The bundled
 walkthrough at `lighting/README.md` sets up a warm alcove and a shaded alcove
 and shows how to review and apply the revision-guarded edit.
 
+## Measure an imported hand pose
+
+Run `poima-hand.cmd measure` from the authoring-enabled preview on a saved
+world and a profile that names its imported hand joints. The command uses the bundled
+Python and native model inspection service. See `hand/README.md` for the
+profile and the commands to stage a calibrated grip or fit planar contacts.
+
 ## Change the game splash
 
 Open the **Project settings** icon to choose whether exported games open with

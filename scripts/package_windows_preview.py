@@ -58,6 +58,22 @@ def room_irradiance_files(source):
     }.items()}
 
 
+def hand_authoring_files(source):
+    files = {
+        'poima-hand.cmd': source/'scripts/poima-hand.cmd',
+        'hand/command.py': source/'scripts/installed_hand_command.py',
+        'hand/README.md': source/'docs/WINDOWS_HAND_AUTHORING.md',
+    }
+    for name in ('measure_pose.py', 'author.py', 'fit_planar.py'):
+        path = f'examples/hand-grip/{name}'
+        files[f'hand/{path}'] = source/path
+    client = source/'tools/python/poima_client'
+    for path in sorted(client.iterdir()):
+        if path.is_file() and path.suffix in ('.py', '.json'):
+            files[f'hand/tools/python/poima_client/{path.name}'] = path
+    return {name: path.read_bytes() for name, path in files.items()}
+
+
 def optional_gameplay_sources(source):
     files = {}
     for name in ('ai', 'weather'):
@@ -192,6 +208,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
         readme_files[f'{prefix}/poima-starter.cmd'] = Path(__file__).with_name('poima-starter.cmd').read_bytes()
         readme_files.update({f'{prefix}/{name}': data for name, data in vfx_authoring_files(source).items()})
         readme_files.update({f'{prefix}/{name}': data for name, data in room_irradiance_files(source).items()})
+        readme_files.update({f'{prefix}/{name}': data for name, data in hand_authoring_files(source).items()})
         readme_files.update({f'{prefix}/{name}': data for name, data in optional_gameplay_sources(source).items()})
     with tempfile.TemporaryDirectory(prefix='.poima-preview-', dir=output.parent) as directory:
         staged = Path(directory)/'preview.zip'

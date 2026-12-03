@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.611
+
+- Windows Creator packaging includes [poima-hand.cmd](docs/WINDOWS_HAND_AUTHORING.md) for measuring imported fingers, staging a grip and fitting contact pads with bundled Python.
+
 ## 0.0.610
 
 - [Flood Crossing](packages/ai/WATER_CROSSING.md) samples water along a route so a courier can detect deep water between shallow banks. Separate closing and reopening depths keep a route choice stable as water recedes.

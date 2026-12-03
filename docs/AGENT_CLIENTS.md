@@ -266,6 +266,15 @@ It reads the saved world and emits a guarded transaction for review. See
 the installed `lighting/README.md` for a working two-zone starter and project
 instructions. [Windows room irradiance walkthrough](WINDOWS_ROOM_IRRADIANCE.md)
 
+### Inspect imported hand poses from a Windows shell
+
+Point your local agent at `poima-hand.cmd` beside `poima.exe` in the
+authoring-enabled installation. Give it the saved world path and a JSON
+profile naming the cooked asset, wrist and finger joints. Use
+`measure --require-complete` to stop on missing joints before authoring a
+grip. The command starts its own native world service, so close Creator
+or use a separate project copy. [Installed hand authoring commands](WINDOWS_HAND_AUTHORING.md)
+
 ## Claude Code in Poima
 
 Select **Claude Code** in the Windows creator or the editor’s Agent window

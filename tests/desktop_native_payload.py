@@ -379,8 +379,21 @@ class InstalledPayloadTests(unittest.TestCase):
             self.assertIn(b'authoring-sources/ai', bundle.read(prefix+'reference/CREATOR_GAMEPLAY.md'))
             self.assertEqual(bundle.read(prefix+'authoring/authoring.json'),
                              (authoring/'authoring.json').read_bytes())
+            resources = {
+                'poima-hand.cmd': 'scripts/poima-hand.cmd',
+                'hand/command.py': 'scripts/installed_hand_command.py',
+                'hand/README.md': 'docs/WINDOWS_HAND_AUTHORING.md',
+                'hand/tools/python/poima_client/__init__.py': 'tools/python/poima_client/__init__.py',
+            }
+            for script in ('author.py', 'fit_planar.py', 'measure_pose.py'):
+                source_path = 'examples/hand-grip/'+script
+                resources['hand/'+source_path] = source_path
+            for path, source in resources.items():
+                self.assertEqual(bundle.read(prefix+path), (ROOT/source).read_bytes())
         with ZipFile(plain) as bundle:
             self.assertFalse(any(path.startswith(prefix+'authoring-sources/') for path in bundle.namelist()))
+            self.assertFalse(any(path.startswith(prefix+'hand/') for path in bundle.namelist()))
+            self.assertNotIn(prefix+'poima-hand.cmd', bundle.namelist())
 
     def test_main_rejects_bad_install_before_managed_publish_or_activation(self):
         checkout = self.root/'checkout'
