@@ -168,7 +168,10 @@ class Village:
         if world["revision"] == 0:
             self.call("component.schema.import", request_id=ticket(), base_revision=0,
                       manifest=json.loads(self.args.manifest.read_text(encoding="utf-8")))
-            self.call("world.transact", request_id=ticket(), base_revision=1, ops=world_operations())
+            operations = world_operations()
+            if self.args.contact_checkpoint:
+                operations.append(dict(op="physics_checkpoint.set", definition=dict(version=1)))
+            self.call("world.transact", request_id=ticket(), base_revision=1, ops=operations)
             bake = self.call("world.navigation.bake", revision=2, profile=dict(radius=.3, height=1.8, climb=0))
             self.call("world.transact", request_id=ticket(), base_revision=2,
                       ops=[dict(op="navigation.set", asset=bake["asset"])])
@@ -271,7 +274,9 @@ def replay(village, evidence):
     village.step(1)
     first = village.snapshot()
     assert walk(first, "mara")[DESTINATION] == 1 and walk(first, "ivo")[DESTINATION] == 2, first
-    village.step(108)
+    assert "Mara heading to the orchard" in label(first), first
+    assert "Ivo heading to the workshop" in label(first), first
+    village.step(80 if village.args.early_turn else 108)
     greeting = village.snapshot()
     assert greeting["values"]["GreetingTicks"] > 120 and greeting["values"]["Greetings"] == 1, greeting
     assert "well bucket" in label(greeting), greeting
@@ -281,7 +286,7 @@ def replay(village, evidence):
         assert walk(greeting, actor)[PLANS] == 1, greeting
     capture(village, "greeting")
     village.control("midmorning")
-    village.step(15)
+    village.step(1 if village.args.early_turn else 15)
     checkpoint = village.snapshot()
     assert walk(checkpoint, "mara")[SCHEDULED] == 3 and walk(checkpoint, "mara")[DESTINATION] == 1, checkpoint
     assert walk(checkpoint, "ivo")[SCHEDULED] == 2 and walk(checkpoint, "ivo")[DESTINATION] == 2, checkpoint
@@ -300,12 +305,22 @@ def replay(village, evidence):
     payload, = (village.args.project / "saves/slot-village-crossing").glob("p-*.bin")
     assert identity(payload) == selected["sha256"]
     evidence["save_sha256"] = selected["sha256"]
+    saved = json.loads(payload.read_bytes())["snapshot"]["payload"]
+    assert ("physical" in saved) == village.args.contact_checkpoint
+    for actor, entity in (("mara", MARA), ("ivo", IVO), ("visitor", VISITOR)):
+        row = next(entry for entry in saved["entities"] if entry["id"] == uid(entity))
+        assert row["body"]["position"] == position(checkpoint, actor), row
     evidence["observations"].update(initial=first, greeting=greeting, checkpoint=checkpoint)
-    return continue_replay(village, evidence)
+    continue_replay(village, evidence)
 
 
 def continue_replay(village, evidence):
-    village.step(330)
+    if village.args.early_turn:
+        for _ in range(16):
+            village.step(1)
+            sample = village.snapshot()
+            evidence["observations"][f"tick_{sample['tick']}"] = sample
+    village.step(314 if village.args.early_turn else 330)
     arrived = village.snapshot()
     check_station(arrived, "mara", 3)
     check_station(arrived, "ivo", 2)
@@ -314,20 +329,50 @@ def continue_replay(village, evidence):
     assert not arrived["values"]["AwaitingSeparation"], arrived
     # Hold real semantic character input until the visitor comes close to Ivo.
     village.step(56, [-1, 0])
-    village.step(30, [0, 1])
+    village.step(25, [0, 1])
+    outside = village.snapshot()
+    assert not walk(outside, "ivo")[NOTICED] and "Ivo at the workshop" in label(outside), outside
+    village.step(1, [0, 1])
     noticed = village.snapshot()
     assert walk(noticed, "ivo")[NOTICED] and not walk(noticed, "mara")[NOTICED], noticed
     assert "Mind the tools" in label(noticed), noticed
-    village.step(40, [0, -1])
+    village.step(4, [0, 1])
+    village.step(12, [0, -1])
+    still_noticed = village.snapshot()
+    assert walk(still_noticed, "ivo")[NOTICED] and "Mind the tools" in label(still_noticed), still_noticed
+    village.step(1, [0, -1])
     left = village.snapshot()
     assert not walk(left, "ivo")[NOTICED] and walk(left, "ivo")[PLANS] == 1, left
+    assert "Ivo at the workshop" in label(left), left
+    village.step(27, [0, -1])
     village.step(650)
     late = village.snapshot()
     check_station(late, "mara", 3)
     check_station(late, "ivo", 4)
     assert walk(late, "mara")[PLANS] == 2 and walk(late, "ivo")[PLANS] == 2, late
-    evidence["observations"].update(arrived=arrived, noticed=noticed, left=left, late=late)
-    return arrived, noticed, left, late
+    evidence["observations"].update(arrived=arrived, outside=outside, noticed=noticed,
+                                    still_noticed=still_noticed, left=left, late=late)
+
+
+def differences(expected, observed, path=""):
+    if type(expected) is not type(observed):
+        return [dict(path=path, expected=expected, observed=observed)]
+    if isinstance(expected, dict) and expected.keys() == observed.keys():
+        return [delta for key in expected
+                for delta in differences(expected[key], observed[key], f"{path}/{key}")]
+    if isinstance(expected, list) and len(expected) == len(observed):
+        return [delta for index, (left, right) in enumerate(zip(expected, observed))
+                for delta in differences(left, right, f"{path}/{index}")]
+    if expected != observed:
+        return [dict(path=path, expected=expected, observed=observed)]
+    return []
+
+
+def observe_restored(village, evidence, reference, phase):
+    observations = {"checkpoint": village.snapshot()}
+    evidence["restored_observations"][phase] = observations
+    continue_replay(village, dict(observations=observations))
+    evidence["differences"][phase] = differences(reference, observations)
 
 
 def main():
@@ -335,18 +380,22 @@ def main():
     for n in ("binary", "hostfxr", "bridge", "assembly", "manifest", "project"):
         parser.add_argument("--" + n, required=True, type=lambda s: Path(s).resolve())
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--early-turn", action="store_true", help="Check strict restoration during the turn.")
+    parser.add_argument("--contact-checkpoint", action="store_true",
+                        help="Author the version-1 contact-preserving checkpoint profile.")
     parser.add_argument("--capture", action="store_true", help="Capture the active greeting with Vulkan.")
     parser.add_argument("--windows-interop", action="store_true")
     parser.add_argument("--gpu", type=int, default=0)
     args = parser.parse_args()
-    if args.capture and not args.verify:
-        parser.error("--capture requires --verify.")
+    if not args.verify and (args.capture or args.early_turn or args.contact_checkpoint):
+        parser.error("--capture, --early-turn and --contact-checkpoint require --verify.")
     if args.verify and (args.project.exists() or not __debug__):
         parser.error("Verification needs a fresh project and Python assertions enabled.")
     args.project.mkdir(parents=True, exist_ok=True)
     args.trace = args.project / ("replay" if args.verify else f"play-{ticket()}")
     args.trace.mkdir()
-    evidence = dict(passed=False, calls=[], owners=[], observations={}, captures={}, runner_sha256=identity(Path(__file__)),
+    evidence = dict(passed=False, calls=[], owners=[], observations={}, restored_observations={}, differences={},
+                    contact_checkpoint=args.contact_checkpoint, checkpoint_phase="early-turn" if args.early_turn else "settled", captures={}, runner_sha256=identity(Path(__file__)),
                     sha256={n: identity(getattr(args, n)) for n in ("binary", "hostfxr", "bridge", "assembly", "manifest")})
     try:
         yard = Village(args, "first", evidence)
@@ -354,11 +403,12 @@ def main():
             yard.configure_saves()
             yard.start()
             if args.verify:
-                continued = replay(yard, evidence)
+                replay(yard, evidence)
+                reference = {name: obs for name, obs in evidence["observations"].items()
+                             if name not in ("initial", "greeting")}
                 loaded = yard.control("load")
                 assert loaded["save_serviced"] and loaded["runtime_replaced"], loaded
-                assert yard.snapshot() == evidence["observations"]["checkpoint"]
-                assert continue_replay(yard, dict(observations={})) == continued
+                observe_restored(yard, evidence, reference, "warm")
             else:
                 report = yard.call("runtime.play", session_id=yard.session, request_id=ticket(), expected_tick=0,
                                    controller=uid(100), camera=uid(101), mode="interactive", gpu=args.gpu,
@@ -372,11 +422,14 @@ def main():
             try:
                 cold.configure_saves()
                 cold.restore_cold()
-                assert cold.snapshot() == evidence["observations"]["checkpoint"]
-                assert continue_replay(cold, dict(observations={})) == continued
+                observe_restored(cold, evidence, reference, "cold")
             finally:
                 cold.close()
-        evidence["passed"] = True
+        for owner, delta in evidence["differences"].items():
+            if delta:
+                print(f"{owner} restore: {len(delta)} exact differences. First difference: {delta[0]}",
+                      file=sys.stderr)
+        evidence["passed"] = not any(evidence["differences"].values())
     except Exception:
         evidence["error"] = traceback.format_exc()
         print(evidence["error"], file=sys.stderr)

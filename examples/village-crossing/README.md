@@ -67,6 +67,15 @@ greeting in the original and a fresh process and compares those observations
 through the rest of the replay. Original requests and responses and the
 comparison record are under `replay/` in the project directory.
 
+To reproduce the early greeting save at tick 82, add `--early-turn`. The
+verifier retains the original and both restored observations, reports every
+exact difference, and returns a failing status if they differ. The logical
+checkpoint reproduced a small future vertical difference on Windows 0.0.523.
+Use the same early replay with `--early-turn --contact-checkpoint` in a separate
+fresh directory to author the version-1 contact-preserving world profile.
+That profile passed the same strict comparisons on the same executable.
+Use a runtime that advertises this profile. [Contact-preserving checkpoints](../../docs/RUNTIME.md#contact-preserving-checkpoints)
+
 The encounter uses [PairedGreeting](../../packages/ai/README.md#paired-greetings)
 and a single saved state for the authored pair. Routes and proximity state
 live on the persistent actor entities. This open-green sample uses proximity

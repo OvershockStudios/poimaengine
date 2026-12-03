@@ -73,9 +73,9 @@ public sealed class VillageCrossingGame : Game<VillageState>, INavigationGame, I
         state.GreetingTicks = greeting.TicksRemaining;
         state.AwaitingSeparation = greeting.AwaitingSeparation ? 1 : 0;
 
-        UpdateActor(context, Mara, mara, maraWalk, MaraSchedule.Resolve(minute).ScheduledActivityId, visitor,
+        UpdateActor(context, Mara, mara, ref maraWalk, MaraSchedule.Resolve(minute).ScheduledActivityId, visitor,
             talking, ivo.Position);
-        UpdateActor(context, Ivo, ivo, ivoWalk, IvoSchedule.Resolve(minute).ScheduledActivityId, visitor,
+        UpdateActor(context, Ivo, ivo, ref ivoWalk, IvoSchedule.Resolve(minute).ScheduledActivityId, visitor,
             talking, mara.Position);
 
         string lines = talking
@@ -85,7 +85,7 @@ public sealed class VillageCrossingGame : Game<VillageState>, INavigationGame, I
             $"Village Crossing   {minute / 60:00}:{minute % 60:00}\n{lines}"));
     }
 
-    private static void UpdateActor(GameContext context, EntityId id, WorldTransform actor, VillageWalk walk,
+    private static void UpdateActor(GameContext context, EntityId id, WorldTransform actor, ref VillageWalk walk,
         int scheduled, Vector3d visitor, bool talking, Vector3d partner)
     {
         bool changed = scheduled != walk.Scheduled;
