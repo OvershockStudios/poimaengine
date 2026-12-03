@@ -1,7 +1,7 @@
 # Native job execution
 
-Poima's native animation sampler, procedural material baker and background
-gameplay save writer use a shared
+Poima's native animation sampler, snow tile preparation, procedural material
+baker and background gameplay save writer use a shared
 executor for owned, independent CPU work. The authoritative registry, physics,
 C# callbacks and result publication stay on their creating owner thread. Jobs
 are a core service; they do not depend on the desktop editor or a hosted service.
@@ -127,6 +127,14 @@ only after all work and output construction succeed. Failure or cancellation
 discards the whole candidate. Save restoration retains the selected executor;
 worker count is execution policy, not saved gameplay state.
 
+Snow compaction can prepare both dirty render meshes and Jolt collision shapes
+as one two-task frame group. Each task reads the same candidate lattice and
+writes one tile's geometry. The owner joins the group before publishing either
+tile, changing bodies or waking overlapping objects. Single-tile updates,
+pools with fewer than two workers and unavailable frame admission use the
+owner path. The normal runtime checkpoint still covers failures after geometry
+publication.
+
 Material jobs freeze their recipe and own their cancellation/output storage.
 Workers bake and encode without file I/O. The service owner polls and publishes
 checked image packages. One material bake may be active per service, with eight
@@ -137,7 +145,7 @@ shutting down another consumer's shared pool. See [procedural materials](PROCEDU
 ## Profiling
 
 Start the [native profiler](PROFILER.md) before submitting work. Named
-`animation.sample.rig` and `material.bake` events retain submission-time source,
+`animation.sample.rig`, `runtime.snow.prepare.tile` and `material.bake` events retain submission-time source,
 session, tick and parent, actual CPU thread ID, group/task identity, queue delay
 and measured execution interval. Worker rings are preallocated and bounded.
 The owner merges completed records into the original active recording.
@@ -150,6 +158,36 @@ These intervals measure elapsed wall time, not sampled CPU utilization or
 presented frame time. Physics uses its existing single-threaded Jolt adapter;
 render recording, AI/navigation and general engine systems do not become
 parallel merely because a scheduler is available.
+
+## Snow seam timing
+
+A headless Linux run on the Ryzen 7 8845HS used the authored terrain from
+`tests/snow_compaction_contract.py`. It applied the same one-unit compaction
+stamp across the shared seam each tick, rebuilding both 2,048-triangle tiles.
+Each fresh owner warmed up for 16 ticks and recorded 64 ticks. The order was
+zero, two, two, zero, then one worker. The same executable and authored world
+served all five passes.
+
+| Workers | Measured ticks | Preparation p50 / p95 | Native batch p50 / p95 |
+| --- | ---: | ---: | ---: |
+| 0 | 128 | 19.22 / 20.80 ms | 19.50 / 21.16 ms |
+| 1 | 64 | 19.71 / 21.67 ms | 20.22 / 22.21 ms |
+| 2 | 128 | 9.96 / 10.88 ms | 10.31 / 11.28 ms |
+
+Both tile tasks overlapped in all 128 scheduled groups. Complete save archives
+and collision observations matched across worker counts. The headless
+contract also passed at zero and two workers, including a late failure after
+geometry publication and a fresh-process save continuation:
+
+```sh
+POIMA_JOB_WORKERS=0 python3 tests/snow_compaction_contract.py BUILD/poima --headless --output /tmp/snow-serial
+POIMA_JOB_WORKERS=2 python3 tests/snow_compaction_contract.py BUILD/poima --headless --output /tmp/snow-jobs
+```
+
+The timing uses the GCC 16.2.0 `-O0 -DNDEBUG` Linux development build with
+the candidate runtime object linked against the existing native archives. It
+covers ticks that rebuilt both tiles. Single-tile throughput, optimized
+release performance and rendered frame times remain unmeasured.
 
 ## Qualification and timing
 

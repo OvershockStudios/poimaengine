@@ -57,11 +57,40 @@
 
     void build_snow_geometry(SnowSurface& surface,std::uint8_t dirty) const {
         profiling::Scope profile("runtime.snow.prepare",static_cast<std::int64_t>(tick));
-        for(unsigned tile=0;tile<surface.meshes.size();++tile)if(dirty&(1u<<tile)) {
+        const auto prepare_tile=[&](unsigned tile) {
             auto mesh=snow_binding->mesh(tile,surface.state);
             auto shape=build_mesh_shape(*mesh,{1,1,1},snow_binding->definition().tiles[tile]);
             surface.meshes[tile]=std::move(mesh);
             surface.shapes[tile]=std::move(shape);
+        };
+
+        // Both tiles read the same frozen lattice and write separate candidate
+        // slots. The caller publishes bodies and meshes only after this joins.
+        bool schedule=false;
+        if(dirty==3 && executor) {
+            const auto config=executor->config();
+            if(config.workers>1 && config.frame.tasks>=surface.meshes.size()) {
+                const auto status=executor->status();
+                schedule=!status.stopping && status.frame.groups<config.frame.groups &&
+                    status.frame.tasks<=config.frame.tasks-surface.meshes.size();
+            }
+        }
+        if(schedule) {
+            std::vector<jobs::Task> tasks;
+            tasks.reserve(surface.meshes.size());
+            for(unsigned tile=0;tile<surface.meshes.size();++tile)
+                tasks.push_back({[&,tile](jobs::Context& context) {
+                    if(!context.cancel_requested())prepare_tile(tile);
+                },{},"runtime.snow.prepare.tile"});
+            const auto group=executor->submit(std::move(tasks),jobs::Lane::frame,profiling::job_attribution());
+            jobs::Result completed;
+            { profiling::Scope wait("runtime.snow.prepare.wait");completed=executor->wait(group); }
+            profiling::collect_jobs(*executor);
+            completed.rethrow();
+            require(completed.snapshot.state==jobs::State::succeeded,"Snow tile jobs were cancelled; no geometry committed.");
+        } else {
+            for(unsigned tile=0;tile<surface.meshes.size();++tile)
+                if(dirty&(1u<<tile))prepare_tile(tile);
         }
         profiling::counter("runtime.snow.dirty_tiles",((dirty&1u)!=0)+((dirty&2u)!=0));
         profiling::counter("runtime.snow.compacted_samples",snow_binding->compacted_samples(surface.state));
