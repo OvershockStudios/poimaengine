@@ -3,9 +3,10 @@
 """Plan, preview and publish layered particle effects through Poima authoring."""
 import argparse
 from copy import deepcopy
+import hashlib
 import json
 import math
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
@@ -130,7 +131,8 @@ def plan(recipe, effect_id, bindings, *, mode='place', parent=None, position=(0,
             operations.extend(dict(op='component.set', id=node, type=kind, value=value)
                               for kind, value in definition['components'].items())
     birth_driver = (dict(action=recipe['action'], requested_births_per_press=requested) if burst
-                    else dict(port=port, max_requested_births_per_tick=requested))
+                    else dict(port=port, max_requested_births_per_tick=requested,
+                              flow_binding=dict(status='unchecked', method='offline_plan')))
     return dict(mode=mode, id=effect_id, root=root, layers=roles, textures=dict(sorted(bindings.items())),
                 ops=operations, **birth_driver)
 
@@ -160,6 +162,42 @@ def load_recipe(path):
     return json.loads(data, object_pairs_hook=unique_object, parse_float=finite_float,
                       parse_constant=invalid_constant)
 
+
+
+def verify_port(client, project_path, world, port):
+    revision = world['revision']
+    binding = world.get('water') or {}
+    digest = binding.get('asset')
+    require(hex_string(digest, 64), 'The project needs a bound water region to verify a port. Use plan for staged authoring.')
+    dependencies = client.call('world.dependencies')
+    require(dependencies['revision'] == revision, 'The authored water binding changed. Inspect the project and retry.')
+    filename = digest + '.pwater'
+    assets = [row for row in dependencies['assets'] if row.get('sha256') == digest and row.get('filename') == filename]
+    require(len(assets) == 1, 'The bound water package was not resolved by native dependency inspection.')
+    byte_count = assets[0]['bytes']
+    require(type(byte_count) is int and 0 < byte_count <= 256 * 1024, 'The water package exceeds its native byte bounds.')
+
+    manifest = load_recipe(project_path)
+    entry = manifest.get('entry', {}).get('world') if isinstance(manifest, dict) else None
+    require(isinstance(entry, str) and '\\' not in entry and ':' not in entry,
+            'The project manifest needs a relative entry world path.')
+    relative_world = PurePosixPath(entry)
+    require(entry and not relative_world.is_absolute() and '..' not in relative_world.parts,
+            'The entry world path must stay inside the project.')
+    package = project_path.parent / (str(relative_world) + '.assets') / filename
+    require(package.resolve().is_relative_to(project_path.parent), 'The water package path leaves the project.')
+    with package.open('rb') as stream:
+        contents = stream.read(byte_count + 1)
+    require(len(contents) == byte_count and hashlib.sha256(contents).hexdigest() == digest,
+            'The water package changed after native dependency inspection.')
+    region = json.loads(contents)
+    storage = region.get('storage') or {}
+    ports = storage.get('ports', [])
+    require(region.get('format') == 'poima.water.region' and isinstance(ports, list) and len(ports) <= 128,
+            'Could not read authored storage ports from the verified water package.')
+    names = sorted(row['id'] for row in ports)
+    require(port in names, f'Water port {port!r} is absent from the bound region. Available ports: {", ".join(names) or "(none)"}.')
+    return dict(status='verified', method='authored_water_asset', asset=digest, revision=revision, port=port)
 
 def texture_bindings(entries):
     bindings = {}
@@ -197,7 +235,8 @@ def main():
         if args.command != 'plan':
             sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools/python'))
             from poima_client import RpcError, WorldClient
-            project = str(args.project.resolve())
+            project_path = args.project.resolve()
+            project = str(project_path)
             if args.windows_interop:
                 project = subprocess.check_output(['wslpath', '-w', project], text=True).strip()
             with WorldClient.open(args.binary.resolve(), project=project) as client:
@@ -205,9 +244,17 @@ def main():
                     for digest in sorted(set(result['textures'].values())):
                         image = client.call('asset.image.inspect', dict(asset=digest))
                         require(image['asset'] == digest, f'Cooked texture identity differs for {digest}.')
+                    if args.port is not None:
+                        world = client.call('world.inspect')
+                        if world['revision'] == args.base_revision:
+                            result['flow_binding'] = verify_port(client, project_path, world, args.port)
+                        elif world['revision'] < args.base_revision:
+                            raise ValueError('The requested base revision is ahead of the authored world.')
                     result['transaction'] = client.call('world.transact', dict(
                         request_id=args.request_id, base_revision=args.base_revision, ops=result['ops'],
                         preview=args.command == 'preview'))
+                    if args.port is not None and result['transaction']['replayed']:
+                        result['flow_binding'] = dict(status='replayed', method='original_transaction_receipt')
                 except RpcError as error:
                     client.call('session.close')
                     print(json.dumps(dict(error=dict(code=error.code, message=error.message, data=error.data))))

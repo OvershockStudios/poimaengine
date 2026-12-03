@@ -73,8 +73,12 @@ combined per-tick cap. The engine samples committed transfer volume,
 retains each fractional phase and lets existing particles finish after
 the gate closes. See the [water-flow contract](../../docs/PARTICLES.md#drive-spray-from-committed-water-flow).
 
-The native preview checks the authored components. Use `world.dependencies`
-after applying to verify the port belongs to the bound water asset.
+Preview and apply verify the port against the current authored water
+asset. The CLI asks native `world.dependencies` to resolve that asset
+and checks its bounded, digest-matched port table. Use `plan` while the
+water binding is still staged. Its `flow_binding` is unchecked, and its
+returned operations can join the intended `water.set` in a guarded authoring
+transaction.
 
 ## Named burst recipe format
 

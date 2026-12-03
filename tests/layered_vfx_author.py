@@ -63,6 +63,11 @@ class Beacon(ParticleContract):
         assert 'named storage port' in self.author_cli('plan', revision, 4207, recipe=flow, status=2)
         compiled = self.author_cli('plan', revision, 4208, recipe=flow, port='cistern.spill', mode='template')
         assert compiled['max_requested_births_per_tick'] == 9 and compiled['port'] == 'cistern.spill', compiled
+        assert compiled['flow_binding'] == dict(status='unchecked', method='offline_plan')
+        for command in ('preview', 'apply'):
+            response = self.author_cli(command, revision, 4208, recipe=flow, port='cistern.spill',
+                                       mode='template', status=2)
+            assert 'bound water region' in response, response
         template, = compiled['ops']
         assert template['op'] == 'template.set'
         nodes = template['entities']
