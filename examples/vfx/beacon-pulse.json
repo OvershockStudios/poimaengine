@@ -1,0 +1,66 @@
+{
+  "format": "poima.vfx-burst",
+  "version": 1,
+  "name": "Beacon pulse",
+  "action": "pulse-beacon",
+  "layers": [
+    {
+      "key": "core",
+      "count": 1,
+      "emitter": {
+        "spawn_space": "local",
+        "simulation_space": "local",
+        "lifetime_ticks": 10,
+        "live_limit": 4,
+        "size_m": 0.44,
+        "linear_rgb": [1, 0.17, 0.01],
+        "sprite": {
+          "texture": "soft-disc",
+          "size_over_life": [[0, 0.45], [0.3, 1], [1, 1.4]],
+          "opacity_over_life": [[0, 0.85], [0.3, 1], [1, 0]]
+        }
+      }
+    },
+    {
+      "key": "flares",
+      "count": 3,
+      "position_m": [0.16, 0.32, 0],
+      "emitter": {
+        "spawn_space": "local",
+        "simulation_space": "world",
+        "seed": "0000000000000051",
+        "lifetime_ticks": 24,
+        "live_limit": 12,
+        "size_m": 0.18,
+        "linear_rgb": [0.03, 1, 0.17],
+        "velocity_m_s": {"minimum": [0.65, 0.2, 0], "maximum": [1.15, 0.6, 0]},
+        "acceleration_m_s2": [0, -1.2, 0],
+        "sprite": {
+          "texture": "soft-disc",
+          "size_over_life": [[0, 0.65], [0.3, 1], [1, 0.5]],
+          "opacity_over_life": [[0, 0.9], [0.65, 0.8], [1, 0]]
+        }
+      }
+    },
+    {
+      "key": "mist",
+      "count": 2,
+      "position_m": [-0.28, 0.24, 0],
+      "emitter": {
+        "spawn_space": "world",
+        "simulation_space": "world",
+        "seed": "000000000000015a",
+        "lifetime_ticks": 44,
+        "live_limit": 8,
+        "size_m": 0.32,
+        "linear_rgb": [0.02, 0.15, 1],
+        "velocity_m_s": {"minimum": [-0.3, 0.5, 0], "maximum": [-0.08, 0.7, 0]},
+        "sprite": {
+          "texture": "soft-disc",
+          "size_over_life": [[0, 0.5], [0.35, 1], [1, 1.5]],
+          "opacity_over_life": [[0, 0], [0.18, 0], [0.42, 0.65], [1, 0]]
+        }
+      }
+    }
+  ]
+}

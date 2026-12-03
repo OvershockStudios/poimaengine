@@ -1,0 +1,27 @@
+# Beacon pulse
+
+The [recipe](beacon-pulse.json) starts with a warm flash on the moving
+beacon, sheds a group of green flares, and leaves a drifting blue mist.
+The flash stays attached. The two other layers move in world space after
+their birth. The mist begins with zero opacity and becomes visible as the
+flash expires.
+
+Follow the [layered effects authoring guide](../../packages/vfx/README.md) to
+place this effect in another project. Bind `pulse-beacon` in a named input
+profile to play it interactively.
+
+The [native fixture](../../tests/layered_vfx_author.py) builds a minimal
+project from the recipe. It cooks a deterministic procedural soft disc,
+places the effect on a kinematic cart, and publishes a spawnable template.
+Use a new evidence path:
+
+```sh
+python3 tests/layered_vfx_author.py "$poima" --output "$evidence"
+```
+
+From WSL, add `--windows-interop` and select a Windows-visible evidence path.
+For Windows Vulkan proof, add `--gpu 0 --gpu-lock "$shared_gpu_lock"`.
+The fixture checks six ticks from held input through the final expiration,
+the positions and presentation of each cohort, a template spawn, and exact
+archive continuation in a fresh process. The optional capture checks the
+colored layers at their projected positions and compares the resumed image.

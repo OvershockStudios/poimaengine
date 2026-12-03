@@ -53,6 +53,14 @@ last particle expires. A runtime attachment transfer updates local particle
 positions at the same tick, with their ages unchanged. The renderer uses
 frame-owned Vulkan buffers for the changing quad geometry.
 
+## Compose a layered effect
+
+Use the [layered effects authoring package](../packages/vfx/README.md) to
+compile a named burst recipe into placed entities or a spawn template.
+Each layer keeps its own simulation space, cooked image, and lifetime
+curves. The [Beacon pulse example](../examples/vfx/README.md) combines an
+attached flash with detached flares and a delayed mist.
+
 ## Switch a continuous spray during play
 
 Set `emission_toggle_action` to a [named input action](INPUT_ACTIONS.md) on

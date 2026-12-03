@@ -1,0 +1,281 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Exercise the layered VFX authoring CLI and verify a timed beacon pulse."""
+import argparse
+from contextlib import nullcontext
+import json
+import math
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+from scene_capture import pixels
+from texture_fixture import png
+from world_particles_contract import ParticleContract, component, counters, inputs, near_vector, transform
+from world_terrain_contract import CAPTURE_LENS, CAPTURE_SIZE, file_hash, projection, success, uid
+
+REPO = Path(__file__).resolve().parents[1]
+RECIPE = REPO/'examples/vfx/beacon-pulse.json'
+AUTHOR = REPO/'packages/vfx/author.py'
+ACTOR, CAMERA, EFFECT, TEMPLATE = map(uid, (150, 151, 152, 153))
+ORIGIN, MOVED, CAMERA_POSITION = [-.65, 1.5, -4], [.85, 1.5, -4], [0, 1.75, 0]
+ACTION = 'pulse-beacon'
+ROLES = ('core', 'flares', 'mist')
+EXPIRED = 46
+
+
+def disc_png():
+    data = []
+    for y in range(32):
+        for x in range(32):
+            radius_squared = ((x-15.5)/15.5)**2 + ((y-15.5)/15.5)**2
+            data.extend([255, 255, 255, round(255*max(0, 1-radius_squared)**2)])
+    return png(32, 32, data)
+
+
+def sample(curve, phase):
+    for (x0, y0), (x1, y1) in zip(curve, curve[1:]):
+        if phase <= x1:
+            return y0 + (y1-y0)*(phase-x0)/(x1-x0)
+    raise AssertionError(phase)
+
+
+class Beacon(ParticleContract):
+    def author_cli(self, command, revision, serial, *, mode='place', recipe=RECIPE, digest=None, status=0):
+        argv = [sys.executable, str(AUTHOR), command, str(recipe), '--mode', mode,
+                '--id', EFFECT if mode == 'place' else TEMPLATE,
+                '--texture', f'soft-disc={digest or self.texture}', '--binary', str(self.args.binary.resolve()),
+                '--project', str(self.manifest), '--base-revision', str(revision), '--request-id', uid(serial)]
+        if mode == 'place':
+            argv.extend(['--parent', ACTOR])
+        if self.args.windows_interop:
+            argv.append('--windows-interop')
+        child = subprocess.run(argv, capture_output=True, encoding='utf-8', timeout=45)
+        self.calls.append(dict(argv=argv, exit=child.returncode, stdout=child.stdout, stderr=child.stderr))
+        assert child.returncode == status, (argv, child.stdout, child.stderr)
+        return json.loads(child.stdout) if child.stdout else child.stderr
+
+    def author(self):
+        success(json.loads(self.cli('project', 'create', self.native(self.project), '--name', 'Beacon Pulse')))
+        image = self.project/'soft-disc.png'
+        image.write_bytes(disc_png())
+        self.texture = self.world_call('asset.image.import', source=image.name, color_space='srgb')['asset']
+        image.rename(self.root/image.name)
+        revision = self.world_call('world.inspect')['revision']
+        operations = [
+            dict(op='component.remove', id=uid(1), type='MeshRenderer'),
+            dict(op='component.remove', id=uid(5), type='Light'),
+            component(uid(4), 'LightingEnvironment', dict(ambient=[0, 0, 0], exposure=1)),
+            dict(op='entity.create', id=ACTOR, name='Beacon cart'),
+            component(ACTOR, 'Transform', transform(ORIGIN)),
+            component(ACTOR, 'BoxCollider', dict(motion='kinematic', half_extents=[.1]*3,
+                                                  mass=1, friction=.5, restitution=0)),
+            dict(op='entity.create', id=CAMERA, name='Held beacon review camera'),
+            component(CAMERA, 'Transform', transform(CAMERA_POSITION)),
+            component(CAMERA, 'Camera', CAPTURE_LENS),
+        ]
+        revision = self.world_call('world.transact', request_id=uid(4210), base_revision=revision,
+                                   ops=operations)['revision']
+        before = self.world.read_bytes()
+        assert 'SHA-256' in self.author_cli('preview', revision, 4211, digest='bad', status=2)
+        missing = self.author_cli('preview', revision, 4209, digest='1'.zfill(64), status=1)
+        assert missing['error']['code'] == -32050 and self.world.read_bytes() == before, missing
+        bad = json.loads(RECIPE.read_bytes())
+        bad['layers'][1]['emitter']['sprite']['opacity_over_life'] = [[0, 1], [.5, 1.25], [1, 0]]
+        bad_recipe = self.root/'invalid-envelope.json'
+        bad_recipe.write_text(json.dumps(bad), encoding='utf-8')
+        rejected = self.author_cli('preview', revision, 4212, recipe=bad_recipe, status=1)
+        assert rejected['error']['code'] == -32602, rejected
+        preview = self.author_cli('preview', revision, 4213)
+        assert preview['requested_births_per_press'] == 6 and preview['action'] == ACTION
+        assert preview['transaction']['committed'] is False and self.world.read_bytes() == before
+        placed = self.author_cli('apply', revision, 4213)
+        assert placed['ops'] == preview['ops'] and placed['layers'] == preview['layers']
+        assert placed['transaction']['committed'] and placed['transaction']['revision'] == revision+1, placed
+        again = self.author_cli('apply', revision, 4213)
+        assert again['transaction']['replayed'] is True and again['transaction']['revision'] == revision+1
+        stale = self.author_cli('apply', revision, 4214, mode='template', status=1)
+        assert stale['error']['code'] == -32009, stale
+        template = self.author_cli('apply', revision+1, 4215, mode='template')
+        assert template['transaction']['committed'] and template['transaction']['revision'] == revision+2
+        assert len(template['ops']) == 1 and template['ops'][0]['op'] == 'template.set'
+        self.layers = placed['layers']
+        self.recipe = {layer['key']: layer for layer in json.loads(RECIPE.read_bytes())['layers']}
+        dependencies = self.world_call('world.dependencies')
+        assert dependencies['needs_particles'] and dependencies['needs_sprite_particles']
+        assert [asset['sha256'] for asset in dependencies['assets']] == [self.texture], dependencies
+        return revision+2
+
+    def check(self, client, session, tick, initial=None):
+        observation = self.observed(client, session, tick)
+        source_map = {row['entity']: row for row in observation['sources']}
+        assert set(source_map) == set(self.layers.values()), source_map
+        spawn_count = 6 if tick >= 2 else 0
+        age = tick - 2
+        visible = {}
+        expired = 0
+        born = {}
+        for role in ROLES:
+            layer = self.recipe[role]
+            emitter = layer['emitter']
+            source = source_map[self.layers[role]]
+            offset = layer.get('position_m', [0, 0, 0])
+            birth_position = [a+b for a, b in zip(ORIGIN, offset, strict=True)]
+            source_position = [a+b for a, b in zip(MOVED if tick >= 8 else ORIGIN, offset, strict=True)]
+            near_vector(source['position_m'], source_position)
+            held = [row for row in observation['particles'] if row['emitter'] == source['id']]
+            count = layer['count'] if tick >= 2 else 0
+            live = count if age < emitter['lifetime_ticks'] else 0
+            expired += count-live
+            assert source['counts'] == counters(live, count, expired=count-live), source
+            assert len(held) == live, held
+            visible[role] = []
+            for row in held:
+                assert row['age_ticks'] == age and row['lifetime_ticks'] == emitter['lifetime_ticks']
+                if age == 0:
+                    near_vector(row['position_m'], birth_position)
+                    bounds = emitter.get('velocity_m_s', dict(minimum=[0]*3, maximum=[0]*3))
+                    assert all(lo-4e-5 <= axis <= hi+4e-5 for lo, axis, hi in zip(
+                        bounds['minimum'], row['velocity_m_s'], bounds['maximum'], strict=True)), row
+                    born[row['id']] = row['velocity_m_s']
+                else:
+                    velocity = initial[row['id']]
+                    accel = emitter.get('acceleration_m_s2', [0, 0, 0])
+                    origin = source_position if emitter['simulation_space'] == 'local' else birth_position
+                    position = [x + v*age/60 + a*age*(age+1)/(2*60**2) for x, v, a in zip(
+                        origin, velocity, accel, strict=True)]
+                    near_vector(row['position_m'], position)
+                    near_vector(row['velocity_m_s'], [v + a*age/60 for v, a in zip(velocity, accel, strict=True)])
+                size = emitter['size_m'] * sample(emitter['sprite']['size_over_life'], age/emitter['lifetime_ticks'])
+                opacity = sample(emitter['sprite']['opacity_over_life'], age/emitter['lifetime_ticks'])
+                presentation = row['presentation']
+                near_vector([presentation['size_m'], presentation['opacity']], [size, opacity])
+                assert presentation['visible'] is (size > 0 and opacity > 0), row
+                assert presentation['texture'] == self.texture and presentation['frame'] is None
+                if presentation['visible']:
+                    visible[role].append(row['position_m'])
+        assert observation['counts'] == counters(spawn_count-expired, spawn_count, expired=expired)
+        return observation, visible, born
+
+    def capture(self, client, session, tick, centers, label):
+        if self.args.gpu is None:
+            return None
+        width, height = CAPTURE_SIZE
+        path = self.root/f'{label}-{tick:03d}.bmp'
+        result = client.call('runtime.capture', dict(session_id=session, tick=tick, structure_revision=0,
+            camera=CAMERA, width=width, height=height, samples=1, gpu=self.args.gpu, path=self.native(path)))
+        assert result['capture_written'] and result['hardware'] and result['nvrhi_errors'] == 0, result
+        camera = result['camera_world']
+        near_vector(camera, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, *CAMERA_POSITION, 1])
+        image = pixels(path)
+        assert len(image) == height and all(len(row) == width for row in image)
+        masks = []
+        for channel, role in enumerate(ROLES):
+            points = [(x+.5, y+.5) for y, row in enumerate(image) for x, rgb in enumerate(row)
+                      if rgb[channel] > 32 and all(rgb[channel] > 1.25*rgb[k] for k in range(3) if k != channel)]
+            expected = [projection(camera, CAPTURE_LENS, point) for point in centers[role]]
+            assert bool(points) is bool(expected), (tick, role, len(points), expected)
+            for cx, cy in expected:
+                assert any(max(abs(cx-x), abs(cy-y)) <= 2 for x, y in points), (tick, role, cx, cy)
+            # Reject displaced or swapped layers even when another colored patch appears.
+            assert all(any(max(abs(cx-x), abs(cy-y)) <= 24 for cx, cy in expected) for x, y in points), (
+                tick, role, len(points), expected)
+            masks.append(dict(role=role, pixels=len(points), centers=expected))
+        digest = file_hash(path)
+        self.measurements.setdefault('captures', {})[path.name] = dict(receipt=result, sha256=digest, masks=masks)
+        return digest
+
+    def run(self):
+        revision = self.author()
+        saves = self.root/'beacon saves'
+        saves.mkdir()
+        with self.owner('authored warm') as (client, first_owner):
+            session = self.initialize(client, revision, uid(4220), saves, None)
+            self.step(client, session, 0, 4221, inputs=inputs(ACTION))
+            _, centers, _ = self.check(client, session, 1)
+            self.capture(client, session, 1, centers, 'warm')
+            self.step(client, session, 1, 4222, inputs=inputs(ACTION, pressed=True))
+            _, centers, initial = self.check(client, session, 2)
+            self.capture(client, session, 2, centers, 'warm')
+            motion = dict(entity=ACTOR, position=MOVED, rotation=[0, 0, 0, 1], duration_ticks=6)
+            self.step(client, session, 2, 4223, ticks=6, motions=[motion], inputs=inputs(ACTION))
+            _, centers, _ = self.check(client, session, 8, initial)
+            self.capture(client, session, 8, centers, 'warm')
+            self.step(client, session, 8, 4224, ticks=10)
+            checkpoint, centers, _ = self.check(client, session, 18, initial)
+            self.capture(client, session, 18, centers, 'warm')
+            self.save(client, saves, 'mixed-layers', session, 18, 4225)
+            self.step(client, session, 18, 4226, ticks=12)
+            final, centers, _ = self.check(client, session, 30, initial)
+            frame = self.capture(client, session, 30, centers, 'warm')
+            archive = self.save(client, saves, 'mist', session, 30, 4227)
+            self.step(client, session, 30, 4228, ticks=16)
+            _, centers, _ = self.check(client, session, EXPIRED, initial)
+            self.capture(client, session, EXPIRED, centers, 'warm')
+        with self.owner('authored cold') as (client, cold_owner):
+            original = self.initialize(client, revision, uid(4230), saves, None)
+            session = uid(4231)
+            assert self.load(client, revision, original, session, 'mixed-layers', 18, 4232) == 0
+            assert self.check(client, session, 18, initial)[0] == dict(checkpoint, session_id=session)
+            self.step(client, session, 18, 4226, ticks=12)
+            restored, centers, _ = self.check(client, session, 30, initial)
+            assert restored == dict(final, session_id=session)
+            assert self.capture(client, session, 30, centers, 'cold') == frame
+            assert self.save(client, saves, 'mist-replayed', session, 30, 4233) == archive
+        assert first_owner['pid'] != cold_owner['pid']
+        with self.owner('template spawn') as (client, _):
+            session = self.initialize(client, revision, uid(4240), saves, None)
+            spawned = client.call('runtime.structure.transact', dict(
+                session_id=session, request_id=uid(4241), expected_tick=0, expected_structure_revision=0,
+                spawns=[dict(template_id=TEMPLATE)], despawns=[]))
+            assert len(spawned['spawned']) == 1 and spawned['structure_revision'] == 1
+            self.step(client, session, 0, 4242, expected_structure_revision=1, inputs=inputs(ACTION, pressed=True))
+            observed = self.observed(client, session, 1)
+            assert len(observed['sources']) == 6 and observed['counts'] == counters(12, 12), observed
+        self.measurements['verified'] = dict(ticks=[1, 2, 8, 18, 30, 46], template_layers=3,
+                                             exact_cold_archive=True, cold_frame_sha256=frame)
+
+
+def execute(args, output):
+    fixture = Beacon(args, output)
+    report = dict(passed=False, calls=fixture.calls, measurements=fixture.measurements,
+                  binary_sha256=file_hash(args.binary), recipe_sha256=file_hash(RECIPE),
+                  author_sha256=file_hash(AUTHOR))
+    try:
+        fixture.run()
+        report['passed'] = True
+    except BaseException as error:
+        report['failure'] = repr(error)
+        raise
+    finally:
+        (fixture.root/'report.json').write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('binary', type=Path)
+    parser.add_argument('--output', type=Path)
+    parser.add_argument('--windows-interop', action='store_true')
+    parser.add_argument('--gpu', type=int)
+    parser.add_argument('--gpu-lock', type=Path)
+    args = parser.parse_args()
+    if args.gpu is not None and (args.gpu_lock is None or args.output is None):
+        parser.error('Pass --gpu-lock and --output to use a shared Vulkan device.')
+    if args.windows_interop and args.output is None:
+        parser.error('Pass a Windows-visible --output when using WSL.')
+
+    with args.gpu_lock.open('a') if args.gpu is not None else nullcontext() as lock:
+        if lock:
+            import fcntl
+            fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.output:
+            args.output.mkdir()
+            execute(args, args.output.resolve())
+        else:
+            with tempfile.TemporaryDirectory(prefix='poima-beacon-pulse-') as temporary:
+                execute(args, Path(temporary))
+
+
+if __name__ == '__main__':
+    main()

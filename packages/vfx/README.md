@@ -1,0 +1,78 @@
+# Layered particle effects
+
+Use [author.py](author.py) to build a reusable effect from named particle
+layers. It compiles a recipe into ordinary Poima entities or a hierarchical
+spawn template. Each layer keeps its own birth axes, simulation space,
+seed, lifetime, and sprite envelopes. One named action triggers all the
+layers on the same completed tick.
+
+## Author an effect
+
+Start with the [Beacon pulse](../../examples/vfx/beacon-pulse.json) recipe.
+Cook an image in the target project using
+[`asset.image.import`](../../docs/ASSETS.md) and copy the returned
+`asset` digest. For this example, use a soft white disc with a transparent
+edge. An effect can bind a different image to each texture slot.
+
+Choose a new lowercase UUID for the effect and a separate UUID for the
+request. Read the project's current authored revision with `world.inspect`.
+From the repository root:
+
+```sh
+python3 packages/vfx/author.py preview examples/vfx/beacon-pulse.json \
+  --id 43ed96a223a24c4ea4392033b8df050b \
+  --request-id 3f05cb57db8f4527abe04659af3c742c \
+  --base-revision "$project_revision" --binary "$poima" --project "$project" \
+  --position 0 1.5 -4 --texture "soft-disc=$cooked_image"
+```
+
+Use `--windows-interop` to run a Windows executable from WSL. Review the
+operations and native preview receipt, then repeat with `apply`. Applying
+uses a single guarded native transaction. A retry sends the same request
+ID and arguments. If the authored revision has changed, inspect the world
+and preview the operation again with the current revision and a fresh
+request ID. Use `plan` to get the native operation batch without starting
+an engine process.
+
+Placed effects use the supplied ID as their root entity. Add `--parent
+<entity-id>` to attach the effect beneath an existing moving object.
+With a parent, the placement position and rotation are local to that
+parent. The root and layers inherit the normal rigid-transform constraints.
+Place additional copies using new effect IDs. If you are editing a placed
+effect, the CLI's returned layer IDs let you address its components through
+ordinary guarded world edits.
+
+Use `--mode template` to store a single [hierarchical spawn template](../../docs/RUNTIME_INSTANCES.md).
+The supplied ID identifies the template. The compiler derives a root node
+and stable layer IDs from it. Applying a new recipe to the same template ID
+revises the template. Spawn the template with the normal runtime or gameplay
+API. Every active copy using a particular action responds to that action.
+Use distinct action names for effects that should respond independently.
+
+Bind the recipe's action in a [complete named input profile](../../docs/INPUT_ACTIONS.md)
+for interactive play. For a verifier or replay, supply the corresponding
+semantic action's pressed edge. Inspect source poses, live particle
+positions and sprite presentation with `runtime.particles.inspect`.
+
+## Recipe format
+
+A version 1 `poima.vfx-burst` document supplies `name`, `action`, and
+`layers`. An effect has one to 16 layers. Each layer has a unique `key`,
+a `count` of 1 to 1,024 births per press, and an `emitter` object using the
+native [ParticleEmitter fields](../../docs/PARTICLES.md). Optional
+`position_m` and XYZW `rotation` values are relative to the effect root.
+Keep layer keys stable to preserve their derived identities.
+
+Specify `spawn_space` and `simulation_space` independently on every layer.
+For example, a local simulation flash follows the moving effect root, and
+a world simulation mist stays where it was born and drifts in world space.
+For a sprite layer, `sprite.texture` is a slot name resolved by
+`--texture slot=sha256`. The CLI inspects each cooked image in the project before the native preview
+validates the assembled components.
+
+The recipe owns the named burst binding. Its finite layers can use
+particle lifetime and opacity curves to stagger the visible beats.
+Particle birth takes place on the trigger tick. Continuous rate, rain,
+water-flow and ribbon drivers have their own native authoring contracts.
+The CLI reports requested births per press. The engine applies source and
+particle capacities at runtime, and observation reports any drops.
