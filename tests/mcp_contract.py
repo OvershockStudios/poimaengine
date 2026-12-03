@@ -1059,7 +1059,8 @@ class McpContract(unittest.TestCase):
         sections = (
             ('creator-gameplay', '## Publish and attach', '## Check the playable build', 5),
             ('managed-gameplay', '## Control two-bone IK from C#', '## Control planar root motion from C#', 17),
-            ('game-verification', '## Write a suite', '## Diagnose a failed Use check', 180),
+            ('game-verification', '## Write a suite', '## Check logical sound feedback', 180),
+            ('game-verification', '## Check logical sound feedback', '## Diagnose a failed Use check', 10),
             ('game-ui', '# Native game UI foundation', None, 180),
             ('ai-gameplay', '## Daily routines', '## Paired greetings', 17),
             ('ai-behavior-tree', '## Define and step a tree', '## Scheduling and traces', 11),
