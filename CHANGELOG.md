@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.530
+
+- The first-person lantern example anchors the forearm to the arm driver. Flexing the wrist now moves the hand without pulling the opposite end of the forearm out of place. [Grip rig and placement checks](examples/hand-grip/README.md)
+
 ## 0.0.529
 
 - The locomotion yard includes an optional walk-to-idle recipe for the Knight. It holds the outgoing walk clock for one tick and supports resuming movement mid-transition. The example includes measured foot trajectories and landing offsets at two walk speeds. [Locomotion yard](examples/locomotion-yard/README.md)
