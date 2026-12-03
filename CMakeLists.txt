@@ -1372,6 +1372,8 @@ if(POIMA_BUILD_TESTS)
                 "$<TARGET_FILE:poima>" --output "${CMAKE_CURRENT_BINARY_DIR}/water-listener-audio-contract")
             set_tests_properties(water_listener_audio_contract PROPERTIES TIMEOUT 180)
         endif()
+        add_test(NAME particle_emission_toggle_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/particle_emission_toggle.py" "$<TARGET_FILE:poima>")
+        set_tests_properties(particle_emission_toggle_contract PROPERTIES TIMEOUT 120)
         add_test(NAME particle_birth_velocity_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/particle_birth_velocity.py" "$<TARGET_FILE:poima>")
         set_tests_properties(particle_birth_velocity_contract PROPERTIES TIMEOUT 90)
         add_test(NAME particle_impact_marks_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/particle_impact_marks.py"

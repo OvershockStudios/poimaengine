@@ -53,6 +53,49 @@ last particle expires. A runtime attachment transfer updates local particle
 positions at the same tick, with their ages unchanged. The renderer uses
 frame-owned Vulkan buffers for the changing quad geometry.
 
+## Switch a continuous spray during play
+
+Set `emission_toggle_action` to a [named input action](INPUT_ACTIONS.md) on
+an emitter with a positive `particles_per_second`. For example, give a
+moving irrigation boom an emitter with this configuration:
+
+```json
+{
+  "spawn_space": "local",
+  "simulation_space": "world",
+  "lifetime_ticks": 42,
+  "size_m": 0.05,
+  "linear_rgb": [0.55, 0.74, 1],
+  "particles_per_second": 31,
+  "emitting": false,
+  "emission_toggle_action": "toggle-spray",
+  "velocity_m_s": {"minimum": [0, 1, 0], "maximum": [0, 1.5, 0]},
+  "acceleration_m_s2": [0, -9.81, 0]
+}
+```
+
+Bind `toggle-spray` in a complete named input profile for physical play.
+The first press enables the rate on that same tick. The next press pauses
+it, and holding the control adds no presses. The initial gate comes from
+`emitting`. Pausing retains any fractional rate phase and leaves existing
+particles to age in their authored simulation space. Explicit bursts are
+still available. A shared action can switch several sources together.
+Rain, water-flow, and ribbon sources use their own emission drivers.
+
+Inspect `sources[].emitting` and per-source counts with
+`runtime.particles.inspect`. The save stores the current gate and rate
+phase. Exports that use this field, including in a template, require a
+runtime advertising `features.particle_emission_toggle`.
+
+Run the [moving spray fixture](../tests/particle_emission_toggle.py) with
+a simulation-enabled CLI. It switches attached and detached sources,
+checks that the later sources keep their saved fractional phase, and
+compares exact archives after cold continuation. Supply `--runtime-root`
+to repeat the check from a relocated game with the authoring project
+unavailable. From WSL, add `--windows-interop --output <windows-path>`.
+A Windows Vulkan build can also capture and check the authored scene using
+`--gpu 0 --gpu-lock <path>`.
+
 ## Carry motion into detached spray
 
 Set `inherit_velocity` to a fraction from 0 to 1 on a world-simulated
