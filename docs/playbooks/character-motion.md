@@ -77,7 +77,10 @@ frames during an interruption and the return out of the action.
 
 Use the [static grip recipe](../../examples/hand-grip/README.md) to stage
 individual finger segments before reviewing their contact on the intended
-prop and rig. The [oriented pickup camera review](../evidence/m2-oriented-pickup-visual.md)
+prop and rig. With calibrated two-hinge fingers and flat handle faces, the
+[planar fitter](../../examples/hand-grip/README.md#fit-an-imported-planar-grip)
+can author that clip from imported contact triangles. Check held-out pad
+points in native playback, including during release. The [oriented pickup camera review](../evidence/m2-oriented-pickup-visual.md)
 shows why a sampled pickup verdict and the approach path need separate checks.
 
 Use the [reach and pickup example](../../examples/reach-pickup/README.md) to

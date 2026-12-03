@@ -21,6 +21,8 @@ For stale edits and unknown outcomes, see [compose and recover](../PLAYBOOKS.md#
 
 ## Continue an existing project
 
+To check a starter C# change from Windows Creator, [prepare the preview and run a headless playtest](../WINDOWS_PREVIEW.md#build-c-gameplay). Compare two runs of the same assembly over the same tick count. Use idle input as the control, then check which player positions and gameplay values changed. Open that assembly in Play to review appearance and feel.
+
 | Task | Guide and prerequisites | Check the result |
 | --- | --- | --- |
 | Iterate with bounded reads, guarded edits and compiled gameplay | [Agent iteration](../AGENT_ITERATION.md); connected client, existing project, known live IDs and task-specific capabilities/toolchain | Keep observation guards, distinguish rejected and uncertain operations, verify real behavior and presentation, and close only owned lifetimes. |
