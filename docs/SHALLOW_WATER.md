@@ -830,6 +830,28 @@ direct paths and optional early reflections. Underwater-specific propagation,
 cross-surface sound transmission and underwater optics need separate systems.
 [Native audio controls](AUDIO.md)
 
+### Compare a continuous waterline replay
+
+Start the spatial cues in air and let them play through entry, a submerged
+hold, and return to air. Keep one voice per layer. Use clips longer than the
+route or prepare them for looping. If the scene uses
+[rain gain](AUDIO_EVENTS.md#mix-continuous-ambience-with-rain), supply its
+wetness doses along the same replay. The listener filter acts on the final
+world mix, including any rain layer.
+
+Cook a second region from the same terrain, grid, and water inputs with
+`listener_audio` omitted. Replay the same motion, cue timing and weather
+against both regions. Inspect the committed water column along the route.
+Check that the listener reaches the intended depth above the bed and that
+the output settles back to the dry reference after resurfacing. Apply the
+same monitoring gain to both audition files and keep the original native
+WAVs for comparison.
+
+Save during the submerged hold while the cues are active. A fresh owner
+should recover the listener's depth and the voice cursors. Compare its
+continuation to a new replay attached at the same saved tick in the
+original owner. Both attachments start fresh audio filter history.
+
 ### Observe the water column at a world position
 
 Pass optional `points` to `runtime.water.inspect` alongside the session and
