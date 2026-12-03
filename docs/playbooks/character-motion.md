@@ -83,6 +83,8 @@ can author that clip from imported contact triangles. Check held-out pad
 points in native playback, including during release. The [oriented pickup camera review](../evidence/m2-oriented-pickup-visual.md)
 shows why a sampled pickup verdict and the approach path need separate checks.
 
+For a moving prop, [author the opening track](../../examples/hand-grip/README.md#author-an-opening-track-for-a-moving-handoff) and check the prop transform immediately before and after attachment and release. Inspect contact during wrist rotation and the prop’s velocity after release.
+
 Use the [reach and pickup example](../../examples/reach-pickup/README.md) to
 drive the same contact check from game input. Its compiled gameplay combines
 a timed reach, oriented IK, a finger layer and recoverable native pickup.
