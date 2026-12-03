@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.532
+
+- Agents can fit uneven rocks to sloped terrain using contact points sampled from a cooked mesh. Each proposed height adjustment can be reviewed and applied separately. [Ground placement](docs/GROUND_PLACEMENTS.md)
+
 ## 0.0.531
 
 - NPCs can follow a repeating daily schedule with temporary assignments. In Routine Yard the keeper walks home at closing time, responds to a call to the gate, and resumes the activity due when released. Saving and reopening the game preserves an interrupted routine. [Routine Yard](examples/routine-yard/README.md)

@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.531**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.532**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
 
@@ -11,6 +11,8 @@ same and a fresh process. Four NVIDIA Vulkan readbacks place the keeper at
 the expected station. The sample covers one active NPC. [Replay evidence](evidence/m2-routine-yard.md)
 
 An opt-in geometry trace recorded 696 bytes of cold geometry copies, 156 bytes on a later LOD reveal and zero bytes on warm reuse in a small fixture on AMD forward and NVIDIA deferred. Images matched with tracing on and off. These observations cover the profiler candidate on the 0.0.523 source base. Representative scene overhead still needs measurement. [Profiler](PROFILER.md)
+
+An uneven-rock placement fixture on Windows 0.0.523 raised one embedded rock by 6.5 cm and preserved an intentional clearance. The planner declined two placements with missing or conflicting support. These checks cover sampled contacts. [Uneven-rock workflow](GROUND_PLACEMENTS.md)
 
 Flat-base terrain contact planning uses a selected rigid primitive and explicit support colliders. A Windows native fixture verified two corrections on a slope and preserved a third prop’s intentional 0.20 m clearance. [Ground placement workflow and mesh limits](GROUND_PLACEMENTS.md)
 
