@@ -9,8 +9,6 @@ namespace Poima.Editor;
 
 internal sealed class KeptManagedPreviewWindow : Window, IDisposable
 {
-    internal const string PresentedSignal = "poima-kept-frame-presented";
-
     private readonly NativeHost host;
     private readonly EditorModel model;
     private readonly GameInput input;
@@ -22,6 +20,7 @@ internal sealed class KeptManagedPreviewWindow : Window, IDisposable
     private bool presented, disposed;
 
     internal string? Failure { get; private set; }
+    internal bool Presented => presented;
 
     internal KeptManagedPreviewWindow(ProjectLocation snapshot, WindowsManagedPreview build, LaunchOptions options)
     {
@@ -79,7 +78,7 @@ internal sealed class KeptManagedPreviewWindow : Window, IDisposable
             host.Call("desktop.play.resume", new() { ["session_id"] = session });
             presented = true;
             status.Text = identity + " · Playing. Click to take control. Press Esc to release the mouse.";
-            Console.WriteLine(PresentedSignal);
+            Console.WriteLine(KeptPlaybackOwner.PresentedSignal);
         }
         catch (Exception failure)
         {

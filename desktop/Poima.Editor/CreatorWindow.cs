@@ -797,39 +797,11 @@ internal sealed class CreatorWindow : Window
                 using var player = Process.Start(start) ?? throw new InvalidOperationException("Poima could not start the kept C# player.");
                 playingKept = true;
                 checking = null;
-                var diagnostics = player.StandardError.ReadToEndAsync();
-                var exited = player.WaitForExitAsync();
-                try
+                await KeptPlaybackOwner.WaitAsync(player, () =>
                 {
-                    var signal = await player.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(45));
-                    if (signal == KeptManagedPreviewWindow.PresentedSignal)
-                    {
-                        workDescription = "The kept C# build is playing in a separate window.";
-                        UpdateControls();
-                    }
-                    else if (signal is not null)
-                        throw new InvalidDataException("The kept player returned an unexpected startup response.");
-                }
-                catch (Exception failure) when (failure is TimeoutException or InvalidDataException)
-                {
-                    if (!player.HasExited)
-                    {
-                        player.CloseMainWindow();
-                        try { await exited.WaitAsync(TimeSpan.FromSeconds(5)); }
-                        catch (TimeoutException)
-                        {
-                            try { player.Kill(entireProcessTree: true); }
-                            catch (InvalidOperationException) when (player.HasExited) { }
-                            await exited;
-                        }
-                    }
-                    throw new InvalidOperationException(failure is TimeoutException
-                        ? "The kept C# build did not present a first frame in time." : failure.Message, failure);
-                }
-                await exited;
-                var detail = (await diagnostics).Trim();
-                if (player.ExitCode != 0)
-                    throw new InvalidOperationException(detail.Length == 0 ? "The kept C# player did not close cleanly." : detail);
+                    workDescription = "The kept C# build is playing in a separate window.";
+                    UpdateControls();
+                });
             }
             finally
             {

@@ -41,6 +41,7 @@ public sealed class App : Application
                         return;
                     }
                     if (player.Failure is { } message) Console.Error.WriteLine(message);
+                    else if (!player.Presented) Console.WriteLine(KeptPlaybackOwner.CancelledSignal);
                     desktop.Shutdown(player.Failure is null ? 0 : 4);
                 };
                 desktop.MainWindow = player;
