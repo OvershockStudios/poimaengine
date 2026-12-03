@@ -1290,6 +1290,22 @@ Pixel visibility and final foam coverage also depend on scene depth,
 view angle, pattern and lighting. Use a retained camera replay to
 judge the appearance.
 
+Run the synthetic clean-export regression against a matching native
+tool and a feature-capable installed Windows runtime.
+
+```sh
+python3 tests/world_water_contract.py ./path/to/poima.exe \
+  --runtime-root ./path/to/installed-runtime --foam-bathymetry \
+  --evidence ./foam-bed-export.json
+```
+
+Add `--windows-interop` from WSL. The test exercises guarded plan and
+cook, rejects runtime manifests with the feature missing or disabled,
+checks the exported asset hash and opens the relocated game with the
+source recipe and original project path unavailable. It compares the
+authored and exported CPU foam references, including a full-weight
+sample, a faded sample and a missing entry. GPU capture is separate.
+
 ### Carry foam with shallow flow
 
 Add a top-level `foam_transport` profile to the region plan and set
