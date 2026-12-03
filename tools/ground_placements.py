@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Propose, apply, or restore bounded world-up corrections for static props."""
+"""Plan, propose, apply, or restore bounded world-up corrections for static props."""
 
 import argparse
 from contextlib import contextmanager
@@ -187,6 +187,63 @@ def suggest(client, authored, target, contact, placement, limit, session):
                          proposed_transform=prior | dict(position=position),shifted_rays=shifted)
 
 
+def flat_base_plan(client, revision, source):
+    check(isinstance(source, dict) and set(source) == {'format', 'targets'} and
+          source['format'] == 'poima.flat-base-contact-input.v1', 'Expected a flat-base contact input v1.')
+    targets = source['targets']
+    check(isinstance(targets, list) and 1 <= len(targets) <= 16, 'Supply 1–16 flat-base targets.')
+    sample_fields = ('above_m', 'below_m', 'max_clearance_m', 'max_embed_m', 'min_up_normal')
+    fields = {'entity', 'node', 'support_entities', *sample_fields}
+    authored = Authored(client, revision)
+    bases = {}
+    planned = []
+    for target in targets:
+        check(isinstance(target, dict) and set(target) == fields, 'Invalid flat-base target fields.')
+        entity_id, node = target['entity'], target['node']
+        check(valid_id(entity_id) and type(node) is int and node >= 0, 'Invalid entity ID or model node.')
+        entity = authored.entity(entity_id)
+        mesh = entity['components'].get('StaticMesh') if entity is not None else None
+        check(mesh is not None, f'{entity_id}: expected a cooked StaticMesh primitive.')
+        binding = (mesh['asset'], mesh['primitive'], node)
+        if binding not in bases:
+            bases[binding] = flat_base_vertices(client, *binding)
+        tolerances = {name: target[name] for name in sample_fields}
+        samples = [dict(name=f'base vertex {index}', role='contact', local=list(vertex), **tolerances)
+                   for index, vertex in enumerate(bases[binding], start=1)]
+        planned.append(dict(entity=entity_id, policy='grounded',
+                            support_entities=target['support_entities'], samples=samples))
+    plan = dict(format='poima.placement-audit-plan.v1', targets=planned)
+    parse_plan(plan)
+    return plan
+
+
+def flat_base_vertices(client, asset, primitive, node):
+    # Sample the rigid primitive in mesh-local coordinates. The authored runtime
+    # entity matrix supplies placement, including any source node transform
+    # already applied during instantiation.
+    items = client.call('asset.inspect', dict(asset=asset, section='primitives',
+                                             offset=primitive, limit=1))['items']
+    check(len(items) == 1 and items[0]['index'] == primitive and not items[0]['skinned'],
+          'Expected a rigid cooked primitive.')
+    count = items[0]['vertices']
+    check(3 <= count <= 4096, 'Expected 3–4096 vertices in the selected primitive.')
+    vertices = []
+    for offset in range(0, count, 64):
+        page = client.call('asset.animation.sample', dict(asset=asset, time=0, section='vertices',
+                           node=node, primitive=primitive, offset=offset, limit=64))
+        check(page['total'] == count and len(page['items']) == min(64, count - offset),
+              'Unexpected cooked vertex page.')
+        vertices.extend(tuple(item['position']) for item in page['items'])
+    bottom = min(point[1] for point in vertices)
+    base = sorted({point for point in vertices if point[1] == bottom})
+    check(3 <= len(base) <= 32, 'Expected 3–32 distinct vertices on the local minimum-Y plane.')
+    first, second = base[:2]
+    check(any((second[0] - first[0]) * (point[2] - first[2]) !=
+              (second[2] - first[2]) * (point[0] - first[0]) for point in base[2:]),
+          'Expected a noncollinear flat base in mesh-local XZ.')
+    return base
+
+
 def compute(client, world, targets, limit):
     authored = Authored(client,world['revision'])
     all_support = {support for target in targets for support in target['support_entities']}
@@ -364,9 +421,9 @@ def execute(client, mode, proposal, world, digest, locator):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('mode',choices=('propose','apply','rollback'))
+    parser.add_argument('mode',choices=('plan-flat-base','propose','apply','rollback'))
     parser.add_argument('binary',type=Path)
-    parser.add_argument('input',type=Path,help='Audit plan for propose, grounding proposal for apply or rollback')
+    parser.add_argument('input',type=Path,help='Flat-base inputs, an audit plan for propose, or a grounding proposal for apply or rollback')
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--world',help='Existing world path in the native executable’s path syntax')
     source.add_argument('--project',help='Existing project manifest in the native executable’s path syntax')
@@ -390,7 +447,9 @@ def main():
             with WorldClient.open(binary,args.world,project=args.project,
                                   trace_directory=args.trace_directory) as client:
                 world = inspect(client)
-                if args.mode=='propose':
+                if args.mode=='plan-flat-base':
+                    report = flat_base_plan(client, world['revision'], data)
+                elif args.mode=='propose':
                     decisions,evidence = compute(client,world,parse_plan(data),limit)
                     report = dict(format=FORMAT,authored_world=world,world_locator=locator,
                                   executable_sha256=digest,plan=data,max_world_shift_m=limit,

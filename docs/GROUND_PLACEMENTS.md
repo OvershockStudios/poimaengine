@@ -7,6 +7,47 @@ same contact points and native collider rays as the
 [placement audit](PLACEMENT_AUDIT.md). Use
 [foliage scatter](FOLIAGE_SCATTER.md) to plan new terrain instances from a pivot.
 
+## Generate witness points from a flat base
+
+Use `plan-flat-base` for an existing cooked rigid `StaticMesh` whose intended
+bearing surface is its local minimum-Y plane. It reads the primitive bound to
+the authored entity and uses the actual cooked vertex coordinates, including
+any offset from the entity origin. Inspect the asset's `nodes` section to find
+a model node that binds the selected primitive. Supply the intended cooked
+terrain collider IDs for each prop and choose a clearance tolerance that
+accounts for any deliberate elevation. The ray search extends farther than
+the corresponding tolerances.
+
+```json
+{
+  "format": "poima.flat-base-contact-input.v1",
+  "targets": [{
+    "entity": "00000000000000000000000000000010",
+    "node": 0,
+    "support_entities": ["00000000000000000000000000000001"],
+    "above_m": 0.25,
+    "below_m": 0.6,
+    "max_clearance_m": 0.025,
+    "max_embed_m": 0.025,
+    "min_up_normal": 0.7
+  }]
+}
+```
+
+```sh
+python tools/ground_placements.py plan-flat-base PATH_TO_POIMA flat-base.json \
+  --world PATH_TO_WORLD --output contact-plan.json --trace-directory base-wire
+```
+
+Review the generated audit plan, then use it with `propose` below. The command
+accepts up to 16 selected entities and up to 4,096 cooked vertices per primitive.
+It emits every distinct lowest vertex, requiring 3–32 such vertices with a
+noncollinear XZ footprint. Regenerate the plan if the mesh binding changes.
+For feet, irregular rocks, nearly planar bases, or other bearing surfaces,
+choose [explicit local witnesses](PLACEMENT_AUDIT.md#choose-contact-points-and-surfaces).
+Multiple points can report different gaps on a slope. When no common vertical
+shift satisfies the tolerances, inspect the pose and contact geometry.
+
 ## Propose
 
 Supply a [placement audit plan](PLACEMENT_AUDIT.md#run-a-headless-audit)
@@ -127,3 +168,13 @@ establish footprint-wide support, volumetric collision, static stability, or
 rendered ground contact. Use the intended matching collider and render asset,
 and review the result from the player camera. Props with exact zero tolerance
 or query results on unstable collider boundaries may need manual editing.
+
+To exercise flat-base plan generation, run
+`python tests/terrain_contact_plan.py PATH_TO_POIMA --output NEW_DIRECTORY`.
+The Windows 0.0.523 headless fixture measured four cooked witnesses per prop
+on one sloped heightfield. An offset-base block measured 0.10 m clear and a
+second block measured 0.08 m embedded. The proposal lowered the first by
+0.08002 m and raised the second by 0.06002 m, and a fresh runtime measured both
+within the authored 0.02 m tolerance after apply. The third block's deliberate
+0.20 m clearance was within its 0.24 m tolerance and its transform stayed
+unchanged. Add `--windows-interop` when launching the Windows CLI from WSL.
