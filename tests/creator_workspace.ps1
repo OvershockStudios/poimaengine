@@ -2806,11 +2806,18 @@ function Complete-GameZipPicker([IntPtr]$creator, $Archive) {
     })
     try {
         $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
-        if (!$Archive) { Invoke-Control 'Cancel' }
-        else {
+        # Native picker UIA Invoke can refuse to activate a button on the inactive
+        # test desktop. Send the command only to this already owned dialog.
+        if (!$Archive) {
+            if (![CreatorTestWindow]::PostMessage($handle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero)) {
+                throw 'Could not cancel the owned ZIP picker.'
+            }
+        } else {
             $field = Wait-For 'the archive filename field' { Find-ControlId '1001' }
             $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($Archive)
-            Invoke-Control 'Save'
+            if (![CreatorTestWindow]::PostMessage($handle, 0x0111, [IntPtr]1, [IntPtr]::Zero)) {
+                throw 'Could not submit the owned ZIP picker.'
+            }
         }
         $null = Wait-For 'the save dialog to close' {
             [CreatorTestWindow]::FindDialog($creator, 'Save game ZIP') -eq [IntPtr]::Zero
