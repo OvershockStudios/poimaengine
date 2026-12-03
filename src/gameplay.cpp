@@ -140,7 +140,24 @@ void validate_offered_contract(const gameplay_abi::Contract& offered,const gamep
     const auto invalid=gameplay_abi::compatibility_error(gameplay_abi::Contract{},offered);
     if(!invalid.empty())throw std::runtime_error("Offered gameplay availability is invalid: "+invalid);
 }
-template<class F>void with_prefix_service_view(const gameplay_abi::Contract& required,const PoimaGameServices& provided,F&& callback) {
+// Projection layers borrow a callback for the duration of the enclosing call.
+// A shared callback type keeps the prefix and its validation compiled once
+// instead of specializing them for each combination of extension layers.
+class ServiceViewCallback {
+public:
+    template<class F>
+    ServiceViewCallback(const F& callback)
+        : context_(&callback), invoke_([](const void* context,const PoimaGameServices* services) {
+            (*static_cast<const F*>(context))(services);
+        }) {}
+
+    void operator()(const PoimaGameServices* services) const { invoke_(context_,services); }
+
+private:
+    const void* context_;
+    void (*invoke_)(const void*,const PoimaGameServices*);
+};
+void with_prefix_service_view(const gameplay_abi::Contract& required,const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(std::find(required.features.begin(),required.features.end(),gameplay_abi::physical_recovery_feature)!=required.features.end()) {
         auto extended=gameplay_abi::physical_recovery_view(required,provided);
         callback(&gameplay_abi::physical_rig_drive_baseline(extended.animation.drive));return;
@@ -657,7 +674,7 @@ template<class F>void with_prefix_service_view(const gameplay_abi::Contract& req
     check(extended.animation_get_extended && extended.animation_set_extended,"Gameplay animation extension callback is absent.");
     callback(&extended.baseline);
 }
-template<class F>void with_attachment_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,const PoimaGameServices& provided,F&& callback) {
+void with_attachment_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(!has_attachments) {
         with_prefix_service_view(prefix,provided,callback);
         return;
@@ -678,8 +695,8 @@ template<class F>void with_attachment_service_view(const gameplay_abi::Contract&
     baseline.bytes=sizeof(view);
     callback(&baseline);
 }
-template<class F>void with_particle_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
-    const PoimaGameServices& provided,F&& callback) {
+void with_particle_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
+    const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(!has_particle_bursts) {
         with_attachment_service_view(prefix,has_attachments,provided,callback);
         return;
@@ -698,8 +715,8 @@ template<class F>void with_particle_service_view(const gameplay_abi::Contract& p
     baseline.bytes=sizeof(view);
     callback(&baseline);
 }
-template<class F>void with_surface_mark_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
-    bool has_surface_marks,const PoimaGameServices& provided,F&& callback) {
+void with_surface_mark_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
+    bool has_surface_marks,const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(!has_surface_marks) {
         with_particle_service_view(prefix,has_attachments,has_particle_bursts,provided,callback);
         return;
@@ -720,8 +737,8 @@ template<class F>void with_surface_mark_service_view(const gameplay_abi::Contrac
     baseline.bytes=sizeof(view);
     callback(&baseline);
 }
-template<class F>void with_directional_surface_mark_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
-    bool has_surface_marks,bool has_directional_marks,const PoimaGameServices& provided,F&& callback) {
+void with_directional_surface_mark_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
+    bool has_surface_marks,bool has_directional_marks,const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(!has_directional_marks) {
         with_surface_mark_service_view(prefix,has_attachments,has_particle_bursts,has_surface_marks,provided,callback);
         return;
@@ -742,8 +759,8 @@ template<class F>void with_directional_surface_mark_service_view(const gameplay_
     baseline.bytes=sizeof(view);
     callback(&baseline);
 }
-template<class F>void with_textured_surface_mark_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
-    bool has_surface_marks,bool has_directional_marks,bool has_textured_marks,const PoimaGameServices& provided,F&& callback) {
+void with_textured_surface_mark_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
+    bool has_surface_marks,bool has_directional_marks,bool has_textured_marks,const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(!has_textured_marks) {
         with_directional_surface_mark_service_view(prefix,has_attachments,has_particle_bursts,
             has_surface_marks,has_directional_marks,provided,callback);
@@ -766,9 +783,9 @@ template<class F>void with_textured_surface_mark_service_view(const gameplay_abi
     baseline.bytes=sizeof(view);
     callback(&baseline);
 }
-template<class F>void with_timed_surface_mark_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
+void with_timed_surface_mark_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
     bool has_surface_marks,bool has_directional_marks,bool has_textured_marks,bool has_timed_marks,
-    const PoimaGameServices& provided,F&& callback) {
+    const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(!has_timed_marks) {
         with_textured_surface_mark_service_view(prefix,has_attachments,has_particle_bursts,
             has_surface_marks,has_directional_marks,has_textured_marks,provided,callback);
@@ -791,9 +808,9 @@ template<class F>void with_timed_surface_mark_service_view(const gameplay_abi::C
     baseline.bytes=sizeof(view);
     callback(&baseline);
 }
-template<class F>void with_wetness_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
+void with_wetness_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
     bool has_surface_marks,bool has_directional_marks,bool has_textured_marks,bool has_timed_marks,bool has_wetness,
-    const PoimaGameServices& provided,F&& callback) {
+    const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(!has_wetness) {
         with_timed_surface_mark_service_view(prefix,has_attachments,has_particle_bursts,
             has_surface_marks,has_directional_marks,has_textured_marks,has_timed_marks,provided,callback);
@@ -816,9 +833,9 @@ template<class F>void with_wetness_service_view(const gameplay_abi::Contract& pr
     baseline.bytes=sizeof(view);
     callback(&baseline);
 }
-template<class F>void with_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
+void with_service_view(const gameplay_abi::Contract& prefix,bool has_attachments,bool has_particle_bursts,
     bool has_surface_marks,bool has_directional_marks,bool has_textured_marks,bool has_timed_marks,bool has_wetness,
-    bool has_solar_lighting,const PoimaGameServices& provided,F&& callback) {
+    bool has_solar_lighting,const PoimaGameServices& provided,ServiceViewCallback callback) {
     if(!has_solar_lighting) {
         with_wetness_service_view(prefix,has_attachments,has_particle_bursts,has_surface_marks,has_directional_marks,
             has_textured_marks,has_timed_marks,has_wetness,provided,callback);
