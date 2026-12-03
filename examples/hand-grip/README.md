@@ -288,3 +288,59 @@ This option supports shared weights across the declared two-hinge
 chain. Curved handle patches, weighting to other chains and authored
 rest poses with mismatched bind frames require another authoring path.
 [Shared-pad native verification](../../docs/evidence/hand-contact-fit.md#shared-pad-weights)
+
+## Author an opening track for a moving handoff
+
+Add an `opening` object to a fitted grip recipe. Supply one
+`[proximal, distal]` degree pair per digit in recipe order, inside the
+declared limits. The example opens one digit to 0° on both hinges over
+12 ticks at 60 Hz.
+
+```json
+{
+  "opening": {
+    "ticks": 12,
+    "joint_degrees": [[0, 0]]
+  }
+}
+```
+
+The tool cooks the static grip and opening clip in one authoring
+request. Time zero of the opening clip is the same fitted closed pose.
+The final key holds the supplied open pose. The result keeps the
+static `layer` and adds `opening.layer`, `opening.clip`, the cooked
+`opening.seconds`, and `opening.item_grip`. The last field gives the
+wrist grip frame expressed in the item frame, the inverse of the
+normalized prop mount. Use the returned cooked duration when seeking.
+
+An existing [Reach Pickup](../reach-pickup/README.md) or
+[Carry Props](../carry-props/README.md) game can use the opening layer
+and assign `FingerLayer`, `OpenClip` and `OpenTime` from its slot, clip
+and duration. Use `opening.item_grip` for the item-side `Grip*` fields.
+Those examples retain their own timing and probe policies.
+
+For a direct agent-authored handoff, keep the opening clip paused and
+drive its time explicitly along with the arm. Set the dedicated layer
+weight to one when using it to own finger pose.
+
+1. Author the two-bone arm and its world-space target. For a prescribed
+   kinematic prop path, compose the upcoming item transform with
+   `opening.item_grip` to get the wrist target for that tick. Convert the
+   target orientation to the rig's logical frame. Submit the kinematic
+   motion, IK and finger time in the same guarded step. An arbitrary
+   physical object's next transform is unavailable to this recipe.
+2. Approach with fingers open, then seek toward the fitted closed pose.
+   Use [committed frame and pad checks](../../docs/ITEM_ATTACHMENTS.md#require-contact-at-sampled-points)
+   before requesting a guarded same-tick `keep_world` attachment.
+   On interruption or contact refusal, retain the previous item owner
+   and lower the arm's reach weight before a fresh attempt.
+3. Keep the track at time zero while carrying and rotating the held item.
+   For a physical release, derive velocities from adjacent committed
+   poses at the release-body anchor and use
+   [release to world physics](../../docs/ITEM_ATTACHMENTS.md#release-to-world-physics).
+   Keep the grasp closed through the transfer tick. Drive the opening on
+   subsequent ticks after the release succeeds.
+
+The [native moving-goal check](../../docs/evidence/hand-contact-fit.md#moving-goal-handoff)
+uses a prescribed prop path, an interrupted approach, a 21° held wrist
+rotation, and a momentum-preserving release.

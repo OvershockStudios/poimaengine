@@ -260,7 +260,7 @@ def paged(rpc,method,params):
 
 
 def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips, slot=1, name='Planar grip',
-                 pad_skinning='distal'):
+                 pad_skinning='distal',opening=None):
     if pad_skinning not in ('distal','proximal-distal'):
         raise ValueError('pad_skinning must be distal or proximal-distal')
     wrist=index(wrist,'wrist')
@@ -274,6 +274,13 @@ def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips
     rotation=unit(rotation,'Item mount quaternion')
     if not isinstance(digits,list) or not 1<=len(digits)<=4:
         raise ValueError('Select between one and four nonoverlapping two-hinge digits')
+    opening_times=None
+    if opening is not None:
+        required(opening,'ticks','joint_degrees')
+        ticks=index(opening['ticks'],'Opening duration')
+        if not 2<=ticks<=120 or not isinstance(opening['joint_degrees'],list) or len(opening['joint_degrees'])!=len(digits):
+            raise ValueError('Opening needs 2–120 ticks and one pair of joint angles per selected digit')
+        opening_times=ticks/60,{}
     hand=CookedGeometry(rpc,asset,hand_mesh)
     handle=CookedGeometry(rpc,prop['asset'],prop)
     def selected_node(selected_asset, node):
@@ -315,6 +322,12 @@ def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips
             limits=[vector(digit[key],2,key,180) for key in ('proximal_limits_deg','distal_limits_deg')]
             if any(not 0<=hi-lo<=179.9 for lo,hi in limits):
                 raise ValueError('Each ordered hinge interval must span at most 179.9°')
+            if opening_times is not None:
+                end_degrees=vector(opening['joint_degrees'][i-1],2,'Opening hinge angles',180)
+                for joint,angle,interval in zip((p,d),end_degrees,limits,strict=True):
+                    if not interval[0]<=angle<=interval[1]:
+                        raise ValueError('Opening hinge angle is outside its declared interval')
+                    opening_times[1][joint]=angle
             preferred=vector([digit['preferred_proximal_deg']],1,'Preferred proximal angle',180)[0]
             if not limits[0][0]<=preferred<=limits[0][1]:
                 raise ValueError('Preferred proximal angle is outside its hinge interval')
@@ -352,12 +365,16 @@ def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips
             raise ValueError(f'Digit {i}: {error}') from error
 
     staged=stage_grip(rpc,asset=asset,wrist=wrist,joints=tracks,
-        compatible_clips=compatible_clips,slot=slot,name=name)
+        compatible_clips=compatible_clips,slot=slot,name=name,opening=opening_times)
     # Return the same normalized mount used by the geometric calculation.
     result=staged | dict(fit=results, joints=tracks, wrist=wrist,
         prop=dict(prop,item_to_wrist=dict(position=position,rotation=rotation)))
     if pad_skinning=='proximal-distal':
         result['pad_skinning']=pad_skinning
+    if opening_times is not None:
+        inverse=[-rotation[0],-rotation[1],-rotation[2],rotation[3]]
+        offset=transform(mul(position,-1),[0,0,0],inverse)
+        result['opening']['item_grip']=dict(position=offset,rotation=inverse)
     return result
 
 

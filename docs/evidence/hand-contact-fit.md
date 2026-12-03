@@ -159,3 +159,55 @@ python3 tests/hand_grip_shared_pad_cli.py --binary /path/to/poima \
 | Authoring command | `1b83f7a5fabc0e64e9c1e77f147545f98915a16e68717985bf807041ac25a810` |
 | Native comparison | `b4d09dddf3a9c0d5d8a9e63b860f4858d4b7d69a071a6179d31498f7b8b607b5` |
 | CLI wire audit | `b67d573388063aa2bd6386f21b75345e81efa8c4809874c4a9ea25480fee93db` |
+
+## Moving-goal handoff
+
+The [animated handoff check](../../tests/animated_grip_handoff.py)
+adds a two-bone arm to the original shared-weight pad fixture. The
+standalone planar authoring command cooks a calibrated closed pose and
+12-tick opening track in one request. A preflight with opening angles
+outside their hinge interval refuses before clip publication. An agent
+can reuse the returned action layer, item grip frame and duration with
+the same native IK and item operations.
+
+The stationary player camera observes 43 fixed ticks. The prop
+translates and rotates on a prescribed kinematic mount while the arm
+approaches. A guarded pickup at tick 4 fails before the interrupted
+reach recedes. The second reach closes at tick 20, attaches the prop
+without repositioning it, and rotates the held wrist by 21° through
+tick 30. The same-tick release keeps the prop at its committed matrix
+and hands it to a dynamic proxy. Fingers open over the next 12 ticks.
+
+| Windows Poima 0.0.523 measurement | Value |
+| --- | ---: |
+| Peak held pad gap, eight selected skin probes | 0.419 mm |
+| Peak camera-relative wrist step | 18.47 mm and 6.24° |
+| Maximum prop matrix-component change at attachment | 1.12 × 10⁻¹⁶ |
+| Maximum prop matrix-component change at release | 1.12 × 10⁻¹⁶ |
+| Released proxy angular velocity about Z | 2.199 rad/s |
+
+The player camera matrices are identical throughout. The released
+proxy inherits the measured linear and angular velocities. A new
+process resumes from the interrupted reach with identical sampled
+motion. Four complete archive comparisons verify rejection
+preservation, cold restore, release and final state. The comparison
+covers 284 direct native RPC pairs and 62 CLI request/reply pairs.
+The earlier distal-only and shared-weight static command checks also
+pass.
+
+```sh
+python3 tests/animated_grip_handoff.py --binary /path/to/poima \
+  --output /path/to/fresh-results
+```
+
+The procedural fixture verifies committed motion, skin samples and
+attachment ownership. The optional `--gpu` path requests player-camera
+frames and same-tick images at both handoff boundaries. Rendered
+appearance, anatomical motion and an unpredicted physical prop remain
+separate qualification scopes.
+
+| Motion proof artifact | SHA-256 |
+| --- | --- |
+| Native Windows executable | `7e7ecec9569c01bc18dd9f7225880be893f665293192be8a6c953235d08e373c` |
+| Complete CPU comparison | `58a2d46b9ff661474abbdb0dd1aa458ac2dfe15bef2067c42792f9491542139c` |
+| Independent wire and save audit | `3ea47ac57294cea131607fa2fa2c6629c79af57a434d80245a1b0e809d20e646` |

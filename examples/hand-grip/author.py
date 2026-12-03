@@ -3,6 +3,7 @@
 """Stage a calibrated hand pose using Poima's cooked clips and masked layers."""
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
 
@@ -31,8 +32,8 @@ def grip_channels(rpc, asset, selected_clips, supports_channel_pages):
             yield clip, row
 
 
-def stage_grip(rpc, *, asset, wrist, joints, compatible_clips, slot=1, name='Static hand grip'):
-    """Cook a single frame and return a zero-weight override layer for a compatible rig."""
+def stage_grip(rpc, *, asset, wrist, joints, compatible_clips, slot=1, name='Static hand grip', opening=None):
+    """Cook a closed grip and optionally an opening specified by duration and angles by node."""
     if type(slot) is not int or not 1 <= slot <= 4:
         raise ValueError('slot must be an integer from 1 to 4')
     if type(wrist) is not int or wrist < 0:
@@ -76,13 +77,30 @@ def stage_grip(rpc, *, asset, wrist, joints, compatible_clips, slot=1, name='Sta
             raise ValueError(f"base clip {clip} keys {row['path']} on finger node {row['node']}")
 
     ordered_nodes = sorted(tracks)
-    cooked = rpc('asset.animation.author', dict(asset=asset,
-        clips=[dict(name=name, tracks=[tracks[node] for node in ordered_nodes])]))
+    closed_tracks = [tracks[node] for node in ordered_nodes]
+    clips = [dict(name=name, tracks=closed_tracks)]
+    if opening is not None:
+        seconds, degrees = opening
+        if type(seconds) not in (int, float) or not math.isfinite(seconds) or seconds <= 0:
+            raise ValueError('Opening duration must be positive and finite')
+        if not isinstance(degrees, dict) or set(degrees) != set(tracks) or any(
+            'hinge' not in track for track in closed_tracks
+        ):
+            raise ValueError('Opening must specify a hinge angle for every selected grip joint')
+        action_tracks = [dict(track, keys=[*track['keys'], dict(time=seconds, degrees=degrees[track['node']])])
+                         for track in closed_tracks]
+        clips.append(dict(name=name+' opening',tracks=action_tracks))
+    cooked = rpc('asset.animation.author',dict(asset=asset,clips=clips))
     clip = cooked['clips'][0]['index']
-    return dict(asset=cooked['asset'], base_asset=asset, compatible_clips=checked_clips,
-                layer=dict(slot=slot, mode='override', clip=clip, time=0, speed=1,
-                           loop=False, playing=False, weight=0,
-                           mask=[dict(node=node, weight=1) for node in ordered_nodes]))
+    result = dict(asset=cooked['asset'],base_asset=asset,compatible_clips=checked_clips,
+                  layer=dict(slot=slot,mode='override',clip=clip,time=0,speed=1,
+                             loop=False,playing=False,weight=0,
+                             mask=[dict(node=node,weight=1) for node in ordered_nodes]))
+    if opening is not None:
+        action=cooked['clips'][1]
+        result['opening']=dict(clip=action['index'],seconds=action['duration'],
+            layer=dict(result['layer'],clip=action['index']))
+    return result
 
 
 def main():
