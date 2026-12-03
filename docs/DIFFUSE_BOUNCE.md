@@ -127,8 +127,8 @@ one-bounce outgoing diffuse radiance and emission from the nearest hit.
 It also tests donor-to-light visibility against the selected boxes.
 It returns a guarded world transaction and replaces an existing room with
 identical bounds. Re-bake after changing the light,
-material, doorway or geometry. The bake evaluates a single static bounce from the selected opaque,
-untextured geometry and local sources.
+material, doorway or geometry. The bake evaluates a single static bounce from selected opaque geometry
+and local sources.
 
 Select point lights with `--point ID` and spot lights with `--spot ID`.
 Both use candela intensity, inverse-square attenuation, and the authored
@@ -155,12 +155,32 @@ Use `--mesh-geometry` on the room witness to check the projected-area
 integral, a donor behind both orientations of a wall, shadow rays,
 cutout rejection, and the cooked asset hash.
 
+Textured mesh donors use the cooked UV0 at the ray hit. The baker resolves
+base-color, emissive and metallic-roughness maps from the primitive and its
+`PbrTextures` overrides, including null clears. Base color and emissive
+texels decode from sRGB before filtering. The metallic factor multiplies
+the linear blue channel. The bake uses the authored nearest or bilinear
+magnification filter at mip zero, with repeat, mirrored repeat and clamp
+addressing. Camera-dependent mip selection is outside this offline model.
+Use `--textured-meshes` on the room witness to compare embedded and
+overridden maps against a projected-area integral.
+
+Use `--mesh-occluder ENTITY_ID` for a fully opaque imported mesh that should
+block both probe and donor-to-light rays without contributing radiance.
+This is useful for textured architecture whose materials are out of scope
+for the donor bake. Selecting a mesh as a donor already lets it block light
+under the probe and shadow sidedness rules above. Select each entity once.
+
 The mesh reader accepts static cooked formats v3, v5 and v6, with up to
-16,384 selected triangles and 128 MiB of unique cooked inputs per bake.
-Choose rigid, opaque primitives without textures, vertex color, wetness,
-diffuse transmission, LODs, or displacement. Place zone bounds in the
-room's free air. Automatic placement checks clearance from the imported
-triangle surfaces and from the solid boxes.
+32,768 selected triangles and 128 MiB of unique cooked inputs per bake.
+Donor maps require RGBA8. The bake uses geometric normals and diffuse
+reflectance. Vertex colors, normal maps, occlusion maps, specular,
+wetness and surface layers do not contribute to the bake. Choose opaque
+primitives without diffuse transmission, LODs or displacement. Imported
+blocker-only materials can carry wetness or surface layers since the
+bake uses their fixed triangle geometry. Place zones in the room's free
+air. Automatic placement checks clearance from imported triangle surfaces
+and solid boxes. Primitive-box donors still require untextured materials.
 
 Pass `--samples-per-axis 768` to increase sampling for small donors or
 narrow openings. The optional count accepts integers from 96 to 3072,

@@ -9,7 +9,8 @@ $engineExe = Join-Path $Engine 'poima.exe'
 $bake = Join-Path $Engine 'poima-room-bake.cmd'
 $sample = Join-Path $Engine 'lighting\examples\two-zone-starter.jsonl'
 $meshModule = Join-Path $Engine 'lighting\mesh_geometry.py'
-foreach ($file in @($engineExe, $bake, $sample, $meshModule, (Join-Path $Engine 'lighting\README.md'))) {
+$textureModule = Join-Path $Engine 'lighting\texture_sampling.py'
+foreach ($file in @($engineExe, $bake, $sample, $meshModule, $textureModule, (Join-Path $Engine 'lighting\README.md'))) {
     if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required installed file missing: $file" }
 }
 if (Test-Path -LiteralPath $Output) { throw 'Use a new output directory.' }
@@ -22,8 +23,8 @@ try {
     $env:PYTHONPATH = $null
     $project = Join-Path $Output 'Irradiance Room'
     $help = & $bake --help
-    if ($LASTEXITCODE -ne 0 -or "$help" -notmatch '--zone' -or "$help" -notmatch '--spot' -or "$help" -notmatch '--mesh') {
-        throw 'Installed help did not list zone, spot and mesh baking.'
+    if ($LASTEXITCODE -ne 0 -or "$help" -notmatch '--zone' -or "$help" -notmatch '--spot' -or "$help" -notmatch '--mesh-occluder') {
+        throw 'Installed help did not list zone, spot and mesh occluder baking.'
     }
     $created = & $engineExe project create $project --name 'Irradiance Room' | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0 -or $created.status -ne 'ok') { throw 'Could not create the sample project.' }

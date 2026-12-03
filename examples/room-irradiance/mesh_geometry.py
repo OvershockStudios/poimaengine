@@ -7,11 +7,14 @@ import math
 import re
 import struct
 
-MAX_TRIANGLES = 16_384
+from texture_sampling import SurfaceMaterial, Texture, read_image
+
+MAX_TRIANGLES = 32_768
 MAX_PACKAGE_BYTES = 64 * 1024 * 1024
 MAX_SELECTED_BYTES = 128 * 1024 * 1024
 POSITION = struct.Struct('<3f')
 INDEX = struct.Struct('<I')
+UV = struct.Struct('<2f')
 
 
 def dot(a, b):
@@ -72,7 +75,16 @@ def read_cooked(path, asset, budget):
         cursor = end
     if cursor != stop:
         raise ValueError('Cooked mesh geometry length does not match its primitive table')
-    return data,rows
+    images = metadata['images']
+    if not isinstance(images,list) or len(images)>256:
+        raise ValueError('Invalid cooked mesh image table')
+    decoded = []
+    for description in images:
+        image,stop = read_image(data,stop,description)
+        decoded.append(image)
+    if stop != len(data):
+        raise ValueError('Trailing bytes in cooked mesh images')
+    return data,rows,decoded
 
 
 @dataclass(frozen=True)
@@ -83,9 +95,10 @@ class Triangle:
     normal: tuple
     low: tuple
     high: tuple
+    uv: tuple | None
 
     @classmethod
-    def from_points(cls, first, second, third):
+    def from_points(cls, first, second, third, uv=None):
         edge_u,edge_v = add(second,first,-1),add(third,first,-1)
         face = cross(edge_u,edge_v)
         area = math.hypot(*face)
@@ -93,7 +106,7 @@ class Triangle:
             raise ValueError('Degenerate cooked triangle after the entity transform')
         axes = list(zip(first,second,third,strict=True))
         return cls(first,edge_u,edge_v,tuple(x/area for x in face),
-                   tuple(map(min,axes)),tuple(map(max,axes)))
+                   tuple(map(min,axes)),tuple(map(max,axes)),uv)
 
     def hit(self, origin, direction, limit, two_sided):
         # Winding controls donor sidedness. Selected opaque triangles cast
@@ -114,7 +127,11 @@ class Triangle:
         if not .0001 < distance < limit:
             return None
         normal = self.normal if determinant > 0 else tuple(-x for x in self.normal)
-        return distance,normal
+        if self.uv is None:
+            return distance,normal
+        p0,p1,p2 = self.uv
+        uv = tuple(a+(b-a)*u+(c-a)*v for a,b,c in zip(p0,p1,p2,strict=True))
+        return distance,normal,uv
 
     def near(self, point, margin):
         # Closest point is on the face projection or one of its edges.
@@ -188,44 +205,103 @@ class Tree:
 @dataclass(frozen=True)
 class Mesh:
     tree: Tree
-    albedo: tuple
-    emission: tuple
+    material: SurfaceMaterial
     double_sided: bool
+    occluder_only: bool
 
     def hit(self, origin, direction, limit, *, occlusion=False):
-        return self.tree.hit(origin,direction,limit,self.double_sided or occlusion)
+        return self.tree.hit(origin,direction,limit,self.double_sided or occlusion or self.occluder_only)
 
     def contains(self, point, margin=0.):
         return self.tree.near(point,margin)
+
+    def material_at(self, hit):
+        return self.material.sample(hit[2] if len(hit)==3 else None)
 
 
 class CookedMeshes:
     def __init__(self, directory):
         self.directory = directory
         self.packages = {}
+        self.images = {}
         self.remaining_bytes = MAX_SELECTED_BYTES
         self.remaining_triangles = MAX_TRIANGLES
 
-    def load(self, components):
-        binding = components['StaticMesh']
-        unsupported = ('displacement','foliage_motion','lods','surface_layer')
-        if (binding['visible'] is not True or any(key in binding for key in unsupported) or
-                any(key in components for key in ('PbrTextures','SurfaceWetness','SkinnedMesh'))):
-            raise ValueError('Choose a visible static mesh without texture overrides, deformation, wetness, or LOD bindings')
-        asset = binding['asset']
+    def package(self, asset):
         if not isinstance(asset,str) or not re.fullmatch('[0-9a-f]{64}',asset):
             raise ValueError('StaticMesh needs a content-addressed cooked asset ID')
         if asset not in self.packages:
             package = read_cooked(self.directory/(asset+'.pmodel'),asset,self.remaining_bytes)
             self.remaining_bytes -= len(package[0])
             self.packages[asset] = package
-        data,rows = self.packages[asset]
+        return self.packages[asset]
+
+    def standalone_image(self, asset):
+        if not isinstance(asset,str) or not re.fullmatch('[0-9a-f]{64}',asset):
+            raise ValueError('Room bake texture needs a content-addressed cooked image ID')
+        if asset not in self.images:
+            limit = min(MAX_PACKAGE_BYTES,self.remaining_bytes)
+            with (self.directory/(asset+'.pimage')).open('rb') as handle:
+                data = handle.read(limit+1)
+            if not 16<=len(data)<=limit or data[:8] not in (b'POIMAI01',b'POIMAI02'):
+                raise ValueError('Room bake donor maps require cooked RGBA8 images within the asset budget')
+            if hashlib.sha256(data).hexdigest()!=asset:
+                raise ValueError('Cooked bake image content hash differs from its authored asset ID')
+            meta_size,binary_size = struct.unpack_from('<II',data,8)
+            start = 16+meta_size
+            if meta_size>65536 or start+binary_size!=len(data):
+                raise ValueError('Invalid cooked bake image lengths')
+            metadata = json.loads(data[16:start])
+            if metadata['version']!=int(data[7:8]):
+                raise ValueError('Cooked bake image version differs from its header')
+            image,end = read_image(data,start,metadata)
+            if end!=len(data):
+                raise ValueError('Trailing bytes in cooked bake image')
+            self.remaining_bytes -= len(data)
+            self.images[asset] = image
+        return self.images[asset]
+
+    def material_for(self, primitive, material, components, model_images):
+        inherited = primitive['textures']
+        if not isinstance(inherited,list) or len(inherited)!=5:
+            raise ValueError('Invalid cooked bake texture slot table')
+        overrides = components.get('PbrTextures',{})
+        def resolve(name, slot, srgb):
+            binding = overrides.get(name,inherited[slot])
+            if binding is None:
+                return None
+            if not primitive['has_uv']:
+                raise ValueError('Room bake donor maps require cooked UV0')
+            if name not in overrides:
+                image = model_images[count(binding['image'],0,len(model_images)-1)]
+            elif 'image' in binding:
+                override_images = self.package(binding['asset'])[2]
+                image = override_images[count(binding['image'],0,len(override_images)-1)]
+            else:
+                image = self.standalone_image(binding['asset'])
+            return Texture.from_sampler(image,binding,srgb=srgb)
+
+        return SurfaceMaterial(tuple(material.get('base_color',(1.,1.,1.))),
+            tuple(material.get('emissive',(0.,0.,0.))),material.get('metallic',0),
+            base_map=resolve('base_color',0,True),emission_map=resolve('emissive',2,True),
+            metallic_map=resolve('metallic_roughness',1,False))
+
+    def load(self, components, *, occluder_only=False):
+        binding = components['StaticMesh']
+        unsupported = ('displacement','foliage_motion','lods')
+        if (binding['visible'] is not True or any(key in binding for key in unsupported) or
+                'SkinnedMesh' in components or (not occluder_only and
+                ('SurfaceWetness' in components or 'surface_layer' in binding))):
+            raise ValueError('Choose a visible static mesh without deformation or LODs and a dry material for donors')
+        data,rows,images = self.package(binding['asset'])
         primitive,start,indices,end = rows[count(binding['primitive'],0,len(rows)-1)]
-        if any(slot is not None for slot in primitive['textures']) or 'vertex_color' in primitive:
-            raise ValueError('Room mesh bake requires an untextured primitive without vertex color')
         material = components.get('PbrMaterial',primitive['material'])
         if material.get('alpha_mode','opaque')!='opaque' or material.get('diffuse_transmission',0)!=0:
             raise ValueError('Room mesh bake requires an opaque material without diffuse transmission')
+        if 'vertex_color' in primitive and not occluder_only:
+            raise ValueError('Room mesh donor bake does not sample vertex color')
+        surface = (SurfaceMaterial((0.,0.,0.),(0.,0.,0.),0.) if occluder_only else
+                   self.material_for(primitive,material,components,images))
         triangle_count = (end-indices)//12
         if triangle_count > self.remaining_triangles:
             raise ValueError(f'Room mesh bake supports at most {MAX_TRIANGLES} selected triangles')
@@ -235,22 +311,23 @@ class CookedMeshes:
         if (not all(math.isfinite(x) for x in (*position,*scale,*rotation)) or
                 min(scale)<.01 or abs(math.hypot(*rotation)-1)>1e-5):
             raise ValueError('Room mesh needs finite position, unit rotation and positive scale of at least 0.01')
+        textured = surface.textured
         vertices = {}
         def vertex(index):
             count(index,0,primitive['vertices']-1)
             if index not in vertices:
-                local = POSITION.unpack_from(data,start+48*index)
-                if not all(math.isfinite(x) and abs(x)<=1e9 for x in local):
-                    raise ValueError('Invalid cooked triangle position')
+                address = start+48*index
+                local = POSITION.unpack_from(data,address)
+                uv = UV.unpack_from(data,address+24) if textured else None
+                if not all(math.isfinite(x) and abs(x)<=1e9 for x in (*local,*(uv or ()))):
+                    raise ValueError('Invalid cooked triangle position or UV')
                 scaled = tuple(x*s for x,s in zip(local,scale,strict=True))
-                vertices[index] = add(position,rotate(scaled,rotation))
+                vertices[index] = add(position,rotate(scaled,rotation)),uv
             return vertices[index]
 
         triangles = []
         for at in range(indices,end,12):
-            points = [vertex(INDEX.unpack_from(data,at+offset)[0]) for offset in (0,4,8)]
-            triangles.append(Triangle.from_points(*points))
-        factor = .96*(1-material.get('metallic',0))
-        color = tuple(factor*x for x in material.get('base_color',(1.,1.,1.)))
-        emission = tuple(material.get('emissive',(0.,0.,0.)))
-        return Mesh(Tree.build(triangles),color,emission,material.get('double_sided',False))
+            corners = [vertex(INDEX.unpack_from(data,at+offset)[0]) for offset in (0,4,8)]
+            points,uvs = zip(*corners,strict=True)
+            triangles.append(Triangle.from_points(*points,uv=uvs if textured else None))
+        return Mesh(Tree.build(triangles),surface,material.get('double_sided',False),occluder_only)

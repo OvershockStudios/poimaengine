@@ -51,6 +51,7 @@ def room_irradiance_files(source):
         'poima-room-bake.cmd': 'scripts/poima-room-bake.cmd',
         'lighting/bake.py': 'examples/room-irradiance/bake.py',
         'lighting/mesh_geometry.py': 'examples/room-irradiance/mesh_geometry.py',
+        'lighting/texture_sampling.py': 'examples/room-irradiance/texture_sampling.py',
         'lighting/README.md': 'docs/WINDOWS_ROOM_IRRADIANCE.md',
         'lighting/examples/two-zone-starter.jsonl': 'examples/room-irradiance/two-zone-starter.jsonl',
     }.items()}

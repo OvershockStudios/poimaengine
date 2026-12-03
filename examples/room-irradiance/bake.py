@@ -35,6 +35,9 @@ class Box:
         local = rotate(add(position, self.center, -1), self.inverse_rotation)
         return all(abs(x)<=bound+margin for x,bound in zip(local,self.half,strict=True))
 
+    def material_at(self, hit):
+        return self.albedo,self.emission
+
     def hit(self, position, direction, limit, *, occlusion=False):
         start = rotate(add(position, self.center, -1), self.inverse_rotation)
         ray = rotate(direction, self.inverse_rotation)
@@ -120,17 +123,20 @@ def light_from(entities, identifier, kind):
 
 
 def incoming(origin, direction, geometry, lights):
-    closest, surface, normal = MAX_DISTANCE, None, None
+    closest, surface, nearest = MAX_DISTANCE, None, None
     for box in geometry:
         hit = box.hit(origin, direction, closest)
         if hit:
-            closest, normal = hit
-            surface = box
+            closest = hit[0]
+            surface, nearest = box, hit
     if surface is None:
         return (0,0,0)
+    normal = nearest[1]
     position = add(origin, direction, closest)
     offset = add(position, normal, EPSILON*2)
-    radiance = surface.emission
+    albedo, radiance = surface.material_at(nearest)
+    if not any(albedo):
+        return radiance
     for light in lights:
         if not light.enabled or light.intensity==0:
             continue
@@ -158,28 +164,29 @@ def incoming(origin, direction, geometry, lights):
                 continue
         falloff = 1-(distance/reach)**4 if reach else 1
         weight = cosine*falloff*light.intensity/(math.pi*max(distance*distance,.0001))
-        radiance = tuple(r+a*c*weight*angular for r,a,c in zip(radiance,surface.albedo,light.color,strict=True))
+        radiance = tuple(r+a*c*weight*angular for r,a,c in zip(radiance,albedo,light.color,strict=True))
     return radiance
 
 
-def scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis, *, mesh_ids=(), assets=None):
+def scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis, *, mesh_ids=(), occluder_ids=(), assets=None):
     if (type(samples_per_axis) is not int or
             not DEFAULT_SAMPLES_PER_AXIS <= samples_per_axis <= MAX_SAMPLES_PER_AXIS):
         raise ValueError(f'Samples per axis must be an integer in [{DEFAULT_SAMPLES_PER_AXIS}, {MAX_SAMPLES_PER_AXIS}]')
     sources = [(key,'point') for key in light_ids]+[(key,'spot') for key in spot_ids]
-    shapes = (*geometry_ids,*mesh_ids)
+    meshes = [(key,False) for key in mesh_ids]+[(key,True) for key in occluder_ids]
+    shapes = (*geometry_ids,*(key for key,_ in meshes))
     if not (0<len(shapes)<=128 and len(sources)<=16 and len(set(shapes))==len(shapes) and
             len({key for key,_ in sources})==len(sources)):
         raise ValueError('Choose one to 128 unique boxes or meshes and up to 16 unique point or spot lights')
     entities = world['entities']
     geometry = [box_from(entities,key) for key in geometry_ids]
-    if mesh_ids:
+    if meshes:
         if assets is None:
             raise ValueError('Cooked mesh bake needs the world asset store')
         models = CookedMeshes(assets)
-        for key in mesh_ids:
+        for key,is_blocker in meshes:
             try:
-                geometry.append(models.load(static_components(entities,key)))
+                geometry.append(models.load(static_components(entities,key),occluder_only=is_blocker))
             except (OSError,ValueError,KeyError,TypeError,RecursionError) as error:
                 raise ValueError(f'Mesh {key}: {error}') from error
     return geometry,[light_from(entities,key,kind) for key,kind in sources]
@@ -272,6 +279,7 @@ def main():
     p.add_argument('--environment',required=True)
     p.add_argument('--box',action='append',default=[],help='static box entity ID')
     p.add_argument('--mesh',action='append',default=[],help='visible static opaque cooked primitive entity ID')
+    p.add_argument('--mesh-occluder',action='append',default=[],help='opaque mesh entity ID used only to block bake rays')
     p.add_argument('--point',action='append',default=[],help='static point light entity ID')
     p.add_argument('--spot',action='append',default=[],help='static spot light entity ID')
     placement=p.add_mutually_exclusive_group(required=True)
@@ -301,7 +309,7 @@ def main():
         planned=[room_bounds(minimum,maximum) for minimum,maximum in zones]
         validate_zones(rooms, planned, args.strength, args.fade)
         geometry, lights = scene_inputs(world, args.box, args.point, args.spot, args.samples_per_axis,
-                                        mesh_ids=args.mesh,assets=Path(str(args.world)+'.assets'))
+                                        mesh_ids=args.mesh,occluder_ids=args.mesh_occluder,assets=Path(str(args.world)+'.assets'))
         placements=[]
         for bounds, (minimum, maximum) in zip(planned,zones,strict=True):
             probe = args.probe

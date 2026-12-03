@@ -11,6 +11,7 @@ import traceback
 import uuid
 
 from gltf_fixture import glb
+from texture_fixture import png, quad
 from project_post_effect_capture import Qualification, WIDTH, HEIGHT, sha256
 from screen_contact_shadow_capture import transform, uid
 from world_particles_contract import WorldClient, component
@@ -318,6 +319,115 @@ class Room(Qualification):
         finally:
             hidden.rename(self.source)
 
+    def qualify_textured_meshes(self):
+        self.author()
+        donor,blocker,source = map(uid,range(9850,9853))
+        base = ((205,72,42),(50,180,112),(110,96,220),(236,147,77))
+        emission = ((80,200,30),(150,70,55),(40,58,210),(186,120,42))
+        metal = ((226,140,15),(5,60,224),(156,201,110),(14,23,179))
+        override = ((137,55,100),(20,140,120),(180,235,40),(70,47,191))
+        base_factor, emit_factor, metal_factor = (.6,.5,.4),(.2,.16,.135),.8
+        light_pos = (.3,.1,.4)
+        light_rgb = (1.,.8,.63)
+        candela,range_m = 19.,6.
+        def pixels(entries):
+            return png(2,2,[n for rgb in entries for n in (*rgb,255)])
+
+        colored = dict(emissiveFactor=emit_factor, emissiveTexture=dict(index=1),
+            pbrMetallicRoughness=dict(baseColorFactor=(*base_factor,1.),baseColorTexture=dict(index=0),
+                                      metallicFactor=metal_factor,metallicRoughnessTexture=dict(index=2)))
+        u0,u1,v0,v1 = -.375,1.125,-.25,1.25
+        desc,blob=quad([pixels(t) for t in (base,emission,metal)],colored,
+                       sampler=dict(magFilter=9728,minFilter=9728,wrapS=10497,wrapT=33648),
+                       uvs=[(u0,v1),(u1,v1),(u1,v0),(u0,v0)])
+        path=self.run/'textured-donor.glb'
+        path.write_bytes(glb(desc,blob))
+        imported,=self.rpc(('asset.import',dict(source=self.native(path))))
+        override_src=self.run/'base-override.png'
+        override_src.write_bytes(pixels(override))
+        replacement,=self.rpc(('asset.image.import',dict(source=self.native(override_src),color_space='srgb')))
+        asset=imported['asset']
+        width,height,dist = 1.5,1.3,1.7
+        pose=transform((0.,0.,-dist),scale=(width/2,height/2,1.))
+        self.edit([dict(op='entity.create',id=i,name=name) for i,name in
+                   ((donor,'Textured donor'),(blocker,'Opaque blocker'),(source,'Diffuse source'))]+[
+                   component(donor,'Transform',pose),component(donor,'StaticMesh',dict(asset=asset,primitive=0,visible=True)),
+                   component(blocker,'Transform',transform((0.,0.,-1.),(0.,1.,0.,0.),(1.,1.,1.))),
+                   component(blocker,'StaticMesh',dict(asset=asset,primitive=0,visible=True)),
+                   component(source,'Transform',transform(light_pos)),
+                   component(source,'Light',dict(kind='point',intensity=candela,range=range_m,enabled=True,color=light_rgb))])
+
+        def srgb(value):
+            c=value/255.
+            return c/12.92 if c<.04045 else ((c+.055)/1.055)**2.4
+
+        def reference(use_override, divisions):
+            rgb=[0.,0.,0.]
+            weights=[(i+.5)/divisions for i in range(divisions)]
+            srgb_base=[tuple(map(srgb,p)) for p in base]
+            srgb_override=[tuple(map(srgb,p)) for p in override]
+            srgb_emission=[tuple(map(srgb,p)) for p in emission]
+            for py in weights:
+                y=(py-.5)*height
+                v=v1-py*(v1-v0)
+                # Mirror intervals alternate direction at normalized seams.
+                tile=math.floor(v)
+                vv=1-(v-tile) if tile%2 else v-tile
+                for px in weights:
+                    x=(px-.5)*width
+                    u=u0+px*(u1-u0)
+                    pos=int(vv>=.5)*2+int((u%1.)>=.5)
+                    surface_base=srgb_base[pos]
+                    outgoing=srgb_emission[pos]
+                    if use_override:
+                        # Clamp corners at each center, then interpolate the
+                        # four predecoded sRGB texels in linear light.
+                        s=max(0.,min(1.,u*2-.5))
+                        t=max(0.,min(1.,v*2-.5))
+                        surface_base=tuple((1-s)*(1-t)*a+s*(1-t)*b+(1-s)*t*c+s*t*d
+                                           for a,b,c,d in zip(*srgb_override,strict=True))
+                        # Clearing the map leaves the authored emission factor.
+                        outgoing=(1.,1.,1.)
+                    diffuse=1-metal_factor*metal[pos][2]/255.
+                    dz=light_pos[2]+dist
+                    light_r2=(x-light_pos[0])**2+(y-light_pos[1])**2+dz*dz
+                    irradiance=candela*dz/(light_r2**1.5)*(1-light_r2**2/range_m**4)
+                    transport=dist**2/(dist*dist+x*x+y*y)**2
+                    for channel in range(3):
+                        radiance=(outgoing[channel]*emit_factor[channel]+surface_base[channel]*base_factor[channel]
+                                  *diffuse*light_rgb[channel]*irradiance*.96/math.pi)
+                        rgb[channel]+=radiance*transport
+            return [n*width*height/divisions**2 for n in rgb]
+
+        baker=Path(__file__).resolve().parents[1]/'examples/room-irradiance/bake.py'
+        def plan(*blockers):
+            argv=[sys.executable,baker,self.world,'--environment',ENV,'--samples-per-axis',3072,
+                  '--mesh',donor,'--point',source,'--probe',0,0,0,'--minimum',-.8,-.8,-.8,'--maximum',.8,.8,.8]
+            for entity in blockers:
+                argv.extend(['--mesh-occluder',entity])
+            request=json.loads(self.invoke(argv))
+            assert request['params']['base_revision']==self.revision
+            return request,request['params']['ops'][0]['value']['irradiance_volumes'][0]['irradiance'][5]
+
+        results={}
+        for key,use_override in (('inherited',False),('override',True)):
+            if use_override:
+                # Replacing base and clearing emissive keeps the inherited
+                # metallic map and opaque geometry active.
+                self.edit([component(donor,'PbrTextures',dict(base_color=dict(asset=replacement['asset'],
+                    wrap_s=33071,wrap_t=33071,mag_filter=9729),emissive=None))])
+            request,actual=plan()
+            expected,coarse=(reference(use_override,n) for n in (480,240))
+            assert all(abs(a-b)<.003 for a,b in zip(expected,coarse,strict=True)), (expected,coarse)
+            assert all(abs(a-b)<.04*b for a,b in zip(actual,expected,strict=True)), (actual,expected)
+            native=json.loads(self.invoke([self.binary,'world',self.native(self.world)],stdin=json.dumps(request)+'\n'))['result']
+            assert native['committed'] and native['revision']==self.revision+1
+            self.revision=native['revision']
+            results[key]=dict(observed=actual,reference=expected)
+        _,masked=plan(blocker)
+        assert masked==[0.,0.,0.]
+        self.report['checks']['textured_room_mesh']=results | dict(opaque_blocker=masked)
+
     def qualify_meshes(self):
         self.author()
         donor,blocker,light = map(uid,range(9840,9843))
@@ -442,6 +552,7 @@ class Room(Qualification):
         run((donor,),error='visible static mesh')
         self.edit([binding(donor,alpha_asset),dict(op='component.remove',id=donor,type='PbrMaterial')])
         run((donor,),error='opaque material')
+        run((),('--mesh-occluder',donor),error='opaque material')
         self.edit([binding(donor)])
         run((donor,),('--probe',0,0,-2,'--minimum',-.5,-.5,-2.5,'--maximum',.5,.5,-1.5),
             error='probe must be in free space')
@@ -711,7 +822,9 @@ class Room(Qualification):
 
     def run_checks(self):
         try:
-            if self.options.mesh_geometry:
+            if self.options.textured_meshes:
+                self.qualify_textured_meshes()
+            elif self.options.mesh_geometry:
                 self.qualify_meshes()
             elif self.options.spot_lights:
                 self.qualify_spots()
@@ -738,6 +851,7 @@ if __name__=='__main__':
     modes.add_argument('--auto-zones',action='store_true',help='compare automatic zones with a room-wide bake')
     modes.add_argument('--spot-lights',action='store_true',help='test photometric spot bakes against a projected-area integral')
     modes.add_argument('--mesh-geometry',action='store_true',help='test cooked mesh donors and occluders against an area integral')
+    modes.add_argument('--textured-meshes',action='store_true',help='test embedded and overridden maps against an area integral')
     p.add_argument('--retained',type=Path)
     p.add_argument('--runtime',type=Path)
     p.add_argument('--windows-interop',action='store_true')
