@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.534**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.535**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A focused Linux Release build reduced the compiled size of the native gameplay dispatch object from 47,297,456 to 855,448 bytes. Native Tick and Control tests passed across 1,024 service combinations and with the retained 0.0.39 Native AOT game. Timings cover compilation of this engine source file only. [Gameplay ABI checks](NATIVE_GAMEPLAY.md)
 
 The optional WAV import crossfade reduced the largest stereo sample step at three repeat boundaries from 0.548 to 0.00206 in a native Linux fixture. Playback matched an independently constructed reference and resumed at the same samples after loading a save in a fresh process. [Import settings and test](AUDIO.md)
 

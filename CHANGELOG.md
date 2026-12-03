@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.535
+
+- Native gameplay service dispatch now compiles each shared prefix once. On the Linux development laptop, GCC 16.2 compiled the affected engine translation unit in 22 seconds, down from 18 minutes 16 seconds at the same Release settings. [Native gameplay checks](docs/NATIVE_GAMEPLAY.md)
+
 ## 0.0.534
 
 - Agents can inspect how a dense rock sits on terrain. The review distributes up to 32 probes across the base and reports the largest gap in coverage alongside the measured ground contacts. [Terrain contact review](docs/GROUND_PLACEMENTS.md)
