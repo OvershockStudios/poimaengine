@@ -44,7 +44,14 @@ try {
         throw 'This development build has an unsupported manifest.'
     }
     $hostfxr = Find-HostFxr
-    if ($Replay) { $sequence = @(Get-Content -LiteralPath $Replay -Raw | ConvertFrom-Json) }
+    if ($Replay) {
+        # Windows PowerShell 5.1 can decorate ConvertFrom-Json arrays with
+        # extended properties that reserialize as an object instead of an array.
+        Add-Type -AssemblyName System.Web.Extensions
+        $json = [System.Web.Script.Serialization.JavaScriptSerializer]::new()
+        $sequence = $json.DeserializeObject([IO.File]::ReadAllText($Replay))
+        if ($sequence -isnot [array]) { throw 'Replay input must be a JSON array of semantic steps.' }
+    }
     if ($Report) {
         $Report = [IO.Path]::GetFullPath($Report)
         if (Test-Path -LiteralPath $Report) { throw 'The play report must name a new file.' }
