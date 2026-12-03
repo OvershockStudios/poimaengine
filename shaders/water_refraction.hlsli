@@ -146,6 +146,13 @@ bool water_screen_hit(WaterConstants water, float3 interface_offset, float3 dire
                 if (!water_probe_depth(ray, mid, middle) ||
                     (!first_opaque_crossing && abs(reference_z - middle.view_z) > depth_tolerance) ||
                     !water_probe_medium(water, ray, middle)) return false;
+                if (first_opaque_crossing) {
+                    // Reciprocal view depth is affine across a projected
+                    // plane. Check that the bracket still follows one surface.
+                    const float expected_depth = rcp(0.5 * (rcp(front.view_z) + rcp(back.view_z)));
+                    if (abs(middle.view_z - expected_depth) > clamp(middle.view_z * .03, .025, .20))
+                        return false;
+                }
                 if (middle.gap < 0.0) {
                     lo = mid;
                     front = middle;
