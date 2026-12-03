@@ -651,3 +651,27 @@ python3 tests/imported_hand_limits.py --binary /path/to/poima \
   --source /path/to/licensed-hand.glb --output /path/to/new-review \
   --wrist hand.L --finger index3.L --neighbor index2.L --outside-wrist index3.R
 ```
+
+### Review moving grips
+
+Set the authored rig to a playing clip or layered pose and add `--ticks 60`
+to review startup and every committed fixed step through tick 60. Use up to
+240 steps. The command starts a fresh native session and advances it without
+player input. Leaving off the option, or passing zero, gives the single-pose
+report. For a paused rig, fixed steps can keep the pose constant.
+
+The sequence report includes the native result at every tick, the first
+joint outside its limit, and each joint's largest rotation from neutral
+and largest suggested correction. Ties keep the first observed tick and
+the submitted joint order. Counts cover joint observations across all
+sampled ticks. Indeterminate observations retain their native reason and
+are included in the exit-code check. The first violation names an
+out-of-limit joint when one was observed. With `--require-within`, a fault
+between passing endpoints still returns exit code 2.
+
+Add `--motion-clip "Clip name"` to the imported qualification example above
+to step an existing animated source clip. The same fixture also prepares
+a separate control with a short out-of-limit fingertip excursion between
+two accepted poses and checks that the neighboring joint stays unchanged.
+The report samples discrete commits. Use normal-speed playback and
+viewmodel framing to review the visible motion.

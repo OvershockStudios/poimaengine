@@ -4,6 +4,7 @@
 
 import argparse
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -14,7 +15,7 @@ sys.path[:0] = [str(ROOT / 'examples/hand-grip'), str(ROOT / 'tools/python')]
 
 from author import inspect_section
 from author_measured_pose import adjusted_rotation
-from measure_pose import read_pose
+from measure_pose import angular_distance, read_pose
 from poima_client import WorldClient
 from review_limits import resolve_node, review_limits
 
@@ -26,22 +27,33 @@ def qualify(rpc, args, world, native_path):
     neutral = dict(time=0)
     _, pose = read_pose(rpc, asset, {}, neutral, {})
 
-    def track(selector, offsets):
+    def track(selector, *keyframes):
         node = resolve_node(nodes, selector)
-        rotation = pose[node]['rotation']
-        for axis, degrees in offsets:
-            rotation = adjusted_rotation(rotation, dict(axis=axis, degrees=degrees))
-        return dict(node=node, keys=[dict(time=0, rotation=rotation)])
+        keys = []
+        for time, offsets in keyframes:
+            rotation = pose[node]['rotation']
+            for axis, degrees in offsets:
+                rotation = adjusted_rotation(rotation, dict(axis=axis, degrees=degrees))
+            keys.append(dict(time=time, rotation=rotation))
+        return dict(node=node, keys=keys)
 
     def variant(name, finger, wrist):
         return dict(name=name, tracks=[
-            track(args.wrist, wrist), track(args.finger, finger), track(args.neighbor, [])])
+            track(args.wrist, (0, wrist)), track(args.finger, (0, finger)),
+            track(args.neighbor, (0, []))])
 
     x, y = [1, 0, 0], [0, 1, 0]
-    cooked = rpc('asset.animation.author', dict(asset=asset, clips=[
+    requested = [
         variant('Admitted grip diagnostic', [(x, 20)], [(y, 5)]),
         variant('Broken grip diagnostic', [(y, 35), (x, 65)], [(y, 45)]),
-    ]))
+    ]
+    if args.motion_clip:
+        requested.append(dict(name='Transient fingertip fault', tracks=[
+            track(args.finger, (0, []), (.1, [(x, 65)]), (.2, [])),
+            track(args.wrist, (0, [])),
+            track(args.neighbor, (0, [])),
+        ]))
+    cooked = rpc('asset.animation.author', dict(asset=asset, clips=requested))
     derived = cooked['asset']
     checks = [
         dict(joint=args.wrist, limits=dict(kind='swing_twist', swing_y=.4,
@@ -52,17 +64,23 @@ def qualify(rpc, args, world, native_path):
     profile = dict(rig=rig, asset=derived, wrist=args.wrist, neutral=neutral, joints=checks)
     (args.output / 'profile.json').write_text(json.dumps(profile, indent=2) + '\n')
     reports = {}
-    for label, clip in zip(('control', 'broken'), cooked['clips'], strict=True):
+    def play(clip, playing=False, instantiate=False):
         revision = rpc('world.inspect', {})['revision']
         ops = [dict(op='component.set', id=rig, type='AnimationRig',
-                    value=dict(asset=derived, clip=clip['index'], time=0,
-                               loop=False, playing=False, speed=1))]
-        if label == 'control':
+                    value=dict(asset=derived, clip=clip, time=0,
+                               loop=False, playing=playing, speed=1))]
+        if instantiate:
             ops.insert(0, dict(op='asset.instantiate', id=rig, asset=derived, name='Imported hands'))
         rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=revision, ops=ops))
+    def inspect(**selection):
         authored = world.read_bytes()
-        result = review_limits(rpc, **profile)
+        result = review_limits(rpc, **profile, **selection)
         assert world.read_bytes() == authored
+        return result
+
+    for label, clip in zip(('control', 'broken'), cooked['clips'][:2], strict=True):
+        play(clip['index'], instantiate=label == 'control')
+        result = inspect()
         wrist, finger, neighbor = result['joints']
         assert neighbor['status'] == 'within_limits'
         assert neighbor['degrees']['rotation'] < .0001
@@ -80,6 +98,7 @@ def qualify(rpc, args, world, native_path):
         reports[label] = result
     for invalid in (
         dict(profile, asset=asset),
+        dict(profile, ticks=241),
         dict(profile, joints=[dict(checks[1], joint=args.outside_wrist)]),
     ):
         try:
@@ -88,6 +107,36 @@ def qualify(rpc, args, world, native_path):
             pass
         else:
             raise AssertionError('An invalid asset or wrist mapping passed.')
+    if args.motion_clip:
+        clips = [row for row in inspect_section(rpc, asset, 'animations')
+                 if row['name'] == args.motion_clip and row['duration'] > 0]
+        if len(clips) != 1:
+            raise ValueError('Select one original moving source clip.')
+        play(clips[0]['index'], playing=True)
+        original = inspect(ticks=24)
+        start = original['samples'][0]['joints']
+        assert any(angular_distance(a['local_rotation'], b['local_rotation']) > .01
+                   for sample in original['samples'][1:]
+                   for a, b in zip(start, sample['joints'], strict=True))
+        reports['imported_motion'] = original
+
+        play(cooked['clips'][2]['index'], playing=True)
+        endpoint = inspect()
+        transient = inspect(ticks=12)
+        assert endpoint['status'] == 'within_limits'
+        assert transient['samples'][0]['status'] == transient['samples'][-1]['status'] == 'within_limits'
+        assert [row['tick'] for row in transient['samples']] == list(range(13))
+        assert transient['status'] == 'outside_limits'
+        assert transient['first_violation'] == dict(tick=4, node=resolve_node(nodes, args.finger),
+                                                     name=args.finger)
+        _, finger, neighbor = transient['joints']
+        assert finger['peak_rotation']['tick'] == finger['peak_correction']['tick'] == 6
+        assert abs(finger['peak_rotation']['degrees'] - 65) < .0001
+        assert abs(finger['peak_correction']['degrees'] - (65 - .6 * 180 / math.pi)) < .0001
+        for sample in transient['samples']:
+            assert sample['joints'][2]['status'] == 'within_limits'
+        assert neighbor['peak_rotation']['degrees'] < .0001
+        reports['transient'] = transient
     return reports
 
 
@@ -100,6 +149,7 @@ def main():
     parser.add_argument('--finger', required=True)
     parser.add_argument('--neighbor', required=True)
     parser.add_argument('--outside-wrist', required=True)
+    parser.add_argument('--motion-clip', help='Original moving clip for the extra sequence check')
     parser.add_argument('--windows-interop', action='store_true')
     args = parser.parse_args()
 
@@ -120,6 +170,8 @@ def main():
         reports = qualify(rpc, args, world, native_path)
     (args.output / 'report.json').write_text(json.dumps(reports, indent=2, allow_nan=False) + '\n')
     print('Native checks caught the broken wrist and fingertip while admitting the control and neighbor.')
+    if args.motion_clip:
+        print(f"First transient violation at tick {reports['transient']['first_violation']['tick']}.")
 
 
 if __name__ == '__main__':
