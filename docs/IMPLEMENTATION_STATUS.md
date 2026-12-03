@@ -1,12 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.549**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.550**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
 
 An authored [audio room edge fade](AUDIO.md#give-a-room-a-reverberant-tail) blends the listener’s reverb toward a lower-priority room or dry air. On a moving archway crossing, a 1 m fade reduced the isolated reverb RMS from 0.000390 to 0.000106 at the measured threshold. A separate active-voice restore reproduced 49,600 audio frames. The measurements used offline native output.
 
-The [sole placement fitter](../examples/locomotion-yard/README.md#fit-a-manual-sole-placement) checks heel, center and toe contacts together with reach and joint limits before issuing a manual IK plan. Native Linux and Windows checks agreed on two supported poses and rejected a boot straddling a 120 mm step. Continuous stride planning remains open.
+The [sole placement fitter](../examples/locomotion-yard/README.md#fit-a-manual-sole-placement) checks heel, center and toe contacts together with reach and joint limits before issuing a manual IK plan. Native Linux and Windows checks agreed on two supported poses and rejected a boot straddling a 120 mm step. The [short stride planner](../examples/locomotion-yard/README.md#plan-a-short-guarded-stride) drove the same fixture through a 110 mm step on flat ground, held the landing as the actor advanced, and returned the boot to its original animation. Native Linux and Windows checks measured 7.68 mm minimum marker clearance. Visual quality and adaptive locomotion on arbitrary terrain remain open.
 
 Compiled gameplay can now transfer finite water between named reservoirs. The [Water Carry qualification](evidence/m2-water-carry.md) exercised pickup, filling, walking over dry ground, capacity-limited pouring, and fresh-process continuation on Linux CoreCLR. The [Linux Native AOT run](evidence/m2-water-carry-native-aot.md) reproduced the same eleven gameplay observations and exercised rollback and fresh-process continuation. The moving vessel carries a volume in the native ledger. Its interior surface and slosh remain open.
 

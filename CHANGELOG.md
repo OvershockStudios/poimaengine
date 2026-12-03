@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.550
+
+- The [stride authoring tool](examples/locomotion-yard/README.md#plan-a-short-guarded-stride) plans swing, landing, and release over a sequence of sampled poses. It checks joint motion and support from the opposite foot before returning commands for native playback.
+
 ## 0.0.549
 
 - Room authors can set a [listener fade distance](docs/AUDIO.md#give-a-room-a-reverberant-tail) so reverb changes gradually as a player crosses a doorway. Overlapping rooms blend in priority order.
