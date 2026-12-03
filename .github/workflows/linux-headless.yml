@@ -27,4 +27,4 @@ jobs:
       - name: Verify native authoring contracts
         run: >-
           ctest --preset headless --output-on-failure --no-tests=error
-          -R '^(cli_contract|authoring_core_conformance|authoring_contract_identity|shared_session_contract|mcp_contract)$'
+          -R '^(cli_contract|authoring_core_conformance|authoring_contract_identity|project_source_package|shared_session_contract|mcp_contract)$'
