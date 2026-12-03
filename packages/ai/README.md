@@ -356,3 +356,24 @@ one small, explicitly supplied group on a flat level. The
 [Village Lanes example](../../examples/village-lanes/README.md) takes
 wall bounds from native transforms and checks the selected commands
 against native capsule geometry before publishing them.
+
+## Moving-obstacle crossings
+
+Use `CrossingYield.Advance` to give a translating obstacle priority at one
+authored crossing on a shared walking level. Supply a crossing rectangle,
+committed obstacle bounds and horizontal velocity, and the pedestrian's
+committed position, radius, and intended walking velocity. Separate lookahead
+intervals bound the pedestrian's approach and the obstacle's swept footprint.
+A stopped obstacle continues to reserve the crossing while its footprint overlaps.
+
+Persist `CrossingYieldState.Waiting` with the pedestrian's original route
+and cursor. Once waiting, a larger release margin can hold the pedestrian
+until the obstacle's rear clears. Existing crossing occupants keep their
+walking intent to leave the crossing. Author sufficient lead time for the
+obstacle and choose lookahead at the game's speed and geometry scale.
+
+The helper covers one translating footprint and uses the same deterministic
+interval intersection for stopped and moving inputs. The caller owns traffic
+timing, blocked-crossing recovery, and physical motion. The
+[Cart Crossing example](../../examples/cart-crossing/README.md) uses native
+kinematic motion and verifies progress after the cart clears.

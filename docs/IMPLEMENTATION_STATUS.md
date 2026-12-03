@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.584**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.585**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
 
@@ -20,6 +20,8 @@ same committed weather sample. Reversing the gust reversed the plant’s bend.
 Direct control and compiled CoreCLR weather each reproduced their own final
 save after a fresh-process restore. Six focused CTests passed. Rendering,
 shadow motion and draw culling under weather wind still need a Vulkan run.
+
+In [Cart Crossing](evidence/m2-cart-crossing.md), three pedestrians yielded while a cart occupied their crossing. All three resumed their original routes and reached their destinations. Restoring mid-crossing reproduced 21 sampled observations in both the running process and a fresh process. The test uses a single translating cart on one walking level.
 
 In [Village Lanes](evidence/m2-village-lanes.md), independently chosen pair corrections let two actors approach within 0.60001 m. Joint steering kept all three moving pedestrians at least 0.79244 m apart through the same doorways. All reached their original destinations. A Windows 0.0.523 CoreCLR run matched 22 selected snapshots after each of the two restores.
 

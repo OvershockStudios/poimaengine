@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.585
+
+- The optional AI package lets pedestrians yield to a moving obstacle at an authored crossing. In [Cart Crossing](examples/cart-crossing/README.md), three pedestrians wait through a cart’s stop and continue to their original destinations when it clears.
+
 ## 0.0.584
 
 - The source package catalog links the AI and weather packages to their agent-readable API guides. An agent can follow the guide IDs directly from the package listing.
