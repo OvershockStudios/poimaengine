@@ -303,13 +303,12 @@ up to, but excluding, one. Leave the member off for ordinary routing.
 Check `audio_bus_ducking` in capability discovery and the target runtime
 descriptor before exporting an authored rule.
 
-A trigger starts at the committed logical voice start and lasts until the
-clip or playback command ends it. A looping trigger stays active until
-stopped. A muted, occluded, inaudible or zero-event-gain voice still
-triggers. Overlapping rules use the lowest target gain. Gain slews by one
-full-scale unit per 20 ms when falling and per 160 ms when rising, so a
-partial change takes proportionally less time. Trigger decisions use
-logical voices and do not depend on the gain on their buses.
+An admitted voice triggers at its committed start and lasts until the clip
+or playback command ends it. A looping trigger stays active until stopped.
+Muting, occlusion, and zero event gain do not change that trigger. Overlapping
+rules use the lowest target gain. Gain slews by one full-scale unit per 20 ms
+when falling and per 160 ms when rising, so a partial change takes
+proportionally less time.
 
 Offline replay and streamed playback share the envelope. Per-bus meters
 include the multiplier on the routed signal. Existing room reverberation
@@ -318,7 +317,7 @@ authored rule for each trigger. `runtime.audio.replay` reports the latest
 committed output sample's applied multiplier, target multiplier, and
 active trigger voice IDs under `stream.ducking`, keyed by target bus.
 A fresh stream, including one after loading a save, starts at unity and
-recomputes the envelope from restored logical voices. Frozen source
+recomputes the envelope from restored admitted voices. Frozen source
 captures do not run a playback envelope.
 
 Run `ctest --test-dir BUILD -R '^audio_bus_ducking_contract$' --output-on-failure`
