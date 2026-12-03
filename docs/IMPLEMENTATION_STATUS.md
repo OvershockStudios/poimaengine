@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.559**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.560**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+In an unoptimized Linux build, two workers reduced median snow preparation time for a two-tile stamp from 19.22 ms to 9.96 ms. The candidate reproduced identical collision observations and save archives with zero, one and two workers. Optimized game frame times remain unmeasured. [Workload and results](JOBS.md#snow-seam-timing)
 
 Windows Home enters Creator directly when SDK detection returns no installation. A Windows UI trial with that detection result supplied by a fixture selected the precompiled profile. A second trial with normal tool detection selected the installed development toolchain. Both closed normally using updated managed components over the 0.0.520 native runtime. [Home workflow](WINDOWS_LAUNCHER.md)
 

@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.560
+
+- Snow deformation can use two workers when a stamp crosses a tile seam. Collision and visible geometry commit together after both tiles finish. [Timing and replay checks](docs/JOBS.md#snow-seam-timing)
+
 ## 0.0.559
 
 - Windows Home opens a starter project directly when the .NET SDK is missing. Gameplay tool setup is available from Home or the project when the creator needs it.
