@@ -113,3 +113,49 @@ python3 tests/hand_grip_planar_cli.py --binary /path/to/poima \
 | Tool source | `93e00de98274b2da77bf480868eb93475baae59bbd55eaf2188c8a95d883fe81` |
 | Complete comparison | `9e9bdc492366a7386f94f2b8a465b4fafed88253806901abde8dbd917701e66b` |
 | Independent wire audit | `2c2370a5b3d2e552151a49a133cef84667286a3b4168f7ca5ccaabd492d64056` |
+
+## Shared pad weights
+
+The [opt-in shared-pad recipe](../../examples/hand-grip/README.md#fit-pads-with-shared-hinge-weights)
+was exercised on an original imported four-digit fixture. Each pad uses
+different nonzero weights at its vertices across the proximal and distal
+hinges. Neutral planar prop faces are calibrated from an independent
+native-skinned witness pose whose angles fall between the search-grid
+steps. The fitted CLI only receives the cooked assets, selected faces,
+rig calibration and limits.
+
+| Committed held-pose measure | Uncorrected donor angles | Shared-weight fit |
+| --- | ---: | ---: |
+| Independent checks within contact limits | 4 of 8 | 8 of 8 |
+| Largest independent gap | 7.972 mm | 0.416 mm |
+| Largest gap across the fitter's check points | 9.262 mm | 0.418 mm |
+| Largest error from opposed pad normals | 23.892° | 0.501° |
+
+The eight independent barycentric points are different from the fitter's
+centre and two qualification points per pad. The fitted pose's signed
+gap and normal predictions also agree with native skinning at the
+qualification points. Camera, wrist and prop transforms are identical
+across the five closing samples. The fitter's checks stay within the
+1 mm sampled penetration bound throughout that take.
+
+Windows Poima 0.0.523 handled 170 paired requests across seven
+standalone CLI invocations and 43 direct native requests for import,
+reference calibration and playback. Two successful CLI calls returned
+identical results. Five refusal cases publish no asset and leave the
+world bytes intact. They exercise default distal-only admission, a
+third-joint influence, mismatched bind transforms, an unsupported
+mode and an unreachable mount. Both earlier distal-only caller
+cohorts were rerun and their accepted output and refusal diagnostics
+matched the retained records byte for byte.
+
+```sh
+python3 tests/hand_grip_shared_pad_cli.py --binary /path/to/poima \
+  --output /path/to/fresh-results
+```
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Shared-pad fixture | `2d42a32b11af271e1d52347f434956601d65b1628f613dd86b26a15602f16821` |
+| Authoring command | `1b83f7a5fabc0e64e9c1e77f147545f98915a16e68717985bf807041ac25a810` |
+| Native comparison | `b4d09dddf3a9c0d5d8a9e63b860f4858d4b7d69a071a6179d31498f7b8b607b5` |
+| CLI wire audit | `b67d573388063aa2bd6386f21b75345e81efa8c4809874c4a9ea25480fee93db` |

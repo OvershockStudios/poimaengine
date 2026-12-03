@@ -94,6 +94,10 @@ def in_triangle(point, triangle, normal):
         for a,b in zip(triangle,[triangle[1],triangle[2],triangle[0]],strict=True))
 
 
+def compose(a,b):
+    return [math.fsum(a[k*4+r]*b[c*4+k] for k in range(4)) for c in range(4) for r in range(4)]
+
+
 class CookedGeometry:
     def __init__(self, rpc, asset, mesh):
         self.rpc=rpc
@@ -136,13 +140,18 @@ def signed_turn(source,target,axis):
     return math.degrees(angle),normal_error
 
 
-def fit_digit(pad,target,proximal,distal,axis,first_limits,second_limits,preferred):
+def patch_normal(target):
     normal=triangle_normal(target[0],'Handle triangle')
     for triangle in target:
         if dot(normal,triangle_normal(triangle,'Handle triangle'))<1-1e-6 or any(
             abs(dot(sub(v,target[0][0]),normal))>PLANE_TOLERANCE_M for v in triangle
         ):
             raise ValueError('Handle triangles must form an outward coplanar patch with consistent winding')
+    return normal
+
+
+def fit_digit(pad,target,proximal,distal,axis,first_limits,second_limits,preferred):
+    normal=patch_normal(target)
     pitch,normal_error=signed_turn(triangle_normal(pad,'Skinned pad triangle'),mul(normal,-1),axis)
     fit=bary(pad,FIT)
     holdouts=[bary(pad,weights) for weights in HOLDOUT]
@@ -173,6 +182,75 @@ def fit_digit(pad,target,proximal,distal,axis,first_limits,second_limits,preferr
     return best[1]
 
 
+def blended_pad_weights(vertices,palette,rest,p,d):
+    """Validate that both influences share a common undeformed pad frame."""
+    common=None
+    weights=[]
+    for vertex in vertices:
+        proximal=0.
+        total=math.fsum(vertex['weights'])
+        if not math.isclose(total,1,rel_tol=0,abs_tol=1e-7):
+            raise ValueError('Shared pad weights must sum to one')
+        for index,weight in zip(vertex['joints'],vertex['weights'],strict=True):
+            if weight<=0:
+                continue
+            entry=palette.get(index)
+            if entry is None or entry['node'] not in (p,d):
+                raise ValueError('Shared pad vertices must use only the two declared hinge nodes')
+            node=entry['node']
+            bind=compose(rest[node],entry['inverse_bind'])
+            if common is None:
+                common=bind
+            elif max(abs(x-y) for x,y in zip(common,bind,strict=True))>1e-6:
+                raise ValueError('Shared pad influences must have a common bind frame at model rest')
+            if node==p:
+                proximal+=weight
+        weights.append(proximal/total)
+    return weights
+
+
+def fit_blended_digit(pad,weights,target,proximal,distal,axis,first_limits,second_limits,preferred):
+    normal=patch_normal(target)
+    desired=mul(normal,-1)
+    # The distal influence sees both deltas. The proximal influence sees
+    # only the proximal delta, which can be applied to the blended position.
+    distal_samples=[]
+    for index in range(math.ceil(2*second_limits[0]),math.floor(2*second_limits[1])+1):
+        b=index/2
+        angle=math.radians(b)
+        points=[add(mul(v,w),mul(add(distal,rotate(sub(v,distal),axis,angle)),1-w))
+            for v,w in zip(pad,weights,strict=True)]
+        distal_samples.append((b,[sub(v,proximal) for v in points]))
+    best=None
+    angle_limit=math.cos(math.radians(MAX_NORMAL_ANGLE_DEG))
+    for index in range(math.ceil(2*first_limits[0]),math.floor(2*first_limits[1])+1):
+        a=index/2
+        arc=math.radians(a)
+        for b,points in distal_samples:
+            posed=[add(proximal,rotate(v,axis,arc)) for v in points]
+            height=signed_sample(bary(posed,FIT),target,normal)
+            if height is None or abs(height-CLEARANCE_M)>.0005:
+                continue
+            raw_normal=cross(sub(posed[1],posed[0]),sub(posed[2],posed[0]))
+            area=math.hypot(*raw_normal)
+            if area<=1e-9:
+                continue
+            alignment=dot(raw_normal,desired)/area
+            if alignment<angle_limit:
+                continue
+            held=[signed_sample(bary(posed,probe),target,normal) for probe in HOLDOUT]
+            if any(h is None or not -PENETRATION_LIMIT_M<=h<=DISTANCE_LIMIT_M for h in held):
+                continue
+            error=math.degrees(math.acos(max(-1,min(1,alignment))))
+            rank=(abs(height-CLEARANCE_M)+error*.00005,abs(a-preferred),a,b)
+            if best is None or rank<best[0]:
+                best=rank,dict(proximal_degrees=a,distal_degrees=b,fit_gap_m=height,
+                    check_signed_gaps_m=held,normal_error_degrees=error)
+    if best is None:
+        raise ValueError('No bounded shared-weight pose reaches the finite contact patch with the declared clearance')
+    return best[1]
+
+
 def paged(rpc,method,params):
     offset=0
     while offset is not None:
@@ -181,7 +259,10 @@ def paged(rpc,method,params):
         offset=page['next_offset']
 
 
-def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips, slot=1, name='Planar grip'):
+def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips, slot=1, name='Planar grip',
+                 pad_skinning='distal'):
+    if pad_skinning not in ('distal','proximal-distal'):
+        raise ValueError('pad_skinning must be distal or proximal-distal')
     wrist=index(wrist,'wrist')
     required(hand_mesh,'node','primitive')
     required(prop,'asset','node','primitive','item_to_wrist')
@@ -210,7 +291,7 @@ def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips
     skin=selected_node(asset,hand.mesh['node'])['skin']
     if skin<0 or selected_node(prop['asset'],handle.mesh['node'])['skin']>=0:
         raise ValueError('The pad must be skinned and the handle primitive must be rigid')
-    palette={row['index']:row['node'] for row in paged(rpc,'asset.animation.skin',dict(asset=asset,skin=skin))}
+    palette={row['index']:row for row in paged(rpc,'asset.animation.skin',dict(asset=asset,skin=skin))}
     wrist_frame=rest_node(wrist)['world']
     wrist_axes=basis(wrist_frame,'Wrist')
 
@@ -242,18 +323,24 @@ def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips
                 raise ValueError('Wrist-space hinge axis must be a unit vector')
             axis=unit(axis,'Wrist-space hinge axis')
             mesh_pad=hand.triangle(digit['pad_triangle'])
-            for v in mesh_pad:
-                influences={palette.get(j) for j,w in zip(v['joints'],v['weights'],strict=True) if w>0}
-                if influences!={d} or abs(sum(v['weights'])-1)>1e-6:
-                    raise ValueError('All selected pad vertices must be rigidly weighted to the distal node')
+            if pad_skinning=='distal':
+                for v in mesh_pad:
+                    influences={palette[j]['node'] for j,w in zip(v['joints'],v['weights'],strict=True) if w>0}
+                    if influences!={d} or abs(sum(v['weights'])-1)>1e-6:
+                        raise ValueError('All selected pad vertices must be rigidly weighted to the distal node')
             faces=digit['target_triangles']
             if not isinstance(faces,list) or not 1<=len(faces)<=8 or len({index(f,'target triangle') for f in faces})!=len(faces):
                 raise ValueError('Select one to eight distinct target triangles')
             target=[[transform(v['world_position'],position,rotation) for v in handle.triangle(f)] for f in faces]
             matrices=[root['world'],end['world']]
             axes=[basis(m,'Hinge') for m in matrices]
-            fit=fit_digit([in_wrist(v['world_position']) for v in mesh_pad],target,
-                *(in_wrist(m[12:15]) for m in matrices),axis,*limits,preferred)
+            pad=[in_wrist(v['world_position']) for v in mesh_pad]
+            controls=(target,*(in_wrist(m[12:15]) for m in matrices),axis,*limits,preferred)
+            if pad_skinning=='proximal-distal':
+                weights=blended_pad_weights(mesh_pad,palette,{p:matrices[0],d:matrices[1]},p,d)
+                fit=fit_blended_digit(pad,weights,*controls)
+            else:
+                fit=fit_digit(pad,*controls)
             world_axis=[dot(row,axis) for row in zip(*wrist_axes,strict=True)]
             for node,frame,interval,angle in zip((p,d),axes,limits,
                 (fit['proximal_degrees'],fit['distal_degrees']),strict=True):
@@ -267,8 +354,11 @@ def stage_planar(rpc, *, asset, wrist, hand_mesh, prop, digits, compatible_clips
     staged=stage_grip(rpc,asset=asset,wrist=wrist,joints=tracks,
         compatible_clips=compatible_clips,slot=slot,name=name)
     # Return the same normalized mount used by the geometric calculation.
-    return staged | dict(fit=results, joints=tracks, wrist=wrist,
+    result=staged | dict(fit=results, joints=tracks, wrist=wrist,
         prop=dict(prop,item_to_wrist=dict(position=position,rotation=rotation)))
+    if pad_skinning=='proximal-distal':
+        result['pad_skinning']=pad_skinning
+    return result
 
 
 def main():

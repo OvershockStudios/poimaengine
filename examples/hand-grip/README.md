@@ -262,6 +262,29 @@ leaves the authored world bytes intact and performs no runtime writes.
 Unsupported pad weights, hinge chains or target geometry produce a
 diagnostic before clip authoring. A fit also refuses when the bounded
 search misses the declared face or contact limits. This command fits
-selected planar pads in one static pose. Curved grips, shared pad skin
-weights and automatic anatomical calibration require another authoring
-path. [Verified CLI recipes](../../docs/evidence/hand-contact-fit.md#imported-planar-grip-command)
+selected planar pads in one static pose. Curved grips and automatic anatomical
+calibration require another authoring path. [Verified CLI recipes](../../docs/evidence/hand-contact-fit.md#imported-planar-grip-command)
+
+### Fit pads with shared hinge weights
+
+Set `"pad_skinning": "proximal-distal"` at the top level of a planar grip
+recipe to allow vertices weighted across the two declared hinge nodes.
+Omitting the field keeps distal-only fitting. In shared mode, every
+nonzero weight must belong to the declared proximal or distal node.
+For all participating joints, the product of the model-rest joint
+transform and its cooked inverse bind must agree within 0.000001 per
+matrix component. This common bind frame lets the fitter start from
+the engine's sampled rest vertices. An unrelated influence or a
+different bind frame refuses the recipe before cooking.
+
+The shared mode evaluates both hinge offsets on a 0.5° grid within
+their declared limits. It blends each vertex position using its own
+cooked weights and checks the resulting triangle normal and pad samples
+against the same finite planar face. The reported angles, predicted
+signed gaps and normal residual describe that static fitted pose.
+Use native readback to review the intended motion as well.
+
+This option supports shared weights across the declared two-hinge
+chain. Curved handle patches, weighting to other chains and authored
+rest poses with mismatched bind frames require another authoring path.
+[Shared-pad native verification](../../docs/evidence/hand-contact-fit.md#shared-pad-weights)
