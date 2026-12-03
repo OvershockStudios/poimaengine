@@ -114,6 +114,8 @@ def main():
                                                                        'expected_suite_sha256': failed_suite}))
         assert rejected_check['state'] == 'succeeded' and rejected_check['exit_code'] == 0, rejected_check
         assert not rejected_check['result']['passed'] and rejected_check['result']['failures'][0]['actual'] == 2
+        assert rejected_check['result']['failures'][0]['expectation'] == {
+            'operator': 'equals', 'value': 10, 'value_omitted': False}
         assert rejected_check['result']['suite_sha256'] == failed_suite
 
         original_executable = executable.read_bytes()

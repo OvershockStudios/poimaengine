@@ -533,10 +533,12 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
             need(publish ? extension==".csproj" : project_manifest_extension(extension),"Unexpected development project extension.");
             fs::path output;
             Json candidate_identity, candidate_guards;
+            std::string candidate_suite;
             if(candidate) {
                 const auto suite=Json::parse(profile->verification_suite(project,owned_world,"{}"));
                 need(suite.at("exists")==true && suite.at("sha256")==normalized.at("expected_suite_sha256"),
                     "The current verification suite differs from the requested SHA-256.",-32009);
+                candidate_suite=suite.at("text").get<std::string>();
                 const auto summary=Json::parse(profile->inspect_project(project));
                 const auto project_id=request_id(summary.at("project_id"));
                 output=project.parent_path().parent_path()/".poima-history"/project_id/candidate_name(id);
@@ -566,8 +568,8 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
                     (*captured)["checkpoint"]=built.at("checkpoint");
                     (*captured)["bundle_sha256"]=digest(built.at("bundle_sha256"));
                 };
-                request.verify_success=[verify=profile->verify_checks,report,captured] {
-                    return verified_result(verify(report,captured->dump()));
+                request.verify_success=[verify=profile->verify_checks,report,captured,suite=std::move(candidate_suite)] {
+                    return verified_result(verify(report,captured->dump(),suite));
                 };
             }else if(verify_checks) {
                 need(lower_extension(output)==".json" && fs::is_directory(output.parent_path()),
@@ -599,8 +601,8 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
                     const auto current=Json::parse(verified_result(verify(bundle)));
                     need(current.at("manifest_sha256")==bundle_hash,"Game bundle changed after export.",-32009);
                 };
-                request.verify_success=[verify=profile->verify_checks,output,identity=identity.dump()] {
-                    return verified_result(verify(output,identity));
+                request.verify_success=[verify=profile->verify_checks,output,identity=identity.dump(),suite=suite.at("text").get<std::string>()] {
+                    return verified_result(verify(output,identity,suite));
                 };
             }else {
                 request.executable=profile->exporter;request.arguments={"project","build",utf8(project),"--output",utf8(output),"--runtime",utf8(profile->runtime_root)};

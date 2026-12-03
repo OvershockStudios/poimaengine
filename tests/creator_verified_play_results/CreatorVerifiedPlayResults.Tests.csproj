@@ -8,6 +8,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../desktop/Poima.Editor/EditorTheme.cs" Link="EditorTheme.cs" />
+    <Compile Include="../../desktop/Poima.Editor/PlaytestCheckExplanation.cs" Link="PlaytestCheckExplanation.cs" />
     <Compile Include="../../desktop/Poima.Editor/PlaytestResultsWindow.cs" Link="PlaytestResultsWindow.cs" />
     <Compile Include="../../desktop/Poima.Editor/VerifiedPlaySelection.cs" Link="VerifiedPlaySelection.cs" />
     <AvaloniaResource Include="../../third_party/inter/Inter-Regular.ttf" Link="Assets/Inter-Regular.ttf" />

@@ -15,7 +15,7 @@ internal sealed class CreatorWorkerRoundStore
     public sealed record Batch(string Id, long Revision, string PayloadHash, string[] Workers, string? Error = null, bool Interrupted = false);
     public sealed record FollowUp(string Id, string DraftId, string ExpectedWorldHash, Turn Turn);
     public sealed record Candidate(string Folder, string ProjectId, string Snapshot, string Bundle, string? ReportHash = null);
-    public sealed record FailedCheck(string Group, string? Check, long? Tick, string? Issue);
+    public sealed record FailedCheck(string Group, string? Check, long? Tick, string? Issue, string? Explanation = null);
     public sealed record VerificationResult(Candidate Build, bool Passed, int PassedGroups, int TotalGroups, FailedCheck[] Failures);
     public sealed record Verification(string Id, string PayloadHash, VerificationResult? Result = null, string? Error = null,
         bool Interrupted = false)
@@ -189,7 +189,8 @@ internal sealed class CreatorWorkerRoundStore
         result.TotalGroups > 0 && result.PassedGroups >= 0 && result.PassedGroups <= result.TotalGroups &&
         result.Passed == (result.PassedGroups == result.TotalGroups) && result.Failures is { Length: <= MaximumVerificationFailures } &&
         result.Failures.All(failure => failure is not null && failure.Group is { Length: > 0 and <= 256 } &&
-            failure.Check is not { Length: > 256 } && failure.Issue is not { Length: > 512 });
+            failure.Check is not { Length: > 256 } && failure.Issue is not { Length: > 512 } &&
+            failure.Explanation is not { Length: > 600 });
     private static bool Revision(long value) => value is >= 0 and <= MaximumRevision;
     internal static bool Hex(string? value, int count) => value is not null && value.Length == count &&
         value.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
