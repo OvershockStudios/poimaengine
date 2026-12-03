@@ -316,6 +316,109 @@ class Room(Qualification):
         finally:
             hidden.rename(self.source)
 
+    def qualify_spots(self):
+        self.author()
+        donor, blocker, source = map(uid,range(9830,9833))
+        panel = .64
+        offset = .2
+        probe = (.2,0.,-.8)
+        bounds = ((-1.,-.65,-1.5),(1.4,.65,-.2))
+        light_color = [1.,.7,.45]
+        material_color = [.6,.48,.3]
+        strength, reach = 15., 4.
+        inner, outer = 8., 25.
+        front_z = -2.
+        aim = -math.atan2(offset,-front_z)
+        def pose(yaw):
+            return transform((0.,0.,0.),(0.,math.sin(yaw/2),0.,math.cos(yaw/2)))
+
+        def light(enabled=True, radius=reach):
+            return component(source,'Light',dict(kind='spot',color=light_color,intensity=strength,enabled=enabled,
+                                                 range=radius,inner_angle=inner,outer_angle=outer))
+
+        self.edit([dict(op='entity.create',id=i,name=name) for i,name in
+                   ((donor,'Spot donor'),(blocker,'Source-side occluder'),(source,'Baked photometric spot'))]+[
+                   *box(donor,(offset,0.,front_z-.05),(panel,panel,.1),material_color),
+                   component(source,'Transform',pose(aim)),light()])
+
+        def reference(yaw, divisions):
+            # Projected solid angle of the finite donor at the probe. Sample
+            # donor area uniformly rather than tracing cosine directions.
+            step = panel/divisions
+            coords = [(i+.5)*step-panel/2 for i in range(divisions)]
+            cos_inner,cos_outer = (math.cos(math.radians(a)) for a in (inner,outer))
+            acc = 0.
+            for px in coords:
+                for py in coords:
+                    absolute_x = offset+px
+                    lamp_r2 = absolute_x*absolute_x+py*py+front_z*front_z
+                    radius = math.sqrt(lamp_r2)
+                    lamp_cos = (-math.sin(yaw)*absolute_x-math.cos(yaw)*front_z)/radius
+                    transition = min(1.,max(0.,(lamp_cos-cos_outer)/(cos_inner-cos_outer)))
+                    irradiance = strength*(-front_z/radius)*(1-(radius/reach)**4)*transition**2/lamp_r2
+                    separation = probe[2]-front_z
+                    receiver_r2 = px*px+py*py+separation*separation
+                    acc += irradiance*separation*separation/(receiver_r2*receiver_r2)
+            return [acc*step*step*.96/math.pi*a*c for a,c in zip(material_color,light_color,strict=True)]
+
+        baker = Path(__file__).resolve().parents[1]/'examples/room-irradiance/bake.py'
+        def plan(*geometry, source_flag='--spot'):
+            cmd = [sys.executable,baker,self.world,'--environment',ENV,source_flag,source,
+                   '--samples-per-axis',3072,'--probe',*probe,'--minimum',*bounds[0],'--maximum',*bounds[1]]
+            for entity in geometry:
+                cmd.extend(['--box',entity])
+            request=json.loads(self.invoke(cmd))
+            assert request['params']['base_revision']==self.revision
+            return request
+
+        def volume(plan):
+            return plan['params']['ops'][0]['value']['irradiance_volumes'][0]
+
+        def observe(label,yaw):
+            request=plan(donor)
+            coarse,expected=(reference(yaw,g) for g in (256,512))
+            assert max(abs(a-b) for a,b in zip(coarse,expected,strict=True))<1e-6
+            face=volume(request)['irradiance'][5]
+            assert all(abs(a-b)<.02*b for a,b in zip(face,expected,strict=True)), (label,face,expected)
+            receipt=json.loads(self.invoke([self.binary,'world',self.native(self.world)],stdin=json.dumps(request)+'\n'))['result']
+            assert receipt['committed'] and receipt['revision']==self.revision+1
+            self.revision=receipt['revision']
+            current,=self.rpc(('world.lighting',{}))
+            stored = current['irradiance_volumes'][0]['irradiance'][5]
+            assert all(abs(a-b)<1e-7 for a,b in zip(stored,face,strict=True))
+            native_spot = next(light for light in current['lights'] if light['id']==source)
+            assert math.dist(native_spot['direction'],(-math.sin(yaw),0.,-math.cos(yaw)))<1e-8
+            assert native_spot['inner_angle']==inner and native_spot['outer_angle']==outer
+            assert native_spot['range']==reach and native_spot['intensity']==strength
+            return dict(irradiance=face,reference=expected)
+
+        result = {'axis':observe('axis',aim)}
+        off_axis = aim+math.radians(16.)
+        self.edit([component(source,'Transform',pose(off_axis))])
+        result['penumbra'] = observe('penumbra',off_axis)
+        assert .15*result['axis']['irradiance'][0] < result['penumbra']['irradiance'][0] < .8*result['axis']['irradiance'][0]
+        for label,operations,geometry in (
+                ('outside_cone',[component(source,'Transform',pose(aim+math.radians(50.)))],(donor,)),
+                ('short_range',[component(source,'Transform',pose(aim)),light(radius=1.9)],(donor,)),
+                ('disabled',[light(enabled=False)],(donor,)),
+                ('black_donor',[light(),component(donor,'PbrMaterial',material(BLACK))],(donor,)),
+                ('source_path_blocked',[component(donor,'PbrMaterial',material(material_color)),
+                    *box(blocker,(0.,0.,-.35),(.6,.6,.06),BLACK)],(donor,blocker))):
+            self.edit(operations)
+            dark=volume(plan(*geometry))
+            assert all(not any(face) for face in dark['irradiance']), (label,dark)
+            result[label]=dark['irradiance']
+        before = self.world.read_bytes()
+        try:
+            plan(donor,source_flag='--point')
+        except RuntimeError:
+            failure=self.report['calls'][-1]
+            assert failure['exit_code']==2 and not failure['stdout'] and 'must be a point light' in failure['stderr']
+        else:
+            raise AssertionError('Spotlight accepted using point-only option')
+        assert self.world.read_bytes()==before
+        self.report['checks']['photometric_spot']=result
+
     def qualify_zones(self):
         self.author()
         left, right = [(*minimum,*maximum) for minimum,maximum,_ in ROOMS]
@@ -462,7 +565,9 @@ class Room(Qualification):
 
     def run_checks(self):
         try:
-            if self.options.auto_zones:
+            if self.options.spot_lights:
+                self.qualify_spots()
+            elif self.options.auto_zones:
                 self.qualify_zones()
             else:
                 self.qualify()
@@ -481,7 +586,9 @@ if __name__=='__main__':
     p.add_argument('binary',type=Path)
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--gpu',type=int)
-    p.add_argument('--auto-zones',action='store_true',help='compare automatic zones with a room-wide bake')
+    modes=p.add_mutually_exclusive_group()
+    modes.add_argument('--auto-zones',action='store_true',help='compare automatic zones with a room-wide bake')
+    modes.add_argument('--spot-lights',action='store_true',help='test photometric spot bakes against a projected-area integral')
     p.add_argument('--retained',type=Path)
     p.add_argument('--runtime',type=Path)
     p.add_argument('--windows-interop',action='store_true')

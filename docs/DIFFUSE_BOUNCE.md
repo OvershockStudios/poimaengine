@@ -120,16 +120,24 @@ outside its bounds.
 
 The [headless box-room baker](../examples/room-irradiance/bake.py) reads one
 committed world revision. Choose the IDs of the static root boxes and
-point lights that participate, and specify a free-space probe inside the
-room. It accepts up to 128 static root boxes and 16 static root point lights.
+local lights that participate, and specify a free-space probe inside the
+room. It accepts up to 128 static root boxes and 16 static root point or spot lights.
 Each axis traces 96 cosine-distributed rays up to 100 m and uses
 one-bounce outgoing diffuse radiance and emission from the nearest hit.
 It also tests donor-to-light visibility against the selected boxes.
 It returns a guarded world transaction and replaces an existing room with
 identical bounds. Re-bake after changing the light,
-material, doorway or geometry. This baker supports opaque, untextured
-box geometry and point lights. It does not solve dynamic propagation,
-general mesh bakes or portal connectivity.
+material, doorway or geometry. This baker supports opaque, untextured box geometry. Its scope is a
+single static bounce from the selected geometry and local sources.
+
+Select point lights with `--point ID` and spot lights with `--spot ID`.
+Both use candela intensity, inverse-square attenuation, and the authored
+range with the same fourth-power falloff as direct lighting. A spot aims
+along its transformed local −Z axis. Its two half-angles define the
+cone. The normalized cosine transition from the inner cone to the outer
+boundary is squared. Donor-to-light occlusion uses the
+selected boxes. Use `tests/room_irradiance_capture.py --spot-lights`
+for the on-axis integral, penumbra, and fully dark controls.
 
 Pass `--samples-per-axis 768` to increase sampling for small donors or
 narrow openings. The optional count accepts integers from 96 to 3072,
@@ -169,7 +177,7 @@ command against the sample and native revision guard.
 Use a repeatable `--zone X_MIN Y_MIN Z_MIN X_MAX Y_MAX Z_MAX` in place of
 `--probe`, `--minimum` and `--maximum`. Give the doorway side and the
 shaded alcove separate bounds. Use the same selected static `--box` and
-optional `--point` inputs across those zones so the bake can see occluders
+optional `--point` or `--spot` inputs across those zones so the bake can see occluders
 and lights outside each zone. The baker emits one revision-guarded
 `world.transact` request for all zones on standard output. An existing
 volume with matching bounds is replaced and other volumes are retained.

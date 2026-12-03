@@ -68,3 +68,7 @@ output. Increasing `--samples-per-axis` above 96 can improve small-emitter
 sampling and takes longer. Rebaking matching bounds replaces that volume
 and retains its neighbors. The bake does not update when scene geometry
 or lighting changes.
+
+Use `--point ENTITY_ID` for an authored point light or `--spot ENTITY_ID`
+for a spot light. The bake uses the spot’s world orientation, cone half-angles,
+range and candela intensity. Select the opaque boxes that can occlude its light.

@@ -99,12 +99,38 @@ def box_from(entities, identifier):
                tuple(material.get('emissive',(0,0,0))))
 
 
-def light_from(entities, identifier):
+@dataclass(frozen=True)
+class LocalLight:
+    position: tuple
+    color: tuple
+    intensity: float
+    reach: float
+    enabled: bool
+    # Spot cone stores forward, outer cosine, and the cosine interval.
+    cone: tuple | None = None
+
+
+def light_from(entities, identifier, kind):
     components = static_components(entities, identifier)
     light = components['Light']
-    if light['kind'] != 'point':
-        raise ValueError(f'{identifier} must be a point light')
-    return components['Transform']['position'], light
+    if light['kind'] != kind:
+        raise ValueError(f'{identifier} must be a {kind} light')
+    transform = components['Transform']
+    cone = None
+    if kind == 'spot':
+        rotation = tuple(transform['rotation'])
+        if abs(math.hypot(*rotation)-1) > 1e-5:
+            raise ValueError(f'{identifier} has invalid spotlight rotation')
+        direction = rotate((0.,0.,-1.),rotation)
+        length = math.hypot(*direction)
+        forward = tuple(x/length for x in direction)
+        inner, outer = light.get('inner_angle',0.), light.get('outer_angle',45.)
+        if not 0 <= inner < outer <= 90:
+            raise ValueError(f'{identifier} needs 0 <= inner_angle < outer_angle <= 90')
+        outer_cos = math.cos(math.radians(outer))
+        cone = (forward, outer_cos, max(math.cos(math.radians(inner))-outer_cos,1e-7))
+    return LocalLight(tuple(transform['position']),tuple(light['color']),light['intensity'],
+                      light.get('range',0),light['enabled'],cone)
 
 
 def incoming(origin, direction, geometry, lights):
@@ -119,39 +145,47 @@ def incoming(origin, direction, geometry, lights):
     position = add(origin, direction, closest)
     offset = add(position, normal, EPSILON*2)
     radiance = surface.emission
-    for location, light in lights:
-        if not light['enabled'] or light['intensity']==0:
+    for light in lights:
+        if not light.enabled or light.intensity==0:
             continue
-        delta = add(location, position, -1)
+        delta = add(light.position, position, -1)
         distance = math.hypot(*delta)
         if distance <= EPSILON:
             continue
         to_light = tuple(x/distance for x in delta)
         cosine = dot(to_light, normal)
-        reach = light.get('range', 0)
+        reach = light.reach
         if cosine<=0 or (reach and distance>=reach):
             continue
-        shadow_ray = add(location, offset, -1)
+        angular = 1.
+        if light.cone is not None:
+            forward, outer_cos, interval = light.cone
+            fraction = min(1., max(0., (-dot(to_light,forward)-outer_cos)/interval))
+            if fraction == 0:
+                continue
+            angular = fraction*fraction
+        shadow_ray = add(light.position, offset, -1)
         length = math.hypot(*shadow_ray)
         if length>EPSILON:
             ray=tuple(x/length for x in shadow_ray)
             if any(box.contains(offset) or box.hit(offset, ray, length-EPSILON) for box in geometry):
                 continue
         falloff = 1-(distance/reach)**4 if reach else 1
-        weight = cosine*falloff*light['intensity']/(math.pi*max(distance*distance,.0001))
-        radiance = tuple(r+a*c*weight for r,a,c in zip(radiance,surface.albedo,light['color'],strict=True))
+        weight = cosine*falloff*light.intensity/(math.pi*max(distance*distance,.0001))
+        radiance = tuple(r+a*c*weight*angular for r,a,c in zip(radiance,surface.albedo,light.color,strict=True))
     return radiance
 
 
-def scene_inputs(world, geometry_ids, light_ids, samples_per_axis):
+def scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis):
     if (type(samples_per_axis) is not int or
             not DEFAULT_SAMPLES_PER_AXIS <= samples_per_axis <= MAX_SAMPLES_PER_AXIS):
         raise ValueError(f'Samples per axis must be an integer in [{DEFAULT_SAMPLES_PER_AXIS}, {MAX_SAMPLES_PER_AXIS}]')
-    if not (0<len(geometry_ids)<=128 and len(light_ids)<=16 and
-            len(set(geometry_ids))==len(geometry_ids) and len(set(light_ids))==len(light_ids)):
-        raise ValueError('Choose one to 128 unique boxes and up to 16 unique point lights')
+    sources = [(key,'point') for key in light_ids]+[(key,'spot') for key in spot_ids]
+    if not (0<len(geometry_ids)<=128 and len(sources)<=16 and
+            len(set(geometry_ids))==len(geometry_ids) and len({key for key,_ in sources})==len(sources)):
+        raise ValueError('Choose one to 128 unique boxes and up to 16 unique point or spot lights')
     return ([box_from(world['entities'], key) for key in geometry_ids],
-            [light_from(world['entities'], key) for key in light_ids])
+            [light_from(world['entities'], key, kind) for key,kind in sources])
 
 
 def validate_probe(probe, minimum, maximum, geometry):
@@ -162,8 +196,8 @@ def validate_probe(probe, minimum, maximum, geometry):
 
 
 def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., fade=0., *,
-         samples_per_axis=DEFAULT_SAMPLES_PER_AXIS):
-    geometry, lights = scene_inputs(world, geometry_ids, light_ids, samples_per_axis)
+         samples_per_axis=DEFAULT_SAMPLES_PER_AXIS, spot_ids=()):
+    geometry, lights = scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis)
     validate_probe(probe, minimum, maximum, geometry)
     return bake_volume(geometry, lights, probe, minimum, maximum, strength, fade, samples_per_axis)
 
@@ -240,7 +274,8 @@ def main():
     p.add_argument('world',type=Path)
     p.add_argument('--environment',required=True)
     p.add_argument('--box',action='append',required=True)
-    p.add_argument('--point',action='append',default=[])
+    p.add_argument('--point',action='append',default=[],help='static point light entity ID')
+    p.add_argument('--spot',action='append',default=[],help='static spot light entity ID')
     placement=p.add_mutually_exclusive_group(required=True)
     placement.add_argument('--probe',nargs=3,type=float)
     placement.add_argument('--zone',nargs=6,type=float,action='append',
@@ -267,7 +302,7 @@ def main():
         zones=[(bounds[:3],bounds[3:]) for bounds in args.zone] if args.zone else [(args.minimum,args.maximum)]
         planned=[room_bounds(minimum,maximum) for minimum,maximum in zones]
         validate_zones(rooms, planned, args.strength, args.fade)
-        geometry, lights = scene_inputs(world, args.box, args.point, args.samples_per_axis)
+        geometry, lights = scene_inputs(world, args.box, args.point, args.spot, args.samples_per_axis)
         placements=[]
         for bounds, (minimum, maximum) in zip(planned,zones,strict=True):
             probe = args.probe
