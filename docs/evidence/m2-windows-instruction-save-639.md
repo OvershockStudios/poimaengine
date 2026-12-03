@@ -45,5 +45,5 @@ session at tick 115 and preserved the original save payload bytes
 (SHA-256 `86549d500268f92de06322342f2fd8efc5a8ff7ac30799f9bc32dbcca19ea583`).
 
 These checks cover native headless authoring, simulation, and save restore.
-See the existing [Windows capture evidence](m2-windows-goal-course-save-637.md)
+See the existing [Windows capture evidence](m2-windows-goal-course-637.md)
 for the separately qualified presentation scenario.
