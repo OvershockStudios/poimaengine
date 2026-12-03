@@ -8,6 +8,11 @@ requires the Microsoft tools listed in the [Windows setup guide](../WINDOWS_PREV
 A creator who skips their installation still gets a profile for guarded
 gameplay checks, verified builds and retention.
 
+The [0.0.520 package trial](m2-windows-creator-package-520.md) verified the
+compiler-free profile with the matching launcher, Editor and native runtime.
+The sections below record the earlier 0.0.505 package and overlay trials,
+including reopening Creator with the build tools available.
+
 ## Retained package baseline
 
 The original installed 0.0.505 package created a starter after **Create
@@ -32,7 +37,7 @@ outside this witness. [Khronos Vulkan loader documentation](https://github.com/K
 [0.0.505 release test](m2-windows-creator-preview-505.md) provides the
 unmodified launcher install evidence separately.
 
-## Installed workspace overlay
+## Installed 0.0.505 workspace overlay
 
 An isolated copy of the retained installation used the 0.0.505 source
 anchor `e18f79128cf3e4c4ba248d41bebb656d167d96ec` plus the feature
@@ -78,7 +83,7 @@ fixture receipts were retained.
 | Agent and detached game evidence | `6e22f6329e0488225dd840b4d6ccd33feadd0e5e1bcbe1f17f53a2fe871e1a96` |
 | Complete agent wire transcript | `fa4cf6f1e5cf07a4cf49b74a8df0f1d02efb2cd8a8c8e68abac721d6a43fb748` |
 
-This witness covers a masked process environment and controlled discovery
+The 0.0.505 overlay witness covers a masked process environment and controlled discovery
 failure on the existing Windows host. It covers actual precompiled
 verification and the authority restored by reopening with build tools.
 A fresh Windows machine, prerequisite installation, a new C# publish,
