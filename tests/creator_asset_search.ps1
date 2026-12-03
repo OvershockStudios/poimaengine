@@ -119,23 +119,27 @@ function Find-CatalogChild {
 function Invoke-AssetButton($control) {
     $control.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 }
+function Open-AssetDialog {
+    $imports = Wait-AssetCondition 'the import window action' { Find-AssetControl $window ('Import assets' + [char]0x2026) }
+    Invoke-AssetButton $imports
+    $dialogHandle = Wait-AssetCondition 'the owned asset window' {
+        $handle = [AssetSearchTestWindow]::FindDialog($creatorHandle, 'Import assets')
+        if ($handle -ne [IntPtr]::Zero) { $handle }
+    }
+    $assetDialog = [Windows.Automation.AutomationElement]::FromHandle($dialogHandle)
+    $null = Wait-AssetCondition 'the unfiltered initial catalog' {
+        Find-AssetControl $assetDialog 'Load more'
+    }
+    return $assetDialog
+}
 try {
     # Use a unique Home scope so the direct launch creates no entry in the user's default list.
     $owner = Start-Process -FilePath $Editor -ArgumentList "--creator `"$manifest`" --projects `"$scope`" --software-ui" -PassThru `
         -RedirectStandardOutput (Join-Path $root 'creator.stdout') -RedirectStandardError (Join-Path $root 'creator.stderr')
     $null = $owner.Handle
     $window = Wait-AssetCondition 'Creator' { Find-AssetWindow 'Asset Search Contract*Poima Creator' }
-    $imports = Wait-AssetCondition 'the import window action' { Find-AssetControl $window ('Import assets' + [char]0x2026) }
-    Invoke-AssetButton $imports
     $creatorHandle = [IntPtr]$window.Current.NativeWindowHandle
-    $dialogHandle = Wait-AssetCondition 'the owned asset window' {
-        $handle = [AssetSearchTestWindow]::FindDialog($creatorHandle, 'Import assets')
-        if ($handle -ne [IntPtr]::Zero) { $handle }
-    }
-    $dialog = [Windows.Automation.AutomationElement]::FromHandle($dialogHandle)
-    $null = Wait-AssetCondition 'the unfiltered initial catalog' {
-        Find-AssetControl $dialog 'Load more'
-    }
+    $dialog = Open-AssetDialog
     $search = Wait-AssetCondition 'the native search text box' { Find-AssetControl $dialog 'Search assets by name' }
     $value = $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
     $value.SetValue('SHELF')
@@ -165,6 +169,18 @@ try {
     }
     $value.SetValue('')
     $null = Wait-AssetCondition 'the unfiltered continuation' { Find-AssetControl $dialog 'Load more' }
+    $value.SetValue('Shelf Zulu')
+    $match = Wait-AssetCondition 'the image selected from search' { Find-AssetControl $dialog 'Shelf Zulu (image)' }
+    $match.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    Invoke-AssetButton (Find-AssetControl $dialog 'Add to chat draft')
+    $null = Wait-AssetCondition 'the chosen cooked asset in the Creator draft' {
+        $prompt = Find-AssetControl $window 'Agent prompt'
+        $prompt -and $prompt.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value.Contains($ids[64])
+    }
+    $report.draft_asset = $ids[64]
+    $dialog = Open-AssetDialog
+    $search = Wait-AssetCondition 'the reopened catalog search' { Find-AssetControl $dialog 'Search assets by name' }
+    $value = $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
     if ($StressEntries -gt 0) {
         # Only these stress candidates use stand-in package filenames. All
         # visible matching images above were imported by the native engine.
