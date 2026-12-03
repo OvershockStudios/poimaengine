@@ -10,6 +10,15 @@
 #include <stdexcept>
 #include <utility>
 
+void poima::render_draw::SkinInstance::prepare_shadow_pose() {
+    if (shadow_pose && shadow_joints.size() == joints.size() &&
+        std::memcmp(shadow_joints.data(), joints.data(), joints.size()*sizeof(GpuJoint)) == 0)
+        return;
+    auto pose = std::make_shared<const ShadowSkinPose>();
+    shadow_joints = joints;
+    shadow_pose = std::move(pose);
+}
+
 namespace poima::render_skinning {
 namespace {
 using render_draw::GpuJoint;

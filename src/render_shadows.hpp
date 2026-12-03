@@ -28,7 +28,7 @@ namespace poima {
 struct MeshAsset;
 struct SceneLighting;
 
-namespace render_draw { struct DrawItem; }
+namespace render_draw { struct DrawItem; struct ShadowSkinPose; }
 namespace profiling { class DeferredContext; }
 
 namespace render_shadows {
@@ -66,6 +66,7 @@ private:
         nvrhi::BufferHandle vertices, indices, colors;
         nvrhi::BindingSetHandle mask, height;
         std::shared_ptr<const MeshAsset> streamed_mesh;
+        std::shared_ptr<const render_draw::ShadowSkinPose> skin_pose;
         std::array<std::uint32_t,18> pose{};
         std::array<std::uint32_t,2> displacement{};
         std::uint64_t vertex_offset=0;

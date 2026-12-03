@@ -144,7 +144,11 @@ spotlight with displaced casters can therefore redraw on a camera move. Each
 mutable snow tile uses its immutable geometry snapshot as its identity. A
 stamp that replaces the snapshot refreshes the affected views. A snow tile
 outside the camera frustum needs an upload only when a shadow view needs it.
-Skinned casters, other streamed casters and views above 16,384 casters redraw.
+Skinned casters use the exact packed GPU joint palette and their deformation
+instance as part of the shadow key. An unchanged palette can reuse its shadow
+depth across the skinner's alternating output buffers. A changed palette
+refreshes affected views. Other streamed casters and views above 16,384
+casters redraw.
 
 When one view changes, the renderer clears and redraws that layer. A new
 target, changed source or unknown prior state starts with a full clear.
@@ -159,6 +163,48 @@ frames. `shadow_batches` counts submitted commands after reuse.
 before reuse. The native profiler exposes `renderer.shadow_view.N.reused`
 with the per-view draw, batch and triangle counts. Warm views report zero
 for those three work counts.
+
+### Skinned shadow cache qualification
+
+The Windows Vulkan test used NVIDIA GeForce RTX 4070 Laptop GPU. The
+0.0.528 reference build used source `c5ab5e019` and executable SHA-256
+`6a4e5d235af14781dba47de37105a5eff0082198f60d382140bdf58a27abef81`.
+The overlay applied the same shadow-cache and skinning edits as
+`e887d0f9` and replaced `render_shadows.cpp.obj`,
+`render_skinning.cpp.obj` and `render_smoke.cpp.obj`. The renderer owner was rebuilt from the 0.0.528
+source to consume the changed private layouts. Shader modules and the
+remaining archive objects matched the reference. The overlay executable
+SHA-256 was `dcd9d1237e670c4cf913d15c409f6ca267d9549b5c5acca395824019fab7317b`.
+
+Four matched 960 × 540 deferred, single-sample coastal captures used no
+reconstruction. The two moving captures changed the camera and tick. The
+next two captured the identical camera and tick again. All four color
+BMPs matched between the two binaries. Within each held pair, RGB and
+BMP bytes were also identical to the preceding moving capture at tick
+232, whose BMP SHA-256 was
+`309754a95f7177ff2bfcee791247d068e27063ec10c79b2a460206c98c003f5c`.
+
+| Capture | Shadow layers reused, stock → overlay | Shadow command batches, stock → overlay | Shadow interval, ms, stock → overlay | Total GPU interval, ms, stock → overlay |
+| --- | ---: | ---: | ---: | ---: |
+| Moving, tick 230 | 0 → 0 | 295 → 295 | 1.192 → 1.189 | 3.919 → 3.837 |
+| Moving, tick 232 | 0 → 0 | 295 → 295 | 1.191 → 1.160 | 3.898 → 3.736 |
+| Held, first repeat | 0 → 4 | 295 → 0 | 1.174 → 0.000 | 3.769 → 2.879 |
+| Held, second repeat | 0 → 4 | 295 → 0 | 1.143 → 0.000 | 3.717 → 2.850 |
+
+The separate 480 × 270 fixture used two spotlights. Stock reused one
+layer on warm captures. The overlay reused both on the exact repeat,
+on a camera move after the joint pose stopped, and after a moved light
+stopped. Changing the joint pose or the light refreshed its affected
+layer. Both cold captures drew both layers. All seven paired BMPs and
+numeric probe sets matched exactly. The moving coastal captures provide
+no observed reuse gain. These short overlay runs do not qualify a full
+current-version release or sustained frame pacing.
+
+Run the bounded Vulkan fixture with matching stock and candidate runtimes.
+
+```powershell
+python tests/skinned_shadow_cache_capture.py path/to/candidate/poima.exe --reference path/to/stock/poima.exe --gpu 1 --output shadow-pose-check
+```
 
 Run `tests/shadow_cache_capture.py` with a matching Windows Vulkan
 binary and the retained 0.0.462 binary as `--reference`. It compares

@@ -17,6 +17,8 @@ namespace poima::render_draw {
 struct GpuJoint { float rows[3][4]; };
 static_assert(sizeof(GpuJoint)==48);
 
+struct ShadowSkinPose {};
+
 struct SkinInstance {
     std::shared_ptr<const MeshAsset> mesh;
     nvrhi::BufferHandle vertices,palette;
@@ -27,6 +29,11 @@ struct SkinInstance {
     std::uint32_t write_index=0,accepted_index=0;
     std::uint64_t accepted_sequence=0;
     std::vector<GpuJoint> joints;
+    // Shadow maps retain only the pose identity, not the palette or the
+    // deformation's alternating output buffer.
+    std::vector<GpuJoint> shadow_joints;
+    std::shared_ptr<const ShadowSkinPose> shadow_pose;
+    void prepare_shadow_pose();
     std::size_t bytes=0;
 };
 }

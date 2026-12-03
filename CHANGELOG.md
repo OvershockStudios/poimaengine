@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.593
+
+- Shadow maps can reuse depth from skinned characters when their joint poses and the other shadow inputs stay fixed. A change to the pose refreshes the affected maps. [Shadow cache qualification](docs/SHADOWS.md#skinned-shadow-cache-qualification)
+
 ## 0.0.592
 
 - [Underwater School](examples/underwater-school/README.md#optional-animated-swimmers) accepts an imported skinned fish with a swim clip. Each fish follows its steered body and keeps its animation phase across checkpoint restores.

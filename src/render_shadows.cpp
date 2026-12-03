@@ -10,6 +10,7 @@
 #include "render_displacement.hpp"
 #include "render_embedded_shader.hpp"
 #include "render_scene_draw.hpp"
+#include "render_skinning.hpp"
 #include "render_vulkan_instance.hpp"
 
 #include <algorithm>
@@ -35,7 +36,7 @@ nvrhi::BindingSetDesc base_bindings(Buffers buffers) {
 bool Cache::Caster::operator==(const Caster& other) const {
     return vertices.Get()==other.vertices.Get() && indices.Get()==other.indices.Get() &&
         colors.Get()==other.colors.Get() && mask.Get()==other.mask.Get() && height.Get()==other.height.Get() && streamed_mesh==other.streamed_mesh &&
-        pose==other.pose && displacement==other.displacement && first==other.first && count==other.count &&
+        skin_pose==other.skin_pose && pose==other.pose && displacement==other.displacement && first==other.first && count==other.count &&
         vertex_offset==other.vertex_offset && index_offset==other.index_offset;
 }
 
@@ -49,6 +50,9 @@ std::uint32_t Cache::prepare(std::string_view source,
     std::array<std::uint32_t,18> tessellation_camera;
     std::ranges::transform(camera_projection,tessellation_camera.begin(),std::bit_cast<std::uint32_t,float>);
     std::ranges::transform(camera_extent,tessellation_camera.begin()+16,std::bit_cast<std::uint32_t,float>);
+    for (const auto& draw : draws) {
+        if (draw.shadow_mask && draw.skin) draw.skin->prepare_shadow_pose();
+    }
     pending_.source=source;
     pending_.views.resize(layers);
     std::uint32_t reusable=0;
@@ -65,7 +69,7 @@ std::uint32_t Cache::prepare(std::string_view source,
             view.projection=std::bit_cast<decltype(view.projection)>(projections[layer]);
             for(const auto& draw:draws) {
                 if(!(draw.shadow_mask&bit))continue;
-                if(draw.skin || (draw.stream_geometry && (!draw.mutable_geometry || !draw.mesh)) ||
+                if((draw.stream_geometry && (!draw.mutable_geometry || !draw.mesh)) ||
                     view.casters.size()==max_casters_per_view) {
                     slot.reset();
                     break;
@@ -81,7 +85,8 @@ std::uint32_t Cache::prepare(std::string_view source,
                     // they change. Their frame-local upload handles are reused.
                     caster.streamed_mesh=draw.mesh;
                 } else {
-                    caster.vertices=draw.geometry.vertices;
+                    if (draw.skin) caster.skin_pose=draw.skin->shadow_pose;
+                    else caster.vertices=draw.geometry.vertices;
                     caster.indices=draw.geometry.indices;
                     caster.vertex_offset=draw.geometry.vertex_offset();
                     caster.index_offset=draw.geometry.index_offset();
