@@ -307,7 +307,10 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
     auto collect_components=[&](const Json& components) {
         if(components.contains("AnimationRig") && components.at("AnimationRig").contains("ik"))
             for(const auto& chain:components.at("AnimationRig").at("ik"))
-                if(chain.contains("footsteps"))result.needs_planted_footsteps=true;
+                if(chain.contains("footsteps")) {
+                    result.needs_planted_footsteps=true;
+                    result.needs_footstep_release_audio|=chain.at("footsteps").contains("release");
+                }
         if(components.contains("ParticleEmitter"))collect_particle_emitter(components.at("ParticleEmitter"));
         if(components.contains("BoxCollider") && components.at("BoxCollider").contains("buoyancy"))
             result.needs_water_buoyancy=true;

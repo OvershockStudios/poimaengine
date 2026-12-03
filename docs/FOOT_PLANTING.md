@@ -279,6 +279,45 @@ emitter and voice, gain, and per-route take history. Also request
 Use `runtime.audio.voices` to reconcile selected clips and
 `runtime.audio.replay` to record 48 kHz offline PCM.
 
+### Add a quiet cue on lift-off
+
+Add an optional `release` inside the existing `footsteps` object. Map each
+support surface to an enabled, nonlooping `AudioEmitter`, or give the release
+an explicit `fallback`. Route records use one emitter and a gain in
+[0.001, 1], with a default of 0.12.
+
+```json
+"release": {
+  "by_surface": {
+    "concrete": {"emitter": "00000000000000000000000000001e14", "gain": 0.08}
+  },
+  "min_upward_speed_m_s": 0.15
+}
+```
+
+The slot must have a committed lock on the preceding tick. On the next
+tick, the grounding solver must report a source lift. The runtime measures
+the source sole's increase in height above the same
+support-local anchor along its surface normal. The gate is 0.15 m/s by
+default and accepts 0.01–20 m/s. Moving a held support, disabling grounding,
+or losing contact through a constraint failure leaves the release silent.
+A lifted sole with too little support-relative separation is also silent.
+
+The release uses the surface beneath the preceding plant and starts one
+voice at the committed lift tick. Its receipt's position is the original
+anchor carried by the current support pose. The chosen emitter supplies
+the audible position. Bind the emitter to the sole if the sound should
+follow the foot. Keep release levels low enough to sit under the step
+impact. The release uses the same bounded voice pool.
+
+With `include_footsteps: true`, opted-in slots expose `released_now` and
+`last_release`. The latter includes the plant acquisition tick, measured
+separation speed, selected cue and outcome. A saved hold can resume and
+release once when an actual lift occurs. A saved release preserves its
+receipt and voice. Check `footstep_release_audio` in playback runtime
+capabilities. The native fixture `tests/planted_foot_release_audio.py`
+uses the same licensed Knight input as the planted-step fixture below.
+
 The Locomotion Yard's original Knight route accepts `--knight-footsteps` and
 uses the existing licensed Kenney concrete takes. The input and game code are
 the same as its ordinary Knight route.
@@ -286,4 +325,6 @@ the same as its ordinary Knight route.
 ```sh
 python3 tests/planted_footsteps_audio.py build/linux-game/poima \
   /path/to/original/Knight.glb /tmp/planted-footstep-observation
+python3 tests/planted_foot_release_audio.py build/linux-game/poima \
+  /path/to/original/Knight.glb /tmp/planted-foot-release-observation
 ```

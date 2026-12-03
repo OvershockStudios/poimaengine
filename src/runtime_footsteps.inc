@@ -3,6 +3,9 @@
     using FootstepKey=std::pair<std::string,std::uint32_t>;
     std::map<FootstepKey,RuntimeFootstepProfile> footstep_profiles;
     std::map<FootstepKey,RuntimeFootstepState> footstep_states;
+    bool footstep_releases_enabled=false;
+    // Covers one tick of travel between bounded source and anchor positions.
+    static constexpr double max_foot_release_speed_m_s=500e6;
 
     static bool definition_has_footsteps(const RuntimeDefinition& definition) {
         return std::ranges::any_of(definition.entities,[](const auto& entity) {
@@ -37,8 +40,26 @@
                     validate_route(route);
                 }
                 if(profile.fallback)validate_route(*profile.fallback);
+                if(profile.release) {
+                    require((profile.release->fallback || !profile.release->by_surface.empty()) &&
+                        profile.release->by_surface.size()<=max_footstep_routes &&
+                        profile.release->min_upward_speed_m_s>=.01 && profile.release->min_upward_speed_m_s<=20,
+                        "Invalid foot release profile.");
+                    const auto check_cue=[&](const RuntimeFootReleaseCue& cue) {
+                        const auto* emitter=registry.try_get<AudioEmitter>(find(cue.emitter));
+                        require(emitter && emitter->enabled && !emitter->loop && !emitter->has_gain_modulation() &&
+                            emitter->clip && !emitter->clip->samples.empty() && cue.gain>=.001f && cue.gain<=1,
+                            "Foot release requires a loaded unmodulated one-shot cue.");
+                    };
+                    for(const auto& [surface,cue]:profile.release->by_surface) {
+                        require(valid_collision_surface(surface),"Invalid foot release collision surface.");
+                        check_cue(cue);
+                    }
+                    if(profile.release->fallback)check_cue(*profile.release->fallback);
+                    footstep_releases_enabled=true;
+                }
                 footstep_profiles.emplace(FootstepKey{id,chain.slot},profile);
-                footstep_states.try_emplace(FootstepKey{id,chain.slot});
+                footstep_states[FootstepKey{id,chain.slot}].release_enabled=profile.release.has_value();
             }
         }
     }
@@ -65,7 +86,93 @@
         if(support.collider)return support.collider->surface;
         return {};
     }
-    void step_footsteps() {
+    static const RuntimeFootReleaseCue* foot_release_cue(const RuntimeFootReleaseProfile& release,std::string_view surface) {
+        const auto found=release.by_surface.find(surface);
+        if(found!=release.by_surface.end())return &found->second;
+        return release.fallback ? &*release.fallback : nullptr;
+    }
+    static double sole_height_from_anchor(const std::array<double,3>& sole,const std::array<double,3>& anchor,
+        const std::array<double,3>& normal) {
+        double height=0;
+        for(std::size_t axis=0;axis<3;++axis)height+=(sole[axis]-anchor[axis])*normal[axis];
+        return height;
+    }
+    struct FootstepLift {
+        const FootstepKey* key;
+        RuntimeFootPlantAnchor anchor;
+        double previous_height;
+    };
+    std::vector<FootstepLift> prepare_footstep_releases() const {
+        std::vector<FootstepLift> lifts;
+        if(!footstep_releases_enabled)return lifts;
+        std::array<RuntimeFootPlantObservation,64> storage{};
+        const auto observations=std::span(storage).first(animations->foot_plant_observations(storage));
+        for(const auto& foot:observations) {
+            const auto& g=*foot.state;
+            if(g.decision_tick!=tick || g.status!="contact" || !g.planting)continue;
+            const auto& plant=*g.planting;
+            if(plant.status!="locked" || !plant.anchor || !plant.target_sole || !plant.target_normal)continue;
+            const auto profile=footstep_profiles.find({std::string(foot.rig),foot.slot});
+            if(profile==footstep_profiles.end() || !profile->second.release)continue;
+            lifts.push_back({&profile->first,*plant.anchor,
+                sole_height_from_anchor(g.input_sole,*plant.target_sole,*plant.target_normal)});
+        }
+        return lifts;
+    }
+    bool footstep_voice_available(std::optional<std::size_t>& count) const {
+        if(!count) {
+            const auto sample=tick*audio_tick_frames;
+            count=static_cast<std::size_t>(std::ranges::count_if(sounds.voices(),[&](const auto& voice) {
+                return voice.emitting(sample);
+            }));
+        }
+        return *count<max_emitting_sound_voices && sounds.next_id()<9007199254740991ULL;
+    }
+    void release_footsteps(std::span<const FootstepLift> lifts,std::span<const RuntimeFootPlantObservation> observations,
+                           std::optional<std::size_t>& voice_count) {
+        for(const auto& lift:lifts) {
+            const auto found=std::ranges::find_if(observations,[&](const auto& foot) {
+                return foot.rig==lift.key->first && foot.slot==lift.key->second;
+            });
+            if(found==observations.end())continue;
+            const auto& g=*found->state;
+            if(g.decision_tick!=tick || g.status!="lifted" || !g.planting ||
+                g.planting->status!="lifted" || g.planting->anchor)continue;
+            const auto frame=rigid_contact_support_frame(lift.anchor.support);
+            if(!frame)continue;
+            std::array<double,3> point{},normal{};
+            for(std::size_t axis=0;axis<3;++axis) {
+                point[axis]=(*frame)[12+axis];
+                for(std::size_t col=0;col<3;++col) {
+                    point[axis]+=(*frame)[4*col+axis]*lift.anchor.local_point[col];
+                    normal[axis]+=(*frame)[4*col+axis]*lift.anchor.local_normal[col];
+                }
+            }
+            if(!std::ranges::all_of(point,[](double x){return std::isfinite(x) && std::abs(x)<=1e6;}))continue;
+            const auto height=sole_height_from_anchor(g.input_sole,point,normal);
+            const auto speed=(height-lift.previous_height)/Runtime::fixed_dt;
+            if(!std::isfinite(speed) || std::abs(speed)>max_foot_release_speed_m_s)continue;
+            auto& release=footstep_states.at(*lift.key).last_release.emplace();
+            auto& event=release.cue;
+            event.tick=tick;
+            event.support=lift.anchor.support;
+            event.surface=footstep_surface(topology->definitions.at(event.support));
+            event.position=point;
+            release.acquired_tick=lift.anchor.acquired_tick;
+            release.upward_speed_m_s=speed;
+            const auto& profile=*footstep_profiles.at(*lift.key).release;
+            const auto* cue=foot_release_cue(profile,event.surface);
+            if(!cue) {event.reason="unmapped_surface";continue;}
+            if(release.upward_speed_m_s<profile.min_upward_speed_m_s) {event.reason="speed_below_threshold";continue;}
+            if(!footstep_voice_available(voice_count)) {event.reason="voice_budget";continue;}
+            event.voice=play_sound(cue->emitter,cue->gain);
+            event.emitter=cue->emitter;
+            event.reason="played";
+            event.gain=cue->gain;
+            ++*voice_count;
+        }
+    }
+    void step_footsteps(std::span<const FootstepLift> lifts) {
         if(footstep_profiles.empty())return;
         std::array<RuntimeFootPlantObservation,64> storage{};
         const auto observations=std::span(storage).first(animations->foot_plant_observations(storage));
@@ -93,13 +200,7 @@
             if(g.weight<profile.min_weight || g.weight<=0) {event.reason="weight_below_threshold";continue;}
             const auto gain=static_cast<float>(route->gain*g.weight);
             if(gain<=0) {event.reason="weight_below_threshold";continue;}
-            if(!voice_count) {
-                const auto sample=tick*audio_tick_frames;
-                voice_count=static_cast<std::size_t>(std::ranges::count_if(sounds.voices(),[&](const auto& voice) {
-                    return voice.emitting(sample);
-                }));
-            }
-            if(*voice_count>=max_emitting_sound_voices || sounds.next_id()>=9007199254740991ULL) {
+            if(!footstep_voice_available(voice_count)) {
                 event.reason="voice_budget";continue;
             }
             auto& selection=foot.selections[route_key];
@@ -116,6 +217,7 @@
             event.reason="played";event.gain=gain;
             selection.take=selected;++selection.plays;++*voice_count;
         }
+        release_footsteps(lifts,observations,voice_count);
     }
     nlohmann::json archive_footsteps() const;
     void restore_footsteps(const nlohmann::json&);

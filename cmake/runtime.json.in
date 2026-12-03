@@ -43,6 +43,7 @@
     "water_listener_audio": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_water_flow": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "planted_footsteps": @POIMA_RUNTIME_SIMULATION_AUDIO@,
+    "footstep_release_audio": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_bus_ducking": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_foliage_rustle": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_rain_gain": @POIMA_RUNTIME_SIMULATION_AUDIO@,

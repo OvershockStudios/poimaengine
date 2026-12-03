@@ -596,7 +596,7 @@ RuntimeIkCommand ik_control_value(const Json& value) {
     return result;
 }
 RuntimeFootstepProfile footstep_profile_value(const Json& value) {
-    fields(value,{"by_surface","fallback","seed","min_weight"},{});
+    fields(value,{"by_surface","fallback","seed","min_weight","release"},{});
     RuntimeFootstepProfile profile;
     if(value.contains("seed")) {
         const auto seed=revision(value.at("seed"));
@@ -639,6 +639,36 @@ RuntimeFootstepProfile footstep_profile_value(const Json& value) {
         }
     }
     require(profile.fallback || !profile.by_surface.empty(),"Footsteps require a named surface or fallback route.");
+    if(value.contains("release")) {
+        const auto& release=value.at("release");
+        fields(release,{"by_surface","fallback","min_upward_speed_m_s"},{});
+        auto& result=profile.release.emplace();
+        if(release.contains("min_upward_speed_m_s")) {
+            const auto& speed=release.at("min_upward_speed_m_s");
+            require(speed.is_number() && speed>=.01 && speed<=20,"Foot release minimum upward speed must be in [0.01,20] m/s.");
+            result.min_upward_speed_m_s=speed.get<double>();
+        }
+        const auto cue=[](const Json& row) {
+            fields(row,{"emitter","gain"},{"emitter"});
+            RuntimeFootReleaseCue result{identifier(row.at("emitter"))};
+            if(row.contains("gain")) {
+                const auto& gain=row.at("gain");
+                require(gain.is_number() && gain>=.001 && gain<=1,"Foot release cue gain must be in [0.001,1].");
+                result.gain=gain.get<float>();
+            }
+            return result;
+        };
+        if(release.contains("fallback")) result.fallback=cue(release.at("fallback"));
+        if(release.contains("by_surface")) {
+            const auto& rows=release.at("by_surface");
+            require(rows.is_object() && !rows.empty() && rows.size()<=max_footstep_routes,"Foot release allows 1..8 named collision surfaces.");
+            for(const auto& [name,row]:rows.items()) {
+                require(valid_collision_surface(name),"Invalid foot release collision surface name.");
+                result.by_surface.emplace(name,cue(row));
+            }
+        }
+        require(result.fallback || !result.by_surface.empty(),"Foot release requires a named surface or fallback cue.");
+    }
     return profile;
 }
 std::vector<RuntimeTwoBoneIk> animation_ik_value(const Json& values) {
@@ -1638,6 +1668,18 @@ void validate(const Json& doc) {
             };
             for(const auto& [surface,route]:profile.by_surface) { (void)surface;validate_route(route); }
             if(profile.fallback)validate_route(*profile.fallback);
+            if(profile.release) {
+                const auto validate_cue=[&](const RuntimeFootReleaseCue& cue) {
+                    require(entities.contains(cue.emitter) && entities.at(cue.emitter).at("components").contains("AudioEmitter"),
+                        "Foot release cue must name an authored AudioEmitter.");
+                    const auto& emitter=entities.at(cue.emitter).at("components").at("AudioEmitter");
+                    require(emitter.at("enabled")==true && emitter.at("loop")==false && !emitter.contains("water_flow") &&
+                        !emitter.contains("foliage_rustle") && !emitter.contains("rain_gain"),
+                        "Foot release cues require enabled nonlooping emitters with no source gain modulation.");
+                };
+                for(const auto& [surface,cue]:profile.release->by_surface) { (void)surface;validate_cue(cue); }
+                if(profile.release->fallback)validate_cue(*profile.release->fallback);
+            }
         }
     }
     require(light_count<=max_scene_lights && environment_count<=1,"World permits at most 1024 enabled lights and one LightingEnvironment.");

@@ -443,6 +443,17 @@ struct Runtime::Impl {
             }
         }
     }
+    std::optional<Matrix4> rigid_contact_support_frame(const std::string& support) const {
+        const auto found=topology->identities.find(support);
+        if(found==topology->identities.end())return {};
+        const auto* body=registry.try_get<Body>(found->second);
+        if(!body || (body->motion!=BodyMotion::Static && body->motion!=BodyMotion::Kinematic))return {};
+        JPH::RVec3 position;JPH::Quat rotation;
+        physics.GetBodyInterface().GetPositionAndRotation(body->id,position,rotation);
+        // Collision scale belongs to the shape. Contact anchors use the rigid frame.
+        return local_matrix({position.GetX(),position.GetY(),position.GetZ()},
+            {rotation.GetX(),rotation.GetY(),rotation.GetZ(),rotation.GetW()},{1,1,1});
+    }
     void animation_locals(bool refresh_grounding=false) {
         profiling::Scope profile("runtime.animation.sample",static_cast<std::int64_t>(tick));
         bool returned_wrapper=false;
@@ -488,16 +499,7 @@ struct Runtime::Impl {
                     return physics_raycast(ray,exclusions(rig));
                 };
                 support_frames=[&](const std::string& rig,const std::string& support)->std::optional<Matrix4> {
-                    const auto found=topology->identities.find(support);
-                    if(found==topology->identities.end() || exclusions(rig).contains(support))return {};
-                    const auto* body=registry.try_get<Body>(found->second);
-                    if(!body || (body->motion!=BodyMotion::Static && body->motion!=BodyMotion::Kinematic))return {};
-                    JPH::RVec3 position;JPH::Quat rotation;
-                    physics.GetBodyInterface().GetPositionAndRotation(body->id,position,rotation);
-                    // The shape already contains authored scale. Anchors live
-                    // in the rigid physical frame, not a scaled render frame.
-                    return local_matrix({position.GetX(),position.GetY(),position.GetZ()},
-                        {rotation.GetX(),rotation.GetY(),rotation.GetZ(),rotation.GetW()},{1,1,1});
+                    return exclusions(rig).contains(support) ? std::nullopt : rigid_contact_support_frame(support);
                 };
             }
             for(const auto& pose:animations->sample(tick,[&](const std::string& id)->const Matrix4& {
@@ -2250,9 +2252,10 @@ struct Runtime::Impl {
                     } else water_region->step(pressed_actions,0,{},wakes,occupied);
                 }
                 prune_snow_holds();
+                const auto foot_releases=prepare_footstep_releases();
                 ++tick;animation_locals(true);sync();physical_record_final();
                 finish_game_attachments();
-                step_footsteps();
+                step_footsteps(foot_releases);
                 for(const auto e:topology->characters)registry.get<Controller>(e).character->EndTick();
                 const auto rain_nm=advance_wetness(weather);
                 commit_weather_wind(frame==0 ? wind : std::nullopt);

@@ -191,11 +191,20 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"emitters",{{"type","array"},{"minItems",1},{"maxItems",max_footstep_takes},{"uniqueItems",true},
             {"items",id}}},
         {"gain",{{"type","number"},{"exclusiveMinimum",0},{"maximum",4},{"default",1}}}},{"emitters"});
+    const auto release_cue=object_schema({{"emitter",id},
+        {"gain",{{"type","number"},{"minimum",.001},{"maximum",1},{"default",.12}}}},{"emitter"});
+    auto foot_release_audio=object_schema({
+        {"by_surface",{{"type","object"},{"minProperties",1},{"maxProperties",max_footstep_routes},
+            {"propertyNames",{{"pattern","^[a-z][a-z0-9_.-]{0,31}$"}}},{"additionalProperties",release_cue}}},
+        {"fallback",release_cue},
+        {"min_upward_speed_m_s",{{"type","number"},{"minimum",.01},{"maximum",20},{"default",.15}}}},{});
+    foot_release_audio["anyOf"]={Json{{"required",{"by_surface"}}},Json{{"required",{"fallback"}}}};
     ik_chain["footsteps"]=object_schema({
         {"by_surface",{{"type","object"},{"minProperties",1},{"maxProperties",max_footstep_routes},
             {"propertyNames",{{"pattern","^[a-z][a-z0-9_.-]{0,31}$"}}},{"additionalProperties",footstep_route}}},
         {"fallback",footstep_route},{"seed",{{"type","integer"},{"minimum",0},{"maximum",4294967295ULL},{"default",0}}},
-        {"min_weight",{{"type","number"},{"minimum",0},{"maximum",1},{"default",0}}}},{});
+        {"min_weight",{{"type","number"},{"minimum",0},{"maximum",1},{"default",0}}},
+        {"release",std::move(foot_release_audio)}},{});
     ik_chain["footsteps"]["anyOf"]={Json{{"required",{"by_surface"}}},Json{{"required",{"fallback"}}}};
     ik_chain["footsteps"]["description"]="Play one authored AudioEmitter on a fresh committed plant_lock acquisition. "
         "Use the support's collision surface or an explicit fallback. Deterministic no-immediate-repeat selection per foot and route.";
@@ -1213,6 +1222,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     if(Runtime::available())methods["runtime.particles.inspect"]=particle_observation_schema();
     result["planted_footsteps"]={{"available",Runtime::available()},
         {"offline_pcm",Runtime::available() && audio_available()},{"runtime_feature","planted_footsteps"},
+        {"release_runtime_feature","footstep_release_audio"},
         {"profile","AnimationRig.ik[].footsteps"},{"observation","runtime.ik include_footsteps"},
         {"max_named_routes",max_footstep_routes},{"max_takes_per_route",max_footstep_takes},
         {"selection","Deterministic no-immediate-repeat per rig, slot and authored route."}};

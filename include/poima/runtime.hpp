@@ -323,11 +323,21 @@ struct RuntimeFootstepRoute {
     std::vector<std::string> emitters;
     float gain=1;
 };
+struct RuntimeFootReleaseCue {
+    std::string emitter;
+    float gain=.12f;
+};
+struct RuntimeFootReleaseProfile {
+    std::map<std::string,RuntimeFootReleaseCue,std::less<>> by_surface;
+    std::optional<RuntimeFootReleaseCue> fallback;
+    double min_upward_speed_m_s=.15;
+};
 struct RuntimeFootstepProfile {
     std::map<std::string,RuntimeFootstepRoute,std::less<>> by_surface;
     std::optional<RuntimeFootstepRoute> fallback;
     std::uint32_t seed=0;
     double min_weight=0;
+    std::optional<RuntimeFootReleaseProfile> release{};
 };
 struct RuntimeFootstepSelection {
     std::uint64_t plays=0;
@@ -341,10 +351,17 @@ struct RuntimeFootstepEvent {
     std::optional<std::uint64_t> voice;
     float gain=0;
 };
+struct RuntimeFootReleaseEvent {
+    RuntimeFootstepEvent cue;
+    std::uint64_t acquired_tick=0;
+    double upward_speed_m_s=0;
+};
 struct RuntimeFootstepState {
     // An empty key is the authored fallback route.
     std::map<std::string,RuntimeFootstepSelection,std::less<>> selections;
     std::optional<RuntimeFootstepEvent> last_acquisition;
+    bool release_enabled=false;
+    std::optional<RuntimeFootReleaseEvent> last_release;
 };
 struct RuntimeTwoBoneIk {
     std::uint32_t slot=1,root=0,middle=0,end=0;

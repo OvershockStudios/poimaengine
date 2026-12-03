@@ -15,6 +15,11 @@ SaveJson Runtime::Impl::archive_footsteps() const {
             routes.push_back({{"surface",name},{"plays",route.plays},{"take",route.take}});
         rows.push_back({{"rig",key.first},{"slot",key.second},{"routes",std::move(routes)},
             {"last_acquisition",foot.last_acquisition ? footstep_event_json(*foot.last_acquisition) : SaveJson(nullptr)}});
+        if(foot.release_enabled) {
+            const auto& release=foot.last_release;
+            rows.back()["last_release"]=release ? SaveJson{{"cue",footstep_event_json(release->cue)},
+                {"acquired_tick",release->acquired_tick},{"upward_speed_m_s",release->upward_speed_m_s}} : SaveJson(nullptr);
+        }
     }
     return {{"version",1},{"feet",std::move(rows)}};
 }
@@ -26,7 +31,8 @@ void Runtime::Impl::restore_footsteps(const SaveJson& extension) {
     auto input=rows.begin();
     for(auto& [key,state]:footstep_states) {
         const auto& row=*input++;
-        save_fields(row,{"rig","slot","routes","last_acquisition"});
+        if(state.release_enabled)save_fields(row,{"rig","slot","routes","last_acquisition","last_release"});
+        else save_fields(row,{"rig","slot","routes","last_acquisition"});
         require(row.at("rig")==key.first && save_integer(row.at("slot"),8)==key.second,
             "Saved footsteps must follow the frozen rig and slot order.");
         const auto& profile=footstep_profiles.at(key);
@@ -48,7 +54,8 @@ void Runtime::Impl::restore_footsteps(const SaveJson& extension) {
         }
         const auto& event_row=row.at("last_acquisition");
         if(event_row.is_null()) {
-            require(!total,"Saved footsteps require an event after a route plays.");
+            require(!total && (!state.release_enabled || row.at("last_release").is_null()),
+                "Saved footsteps require an event after a route plays.");
             continue;
         }
         save_fields(event_row,{"tick","support","surface","position_m","reason","gain","emitter","voice"});
@@ -88,6 +95,50 @@ void Runtime::Impl::restore_footsteps(const SaveJson& extension) {
                 route && (event.reason=="weight_below_threshold" || event.reason=="voice_budget")) &&
                 event.gain==0 && event_row.at("emitter").is_null() && event_row.at("voice").is_null(),
                 "Saved suppressed footstep has an invalid reason or voice.");
+        }
+        if(state.release_enabled && !row.at("last_release").is_null()) {
+            const auto& release_row=row.at("last_release");
+            save_fields(release_row,{"cue","acquired_tick","upward_speed_m_s"});
+            const auto& cue_row=release_row.at("cue");
+            save_fields(cue_row,{"tick","support","surface","position_m","reason","gain","emitter","voice"});
+            auto& release=state.last_release.emplace();
+            auto& cue=release.cue;
+            release.acquired_tick=save_integer(release_row.at("acquired_tick"),event.tick);
+            release.upward_speed_m_s=save_number(release_row.at("upward_speed_m_s"),max_foot_release_speed_m_s);
+            cue.tick=save_integer(cue_row.at("tick"),tick);
+            require(release.acquired_tick>0 && cue.tick>release.acquired_tick,"Saved foot release chronology is invalid.");
+            cue.support=save_text(cue_row.at("support"),32);
+            cue.surface=save_text(cue_row.at("surface"),32,true);
+            require(cue.surface.empty() || valid_collision_surface(cue.surface),"Invalid saved foot release surface.");
+            if(release.acquired_tick==event.tick)
+                require(cue.support==event.support && cue.surface==event.surface,"Saved foot release differs from its plant.");
+            if(const auto support=topology->definitions.find(cue.support);support!=topology->definitions.end()) {
+                require(rigid_contact_support_frame(cue.support) && footstep_surface(support->second)==cue.surface,
+                    "Saved foot release support or surface differs.");
+            } else {
+                require(cue.support.size()==32 && cue.support.find_first_not_of("0123456789abcdef")==std::string::npos &&
+                    entity_ids && entity_ids->allocated(gameplay_id(cue.support)),"Saved foot release has no support lineage.");
+            }
+            cue.position=save_vector<3>(cue_row.at("position_m"),1e6);
+            cue.reason=save_text(cue_row.at("reason"),32);
+            cue.gain=static_cast<float>(save_number(cue_row.at("gain"),1));
+            const auto& definition=*profile.release;
+            const auto* route=foot_release_cue(definition,cue.surface);
+            const bool rising=release.upward_speed_m_s>=definition.min_upward_speed_m_s;
+            if(cue.reason=="played") {
+                require(route && rising && cue.gain==route->gain,"Saved foot release voice differs from its cue.");
+                cue.emitter=save_text(cue_row.at("emitter"));
+                cue.voice=save_integer(cue_row.at("voice"),sounds.next_id()-1);
+                require(*cue.emitter==route->emitter && *cue.voice>0,"Saved foot release voice identity is invalid.");
+                const auto voice=std::ranges::find(sounds.voices(),*cue.voice,&SoundVoice::id);
+                require(voice==sounds.voices().end() || (voice->emitter==*cue.emitter && voice->start_tick==cue.tick &&
+                    voice->gain==cue.gain),"Saved foot release differs from its retained sound voice.");
+            } else {
+                require((route ? cue.reason==(rising ? "voice_budget" : "speed_below_threshold") :
+                                 cue.reason=="unmapped_surface") &&
+                    cue.gain==0 && cue_row.at("emitter").is_null() && cue_row.at("voice").is_null(),
+                    "Saved suppressed foot release has an invalid reason or voice.");
+            }
         }
     }
 }

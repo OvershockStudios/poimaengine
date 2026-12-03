@@ -57,6 +57,7 @@ struct GameDefinition {
     bool needs_sprite_particles=false;
     bool needs_particle_ribbons=false;
     bool needs_planted_footsteps=false;
+    bool needs_footstep_release_audio=false;
     bool needs_particle_velocity_inheritance=false;
     bool needs_particle_emission_toggle=false;
     bool needs_particle_weather_wind=false;

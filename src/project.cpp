@@ -373,6 +373,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_particle_weather_wind)result["needs_particle_weather_wind"]=true;
     if(p.content.needs_particle_ribbons)result["needs_particle_ribbons"]=true;
     if(p.content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
+    if(p.content.needs_footstep_release_audio)result["needs_footstep_release_audio"]=true;
     if(p.content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
     if(p.content.needs_particle_collisions)result["needs_particle_collisions"]=true;
     if(p.content.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
@@ -627,6 +628,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Project particle ribbons require a compatible Vulkan runtime.");
     require(!content.needs_planted_footsteps || runtime.at("features").value("planted_footsteps",false),
         "Project planted footsteps require a compatible audio-enabled runtime.");
+    require(!content.needs_footstep_release_audio || runtime.at("features").value("footstep_release_audio",false),
+        "Project footstep release audio requires a compatible audio runtime.");
     require(!content.needs_particle_spotlights || runtime.at("features").value("scene_particle_spotlights",false),
         "Project particle spotlights require a compatible Vulkan runtime.");
     require(!content.needs_particle_collisions || runtime.at("features").value("particle_collisions", false),
@@ -714,7 +717,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require((value.at("target_os")=="Windows" || value.at("target_os")=="Linux") && value.at("target_arch")=="x86_64","Only Windows/Linux x86_64 runtime targets are supported.");
     require(value.at("executable")== (value.at("target_os")=="Windows" ? "bin/poima.exe" : "bin/poima"),"Runtime executable path does not match target.");
     const auto& features=value.at("features");
-    fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","audio_foliage_rustle","audio_rain_gain","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
+    fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","footstep_release_audio","audio_foliage_rustle","audio_rain_gain","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
         "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
         "particle_velocity_inheritance","particle_emission_toggle","particle_weather_wind","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","cloud_depth_composition","screen_reflections","depth_of_field","foliage_motion","foliage_water_current",
@@ -781,6 +784,8 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "Runtime audio bus ducking requires simulation and audio support.");
     require(!features.value("planted_footsteps",false) || (features.at("audio")==true && features.at("simulation")==true),
         "Runtime planted footsteps require simulation and audio support.");
+    require(!features.value("footstep_release_audio",false) || features.value("planted_footsteps",false),
+        "Runtime footstep release audio requires planted footsteps.");
     require(!features.value("scene_particle_ribbons",false) ||
         (features.value("scene_particle_sprites",false) && features.value("scene_particles",false) &&
          features.at("simulation")==true && features.at("renderer")==true),
@@ -986,6 +991,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.definition.needs_particle_weather_wind=content.needs_particle_weather_wind;
     result.definition.needs_particle_ribbons=content.needs_particle_ribbons;
     result.definition.needs_planted_footsteps=content.needs_planted_footsteps;
+    result.definition.needs_footstep_release_audio=content.needs_footstep_release_audio;
     result.definition.needs_particle_spotlights=content.needs_particle_spotlights;
     result.definition.needs_particle_collisions=content.needs_particle_collisions;
     result.definition.needs_particle_impact_bursts=content.needs_particle_impact_bursts;
@@ -1655,6 +1661,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.definition.needs_particle_weather_wind)result["needs_particle_weather_wind"]=true;
         if(game.definition.needs_particle_ribbons)result["needs_particle_ribbons"]=true;
         if(game.definition.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
+        if(game.definition.needs_footstep_release_audio)result["needs_footstep_release_audio"]=true;
         if(game.definition.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
         if(game.definition.needs_particle_collisions)result["needs_particle_collisions"]=true;
         if(game.definition.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;

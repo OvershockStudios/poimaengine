@@ -658,6 +658,7 @@ public:
             if(content.needs_particle_weather_wind)result["needs_particle_weather_wind"]=true;
             if(content.needs_particle_ribbons)result["needs_particle_ribbons"]=true;
             if(content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
+            if(content.needs_footstep_release_audio)result["needs_footstep_release_audio"]=true;
             if(content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
             if(content.needs_particle_collisions)result["needs_particle_collisions"]=true;
             if(content.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
@@ -1942,6 +1943,20 @@ public:
                                 {"voice",row->voice ? Json(*row->voice) : Json(nullptr)}};
                         value["footsteps"]={{"acquired_now",foot->last_acquisition && foot->last_acquisition->tick==tick},
                             {"last_acquisition",std::move(event)},{"routes",std::move(routes)}};
+                        if(foot->release_enabled) {
+                            auto& result=value["footsteps"];
+                            result["released_now"]=foot->last_release && foot->last_release->cue.tick==tick;
+                            result["last_release"]=nullptr;
+                            if(const auto& release=foot->last_release) {
+                                const auto& cue=release->cue;
+                                result["last_release"]={{"tick",cue.tick},{"acquired_tick",release->acquired_tick},
+                                    {"support",cue.support},{"surface",cue.surface.empty() ? Json(nullptr) : Json(cue.surface)},
+                                    {"position_m",cue.position},{"upward_speed_m_s",release->upward_speed_m_s},
+                                    {"reason",cue.reason},{"gain",cue.gain},
+                                    {"emitter",cue.emitter ? Json(*cue.emitter) : Json(nullptr)},
+                                    {"voice",cue.voice ? Json(*cue.voice) : Json(nullptr)}};
+                            }
+                        }
                     }
                 }
                 if(state && params.value("include_planting",false)) {
