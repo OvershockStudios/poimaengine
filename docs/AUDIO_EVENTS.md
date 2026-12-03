@@ -367,6 +367,7 @@ Run `ctest --test-dir build -R audio_listener_depth_gain_contract` on an
 audio-enabled simulation build. The fixture compares the native stereo
 mix to an independently weighted pair of recorded stems, checks exact
 dry lead and tail, and compares fresh attachments after a mid-fade save.
+[Native stereo and save evidence](evidence/m2-listener-depth-audio-591.md)
 
 ## Drive a continuous rustle from local wind
 
