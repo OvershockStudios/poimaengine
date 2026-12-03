@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.523**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.524**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+On AMD and NVIDIA, five moving-camera views of two terrain tiles and a split rigid mesh kept identical foreground pixels when a separate group requested 40,960 excess patches. Overlapping surfaces still fall back together if the group is too expensive. Against dense reference geometry, the split mesh's silhouette error reached 5 pixels at the 95th percentile. [Displacement captures and bounds](evidence/m2-connected-displacement-budget.md)
 
 Creator reference arrows passed a Windows pointer and preview test at 125% display scaling. Applying the arrow preserved the full image, and undo restored the original bytes. Codex and ACP attachment checks exercised retry payloads separately. [Creator reference images](DESKTOP_EDITOR.md)
 
