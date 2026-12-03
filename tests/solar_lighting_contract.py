@@ -394,7 +394,7 @@ class SolarContract(ParticleContract):
         assert tree_hashes(relocated) == published and tree_hashes(detached) == source
 
 
-def main():
+def main(contract=SolarContract):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
     for flag in ('hostfxr', 'bridge', 'assembly', 'native-descriptor', 'runtime-root'):
@@ -423,7 +423,7 @@ def main():
         parser.error('IBL replay requires a GPU capture.')
     args.output = args.output.resolve()
     args.output.mkdir(parents=True)
-    test = SolarContract(args, args.output)
+    test = contract(args, args.output)
     evidence = dict(format='poima.solar-lighting-contract.v1', passed=False, standalone=bool(args.runtime_root),
         gpu=args.gpu, lighting_path=args.lighting_path, require_validation=args.require_validation, ibl_replay=args.ibl_replay,
         binary_sha256=file_hash(args.binary),

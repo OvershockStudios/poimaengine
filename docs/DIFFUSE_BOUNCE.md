@@ -211,6 +211,38 @@ single sample covers its entire room, so place separate disjoint volumes
 where the authored indirect level must vary significantly.
 
 Use `world.lighting` and `runtime.lighting` to inspect the coefficients.
+
+### Follow the committed sun through a room
+
+A room can add a `solar` object with a stable 32-digit lowercase hex ID and
+two to eight `keys` in increasing `minute_of_day` order. Each key contains
+six `irradiance_per_lux` RGB triples, in the same axis order as the static
+coefficients. A project must link an enabled directional sun from its sky
+and commit the solar lighting sample through the existing gameplay API.
+
+The engine interpolates adjacent transfers on the committed 24-hour clock,
+including the interval across midnight. It multiplies them by the linked
+sun's resolved lux and linear RGB, adds the static room coefficients, and
+caps the result at 64 per channel. Without a committed sample the room uses
+its static coefficients. The existing solar save state supplies the clock
+after restore. Inspect the current arrays and stable IDs with
+`runtime.lighting`. This profile uses the existing room uniform upload.
+Exports require `features.solar_irradiance`.
+
+To bake a solar track with the headless room baker, supply one
+`--solar-id ROOM_ID` per room in placement order and repeat
+`--solar-key MINUTE SUN_X SUN_Y SUN_Z` with the unit direction toward the
+sun at that minute. The selected opaque bake geometry can receive or
+occlude the unit sun. The transfer excludes point lights, spot lights,
+and emission. The regular bake still supplies those static contributions.
+Rebake if the room geometry, materials or sun path changes. Add keys
+around observed occlusion changes and check other times independently.
+
+Run `tests/solar_room_irradiance.py` with the same compiled module and
+arguments as `tests/solar_lighting_contract.py` to check resolved lighting,
+off-camera geometry and save continuation. Use the GPU option to read
+receiver pixels on a Windows Vulkan build.
+
 Export requires `features.irradiance_volumes` when the profile is present,
 including zero strength. Run [the room witness](../tests/room_irradiance_capture.py)
 against a renderer build with `--gpu` and `--lighting-path forward` or
