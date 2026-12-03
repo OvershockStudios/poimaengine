@@ -73,7 +73,7 @@ SavedSound decode_state(const Json& value,std::uint64_t tick,const std::map<std:
         const auto suppression=item.find("presentation_suppressed");
         check(bool(limit)==(suppression!=item.end()),"Sound save emitter concurrency policy differs.");
         if(limit) {
-            check(limit<=max_audio_emitter_concurrency && !voice.sound.ducking && suppression->is_boolean(),
+            check(limit<=max_audio_emitter_concurrency && suppression->is_boolean(),
                   "Invalid sound save presentation admission.");
             voice.presentation_suppressed=suppression->get<bool>();
         }
@@ -127,7 +127,7 @@ std::uint64_t SoundState::play(const std::string& emitter,const AudioEmitter& so
     const auto sample=tick*audio_tick_frames;
     if(std::count_if(voices_.begin(),voices_.end(),[&](const auto& v){return v.emitting(sample);})>=max_emitting_sound_voices)throw std::runtime_error("At most 64 emitting sound voices.");
     const auto presentation_limit=sound.max_presented_voices;
-    check(presentation_limit<=max_audio_emitter_concurrency && (!presentation_limit || !sound.ducking),
+    check(presentation_limit<=max_audio_emitter_concurrency,
           "Invalid sound emitter concurrency policy.");
     if(voices_.size()==256) {
         const auto old=std::find_if(voices_.begin(),voices_.end(),[&](const auto& v){return !v.emitting(sample);});

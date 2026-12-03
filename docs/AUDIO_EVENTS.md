@@ -122,8 +122,8 @@ do not change admission. Commands in the same tick use logical play order.
 This limit applies per emitter. Leave it off of cues that must bypass repeat
 limiting. It takes effect in persistent presentation, including player
 audio and offline replay. A one-pose acoustic capture follows its existing
-clip-probe behavior. Bus ducking and repeat limiting cannot share an
-emitter. The 64 emitting-logical-voice cap and 256 active/delayed/tail DSP
+clip-probe behavior. A suppressed presentation does not trigger bus
+ducking. The 64 emitting-logical-voice cap and 256 active/delayed/tail DSP
 cap still apply. Stop redundant logical loops the same way you stop other
 unneeded voices.
 

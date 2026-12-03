@@ -432,7 +432,6 @@ AudioEmitter emitter_value(const Json& v) {
         const auto& value=v.at("max_presented_voices");
         require(value.is_number_integer() && value>=1 && value<=max_audio_emitter_concurrency,
             "AudioEmitter max_presented_voices must be an integer in 1..8.");
-        require(!v.contains("ducking"),"AudioEmitter concurrency and bus ducking cannot share an emitter.");
         emitter.max_presented_voices=value.get<std::uint8_t>();
     }
     if (v.contains("bus")) {

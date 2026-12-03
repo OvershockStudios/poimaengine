@@ -115,6 +115,29 @@ def qualify(binary, root):
                 client.call('runtime.stop',dict(session_id=session))
         assert 0 < peaks[0] < peaks[1]
 
+        fixture.edit(dict(op='audio.buses.set',buses={'critical':1}),
+                     set_component(LOOP,'AudioEmitter',profile | dict(max_presented_voices=1,
+                                   ducking=dict(target_bus='critical',gain=.2))),
+                     set_component(CRITICAL,'AudioEmitter',profile | dict(bus='critical')))
+        for overflow in (False,True):
+            session=start(client,fixture.revision)
+            tag='duck-overflow' if overflow else 'duck-control'
+            route=[dict(ticks=2,sounds=[play(LOOP,.4),play(CRITICAL,.3)]),
+                   dict(ticks=4,sounds=[play(LOOP,2)] if overflow else []),
+                   dict(ticks=17,sounds=[stop(1)])]
+            path,stream=replay(client,session,0,route,tag)
+            duck=stream['ducking']['critical']
+            assert duck['active_trigger_voice_ids']==[] and duck['applied_multiplier']==1
+            if not overflow:
+                duck_reference=path.read_bytes()
+            else:
+                assert stream['voices_suppressed_by_emitter_limit']==1
+                assert path.read_bytes()==duck_reference
+                assert voices(client,session,23)['voices'][-1]['emitting']
+            client.call('runtime.stop',dict(session_id=session))
+        fixture.edit(set_component(LOOP,'AudioEmitter',profile | dict(max_presented_voices=1)),
+                     set_component(CRITICAL,'AudioEmitter',profile | dict(asset=burst,loop=False)))
+
         fixture.edit(create(20,'Open side doorway'),set_component(20,'Transform',pose([2.15,2.6,0])),
             set_component(20,'AudioPortal',dict(half_extents=[.45,.6],gain=.9)),
             create(21,'Blocking wall'),set_component(21,'Transform',pose([-3.1,2.7,0])),

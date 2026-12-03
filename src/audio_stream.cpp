@@ -186,7 +186,7 @@ struct AudioStream::Impl {
             stats.ducking.at(name).active_triggers.clear();
         }
         for(const auto& voice:states) {
-            if(!voice.sound.ducking)continue;
+            if(voice.presentation_suppressed || !voice.sound.ducking)continue;
             const auto begin=std::max(cursor,voice.start_tick*audio_tick_frames);
             const auto end=std::min(cursor+frames,voice.end_sample());
             if(begin>=end)continue;
