@@ -19,7 +19,9 @@ the active version. The previous engine remains available if an update
 fails or is cancelled. Only published releases with both matching engine
 assets are eligible for automatic installation. If the selected channel
 has no release package, use **Install from ZIP…** with a supplied engine
-ZIP and its matching inventory.
+ZIP and its matching inventory. On a fresh install, an empty **Preview**
+feed opens the installation options and shows **Windows preview waitlist**.
+Select the waitlist button to open the site in your browser.
 
 Engine downloads and extraction use the selected install drive. Before
 downloading, the launcher checks space for the ZIP and the expanded package
@@ -161,6 +163,17 @@ installation remain unqualified for this run.
 [0.0.485 prebuilt release and path audit](evidence/m2-windows-prebuilt-release-485.json)
 
 ## Qualification
+
+The Windows UI regression drives the same Launcher form with a local test
+handler. It checks empty Preview, empty Stable and a release service failure.
+A small synthetic receipt also checks that the installed-engine action stays
+available when the feed is empty. The trial keeps the waitlist unopened and
+uses no public feed or engine package.
+
+```powershell
+dotnet build .\tests\windows_launcher_ui -c Release
+.\tests\windows_launcher_workspace.ps1 -EmptyPreviewFeedHost .\tests\windows_launcher_ui\bin\Release\net10.0-windows\win-x64\Poima.Launcher.TestHost.exe -Output "D:\Launcher Workspace Test"
+```
 
 Run the installer regression with the original 0.0.296 and 0.0.297 ZIPs
 and their matching inventories in one directory. Use an empty install root.

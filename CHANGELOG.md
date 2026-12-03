@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.602
+
+- When the Preview channel has no downloadable engine, the [Windows launcher](docs/WINDOWS_LAUNCHER.md) offers the waitlist and reveals the option to install a supplied ZIP. An offline service and an empty Stable channel each have their own message.
+
 ## 0.0.601
 
 - In [Flood Crossing](docs/evidence/m2-flood-crossing.md), a courier samples the ford before crossing. When rising water covers the low route, it takes the raised bank and resumes the detour after a save.

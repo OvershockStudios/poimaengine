@@ -17,7 +17,7 @@ internal sealed class LauncherForm : Form
     private readonly string userRoot;
     private readonly string preferences;
     private readonly string? projectsRoot;
-    private readonly HttpClient http = ReleaseFeed.NewClient();
+    private readonly HttpClient http;
     private readonly TextBox location = new() { ReadOnly = true, AccessibleName = "Install location" };
     private readonly ComboBox channel = new() { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = "Release channel" };
     private readonly Label current = new();
@@ -25,6 +25,7 @@ internal sealed class LauncherForm : Form
     private readonly ProgressBar progress = new() { Height = 6, AccessibleName = "Download progress" };
     private readonly Button update = Button("Install Poima", primary: true);
     private readonly Button installPackage = Button("Install from ZIP…");
+    private readonly Button waitlist = Button("Windows preview waitlist");
     private readonly Button browse = Button("Browse…");
     private readonly Button open = Button("Open Poima", primary: true);
     private readonly Button project = Button("Open project…");
@@ -62,14 +63,15 @@ internal sealed class LauncherForm : Form
     private readonly Dictionary<string, string> archivePins;
     private CancellationTokenSource? pending;
     private ProjectRecovery? projectRecovery;
-    private bool closeAfterInstall;
+    private bool closeAfterInstall, emptyPreviewFeed;
 
     private sealed record Settings(string Location, ReleaseChannel Channel, Dictionary<string, string> Projects,
         Dictionary<string, string>? ProjectArchives = null);
     private sealed record ProjectRecovery(string Manifest, ProjectEnginePin Engine);
 
-    public LauncherForm(bool portable)
+    public LauncherForm(bool portable, HttpClient? releaseClient = null)
     {
+        http = releaseClient ?? ReleaseFeed.NewClient();
         userRoot = portable ? Path.Combine(AppContext.BaseDirectory, "PoimaData") :
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Poima");
         preferences = Path.Combine(userRoot, "installer.json");
@@ -120,7 +122,7 @@ internal sealed class LauncherForm : Form
 
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, BackColor = Color.Transparent };
         SetIcon(project, folderIcon, "Open project…");
-        actions.Controls.AddRange([open, update, project, restoreDownload, restoreZip, dismissRestore, cancel]);
+        actions.Controls.AddRange([open, update, waitlist, project, restoreDownload, restoreZip, dismissRestore, cancel]);
         layout.Controls.Add(actions, 0, 2);
         status.Dock = DockStyle.Fill;
         status.BackColor = Color.Transparent;
@@ -148,9 +150,19 @@ internal sealed class LauncherForm : Form
 
         showOptions.Click += (_, _) => ShowInstallationOptions(!options.Visible);
         browse.Click += (_, _) => PickInstallFolder();
-        channel.SelectedIndexChanged += (_, _) => RunWithStatus(SaveSettings);
+        channel.SelectedIndexChanged += (_, _) => RunWithStatus(() =>
+        {
+            if (emptyPreviewFeed) status.Text = "";
+            emptyPreviewFeed = false;
+            RefreshInstall();
+            SaveSettings();
+        });
         update.Click += async (_, _) => await UpdateAsync(automatic: false);
         installPackage.Click += async (_, _) => await PickPackageAsync();
+        waitlist.Click += (_, _) => RunWithStatus(() =>
+        {
+            using var browser = Process.Start(new ProcessStartInfo("https://poimaengine.com/#windows-preview") { UseShellExecute = true });
+        });
         cancel.Click += (_, _) => pending?.Cancel();
         rollback.Click += (_, _) => RunWithStatus(() => { status.Text = $"Poima {Install.Rollback()} is active."; RefreshInstall(); });
         open.Click += (_, _) => RunWithStatus(() => Launch(Install.Installed(Install.State().Active) ??
@@ -309,6 +321,7 @@ internal sealed class LauncherForm : Form
         project.Visible = !recovering && (ready || pins.Count > 0);
         project.Enabled = pending is null;
         update.Visible = !recovering;
+        waitlist.Visible = emptyPreviewFeed && !ready && !recovering && pending is null;
         restoreDownload.Visible = restoreZip.Visible = dismissRestore.Visible = recovering;
         restoreDownload.Enabled = restoreZip.Enabled = dismissRestore.Enabled = pending is null;
         rollback.Visible = install.Executable(state.Previous) is not null;
@@ -322,6 +335,7 @@ internal sealed class LauncherForm : Form
             UseDescriptionForTitle = true, SelectedPath = location.Text };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         location.Text = dialog.SelectedPath;
+        emptyPreviewFeed = false;
         RunWithStatus(() => { SaveSettings(); status.Text = ""; RefreshInstall(); });
     }
 
@@ -341,6 +355,8 @@ internal sealed class LauncherForm : Form
         if (pending is not null) return;
         using var work = new CancellationTokenSource(TimeSpan.FromMinutes(15));
         pending = work;
+        emptyPreviewFeed = false;
+        waitlist.Visible = false;
         try
         {
             browse.Enabled = channel.Enabled = update.Enabled = rollback.Enabled = installPackage.Enabled = false;
@@ -372,12 +388,25 @@ internal sealed class LauncherForm : Form
                 status.Text = $"Opened the project with Poima {restored.Version}.";
                 return;
             }
+            if (result.Version is null && selected == ReleaseChannel.Preview &&
+                projectRecovery is null && install.Executable(install.State().Active) is null)
+            {
+                emptyPreviewFeed = true;
+                status.Text = "The Windows preview isn’t available to download yet. Join the waitlist, or install a supplied engine ZIP.";
+                ShowInstallationOptions(true);
+                return;
+            }
             status.Text = result.Version is null ? $"No {selected.ToString().ToLowerInvariant()} Windows releases are available." :
                 result.Held ? $"Poima {result.Version} is available. Check for updates to switch back." :
                 result.Downloaded ? $"Poima {result.Version} is installed." : $"Poima {result.Version} is already installed.";
             if (result.Downloaded) ShowInstallationOptions(false);
         }
         catch (OperationCanceledException) { status.Text = "Installation stopped."; }
+        catch (HttpRequestException error)
+        {
+            status.ForeColor = Accent;
+            status.Text = "Couldn’t reach the Windows release service. Check your connection and try again. " + error.Message;
+        }
         catch (InstallSpaceException error)
         {
             ShowInstallationOptions(true);

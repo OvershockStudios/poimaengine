@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../desktop/Poima.Launcher/*.cs" Exclude="../../desktop/Poima.Launcher/Program.cs"
+             Link="Launcher/%(Filename)%(Extension)" />
+    <Compile Include="../../desktop/Branding/StartupBackdrop.cs" Link="StartupBackdrop.cs" />
+    <EmbeddedResource Include="../../desktop/Poima.Launcher/Poima.png" LogicalName="Poima.Launcher.Poima.png" />
+    <EmbeddedResource Include="../../desktop/Branding/landscape.jpg" LogicalName="Poima.Launcher.Landscape.jpg" />
+  </ItemGroup>
+</Project>

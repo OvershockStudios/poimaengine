@@ -2,9 +2,11 @@
 # Uses the published launcher and release ZIP in an interactive Windows session.
 # Pass -Editor to check export settings directly in a prepared desktop candidate.
 # WithFirstPlay requires a working hardware Vulkan preview.
+# EmptyPreviewFeedHost checks a controlled empty feed and service failure without networking.
 [CmdletBinding(DefaultParameterSetName = 'Launcher')]
 param(
     [Parameter(Mandatory = $true, ParameterSetName = 'Launcher')][string]$Launcher,
+    [Parameter(Mandatory = $true, ParameterSetName = 'EmptyFeed')][string]$EmptyPreviewFeedHost,
     [Parameter(Mandatory = $true, ParameterSetName = 'Launcher')][string]$EngineZip,
     [Parameter(Mandatory = $true, ParameterSetName = 'Creator')][string]$Editor,
     [Parameter(Mandatory = $true)][string]$Output,
@@ -58,6 +60,14 @@ public static class InstalledCreatorWindow {
         }, IntPtr.Zero);
         return result;
     }
+    public static bool SelectChannel(IntPtr combo, string label) {
+        IntPtr index, selected;
+        if (SendMessageTimeout(combo, 0x0158, new IntPtr(-1), label, 3, 3000, out index) == IntPtr.Zero ||
+            index.ToInt64() < 0 || SendMessageTimeout(combo, 0x014e, index, null, 3, 3000, out selected) == IntPtr.Zero ||
+            selected != index) return false;
+        var notification = new IntPtr((GetDlgCtrlID(combo) & 0xffff) | (1 << 16));
+        return PostMessage(GetParent(combo), 0x0111, notification, combo);
+    }
     public static bool ChooseFile(IntPtr dialog, string file) {
         IntPtr edit = IntPtr.Zero;
         EnumChildWindows(dialog, (window, _) => {
@@ -91,12 +101,24 @@ if ($directCreator) {
     if ($LASTEXITCODE -ne 0) { throw 'The desktop candidate did not report its native version.' }
     $version = $cliVersion.result.version
 } else {
+    if ($EmptyPreviewFeedHost) { $Launcher = $EmptyPreviewFeedHost }
     $Launcher = (Resolve-Path -LiteralPath $Launcher).Path
-    $EngineZip = (Resolve-Path -LiteralPath $EngineZip).Path
-    $manifest = Get-Content -Raw -LiteralPath ([IO.Path]::ChangeExtension($EngineZip, '.manifest.json')) | ConvertFrom-Json
-    $version = $manifest.engine_version
-    $exe = Join-Path $run 'Poima.Launcher.exe'
+    if (!$EmptyPreviewFeedHost) {
+        $EngineZip = (Resolve-Path -LiteralPath $EngineZip).Path
+        $manifest = Get-Content -Raw -LiteralPath ([IO.Path]::ChangeExtension($EngineZip, '.manifest.json')) | ConvertFrom-Json
+        $version = $manifest.engine_version
+    }
+    $launcherName = if ($EmptyPreviewFeedHost) { [IO.Path]::GetFileName($Launcher) } else { 'Poima.Launcher.exe' }
+    $exe = Join-Path $run $launcherName
     Copy-Item -LiteralPath $Launcher -Destination $exe
+    if ($EmptyPreviewFeedHost) {
+        # Also allow a framework-dependent launcher build with its sidecars.
+        $stem = [IO.Path]::GetFileNameWithoutExtension($Launcher)
+        foreach ($suffix in @('.dll', '.deps.json', '.runtimeconfig.json')) {
+            $sidecar = Join-Path (Split-Path -Parent $Launcher) ($stem + $suffix)
+            if (Test-Path -LiteralPath $sidecar) { Copy-Item -LiteralPath $sidecar -Destination $run }
+        }
+    }
     $installed = Join-Path $root "Engines\versions\Poima-$version-Windows-x64"
     $editorPath = Join-Path $installed 'Poima.Editor.exe'
 }
@@ -173,6 +195,14 @@ function Invoke-Button($Window, $Name) {
 function Set-Field($Field, $Text) {
     $Field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue($Text)
 }
+function Start-EmptyFeedLauncher([switch]$Offline) {
+    $start = [Diagnostics.ProcessStartInfo]::new($exe, '--portable')
+    $start.WorkingDirectory = $run
+    $start.UseShellExecute = $false
+    $start.EnvironmentVariables['POIMA_TEST_LAUNCHER_FEED'] = if ($Offline) { 'offline' } else { 'empty' }
+    [Diagnostics.Process]::Start($start)
+}
+
 function Close-ProcessWindow($Process) {
     if (!$Process.CloseMainWindow() -or !$Process.WaitForExit(20000) -or $Process.ExitCode -ne 0) {
         throw "Process $($Process.Id) did not close normally."
@@ -552,6 +582,85 @@ function New-WorkspaceFromHome {
 
 $before = SettingsHash
 try {
+    if ($EmptyPreviewFeedHost) {
+        $owner = Start-EmptyFeedLauncher
+        $window = Wait-For 'fresh launcher' { Window $owner 'Poima Launcher' }
+        $waitlist = 'Windows preview waitlist'
+        $zip = 'Install from ZIP' + [char]0x2026
+        if ((Visible-Element $window $waitlist) -or (Visible-Element $window $zip)) {
+            throw 'The fresh launcher exposed recovery before checking for a release.'
+        }
+        Invoke-Button $window 'Install Poima'
+        $null = Wait-For 'waitlist and automatically disclosed ZIP action' {
+            (Visible-Element $window $waitlist) -and (Visible-Element $window $zip) -and
+            (Visible-Element $window ('The Windows preview isn' + [char]0x2019 + 't available to download yet. Join the waitlist, or install a supplied engine ZIP.'))
+        } 55
+        if (Element $window 'Open Poima') { throw 'An empty feed activated an engine.' }
+        $report.checks.empty_preview_recovery = $true
+
+        $channelFilter = [Windows.Automation.AndCondition]::new(
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Release channel'),
+            [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,
+                [Windows.Automation.ControlType]::ComboBox))
+        $channel = $window.FindFirst([Windows.Automation.TreeScope]::Descendants, $channelFilter).Current.NativeWindowHandle
+        if (![InstalledCreatorWindow]::SelectChannel([IntPtr]$channel, 'Stable')) { throw 'Could not select Stable.' }
+        $null = Wait-For 'waitlist cleared after changing channel' {
+            !(Visible-Element $window $waitlist)
+        }
+        Invoke-Button $window 'Install Poima'
+        $null = Wait-For 'empty Stable feedback' {
+            Visible-Element $window 'No stable Windows releases are available.'
+        } 55
+        if (Visible-Element $window $waitlist) { throw 'An empty Stable feed exposed the Preview waitlist.' }
+        if (![InstalledCreatorWindow]::SelectChannel([IntPtr]$channel, 'Preview')) { throw 'Could not select Preview.' }
+        $null = Wait-For 'Preview selection persisted' {
+            $settingsPath = Join-Path $root 'installer.json'
+            $settings = Get-Content -LiteralPath $settingsPath -Raw | ConvertFrom-Json
+            $settings.Channel -eq 0
+        }
+        Close-ProcessWindow $owner
+        $report.checks.empty_stable_kept_separate = $true
+
+        $owner = Start-EmptyFeedLauncher -Offline
+        $window = Wait-For 'offline launcher' { Window $owner 'Poima Launcher' }
+        Invoke-Button $window 'Install Poima'
+        $null = Wait-For 'release service error without waitlist' {
+            $ok = $window.FindAll([Windows.Automation.TreeScope]::Descendants, [Windows.Automation.Condition]::TrueCondition) |
+                Where-Object { $_.Current.Name -like '*reach the Windows release service*' }
+            if ($ok -and (Element $window 'Install Poima')) { $ok }
+        } 55
+        if ((Visible-Element $window $waitlist) -or (Visible-Element $window 'Open Poima')) {
+            throw 'A release service failure was presented as an empty feed.'
+        }
+        Close-ProcessWindow $owner
+        $report.checks.service_error_kept_separate = $true
+
+        # Stage a minimal recognized install receipt to check the installed UI state without launching an engine.
+        $fixtureVersion = '0.0.1'
+        $fixtureEngine = Join-Path $root "Engines/versions/Poima-$fixtureVersion-Windows-x64"
+        $null = New-Item -ItemType Directory -Path $fixtureEngine -Force
+        $fixtureEditor = Join-Path $fixtureEngine 'Poima.Editor.exe'
+        Copy-Item -LiteralPath $exe -Destination $fixtureEditor
+        $fixtureReceipt = @{
+            Version = $fixtureVersion; EditorBytes = (Get-Item -LiteralPath $fixtureEditor).Length
+            EditorSha256 = (Hash $fixtureEditor)
+        } | ConvertTo-Json -Compress
+        $fixtureState = @{ Active = $fixtureVersion } | ConvertTo-Json -Compress
+        [IO.File]::WriteAllText((Join-Path $fixtureEngine '.poima-install.json'), $fixtureReceipt)
+        [IO.File]::WriteAllText((Join-Path $root 'Engines/.poima-launcher.json'), $fixtureState)
+        $owner = Start-EmptyFeedLauncher
+        $window = Wait-For 'launcher with a recognized install' { Window $owner 'Poima Launcher' }
+        $null = Wait-For 'installed engine still openable after checking the empty feed' {
+            (Visible-Element $window 'No preview Windows releases are available.') -and (Element $window 'Open Poima')
+        }
+        if (Visible-Element $window $waitlist) { throw 'An installed engine exposed the Preview waitlist.' }
+        Close-ProcessWindow $owner
+        $report.checks.installed_engine_kept_openable = $true
+        if ((SettingsHash) -cne $before) { throw 'Portable mode modified normal launcher settings.' }
+        $report.checks.launcher_exit = $owner.ExitCode
+        $report.passed = $true
+        return
+    }
     if ($directCreator -and ($ExpectToolsOptional -or $WithStarterVerification)) {
         $creator = Start-Process -FilePath $editorPath -ArgumentList @('--projects', ('"' + $projects + '"'), '--software-ui') `
             -WorkingDirectory $installed -PassThru
