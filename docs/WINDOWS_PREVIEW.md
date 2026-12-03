@@ -30,9 +30,11 @@ after the loader is available, the desktop controls can use software.
 - **Export build** in the creator workspace makes a standalone copy of the
   saved project. Stop Play and finish the agent turn first. Creator runs the
   project's saved playtest suite against the export. Use **View playtest
-  results** to inspect the checks, **Keep tested build** to keep a pass, then
-  **Save game ZIP** to share it. Select **Show ZIP in Explorer** to locate
-  the saved archive. Extract the ZIP and run `launch.cmd`.
+  results** to inspect the checks. A passing manual export is kept
+  automatically and enables **Save game ZIP**. If Creator offers
+  **Keep tested build** for a passing candidate, choose it before sharing.
+  Select **Show ZIP in Explorer** to locate the saved archive. Extract the ZIP
+  and run `launch.cmd`.
   Existing projects without a suite still export and can be opened with
   **Open build folder**.
 
@@ -66,7 +68,9 @@ attach or preview it.
 If a check fails after you have kept a passing build, open **View playtest
 results** and choose **Restore revision … as copy** to recover that earlier
 verified project. **Open recovered project** opens the editable copy. Your
-current project keeps the failed change.
+current project keeps the failed change. In the recovered copy, use
+**Export build** to verify the new project and **Save game ZIP** once it
+passes.
 
 As your design changes, update the saved suite to reflect its new spawn,
 movement and game rules. Opening an existing project preserves its suite
