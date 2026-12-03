@@ -32,7 +32,9 @@ if (focus.IsTarget && context.Pressed(actor, GameAction.Use))
 Use the same result to show the prompt and accept the input edge. Gameplay
 owns availability, input, feedback and durable state. Test an in-range
 hit, an intervening blocker and an out-of-range attempt with the actual
-camera and collision shapes.
+camera and collision shapes. The
+[Trail Signal example](../../examples/signal-feedback/README.md) connects an
+accepted Use to a saved objective, two particle bursts and a short chime.
 
 ## Build a pickup and handoff
 
