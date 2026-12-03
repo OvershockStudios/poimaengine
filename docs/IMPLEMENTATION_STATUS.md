@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.550**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.551**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Windows Creator can export a tested starter C# preview as a [portable development build](WINDOWS_PREVIEW.md#build-c-gameplay). A scripted Creator test used updated managed assemblies over the 0.0.520 native package. With the authored project and Creator package hidden, the relocated folder launched twice using an x64 .NET 10.0.15 runtime. Each run loaded the selected assembly, presented 16 Vulkan frames, reached the expected Use count and exited normally. Standalone Native AOT export is available separately.
 
 An authored [audio room edge fade](AUDIO.md#give-a-room-a-reverberant-tail) blends the listener’s reverb toward a lower-priority room or dry air. On a moving archway crossing, a 1 m fade reduced the isolated reverb RMS from 0.000390 to 0.000106 at the measured threshold. A separate active-voice restore reproduced 49,600 audio frames. The measurements used offline native output.
 

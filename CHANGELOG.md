@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.551
+
+- Windows Creator can [export a tested C# starter](docs/WINDOWS_PREVIEW.md#build-c-gameplay) for someone else to play. The recipient runs `Play.cmd` with the x64 .NET 10 runtime and a compatible Vulkan driver. Creator checks that the saved game, source and input bindings still match the tested preview before exporting.
+
 ## 0.0.550
 
 - The [stride authoring tool](examples/locomotion-yard/README.md#plan-a-short-guarded-stride) plans swing, landing, and release over a sequence of sampled poses. It checks joint motion and support from the opposite foot before returning commands for native playback.
