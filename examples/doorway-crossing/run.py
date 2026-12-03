@@ -36,6 +36,8 @@ EXITS = [(-2.5, 0, 0), (2.5, 0, 0)]
 GAP = 1.15
 WALL_HALF = .18
 RADIUS = .3
+VISITOR_YAW = -1.05
+BLOCKED_CAPTION = "Mara waiting for the doorway to clear"
 
 
 def uid(n):
@@ -102,8 +104,8 @@ def world_operations():
             [.49, .016, .49], [.26, .43, .65])
     box(370, "Door threshold", [0, .016, 0], [.48, .016, GAP / 2], [.55, .48, .35])
 
-    yaw = -1.05
-    entity(VISITOR, "Visitor", [-3, .02, 2.2], rotation=[0, math.sin(yaw / 2), 0, math.cos(yaw / 2)])
+    entity(VISITOR, "Visitor", [-3, .02, 2.2],
+           rotation=[0, math.sin(VISITOR_YAW / 2), 0, math.cos(VISITOR_YAW / 2)])
     entity(101, "Visitor camera", [0, 1.62, 0], VISITOR)
     component(VISITOR, "CharacterController", radius=RADIUS, height=1.8, speed=4, jump_speed=5, camera=uid(101))
     component(101, "Camera", vertical_fov=75, near=.1, far=60)
@@ -198,12 +200,14 @@ class Doorway:
         self.session, self.tick = result["current_session_id"], result["current_tick"]
         return result
 
-    def step(self, count):
+    def step(self, count, move=None, look=None):
         remaining = count
         while remaining:
             batch = min(remaining, 120)
-            result = self.call("runtime.step", request_id=ticket(), session_id=self.session,
-                               expected_tick=self.tick, ticks=batch)
+            params = dict(request_id=ticket(), session_id=self.session, expected_tick=self.tick, ticks=batch)
+            if move is not None or look is not None:
+                params["inputs"] = [dict(entity=uid(VISITOR), move=move or [0, 0], look=look or [0, 0])]
+            result = self.call("runtime.step", **params)
             assert result["current_tick"] == self.tick + batch
             self.session, self.tick = result["current_session_id"], result["current_tick"]
             remaining -= batch
@@ -254,6 +258,10 @@ def check_station(snapshot, actor, side):
     assert state[SIDE] == side and state[STAGE] == AT_STATION, snapshot
 
 
+def jamb_distance(x, z):
+    return math.hypot(max(abs(x) - WALL_HALF, 0), max(GAP / 2 - abs(z), 0))
+
+
 def clearance(snapshot):
     positions = [position(snapshot, actor) for actor in ("mara", "ivo")]
     ap, bp = positions
@@ -263,7 +271,7 @@ def clearance(snapshot):
     min_jamb_distance = math.inf
     for name, (x, _, z) in zip(("mara", "ivo"), positions):
         # Test the controller center against both solid doorway jambs.
-        gap_distance = math.hypot(max(abs(x) - WALL_HALF, 0), max(GAP / 2 - abs(z), 0))
+        gap_distance = jamb_distance(x, z)
         assert gap_distance >= RADIUS, snapshot
         min_jamb_distance = min(min_jamb_distance, gap_distance)
         if abs(x) < WALL_HALF + RADIUS:
@@ -275,17 +283,92 @@ def clearance(snapshot):
     return separation, min_jamb_distance, occupants
 
 
-def simulate(village, ticks, evidence):
+def simulate(village, ticks, evidence, move=None, look=None):
     observations = evidence["observations"]
-    for _ in range(ticks):
-        village.step(1)
+    for offset in range(ticks):
+        village.step(1, move, look if offset == 0 else None)
         sample = village.snapshot()
-        separation, jamb_distance, occupants = clearance(sample)
+        separation, nearest_jamb, occupants = clearance(sample)
         observations[str(sample["tick"])] = sample
         evidence["min_separation"] = min(evidence.get("min_separation", math.inf), separation)
-        evidence["min_jamb_distance"] = min(evidence.get("min_jamb_distance", math.inf), jamb_distance)
+        evidence["min_jamb_distance"] = min(evidence.get("min_jamb_distance", math.inf), nearest_jamb)
         evidence.setdefault("occupants", []).extend(occupants)
+        if village.args.blocked:
+            visitor = position(sample, "visitor")[::2]
+            assert jamb_distance(*visitor) >= RADIUS, sample
+            clearance_to_visitor = min(math.dist(visitor, position(sample, actor)[::2])
+                                       for actor in ("mara", "ivo"))
+            assert clearance_to_visitor > 2 * RADIUS, sample
+            evidence["min_visitor_separation"] = min(evidence.get("min_visitor_separation", math.inf),
+                                                     clearance_to_visitor)
+            assert not occupants or abs(visitor[0]) >= WALL_HALF + RADIUS, sample
     return sample
+
+
+def approach_tick(village, evidence):
+    if village.args.blocked and 35 <= village.tick + 1 <= 69:
+        turn = [-math.degrees(VISITOR_YAW), 0] if village.tick + 1 == 35 else None
+        return simulate(village, 1, evidence, move=[1, 0], look=turn)
+    return simulate(village, 1, evidence)
+
+
+def check_obstruction(sample, reference):
+    assert BLOCKED_CAPTION in caption(sample), sample
+    assert sample["values"]["Owner"] == uid(MARA) and sample["values"]["Grants"] == 1, sample
+    assert walk(sample, "mara") == walk(reference, "mara"), sample
+    assert walk(sample, "ivo")[STAGE] == WAITING, sample
+    assert position(sample, "mara")[::2] == position(reference, "mara")[::2], sample
+
+
+def threshold_hit(village):
+    return village.call("runtime.raycast", session_id=village.session, tick=village.tick,
+                        origin=[-1.5, .85, 0], direction=[1, 0, 0], distance=3,
+                        ignore=[uid(MARA), uid(IVO)])["hit"]
+
+
+def occupy_threshold(village, evidence, granted):
+    alongside = simulate(village, 69 - village.tick, evidence, move=[1, 0])
+    observations = evidence["observations"]
+    assert all(BLOCKED_CAPTION not in caption(observations[str(tick)]) for tick in range(granted["tick"], 70))
+    assert math.dist(position(granted, "mara"), position(alongside, "mara")) > .15, alongside
+    assert math.dist(position(granted, "visitor"), position(alongside, "visitor")) > .6, alongside
+    simulate(village, 32, evidence, move=[0, 1])
+    in_threshold = simulate(village, 10, evidence, move=[1, 0])
+    visitor_x, _, visitor_z = position(in_threshold, "visitor")
+    assert abs(visitor_x) < WALL_HALF and abs(visitor_z) < GAP / 2 - RADIUS, in_threshold
+    checkpoint = simulate(village, 8, evidence)
+    hit = threshold_hit(village)
+    assert hit and hit["entity"] == uid(VISITOR), hit
+    for tick in range(in_threshold["tick"], checkpoint["tick"] + 1):
+        check_obstruction(observations[str(tick)], in_threshold)
+    evidence["visitor_alongside_tick"] = alongside["tick"]
+    evidence["threshold_entry_tick"] = in_threshold["tick"]
+    return checkpoint
+
+
+def clear_threshold(village, evidence):
+    checkpoint = evidence["observations"][str(village.tick)]
+    hit = threshold_hit(village)
+    assert hit and hit["entity"] == uid(VISITOR), hit
+    held = simulate(village, 8, evidence)
+    for tick in range(checkpoint["tick"], held["tick"] + 1):
+        check_obstruction(evidence["observations"][str(tick)], checkpoint)
+    simulate(village, 10, evidence, move=[-1, 0])
+    backed_out = simulate(village, 32, evidence, move=[0, -1])
+    assert threshold_hit(village) is None
+    for tick in range(held["tick"], backed_out["tick"] + 1):
+        sample = evidence["observations"][str(tick)]
+        if BLOCKED_CAPTION not in caption(sample):
+            for moving_tick in range(tick, backed_out["tick"] + 1):
+                moving = evidence["observations"][str(moving_tick)]
+                assert "Mara crossing" in caption(moving), moving
+            assert sample["values"]["Owner"] == uid(MARA), sample
+            assert walk(sample, "mara")[PLANS] == walk(checkpoint, "mara")[PLANS], sample
+            assert math.dist(position(backed_out, "mara"), position(checkpoint, "mara")) > .2, backed_out
+            evidence["resumed_tick"] = tick
+            break
+    else:
+        raise AssertionError("Mara did not resume after the visitor cleared her route.")
 
 
 def replay(village, evidence):
@@ -294,16 +377,17 @@ def replay(village, evidence):
     # The authored starts and approach distances are symmetric. Keep sampling
     # until both actors request the passage on the same committed tick.
     for _ in range(100):
-        waiting = simulate(village, 1, evidence)
+        waiting = approach_tick(village, evidence)
         if all(walk(waiting, actor)[STAGE] == WAITING for actor in ("mara", "ivo")):
             break
     else:
         raise AssertionError("Both actors did not arrive at their bays together.")
     assert waiting["values"]["Grants"] == 0, waiting
-    granted = simulate(village, 1, evidence)
+    granted = approach_tick(village, evidence)
     assert granted["values"]["Owner"] == uid(MARA), granted
     assert walk(granted, "mara")[STAGE] == CROSSING and walk(granted, "ivo")[STAGE] == WAITING, granted
-    checkpoint = simulate(village, 12, evidence)
+    checkpoint = (occupy_threshold(village, evidence, granted) if village.args.blocked
+                  else simulate(village, 12, evidence))
     assert checkpoint["values"]["Owner"] == uid(MARA) and walk(checkpoint, "ivo")[STAGE] == WAITING, checkpoint
     assert walk(checkpoint, "mara")[STAGE] == CROSSING, checkpoint
     written = village.control("save")
@@ -320,14 +404,18 @@ def replay(village, evidence):
 
 
 def continue_replay(village, evidence):
-    first_arrival = simulate(village, 430 - village.tick, evidence)
+    first_deadline = 430
+    if village.args.blocked:
+        clear_threshold(village, evidence)
+        first_deadline = 470
+    first_arrival = simulate(village, first_deadline - village.tick, evidence)
     check_station(first_arrival, "mara", 2)
     check_station(first_arrival, "ivo", 1)
     assert first_arrival["values"]["Grants"] == 2, first_arrival
     assert first_arrival["values"]["Owner"] == uid(0), first_arrival
     assert first_arrival["values"]["LastGranted"] == uid(IVO), first_arrival
 
-    village.step(49)
+    village.step(479 - village.tick)
     second_arrival = simulate(village, 430, evidence)
     check_station(second_arrival, "mara", 1)
     check_station(second_arrival, "ivo", 2)
@@ -400,15 +488,18 @@ def main():
     for n in ("binary", "hostfxr", "bridge", "assembly", "manifest", "project"):
         parser.add_argument("--" + n, required=True, type=lambda s: Path(s).resolve())
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--blocked", action="store_true", help="Drive a visitor through the blocked-door replay.")
     parser.add_argument("--windows-interop", action="store_true")
     parser.add_argument("--gpu", type=int, default=0)
     args = parser.parse_args()
+    if args.blocked and not args.verify:
+        parser.error("--blocked requires --verify.")
     if args.verify and (args.project.exists() or not __debug__):
         parser.error("Verification needs a fresh project and Python assertions enabled.")
     args.project.mkdir(parents=True, exist_ok=True)
     args.trace = args.project / ("replay" if args.verify else f"play-{ticket()}")
     args.trace.mkdir()
-    evidence = dict(passed=False, calls=[], owners=[], observations={}, restored_observations={}, differences={},
+    evidence = dict(passed=False, blocked=args.blocked, calls=[], owners=[], observations={}, restored_observations={}, differences={},
                     runner_sha256=identity(Path(__file__)),
                     sha256={n: identity(getattr(args, n)) for n in ("binary", "hostfxr", "bridge", "assembly", "manifest")})
     try:

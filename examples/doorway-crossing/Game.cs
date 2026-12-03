@@ -33,6 +33,7 @@ public sealed class DoorwayCrossingGame : Game<DoorwayState>, INavigationGame, I
     private const int Minute = 60_000;
     private static readonly EntityId Mara = new(0, 300);
     private static readonly EntityId Ivo = new(0, 303);
+    private static readonly EntityId Visitor = new(0, 100);
     private static readonly UiId Status = new(0, 501);
     private static readonly PairedPassage Doorway = new(Mara, Ivo);
     private static readonly DailyRoutine MaraSchedule = new([new(8 * 60, 2), new(8 * 60 + 8, 1)]);
@@ -56,16 +57,20 @@ public sealed class DoorwayCrossingGame : Game<DoorwayState>, INavigationGame, I
         state.Owner = next.Owner;
         state.LastGranted = next.LastGranted;
 
-        AdvanceWalker(context, Mara, ref mara, MaraSchedule.Resolve(minute).ScheduledActivityId, next.Owner);
-        AdvanceWalker(context, Ivo, ref ivo, IvoSchedule.Resolve(minute).ScheduledActivityId, next.Owner);
+        var visitor = context.Get(Visitor).Transform.Position;
+        bool maraBlocked = AdvanceWalker(context, Mara, ref mara,
+            MaraSchedule.Resolve(minute).ScheduledActivityId, next.Owner, visitor);
+        bool ivoBlocked = AdvanceWalker(context, Ivo, ref ivo,
+            IvoSchedule.Resolve(minute).ScheduledActivityId, next.Owner, visitor);
         context.SetUi(Status, string.Create(CultureInfo.InvariantCulture,
-            $"Village doorway  {minute / 60:00}:{minute % 60:00}\nMara {Describe(mara)}\nIvo {Describe(ivo)}"));
+            $"Village doorway  {minute / 60:00}:{minute % 60:00}\nMara {Describe(mara, maraBlocked)}\nIvo {Describe(ivo, ivoBlocked)}"));
     }
 
-    private static void AdvanceWalker(GameContext context, EntityId id, ref PassageWalk walk,
-        int scheduledSide, EntityId owner)
+    private static bool AdvanceWalker(GameContext context, EntityId id, ref PassageWalk walk,
+        int scheduledSide, EntityId owner, Vector3d visitor)
     {
         bool changed = false;
+        var actor = context.Get(id).Transform;
         if (walk.Stage == (int)Stage.AtStation && scheduledSide != walk.Side)
         {
             SetRoute(context, id, ref walk, Stage.ToBay, Marker(320, walk.Side));
@@ -77,12 +82,13 @@ public sealed class DoorwayCrossingGame : Game<DoorwayState>, INavigationGame, I
             changed = true;
         }
 
-        // Waiting at the bay leaves the full doorway clear for the owner.
-        if (walk.Stage == (int)Stage.Waiting)
-            Face(context, id, context.Get(id).Transform, new Vector3d(0, 0, 0), 0);
+        bool blocked = walk.Stage == (int)Stage.Crossing && VisitorBlocks(walk, actor.Position, visitor);
+        if (blocked)
+            context.SetCharacterInput(id, 0, 0);
+        else if (walk.Stage == (int)Stage.Waiting)
+            Face(context, id, actor, new Vector3d(0, 0, 0), 0);
         else if (walk.Corners.Count != 0)
         {
-            var actor = context.Get(id).Transform;
             int previousCursor = walk.Cursor;
             while (walk.Cursor < walk.Corners.Count / 3)
             {
@@ -122,6 +128,36 @@ public sealed class DoorwayCrossingGame : Game<DoorwayState>, INavigationGame, I
         }
         if (changed)
             context.Set(id, in walk);
+        return blocked;
+    }
+
+    private static bool VisitorBlocks(in PassageWalk walk, Vector3d actor, Vector3d visitor)
+    {
+        // Both standing capsules are 1.8 m tall and have a 0.3 m radius.
+        // The horizontal margin covers more than one tick of combined motion
+        // at the authored movement speeds. Query only the remaining route so
+        // a visitor alongside or behind the passage does not keep it reserved.
+        const double StandHeight = 1.8;
+        const double Clearance = .75;
+        if (Math.Abs(actor.Y - visitor.Y) >= StandHeight)
+            return false;
+
+        double x = actor.X, z = actor.Z;
+        for (int i = walk.Cursor * 3; i < walk.Corners.Count; i += 3)
+        {
+            double endX = walk.Corners[i], endZ = walk.Corners[i + 2];
+            double dx = endX - x, dz = endZ - z;
+            double lengthSquared = dx * dx + dz * dz;
+            double t = lengthSquared > 0
+                ? Math.Clamp(((visitor.X - x) * dx + (visitor.Z - z) * dz) / lengthSquared, 0, 1)
+                : 0;
+            double offsetX = visitor.X - (x + t * dx), offsetZ = visitor.Z - (z + t * dz);
+            if (offsetX * offsetX + offsetZ * offsetZ <= Clearance * Clearance)
+                return true;
+            x = endX;
+            z = endZ;
+        }
+        return false;
     }
 
     private static int Opposite(int side) => 3 - side;
@@ -150,8 +186,10 @@ public sealed class DoorwayCrossingGame : Game<DoorwayState>, INavigationGame, I
         context.SetCharacterInput(id, 0, Math.Abs(yaw) > 4 ? 0 : speed, (float)Math.Clamp(yaw, -8, 8));
     }
 
-    private static string Describe(PassageWalk walk)
+    private static string Describe(PassageWalk walk, bool blocked)
     {
+        if (blocked)
+            return "waiting for the doorway to clear";
         if (walk.Stage != (int)Stage.AtStation && walk.Stage != (int)Stage.Waiting && walk.Corners.Count == 0)
             return "has no route";
         return (Stage)walk.Stage switch

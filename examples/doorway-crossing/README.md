@@ -9,8 +9,10 @@ one village minute per real second of simulation.
 Move with WASD and look with the mouse. The visitor starts facing the doorway.
 Use Tab to open the controls and release the pointer, **Resume play** to return
 to the courtyard, and Esc to close the player. The caption shows who is
-approaching, waiting, crossing, and working at a stall. **Save checkpoint** and
-**Load checkpoint** use one durable slot in the project directory.
+approaching, waiting, crossing, and working at a stall. Stand in the doorway
+to see the current owner wait for it to clear. Step aside to let the owner
+finish crossing and the other villager follow. **Save checkpoint** and **Load
+checkpoint** use one durable slot in the project directory.
 
 ## Build and play
 
@@ -56,10 +58,22 @@ the two actors. It saves while Ivo yields to Mara and compares same-process and
 fresh-process continuation through the return trip. The original request and
 response traces and the evidence JSON are under `replay/`.
 
+Add `--blocked` to the same command on a separate fresh directory to drive
+the real visitor controller alongside the wall, into the doorway, and back
+out. This replay saves while the visitor blocks Mara, checks that the
+remaining route and grant are held, and compares the unblock and handoff
+after both restores.
+
 [PairedPassage](../../packages/ai/README.md#paired-passage) owns the decision
 about who may enter. The game owns its two distinct approach bays, clear
 points, live native route queries, movement and schedules. It holds the grant
-until the owner reaches the clear point, including when the visitor is in
-the way. Route failures leave the actor in place. More participants, several
-competing passages, and rerouting around a player who stays in the doorway
-require game-specific coordination. [Native replay evidence](../../docs/evidence/m2-doorway-crossing.md)
+until the owner reaches the clear point. A visitor with overlapping capsule
+height within 0.75 m of the remaining crossing path pauses the owner's input.
+This distance includes the two 0.3 m capsule radii and a one-tick motion
+margin. The owner keeps the route and checks the new committed positions on
+the next tick. The original schedule resumes after the clear point.
+
+The sample assumes a flat courtyard, two scheduled pedestrians and one
+visitor. Route failures leave the actor in place. Larger crowds and routes
+around a visitor who stays in the doorway require game-specific coordination.
+[Native replay evidence](../../docs/evidence/m2-doorway-crossing.md)
