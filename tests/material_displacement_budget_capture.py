@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Verify that an over-budget frame falls back to base geometry on all draws."""
+"""Compare independent and connected displacement groups under patch overload."""
 
 import argparse
 import json
@@ -46,6 +46,10 @@ class BudgetFixture(SnowDisplacement):
             ('active', on),
             ('over-budget', [component(dense, 'StaticMesh', dict(mesh, displacement=profiles[TILES[0]]['displacement']))]),
             ('recovered', [component(dense, 'StaticMesh', mesh)]),
+            # Raising the base leaves the dense load behind the snow while its
+            # conservative displaced bounds touch both matching snow tiles.
+            ('joined-base', [component(dense, 'Transform', transform([0, .09, 0])), *off]),
+            ('joined-over-budget', [component(dense, 'StaticMesh', dict(mesh, displacement=profiles[TILES[0]]['displacement'])), *on]),
         ]
         self.measurements['dense_triangles'] = tile['triangles']
         frames = self.measurements['budget_captures'] = {}
@@ -63,17 +67,27 @@ class BudgetFixture(SnowDisplacement):
                 assert receipt['hardware'] and receipt['capture_written'] and receipt['frames_presented'] > 0, receipt
                 assert receipt['nvrhi_errors'] == 0, receipt
                 frames[label] = dict(sha256=file_hash(image), report=receipt)
-        base, active, fallback, recovered = (frames[label] for label, _ in cases)
-        assert base['sha256'] == fallback['sha256'] != active['sha256'] == recovered['sha256']
-        renders = [frame['report']['render_diagnostics'] for frame in (base, active, fallback, recovered)]
+        base, active, overload, recovered, joined_base, joined_overload = (frames[label] for label, _ in cases)
+        renders = [frames[label]['report']['render_diagnostics'] for label, _ in cases]
         counts = [render['last_draws'] for render in renders]
-        assert [row['displacement_requested'] for row in counts] == [0, 2, 3, 2], counts
-        assert [row['displacement_budget_fallback'] for row in counts] == [False, False, True, False], counts
-        assert all(row['shadow_draws'] > 0 for row in counts), counts
-        assert counts[2]['displacement_draws'] == counts[2]['displacement_patches'] == counts[2]['displacement_segment_cap'] == 0
-        assert counts[1]['displacement_patches'] == counts[3]['displacement_patches'] > 8192
         probes = [render['scene_products']['probes'] for render in renders]
-        assert probes[0] == probes[2] and probes[1] == probes[3] and probes[0] != probes[1]
+        assert [row['displacement_requested'] for row in counts] == [0, 2, 3, 2, 0, 3], counts
+        assert all(row['shadow_draws'] > 0 for row in counts), counts
+        assert base['sha256'] != active['sha256'] == recovered['sha256']
+        assert joined_base['sha256'] == joined_overload['sha256'] and probes[4] == probes[5]
+        assert counts[5]['displacement_budget_fallback'] and not counts[5]['displacement_patches']
+        assert counts[1]['displacement_patches'] == counts[3]['displacement_patches'] > 8192
+        assert probes[1] == probes[3] and probes[0] != probes[1]
+        if 'displacement_budget_groups' in counts[2]:
+            assert overload['sha256'] == active['sha256'] and probes[2] == probes[1]
+            assert counts[2]['displacement_patches'] == counts[1]['displacement_patches']
+            assert counts[2]['displacement_rejected_patches'] >= tile['triangles']
+            assert counts[2]['displacement_budget_groups'] == 2 and counts[2]['displacement_rejected_groups'] == 1
+            assert not counts[2]['displacement_budget_fallback']
+            assert counts[5]['displacement_budget_groups'] == counts[5]['displacement_rejected_groups'] == 1
+        else:
+            assert overload['sha256'] == base['sha256'] and probes[2] == probes[0]
+            assert counts[2]['displacement_budget_fallback'] and not counts[2]['displacement_patches']
 
 
 def main():
