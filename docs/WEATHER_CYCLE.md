@@ -109,7 +109,7 @@ The fixture also accepts a compiled CoreCLR game, bridge and hostfxr or
 a Native AOT descriptor. The [Windows publication trial](evidence/m2-windows-aot-weather-publication.json)
 records the x64 DLL and descriptor hashes. A 0.0.523 host rejected the
 descriptor before loading gameplay and continued ticking. Check the named
-feature on the destination host before using this module.
+feature on the destination host before using this module. A [Windows headless execution trial](evidence/m2-windows-aot-weather-execution.json) loaded the same DLL on a 0.0.575 host, rejected a competing wind update and reproduced the final save after restoring in a fresh process.
 
 ## Author a seasonal climate
 

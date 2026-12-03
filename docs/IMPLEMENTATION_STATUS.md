@@ -33,7 +33,7 @@ In a Windows Creator test over the retained 0.0.548 native runtime, revision 2 f
 
 In [Avoidance Plaza](evidence/m2-avoidance-plaza.md), two pedestrians passed head-on, crossed paths or walked around a stopped pedestrian. The closest recorded center separation was 0.790 m for a combined capsule radius of 0.600 m. The Windows 0.0.523 CoreCLR test also compared 339 selected observations per restore. The example covers one pair on open ground.
 
-In a separate Windows x64 Native AOT publication trial, weather gameplay produced a DLL requiring a 608-byte service prefix. An older 0.0.523 host refused it and continued simulating. Execution on a Windows host with the required prefix remains to be qualified. In the release packager trial with retained 0.0.548 binaries, direct ZIP input avoided a second 136.5 MiB copy of the native files and reproduced the original ZIP bytes.
+In a separate Windows x64 Native AOT publication trial, weather gameplay produced a DLL requiring a 608-byte service prefix. An older 0.0.523 host refused it and continued simulating. The [0.0.575 Windows headless host](evidence/m2-windows-aot-weather-execution.json) loaded the same DLL and ran six gameplay ticks. A competing wind update preserved the complete save on rejection. A fresh process restored tick 3 and reproduced the tick-6 save byte for byte. In the release packager trial with retained 0.0.548 binaries, direct ZIP input avoided a second 136.5 MiB copy of the native files and reproduced the original ZIP bytes.
 
 A selectively relinked Windows 0.0.560 renderer removed a fog stripe on a fully reflected underwater surface. In a 7,600-pixel crop, the number of pixels differing from the air-disabled control by at least five display levels fell from 863 to zero. A separate fixture reproduced the error before the fix and exercised two camera positions.
 
@@ -43,7 +43,7 @@ The Windows [room-bake command](WINDOWS_ROOM_IRRADIANCE.md) prepared two zones u
 
 The [deferred shadow fix](SHADOWS.md) cleared 319 of 320 false-shadow pixels in a distant ridge crop on NVIDIA. Both deferred attachment layouts passed Vulkan validation on AMD. A separate [room bake](DIFFUSE_BOUNCE.md) kept the shaded receiver’s red HDR channel at its original value while adding indirect light in the neighboring zone. These Windows checks used a retained 0.0.528 renderer and a selective relink for the shadow fix.
 
-On the combined schema 279 Linux headless build, direct wind input and a compiled C# weather schedule reproduced the same final save bytes after fresh-process replay within each trial. Committing wind during animated foot release preserved the sampled cue audio across restores. The qualification covers simulation and offline mixing. Windows and Native AOT wind execution require separate trials.
+On the combined schema 279 Linux headless build, direct wind input and a compiled C# weather schedule reproduced the same final save bytes after fresh-process replay within each trial. Committing wind during animated foot release preserved the sampled cue audio across restores. This Linux trial covers simulation and offline mixing.
 
 On a Windows project stored on a WSL share, C# preview reported unsupported source monitoring after the Windows watcher returned error 1. The same source built on local NTFS, and a real edit reverted during compilation still invalidated that build. A separate Windows Creator test resolved the exact shell item for a saved ZIP with a comma and an accented character in its name. The test intercepted the final Explorer display call.
 

@@ -1,0 +1,36 @@
+{
+  "host_source": "99dcc78b1afaa02808775b840b39a3efd60eaf22",
+  "host_version": "0.0.575",
+  "module_publication_version": "0.0.573",
+  "target": "Windows x86_64 headless simulation",
+  "host_sha256": "c4fa4345f2bb80eacf1456817dc508d26a86a8f51bcd50c7ba4c9e15883d619d",
+  "library_sha256": "88c79a8a090eb82ef821badf64b511759447bbfec98644ea4e2c390fce4a34fd",
+  "descriptor_sha256": "e21b2845e6de855fda504288c0859107d29cfb951e3543766e834731cbd6760d",
+  "raw_report_sha256": "d288528d656db604c65806e529e691380103dba0d2ffbf1fae1c0bdc97df2862",
+  "backend": "native_aot",
+  "native_diagnostics": {
+    "dynamic_code_compiled": false,
+    "dynamic_code_supported": false
+  },
+  "rollback_error": {
+    "code": -32040,
+    "message": "Caller and gameplay cannot both set weather wind in one tick."
+  },
+  "rollback_wind": {
+    "sample_tick": 2,
+    "velocity_m_s": [
+      -12.798344728394413,
+      -4.22451909563806
+    ]
+  },
+  "archive_sha256": {
+    "environment": "82fd9e62a1192c9589c730cd799b17486b02d7b193b20eb50888acede78074c5",
+    "before-failed-gust": "db02d93aba4a9c53e92823d0d5de8291a02083fb52f3166d21c43650c76ee661",
+    "after-failed-gust": "db02d93aba4a9c53e92823d0d5de8291a02083fb52f3166d21c43650c76ee661",
+    "gust": "cc33c18af37583e1ec162d2a5a5514a34ec4552da8b678bf8d7072270ec02874",
+    "terminal": "9d95ed472c215a7206977be33a2b882797323a58b746ea89159bb1f0449b8f3e",
+    "replayed": "9d95ed472c215a7206977be33a2b882797323a58b746ea89159bb1f0449b8f3e"
+  },
+  "checkpoint_tick": 3,
+  "replayed_final_tick": 6
+}
