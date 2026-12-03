@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.547**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.548**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The [sole placement fitter](../examples/locomotion-yard/README.md#fit-a-manual-sole-placement) checks heel, center and toe contacts together with reach and joint limits before issuing a manual IK plan. Native Linux and Windows checks agreed on two supported poses and rejected a boot straddling a 120 mm step. Continuous stride planning remains open.
 
 Compiled gameplay can now transfer finite water between named reservoirs. The [Water Carry qualification](evidence/m2-water-carry.md) exercised pickup, filling, walking over dry ground, capacity-limited pouring, and fresh-process continuation on Linux CoreCLR. The [Linux Native AOT run](evidence/m2-water-carry-native-aot.md) reproduced the same eleven gameplay observations and exercised rollback and fresh-process continuation. The moving vessel carries a volume in the native ledger. Its interior surface and slosh remain open.
 

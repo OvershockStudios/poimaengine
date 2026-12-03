@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.548
+
+- Animation authors can [check a proposed foot placement](examples/locomotion-yard/README.md#fit-a-manual-sole-placement) against the support surface and the leg’s range of motion. When none of the proposed placements fits, the tool reports why each failed.
+- A regression check now compares the native service catalog, runtime discovery and Native AOT publisher across 44 named gameplay contracts.
+
 ## 0.0.547
 
 - The [grip fitter](examples/hand-grip/README.md#fit-pads-with-shared-hinge-weights) can fit fingertip pads whose vertices move with both finger hinges.
