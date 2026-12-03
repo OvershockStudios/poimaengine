@@ -1,0 +1,26 @@
+{
+  "scope": "Windows Creator after brief approval; executable selection and setup controls",
+  "managed_source_commit": "59bb4b3920a9ee55209f1b39a4b4bab912e5cb67",
+  "baseline_empty_codex": {
+    "settings": "Collapsed",
+    "install_offered": false,
+    "provider_connected": false
+  },
+  "candidate_inputs": {
+    "Codex": "empty executable field",
+    "Claude Code": "nonexistent absolute executable path",
+    "Antigravity": "nonexistent absolute executable path"
+  },
+  "candidate": {
+    "settings": "Expanded",
+    "install_offered": true,
+    "provider_connected": false,
+    "project_and_brief_preserved": true,
+    "creator_exit": 0
+  },
+  "unchanged_fixture_sha256": {
+    "approved_brief": "af63ddafd832a0dc8e0ed94ac11db4493d1ffbcf9df549f4e744387ab469127e",
+    "project_manifest": "e3df2e15c3c312e466320aaa776b075cefe6abe1416d1769343254ca1c95739f",
+    "world": "b1705cde7cef953e5541c2f5f7e951b013156f05e4872d29b60cf66408c22b3a"
+  }
+}

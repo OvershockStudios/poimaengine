@@ -43,6 +43,12 @@ Windows verifier repeated six movement assertions in a separate folder with
 the authoring workspace hidden and no SDK on PATH. This run covered the
 starter project's movement suite.
 
+The [missing-provider check](evidence/m2-creator-missing-provider-setup.json)
+covers setup recovery after brief approval. With a blank Codex field or a
+missing Claude Code or Antigravity executable, Creator exposed the install
+action and the editable path while preserving the project. The run ended
+before installation or account sign-in.
+
 The [0.0.301 Windows trial](evidence/m2-creator-references-301.json) exercised
 those steps with an automated creator and the installed Codex client.
 Rainlight Greenhouse began as a blank project. The run verified its first
