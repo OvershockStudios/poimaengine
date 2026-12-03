@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.577
+
+- The optional AI package can choose compatible velocities for two to four pedestrians sharing a walking surface with axis-aligned wall boundaries. [Village Lanes](examples/village-lanes/README.md) demonstrates three actors passing through doorways.
+- [Traversal Yard](examples/traversal-yard/README.md#fit-a-sampled-swing-clearance-correction) includes an offline authoring experiment that fits a bounded ankle lift where the swinging boot intersects a stair tread.
+
 ## 0.0.576
 
 - Static opaque, untextured imported meshes can reflect or block light in the [room irradiance baker](docs/WINDOWS_ROOM_IRRADIANCE.md). Select an entity with `--mesh`.

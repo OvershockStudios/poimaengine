@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.576**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.577**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+In [Village Lanes](evidence/m2-village-lanes.md), independently chosen pair corrections let two actors approach within 0.60001 m. Joint steering kept all three moving pedestrians at least 0.79244 m apart through the same doorways. All reached their original destinations. A Windows 0.0.523 CoreCLR run matched 22 selected snapshots after each of the two restores.
+
+A [sampled stair correction](../examples/traversal-yard/README.md#fit-a-sampled-swing-clearance-correction) preserved the courier's actor path and animation clock across three Windows replays. The swinging boot cleared the sampled step in both holdouts. The opposite boot still intersected the tread between some ticks, and the largest planned joint step increased by approximately 6–8 degrees. The experiment requires a recorded trajectory.
 
 An imported test panel baked with red irradiance 0.12742 against a projected-area reference of 0.12589. An intervening mesh reduced the measured contribution to zero. The Windows room-bake command extracted from a lighting-package fixture reproduced the panel result and applied the volume through the retained 0.0.528 native host at revision 10. The baker supports selected static opaque, untextured mesh surfaces.
 
