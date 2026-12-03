@@ -133,7 +133,13 @@ def verify_completion_save(executable, game, arrival, finish_id, hud_ids, output
                     low, high = expect['between']
                     assert number(value) and low <= value <= high
         completed, completion_guard, expected = capture(call)
-        assert expected['ui'][finish_id]['effective_visible'] and completed['tick'] == tick
+        finish = expected['ui'][finish_id]
+        assert finish['effective_visible'] and completed['tick'] == tick
+        instruction_id = finish['goal'].get('hide_label')
+        if instruction_id:
+            assert instruction_id in hud_ids and instruction_id != finish_id
+            assert expected['ui'][instruction_id]['effective_visible'] is False
+            assert completion_guard['expected_ui_revision'] == 1
         saved = call('save.write', dict(completion_guard, request_id=uuid.uuid4().hex, slot=slot,
             configuration_generation=call('save.status')['generation'], expected_generation=0,
             session_id=completed['session_id']))
@@ -149,12 +155,20 @@ def verify_completion_save(executable, game, arrival, finish_id, hud_ids, output
         params = dict(guard, request_id=uuid.uuid4().hex, slot=slot, expected_generation=saved['generation'],
             revision=revision, configuration_generation=call('save.status')['generation'],
             expected_session_id=fresh['session_id'], new_session_id=uuid.uuid4().hex)
-        try:
-            call('save.load', dict(params, request_id=uuid.uuid4().hex, revision=revision+1))
-        except RpcError as err:
-            assert err.code == -32009
-        else:
-            raise AssertionError('Wrong authored revision was accepted.')
+        if instruction_id:
+            assert initial['ui'][instruction_id]['effective_visible'] is True
+
+        def refused(request, code):
+            try:
+                call('save.load', request)
+            except RpcError as err:
+                assert err.code == code, err
+            else:
+                raise AssertionError(f'Save load accepted a request that should fail with {code}.')
+
+        refused(dict(params, request_id=uuid.uuid4().hex, revision=revision+1), -32009)
+        refused(dict(params, request_id=uuid.uuid4().hex,
+                     expected_ui_revision=guard['expected_ui_revision']+1), -32009)
         assert capture(call) == (fresh, guard, initial)
         loaded = call('save.load', params)
         assert loaded['authored_revision'] == loaded['current_authored_revision'] == revision
@@ -164,9 +178,22 @@ def verify_completion_save(executable, game, arrival, finish_id, hud_ids, output
         assert boundary == dict(session_id=loaded['session_id'], tick=completed['tick'])
         assert restored_guards == completion_guard and restored_guards['expected_ui_revision'] == loaded['ui_revision']
         assert restored == expected and payload.read_bytes() == raw
+
+        call('runtime.step', dict(session_id=boundary['session_id'], expected_tick=completed['tick'],
+            request_id=uuid.uuid4().hex, ticks=1, inputs=[]))
+        advanced, advanced_guards, later = capture(call)
+        assert advanced == dict(session_id=boundary['session_id'], tick=completed['tick']+1)
+        assert later['ui'] == restored['ui'] and advanced_guards['expected_ui_revision'] == loaded['ui_revision']
+        refused(dict(params, request_id=uuid.uuid4().hex), -32009)
+        refused(dict(params, new_session_id=uuid.uuid4().hex), -32010)
+        retry = call('save.load', params)
+        assert retry == dict(loaded, replayed=True)
+        assert capture(call) == (advanced, advanced_guards, later) and payload.read_bytes() == raw
     return dict(authored_revision=revision, original=completed, fresh=fresh, restored=boundary,
-                initial=initial, selected_state=restored, save=saved, load=loaded,
-                wrong_revision_code=-32009, original_slot_unchanged=True, owners=owners)
+                initial=initial, selected_state=restored, save=saved, load=loaded, instruction_id=instruction_id,
+                wrong_revision_code=-32009, stale_ui_revision_code=-32009, stale_session_code=-32009,
+                conflicting_retry_code=-32010, replay=retry, advanced_after_retry=advanced,
+                original_slot_unchanged=True, owners=owners)
 
 
 def main():
