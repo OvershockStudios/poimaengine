@@ -135,6 +135,42 @@ At runtime, clips and acoustic component settings are frozen with the starting a
 
 Typical errors are `-32003` for a backend not built, `-32009` for stale revision/tick, `-32004` for a missing listener, `-32050` for asset import/inspection errors, `-32070` for acoustic preparation/render failures and `-32602` for invalid parameters or unsafe output destinations.
 
+## Review stems across a moving listener transition
+
+`runtime.audio.replay` with `meter_buses: true` reports whole-capture master
+and bus levels. To compare individual cues across an approach, threshold and
+settled room, keep the full mix and record each stem from a fresh replay of the
+same checkpoint and route. Reuse the starting tick, listener, emitter settings
+and playback timing. Keep any controls that affect the stem, including the room
+gain and the motions of the listener and nearby doors.
+
+Run [review_audio_stems.py](../scripts/review_audio_stems.py) with Python 3.11 or
+later. The input manifest has a `mix` entry and a `stems` object keyed by cue
+name. Each entry contains `wav` and `receipt`, where `receipt` is the original
+successful `runtime.audio.replay` JSON-RPC result object. WAV paths can be
+relative to the manifest. The `windows` object maps labels to half-open absolute
+tick spans, for example `{"approach":[192,222],"entry":[222,261],"hall":[261,338]}`.
+
+```sh
+python3 scripts/review_audio_stems.py review-input.json > review-report.json
+```
+
+The report records the WAV hashes, aligned listener and timeline, and the
+left, right and pooled stereo sample peak, RMS, dBFS RMS and over-range sample
+count for each window. Digital silence has null dBFS. The residual measures
+the mix minus the sum of the supplied stems, sample by sample. For a dry,
+additive mix, a small residual can check that the isolated takes account for
+the recorded mix. Shared reverb, bus ducking or dependencies on other voices
+can change the effect of isolation. Use those residuals to investigate the
+capture setup and interactions. The tool verifies byte and timeline identity
+against the supplied receipts. Cue labels and replay reproducibility are the
+author's responsibility.
+
+The helper accepts native 48 kHz stereo float32 replay WAVs with up to eight
+stems and 32 windows totaling at most 3,600 ticks. It reads PCM in blocks. Its
+sample-level measurements are separate from perceived loudness, true peak and
+device playback.
+
 ## Reproduce the sliding-door capture
 
 The original [diagnostic probe](../examples/assets/acoustic-probe.wav) contains a quiet three-frequency tone, not borrowed game audio. [audio-room.jsonl](../examples/audio-room.jsonl) imports it, creates a source and listener, captures the closed door, moves the solid door for 120 physics ticks, then captures the open path:

@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.625
+
+- [Audio stem review](docs/AUDIO.md#review-stems-across-a-moving-listener-transition) measures individual cues in selected replay windows. It reports left and right levels separately and measures how closely the stems reconstruct the full mix.
+
 ## 0.0.624
 
 - Agents can request a compact hand-motion report with `--summary-only`. It checks every selected tick and returns the first violation, joint peaks and counts. [Hand motion review](examples/hand-grip/README.md#review-wrist-and-finger-limits-against-neutral)
