@@ -185,6 +185,35 @@ plus a schedule boundary at the start and one total record. Use a short
 capture or larger capacity for detailed inspection, and use ordinary
 profiling to estimate the cost of the detailed mode.
 
+For a pass-cost ranking, export the sealed trace and run from the repository root.
+
+```sh
+python3 tools/performance/render_pass_costs.py path/to/poima-trace.json
+```
+
+The command also accepts a native client’s `stdout.ndjson` with the stop
+response and all ordered `profiler.events` pages from one capture. It checks
+that pass intervals sum to the schedule total on each accepted submission.
+It reports renderers separately and gives each pass’s share and mean time
+over all valid submissions, including zero contribution when the pass was
+absent. The **Present** column shows how often a pass ran. Explicitly
+unavailable or dropped timing samples are counted separately.
+
+The table uses the schedule intervals alone. Coarse frame totals, individual
+shadow views and overlapping media counters belong to separate views of the
+same work. For example, the scheduled `height_fog` pass can execute water,
+aerial perspective and fog together. The table labels it as the world media
+composite and displays the separate aerial table dispatch only once.
+
+In four retained 960 × 540 submissions from a moving coastal scene
+(Windows Vulkan, RTX 4070, deferred single-sample 0.0.528), shadows took
+1.20–1.32 ms or 30–32% of the schedule. The world media composite took
+0.87–0.91 ms or 20–23%. These were profiled capture submissions at the
+crossing and submerged holds. Use the shadow-view breakdown first when
+investigating this scene, then check a longer matched flight before changing
+shadow coverage or quality. The composite interval alone cannot identify the
+most expensive water or fog branch.
+
 ### Vulkan barriers
 
 Start `profiler.start` before capturing or playing a scene. Each retired
