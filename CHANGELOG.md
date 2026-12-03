@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.621
+
+- Agents can [check an imported wrist and individual finger joints against a neutral pose](examples/hand-grip/README.md#review-wrist-and-finger-limits-against-neutral). The report identifies which authored rotation limits the pose exceeds and gives the angular correction for each joint.
+
 ## 0.0.620
 
 - The Flood Crossing courier follows the dry navigation route to its original destination even when the authored ford has extra waypoints. [Native route checks](docs/evidence/m2-flood-crossing.md)

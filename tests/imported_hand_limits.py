@@ -1,0 +1,126 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Author independent accepted and rejected limit controls on an imported hand."""
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import uuid
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT / 'examples/hand-grip'), str(ROOT / 'tools/python')]
+
+from author import inspect_section
+from author_measured_pose import adjusted_rotation
+from measure_pose import read_pose
+from poima_client import WorldClient
+from review_limits import resolve_node, review_limits
+
+
+def qualify(rpc, args, world, native_path):
+    rig = '00000000000000000000000000000001'
+    asset = rpc('asset.import', dict(source=native_path(args.source)))['asset']
+    nodes = {row['index']: row for row in inspect_section(rpc, asset, 'nodes')}
+    neutral = dict(time=0)
+    _, pose = read_pose(rpc, asset, {}, neutral, {})
+
+    def track(selector, offsets):
+        node = resolve_node(nodes, selector)
+        rotation = pose[node]['rotation']
+        for axis, degrees in offsets:
+            rotation = adjusted_rotation(rotation, dict(axis=axis, degrees=degrees))
+        return dict(node=node, keys=[dict(time=0, rotation=rotation)])
+
+    def variant(name, finger, wrist):
+        return dict(name=name, tracks=[
+            track(args.wrist, wrist), track(args.finger, finger), track(args.neighbor, [])])
+
+    x, y = [1, 0, 0], [0, 1, 0]
+    cooked = rpc('asset.animation.author', dict(asset=asset, clips=[
+        variant('Admitted grip diagnostic', [(x, 20)], [(y, 5)]),
+        variant('Broken grip diagnostic', [(y, 35), (x, 65)], [(y, 45)]),
+    ]))
+    derived = cooked['asset']
+    checks = [
+        dict(joint=args.wrist, limits=dict(kind='swing_twist', swing_y=.4,
+                                         swing_z=.3, twist_min=-.3, twist_max=.3)),
+        dict(joint=args.finger, limits=dict(kind='hinge', minimum=-.1, maximum=.6)),
+        dict(joint=args.neighbor, limits=dict(kind='hinge', minimum=-.1, maximum=.6)),
+    ]
+    profile = dict(rig=rig, asset=derived, wrist=args.wrist, neutral=neutral, joints=checks)
+    (args.output / 'profile.json').write_text(json.dumps(profile, indent=2) + '\n')
+    reports = {}
+    for label, clip in zip(('control', 'broken'), cooked['clips'], strict=True):
+        revision = rpc('world.inspect', {})['revision']
+        ops = [dict(op='component.set', id=rig, type='AnimationRig',
+                    value=dict(asset=derived, clip=clip['index'], time=0,
+                               loop=False, playing=False, speed=1))]
+        if label == 'control':
+            ops.insert(0, dict(op='asset.instantiate', id=rig, asset=derived, name='Imported hands'))
+        rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=revision, ops=ops))
+        authored = world.read_bytes()
+        result = review_limits(rpc, **profile)
+        assert world.read_bytes() == authored
+        wrist, finger, neighbor = result['joints']
+        assert neighbor['status'] == 'within_limits'
+        assert neighbor['degrees']['rotation'] < .0001
+        if label == 'control':
+            assert result['status'] == 'within_limits'
+            assert abs(finger['degrees']['twist'] - 20) < .0001
+            assert abs(wrist['degrees']['swing'] - 5) < .0001
+        else:
+            assert result['counts'] == dict(within_limits=1, outside_limits=2, indeterminate=0)
+            assert finger['fit']['twist_clamped'] and finger['fit']['hinge_projected']
+            assert wrist['fit']['swing_clamped']
+            assert abs(finger['degrees']['swing'] - 35) < .0001
+            assert abs(finger['degrees']['twist'] - 65) < .0001
+            assert abs(wrist['degrees']['swing'] - 45) < .0001
+        reports[label] = result
+    for invalid in (
+        dict(profile, asset=asset),
+        dict(profile, joints=[dict(checks[1], joint=args.outside_wrist)]),
+    ):
+        try:
+            review_limits(rpc, **invalid)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('An invalid asset or wrist mapping passed.')
+    return reports
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--binary', required=True)
+    parser.add_argument('--source', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--wrist', required=True)
+    parser.add_argument('--finger', required=True)
+    parser.add_argument('--neighbor', required=True)
+    parser.add_argument('--outside-wrist', required=True)
+    parser.add_argument('--windows-interop', action='store_true')
+    args = parser.parse_args()
+
+    def native_path(path):
+        path = str(path.resolve())
+        return (subprocess.check_output(['wslpath', '-w', path], text=True, timeout=10).strip()
+                if args.windows_interop else path)
+
+    args.output.mkdir(parents=True)
+    world = args.output / 'world.json'
+    with ((args.output / 'native.jsonl').open('w', encoding='utf-8') as trace,
+          WorldClient.open(args.binary, native_path(world)) as client):
+        def rpc(method, params):
+            result = client.call(method, params)
+            trace.write(json.dumps(dict(method=method, params=params, result=result), allow_nan=False) + '\n')
+            return result
+
+        reports = qualify(rpc, args, world, native_path)
+    (args.output / 'report.json').write_text(json.dumps(reports, indent=2, allow_nan=False) + '\n')
+    print('Native checks caught the broken wrist and fingertip while admitting the control and neighbor.')
+
+
+if __name__ == '__main__':
+    main()

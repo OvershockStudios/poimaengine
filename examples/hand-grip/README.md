@@ -586,3 +586,68 @@ python3 tests/hand_fingertip_patch.py --binary /path/to/poima \
 ```
 
 Add `--windows-interop` when invoking a Windows binary from WSL.
+
+## Review wrist and finger limits against neutral
+
+Use `review_limits.py` to inspect the committed pose of an existing
+`AnimationRig` at tick zero of a fresh native session. Set the rig's authored
+clip, time, and any layers to the pose you want to inspect. The tool checks
+the cooked asset identity and resolves the selected wrist and each joint by
+exact name or cooked index. Choose the wrist itself and its digit joints.
+For the opposite hand, repeat with its wrist and calibration.
+
+Select a neutral source pose on that cooked asset. Use `{"time": 0}` for
+model rest or `{"clip": "Neutral", "time": 0}` for a named clip. The neutral
+and committed rotations are compared in each joint's own parent space.
+Declare a hinge or a swing/twist cone per joint in radians. Supply
+`limit_frame` as a normalized XYZW quaternion when the joint's calibrated
+hinge axis differs from local X. The engine checks the limits and computes
+the rotation fit. See [committed joint angles](../../docs/JOINT_POSE_CHECKS.md)
+for the frame convention, numeric bounds, and indeterminate chart behavior.
+
+```json
+{
+  "rig": "00000000000000000000000000000001",
+  "asset": "<replace with the cooked SHA-256>",
+  "wrist": "hand.L",
+  "neutral": {"time": 0},
+  "joints": [
+    {
+      "joint": "hand.L",
+      "limits": {"kind": "swing_twist", "swing_y": 0.4, "swing_z": 0.3, "twist_min": -0.3, "twist_max": 0.3}
+    },
+    {
+      "joint": "index3.L",
+      "limits": {"kind": "hinge", "minimum": -0.1, "maximum": 0.6}
+    }
+  ]
+}
+```
+
+```sh
+python3 examples/hand-grip/review_limits.py --binary /path/to/poima \
+  --world /path/to/world.json --profile limits.json --require-within
+```
+
+Start with rig- and action-specific calibration. An off-axis hinge flag
+identifies unwanted sideways bending, while twist and swing clamps identify
+excursions beyond the corresponding range. Each flagged joint includes
+the suggested local rotation and shortest correction. The tool also gives
+degree summaries and retains the native radians and fit details. Inspection
+leaves the authored pose unchanged. Use the fingertip patch check for
+sampled surface contact, and examine motion and the viewmodel separately.
+With `--require-within`, exit code 2 indicates an out-of-limit or
+indeterminate result. The JSON report is still available. Add
+`--windows-interop` when invoking Windows from WSL.
+
+To verify the command with a licensed imported rig, the fixture cooks one
+admitted pose and one deliberately broken pose from the rig's rest locals.
+It checks a mix of twist and off-axis finger swing, wrist cone overflow, an
+untouched neighbor, and an invalid outside-wrist selector. It saves the
+authored controls, reports, and native request/response records.
+
+```sh
+python3 tests/imported_hand_limits.py --binary /path/to/poima \
+  --source /path/to/licensed-hand.glb --output /path/to/new-review \
+  --wrist hand.L --finger index3.L --neighbor index2.L --outside-wrist index3.R
+```
