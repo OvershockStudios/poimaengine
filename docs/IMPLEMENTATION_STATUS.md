@@ -1,8 +1,16 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.573**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.574**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+In a Windows Creator test over the retained 0.0.548 native runtime, revision 2 failed its movement check. Restoring revision 1 from the results created an editable copy with a new project ID and the verified world bytes. Revision 2 kept its edits. Changing the retained checkpoint while the dialog was open caused recovery to refuse the stale selection.
+
+In [Avoidance Plaza](evidence/m2-avoidance-plaza.md), two pedestrians passed head-on, crossed paths or walked around a stopped pedestrian. The closest recorded center separation was 0.790 m for a combined capsule radius of 0.600 m. The Windows 0.0.523 CoreCLR test also compared 339 selected observations per restore. The example covers one pair on open ground.
+
+In a separate Windows x64 Native AOT publication trial, weather gameplay produced a DLL requiring a 608-byte service prefix. An older 0.0.523 host refused it and continued simulating. Execution on a Windows host with the required prefix remains to be qualified. In the release packager trial with retained 0.0.548 binaries, direct ZIP input avoided a second 136.5 MiB copy of the native files and reproduced the original ZIP bytes.
+
+A selectively relinked Windows 0.0.560 renderer removed a fog stripe on a fully reflected underwater surface. In a 7,600-pixel crop, the number of pixels differing from the air-disabled control by at least five display levels fell from 863 to zero. A separate fixture reproduced the error before the fix and exercised two camera positions.
 
 On a [retained NVIDIA underwater view](evidence/m2-water-tir-refined-crossing.json), refining the reflected ray's first depth crossing recovered sloped seabed detail. With reflection enabled, 40,801 upper-band pixels changed by at least five display levels relative to the disabled view, up from 3,220. Hidden receivers and a dry gap kept their fallback in controlled scenes. The comparison covers a single camera hold on a selectively built Windows 0.0.560 runtime.
 

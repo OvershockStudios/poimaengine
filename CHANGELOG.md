@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.574
+
+- Creator can [restore an earlier verified revision as a new project](docs/WINDOWS_PREVIEW.md) directly from failed playtest results.
+- [Avoidance Plaza](examples/avoidance-plaza/README.md) demonstrates two pedestrians steering around one another on a shared open floor.
+- Underwater views preserve a fully reflected surface when the original sightline would cross air and enter water again.
+- The Windows Native AOT publisher accepts gameplay that requires committed weather wind. Windows release packaging reads pinned native files directly into the ZIP to reduce temporary disk usage.
+
 ## 0.0.573
 
 - [Underwater reflections](docs/SHALLOW_WATER.md) follow sloped seabeds more reliably when viewed from below the surface, using the existing screen-space tracing budget.
