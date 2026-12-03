@@ -166,8 +166,9 @@ class Contract:
         self.refuse(owner, 'world.transact', -32602, dict(request_id=new_id(), base_revision=1,
             ops=[self.set_profile(PROFILE), component(PLANT, 'CameraDraw', dict(camera=CAMERA, mode='hidden'))]),
             'without CameraDraw')
-        self.refuse(owner, 'world.transact', -32602, dict(request_id=new_id(), base_revision=1,
-            ops=[self.template(PROFILE)]), 'outside the spawn catalog')
+        for forbidden in (PROFILE, dict(root_y=0, tip_y=1, current=current)):
+            self.refuse(owner, 'world.transact', -32602, dict(request_id=new_id(), base_revision=1,
+                ops=[self.template(forbidden)]), 'outside the spawn catalog')
         assert self.world.read_bytes() == before and owner.call('world.history') == history
         assert inventory(self.world.with_name(self.world.name + '.assets')) == saved_assets
 
@@ -176,7 +177,7 @@ class Contract:
         self.assert_authored(owner, PROFILE, revision=2)
         record = owner.call('template.get', dict(id=TEMPLATE, revision=2))
         assert exact(record['template']['components']['StaticMesh']['foliage_motion']) == exact(TEMPLATE_PROFILE)
-        self.evidence['authoring'] = dict(revision=2, rejections=len(invalid)+2, profile=PROFILE, asset=self.asset)
+        self.evidence['authoring'] = dict(revision=2, rejections=len(invalid)+3, profile=PROFILE, asset=self.asset)
 
     def set_profile(self, value):
         return component(PLANT, 'StaticMesh', self.static_mesh | dict(foliage_motion=value))

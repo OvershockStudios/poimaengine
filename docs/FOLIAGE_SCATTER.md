@@ -235,6 +235,8 @@ profile adds `needs_foliage_water_current` and requires
 
 Run `python3 tests/foliage_motion_contract.py POIMA --output DIRECTORY`
 for the headless checks. Run
+`python3 tests/foliage_water_current.py POIMA --output DIRECTORY` for the
+opposing-flow, dry-control and save-continuation fixture. Run
 `python3 tests/foliage_motion_capture.py POIMA --runtime-root RUNTIME
 --output DIRECTORY --gpu GPU_INDEX --lighting-path deferred` on an
 installed Windows build for the relocated Vulkan checks. Use
