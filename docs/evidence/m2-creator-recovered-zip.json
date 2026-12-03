@@ -1,0 +1,39 @@
+{
+  "qualification": "Automated Windows Creator over the retained 0.0.548 native runtime. Recovered editable project through relocated standalone verification.",
+  "engine_version": "0.0.548",
+  "revision": 1,
+  "project_id": "4e1e9ce72175d2f7803694059bb3d7b6",
+  "manifest_sha256": "25962519a219e86bebb3fbe3c1da194302b77ceaf26ccc926ca29e4962796b39",
+  "world_sha256": "9bd15403fc619c3a4066830603eb11971b3be373fe9ff446d69c75efb556be35",
+  "zip_sha256": "e902e5057f479484ffeaff577283c63abae41f399e62f9a03b70f50a422dcac0",
+  "bundle_sha256": "01acafdde0a1228c0b36f50cc6107cf93a3a77deb4e87be91ac1adcd1d9992ab",
+  "suite_sha256": "c0cd6a3f52283ddfa079c43b9d58e15c0487be60e686b484eb1f64c1c01e0f08",
+  "recipient_report_sha256": "a779dd9e8a77fe6bb3ffca8ff1ce6f9c06382741d688b6a42ea5106e15ffbfea",
+  "retained_before_manual_export": false,
+  "retained_after_manual_export": true,
+  "offered_keep_in_results": false,
+  "creator_exit": 0,
+  "recipient_checks": [
+    {
+      "group": "Stand on the starter floor",
+      "passed": [
+        "The player lands on the floor",
+        "The player stays at the starting depth with no input"
+      ]
+    },
+    {
+      "group": "Walk forward",
+      "passed": [
+        "The player starts at the expected depth",
+        "Forward input moves the player"
+      ]
+    },
+    {
+      "group": "Jump from the floor",
+      "passed": [
+        "The player is on the floor before jumping",
+        "Jump lifts the player above the floor"
+      ]
+    }
+  ]
+}
