@@ -86,6 +86,10 @@ a general promise of prebuilt C++ binary compatibility.
 
 ## Qualification
 
+[Grouped shadow results](evidence/m2-shadow-instance-groups.md) cover per-view
+membership, weighted alpha-cutout parity and a matched moving-camera coastal
+workload.
+
 [Shared material binding evidence](evidence/m2-material-sharing-472.json) compares
 0.0.471 with 0.0.472 in a dense 1,024-plant fixture. The plants share geometry
 but have individually authored texture overrides, with controls for color
