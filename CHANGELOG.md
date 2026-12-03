@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.537
+
+- The offline room lighting baker accepts a sampling budget per face. Increasing it can resolve a narrow source of indirect light that the default bake undersamples. [Bake room irradiance](docs/DIFFUSE_BOUNCE.md)
+
 ## 0.0.536
 
 - Windows Creator can build and play edits to a starter game with the x64 .NET 10 SDK. Compiler errors appear in the workspace, and the saved project remains playable after a failed build. [Preview C# gameplay](docs/WINDOWS_PREVIEW.md#build-c-gameplay)
