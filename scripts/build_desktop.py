@@ -344,8 +344,9 @@ def main():
         else:
             installed, native_payload = prebuilt.root, prebuilt.native_payload
         run([sdk, 'restore', project, '-r', 'win-x64', '-p:SelfContained=true', '--locked-mode'])
+        editor_version = [f'-p:PoimaEditorVersion={expected_version}'] if args.distribution else []
         run([sdk, 'publish', project, '-c', 'Release', '-r', 'win-x64',
-             '--self-contained', 'true', '--no-restore', '-o', stage, *build_paths])
+             '--self-contained', 'true', '--no-restore', '-o', stage, *build_paths, *editor_version])
         # The reloadable game bridge is a framework-dependent component hosted
         # by the editor's existing CoreCLR. Keep it outside the editor's own
         # dependency graph so game contexts share its stable SDK identity.
