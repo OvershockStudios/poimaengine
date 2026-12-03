@@ -47,3 +47,14 @@ session at tick 115 and preserved the original save payload bytes
 These checks cover native headless authoring, simulation, and save restore.
 See the existing [Windows capture evidence](m2-windows-goal-course-637.md)
 for the separately qualified presentation scenario.
+
+## Final Windows binary UI check
+
+The final 0.0.639 source pin `1fe648fd12f433b8e88b2d7beba9769239a20fdc` passed
+the exact native UI unit and all five public native headless UI tests.
+The installed CLI SHA-256 was
+`c38cd801ee0775cdbc98f458890c7d1d540d73884d7c3238bcedabe56c45dd20` and the
+native UI unit SHA-256 was
+`8a642262b6b0ae7256b432480dab50ff2768c93c4a19b204ef59e5426e73aba3`.
+Both processes exited normally. The full course relocation and completed
+save results above remain from `f906a272`.
