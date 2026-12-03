@@ -43,7 +43,7 @@ internal sealed record PlaytestAttempt(string Report, string Sha256, string Buil
 internal sealed class PlaytestResultsWindow : Window
 {
     public PlaytestResultsWindow(PlaytestAttempt attempt, JsonElement report, string? workingBuild, long workingRevision,
-        bool approveBuild = false, bool canKeepBuild = false, string? approvedBriefHash = null)
+        bool approveBuild = false, bool canKeepBuild = false, string? approvedBriefHash = null, bool canRestoreEarlier = false)
     {
         Title = "Playtest results";
         Width = 620;
@@ -115,6 +115,12 @@ internal sealed class PlaytestResultsWindow : Window
             var approve = new Button { Content = "Approve this build" };
             approve.Click += (_, _) => Close(true);
             actions.Children.Add(approve);
+        }
+        if (canRestoreEarlier)
+        {
+            var restore = new Button { Content = $"Restore revision {workingRevision} as copy" };
+            restore.Click += (_, _) => Close(true);
+            actions.Children.Add(restore);
         }
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 16, Margin = new Thickness(20) };
         layout.Children.Add(header);

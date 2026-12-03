@@ -63,6 +63,11 @@ without installing the .NET SDK, compiling C# gameplay, or connecting an
 agent. The editable C# template becomes game behavior after you build and
 attach or preview it.
 
+If a check fails after you have kept a passing build, open **View playtest
+results** and choose **Restore revision … as copy** to recover that earlier
+verified project. **Open recovered project** opens the editable copy. Your
+current project keeps the failed change.
+
 As your design changes, update the saved suite to reflect its new spawn,
 movement and game rules. Opening an existing project preserves its suite
 and leaves projects without a suite as they are.

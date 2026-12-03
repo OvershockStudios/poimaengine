@@ -2295,7 +2295,7 @@ function Write-PlaytestSuite($Controller, $Range) {
     [IO.File]::WriteAllText($path, $suite)
 }
 
-function Inspect-PlaytestDialog($History, [bool]$Passed) {
+function Inspect-PlaytestDialog($History, [bool]$Passed, [switch]$RestoreEarlier) {
     $attempt = $History.latest_check
     $creator = [IntPtr]$window.Current.NativeWindowHandle
     Invoke-Control 'View playtest results'
@@ -2317,7 +2317,8 @@ function Inspect-PlaytestDialog($History, [bool]$Passed) {
             }
         }
         $null = Wait-For 'the named gameplay check' { Find-Control "The player reaches the marker ($status)" }
-        Invoke-Control 'Done'
+        if ($RestoreEarlier) { Invoke-Control "Restore revision $($History.latest.revision) as copy" }
+        else { Invoke-Control 'Done' }
         $null = Wait-For 'results closed' {
             [CreatorTestWindow]::FindDialog($creator, 'Playtest results') -eq [IntPtr]::Zero
         }
@@ -2670,7 +2671,7 @@ function Reopen-PlaytestResults($Project, $FailedHistory) {
     } 30
     $played = Close-VerifiedPlayer $current.latest 'reopen' 0
     $previousCopies = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *" | ForEach-Object FullName)
-    Invoke-Control 'Restore verified project as copy'
+    Inspect-PlaytestDialog $current $false -RestoreEarlier
     $null = Wait-For 'an independently editable recovered copy' {
         (Find-Control 'Open recovered project' -Enabled) -and
             (Find-Control "Revision $($current.latest.revision) was restored as an editable copy.")

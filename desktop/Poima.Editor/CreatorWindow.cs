@@ -896,9 +896,11 @@ internal sealed class CreatorWindow : Window
         });
     }
 
-    private async Task LoadLatestVerification(CancellationToken cancellation)
+    private async Task LoadLatestVerification(CancellationToken cancellation) =>
+        ApplyVerificationHistory(await ReadHistory(cancellation));
+
+    private void ApplyVerificationHistory(JsonElement history)
     {
-        var history = await ReadHistory(cancellation);
         var latest = history.GetProperty("latest");
         var tested = history.GetProperty("latest_check");
         var attempt = tested.ValueKind == JsonValueKind.Object ? PlaytestAttempt.FromHistory(tested) : null;
@@ -946,8 +948,14 @@ internal sealed class CreatorWindow : Window
         {
             using var report = await attempt.ReadReportAsync();
             if (closing || exporting || latestAttempt != attempt) return;
-            await new PlaytestResultsWindow(attempt, report.RootElement, verifiedBundleHash, exportedRevision,
-                canKeepBuild: attempt.CanKeep, approvedBriefHash: ApprovedBriefForAttempt(attempt)).ShowDialog(this);
+            var checkpoint = verifiedCheckpoint;
+            var bundle = verifiedBundleHash;
+            var canRestoreEarlier = !attempt.Passed && restore.IsEnabled && checkpoint is not null && bundle is not null;
+            var selected = await new PlaytestResultsWindow(attempt, report.RootElement, bundle, exportedRevision,
+                canKeepBuild: attempt.CanKeep, approvedBriefHash: ApprovedBriefForAttempt(attempt),
+                canRestoreEarlier: canRestoreEarlier).ShowDialog<bool>(this);
+            if (selected && canRestoreEarlier && restore.IsEnabled)
+                await RestoreCheckpointAsync(checkpoint!, expectedBundle: bundle);
         }
         catch (Exception failure) { error = failure.Message; UpdateControls(); }
     }
@@ -1054,10 +1062,24 @@ internal sealed class CreatorWindow : Window
     private Task RestoreVerifiedAsync() => restore.IsEnabled && verifiedCheckpoint is { } checkpoint
         ? RestoreCheckpointAsync(checkpoint) : Task.CompletedTask;
 
-    private async Task RestoreCheckpointAsync(string checkpoint, string? snapshot = null)
+    private async Task RestoreCheckpointAsync(string checkpoint, string? snapshot = null, string? expectedBundle = null)
     {
         await ProjectWork("Restoring a copy of the verified project…", async () =>
         {
+            if (expectedBundle is not null)
+            {
+                var history = await ReadHistory(CancellationToken.None);
+                if (closeRequested) return;
+                var latest = history.GetProperty("latest");
+                if (latest.ValueKind != JsonValueKind.Object ||
+                    latest.GetProperty("checkpoint").GetString() != checkpoint ||
+                    latest.GetProperty("bundle_sha256").GetString() != expectedBundle)
+                {
+                    ApplyVerificationHistory(history);
+                    error = "The verified build changed. Reopen Playtest results before restoring a copy.";
+                    return;
+                }
+            }
             var name = Path.GetFileName(project.Root);
             if (name.Length > 140) name = "Poima";
             var suffix = Guid.NewGuid().ToString("N")[..8];
