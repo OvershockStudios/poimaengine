@@ -48,6 +48,25 @@ A new game starts with the authored visibility. The label does not pause
 the game. Use `runtime.ui.inspect` to check `visible` and
 `effective_visible`, including in a headless verification suite.
 
+## Replace the active instruction when a goal completes
+
+Set `hide_label` inside a `goal` box or a `use_goal` rule to the stable UI
+ID of the instruction to retire. Author the completion label hidden and
+the instruction visible. When the rule reveals the completion label, it
+hides the instruction in the same committed tick and UI revision.
+
+The ID must refer to another label in the final authored UI. Labels
+with their own goal, panels, and buttons are rejected as targets. Preview
+a transaction that adds or changes the pair together. To remove the
+instruction later, remove or update the reference in the same transaction.
+
+Multiple objectives can share an instruction. If they complete on the
+same tick, the UI applies the hide once. A hidden instruction stays
+hidden. An authored visible completion label does not trigger a hide on
+startup. A rule with no `hide_label` keeps its existing reveal behavior.
+The ordinary UI snapshot preserves both visibility values and a failed
+step rolls both back. A new session starts from the authored visibility.
+
 ## Reveal a goal label when the player uses a prop
 
 Add a visible prop and give its target entity a `BoxCollider` or

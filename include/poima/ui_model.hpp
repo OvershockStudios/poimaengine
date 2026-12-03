@@ -74,8 +74,15 @@ struct Style {
     std::optional<Image> image;
 };
 // World-space player foot positions, with inclusive faces.
-struct GoalZone { std::array<double,3> min{},max{}; };
-struct UseGoal { std::string target;double reach=0; };
+struct GoalZone {
+    std::array<double,3> min{},max{};
+    std::optional<std::string> hide_label=std::nullopt;
+};
+struct UseGoal {
+    std::string target;
+    double reach=0;
+    std::optional<std::string> hide_label=std::nullopt;
+};
 struct UseGoalHit { std::string target;double distance=0; };
 struct Element {
     std::string id,parent,name;Kind kind=Kind::panel;std::string text,action;
