@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.554**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.555**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Continuous [ambience emitters](AUDIO_EVENTS.md#mix-continuous-ambience-with-rain) can change gain with the committed rain dose while retaining their playback position. In the Saltgate offline mix, three spatialized layers followed the moving listener through a storm and dry interval. A fresh process reproduced 406,400 continuation frames byte for byte.
 
 The [moving-goal grip test](evidence/hand-contact-fit.md#moving-goal-handoff) exercised an authored opening track, an interrupted reach, pickup, wrist rotation and release on a moving prop. Four native save comparisons matched after restart. The largest sampled pad gap during the held wrist turn was 0.419 mm. This headless fixture measures contact and transfer continuity.
 

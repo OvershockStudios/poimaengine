@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.555
+
+- Sound designers can set dry and wet gain on a [continuous ambience emitter](docs/AUDIO_EVENTS.md#mix-continuous-ambience-with-rain). Rain changes the mix without retriggering the loop.
+
 ## 0.0.554
 
 - The [grip authoring recipe](examples/hand-grip/README.md#author-an-opening-track-for-a-moving-handoff) can bake a timed opening clip alongside a fitted closed grip. A moving-prop example exercises the approach, interruption, attachment and release.
