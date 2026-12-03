@@ -256,3 +256,27 @@ exchange. The game owns actor selection, eligibility, motion, dialogue and
 what runs after the exchange. Use one shared result for the pair so both
 actors read the same decision. [Village Crossing](../../examples/village-crossing/README.md)
 shows native navigation, distinct schedules and a checkpoint during a greeting.
+
+## Paired passage
+
+Construct a `PairedPassage` with the stable IDs of two NPCs that use one
+authored narrow passage. Pass each actor's readiness to `Advance` once per
+fixed tick using the same committed observation. An actor becomes ready at
+its off-lane waiting point and stops requesting once it starts crossing.
+Pass `ownerCleared` once the granted actor reaches its clear point on the
+far side.
+
+One ready actor gets the passage. Among two ready actors, lower entity ID
+wins the first tie and the actor who did not hold the previous grant wins
+subsequent ties. A grant remains active through crossing. If the other actor
+is still waiting when the current owner clears, it can take the passage
+that tick. The policy depends on the owner eventually reaching the clear
+point. The caller owns the geometry, clearance checks, route planning and
+remediation of blocked or cancelled crossings.
+
+Persist `PassageState.Owner` and `PassageState.LastGranted`, along with the
+actors' committed routes and progress. Treat the default entity ID as an
+unowned passage. Use the same pair membership after restore.
+[Doorway Crossing](../../examples/doorway-crossing/README.md) demonstrates
+reservation and handoff with native character controllers and a durable
+checkpoint while an actor yields.
