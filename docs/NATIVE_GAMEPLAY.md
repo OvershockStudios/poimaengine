@@ -302,6 +302,20 @@ A native-only engine configuration uses `POIMA_ENABLE_SIMULATION=ON`, `POIMA_ENA
 
 With both `POIMA_BUILD_TESTS` and `POIMA_ENABLE_NATIVE_GAMEPLAY` enabled, run `ctest --test-dir BUILD -R '^gameplay_service_projection$' --output-on-failure` after building `poima-gameplay-service-projection-test`. The C++ shared-library fixture checks Tick and Control across all 256 combinations of the eight independently negotiated extension layers over four earlier prefixes. It checks byte counts, callback availability, dispatch, and rejection before invocation. The retained-binary Native AOT check uses the separate harness above.
 
+When changing a service contract, build `poima-gameplay-catalog-test` and run
+`ctest --test-dir BUILD -R '^gameplay_catalog_parity$' --output-on-failure`.
+It derives one minimal contract per name from the compiled native policy and
+checks the publisher and generated `runtime.json`. Cases keep distinct names
+even when they share a byte extent. Persistence and component collection
+capabilities use separate manifests and remain outside generated C# service
+requirements. To include the SDK's actual declaration and host validators,
+use .NET 10 and run:
+
+```sh
+python3 -B tests/gameplay_catalog_parity.py \
+    BUILD/poima-gameplay-catalog-test BUILD/runtime.json --dotnet dotnet
+```
+
 For an old-binary compatibility test, retain the old bridge/SDK/game closure and native descriptor/payload before rebuilding. Run the new harness against those exact bytes, then repeat with the old game and new bridge/SDK. Rebuilding the fixture from old source is not evidence that the original shipped bytes survived an upgrade. Record hashes before and after each run.
 
 The independent managed guard suite is documented in `tests/managed_service_abi/README.md`; package/export coverage lives in `tests/project_gameplay_contract.py`. [Recorded results](evidence/m2-gameplay-compatibility.json) distinguish actual Native AOT execution from production native-entry code exercised under CoreCLR.
