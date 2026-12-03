@@ -155,6 +155,15 @@ def qualify(args, root):
         return dict(checkpoint=checkpoint,terminal=terminal,pcm_sha256=expected,terminal_save_sha256=expected_save)
 
     authored = restore_pair('authored')
+    previous = None
+    if args.previous_binary:
+        earlier = args.previous_binary.resolve()
+        child = subprocess.run([str(earlier),'project','inspect',native(manifest)],
+                               capture_output=True,text=True,timeout=120)
+        reply = json.loads(child.stdout)
+        assert child.returncode==4 and reply['status']=='error', reply
+        assert any(row['message']=='Unknown field: foliage_rustle' for row in reply['diagnostics']), reply
+        previous = dict(binary_sha256=digest(earlier),exit=child.returncode,reply=reply)
     detached = None
     if args.runtime_root:
         runtime = args.runtime_root.resolve()
@@ -187,7 +196,7 @@ def qualify(args, root):
             hidden.rename(project)
 
     (root/'evidence.json').write_text(json.dumps(dict(binary_sha256=digest(binary),owners=owners,
-        saves=saves,authored=authored,detached=detached),indent=2)+'\n')
+        saves=saves,authored=authored,previous_reader=previous,detached=detached),indent=2)+'\n')
 
 
 def main():
@@ -195,6 +204,7 @@ def main():
     parser.add_argument('binary',type=Path)
     parser.add_argument('--output',type=Path)
     parser.add_argument('--runtime-root',type=Path)
+    parser.add_argument('--previous-binary',type=Path,help='Earlier executable without foliage rustle support')
     parser.add_argument('--windows-interop',action='store_true')
     args = parser.parse_args()
     if args.output:
