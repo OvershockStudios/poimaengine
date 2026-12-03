@@ -83,3 +83,47 @@ failure on the existing Windows host. It covers actual precompiled
 verification and the authority restored by reopening with build tools.
 A fresh Windows machine, prerequisite installation, a new C# publish,
 hardware presentation and a connected provider were outside this run.
+
+## Mixed-profile scope correction
+
+The final 0.0.505 qualification overlay
+`2949a36aec3c90802f25239874e54e1769ebd44f` checks both the current
+world and the requested C# project path. The most specific configured
+project root determines the capability. Equal roots use the
+compiler-free restriction when one profile declares it. A creator in a
+compiler-free world cannot use another root's full profile to compile
+or publish. Its discovery response lists the matching compiler-free
+profile. A distinct full root retains its existing compiler access.
+
+The Windows native profile fixture passed with the full root outside
+the compiler-free root and with the full root nested inside it. Both
+configurations passed with the full and compiler-free names first in
+turn. The test exercised refusal from each side of the boundary and
+an accepted real child compile-shaped job for the full owner. This
+fixture exercises process admission and dispatch. Three existing
+symlink probes were skipped on the unelevated Windows host.
+
+The first combined build exposed the focused test target's missing
+link dependency on the project services. Its test-only CMake target
+now links the core alongside the development library. The subsequent
+production CLI and bridge build installed successfully. Its outer
+wrapper tried to copy the focused executable before the separate test
+link, then restored the clean source anchor. The focused Windows
+executable was subsequently linked against an isolated snapshot of the
+corrective core and exact development sources and ran to exit zero.
+Compiler, link and failed-attempt receipts are retained separately.
+
+The final CLI and bridge repeated the inactive-desktop test, guarded
+agent checks, verification retention, and reopening with build tools.
+The source-hidden relocated game again reached Z=1.0008333 at tick 15.
+The editor, both MCP owners, and the detached game owner closed with
+exit zero.
+
+| Final artifact or receipt | SHA-256 |
+| --- | --- |
+| Corrective native CLI | `14e64efe6ba394aac4311103972cd7025363ea68b68f2c7c8bb786ad7051b8d8` |
+| Corrective native desktop bridge | `678b36c2d1a58886afcb67579cbcf2ae51daafffb4102417481fe4d1f955976b` |
+| Focused profile test executable | `933280c51305070bed78e2187d642ef76613a4d4bad5b881c0f9661c32849995` |
+| Focused profile test output | `8f53ac8654dba2ae92d7907f1db13037e9ef2b25f6292d4efec8b781f0f98f8a` |
+| Corrective workspace setup and reopen | `d698da335300d62e0f3d7a97df8f3720042bc846b5d1c9ff2193f41b3c0a662d` |
+| Corrective agent and detached game evidence | `8309bb97d46983c567057b395d93075e3982970aabd85430a327804b4e15aca3` |
