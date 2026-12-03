@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.556
+
+- Agents with Windows shell access can [edit, build and playtest starter C# gameplay](docs/AGENT_CLIENTS.md#build-and-playtest-starter-c-from-a-windows-shell) from the project directory. A failed compile preserves the last prepared assembly.
+
 ## 0.0.555
 
 - Sound designers can set dry and wet gain on a [continuous ambience emitter](docs/AUDIO_EVENTS.md#mix-continuous-ambience-with-rain). Rain changes the mix without retriggering the loop.

@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.555**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.556**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The [Windows starter command](AGENT_CLIENTS.md#build-and-playtest-starter-c-from-a-windows-shell) runs the Creator C# edit, build and headless playtest workflow from a project shell. An installed-layout trial used the 0.0.520 native runtime with updated managed tools. After a failed build and source restoration, two fresh processes loaded the previously prepared assembly. The idle run registered zero Use inputs and the moving run registered two across 16 ticks.
 
 Continuous [ambience emitters](AUDIO_EVENTS.md#mix-continuous-ambience-with-rain) can change gain with the committed rain dose while retaining their playback position. In the Saltgate offline mix, three spatialized layers followed the moving listener through a storm and dry interval. A fresh process reproduced 406,400 continuation frames byte for byte.
 
