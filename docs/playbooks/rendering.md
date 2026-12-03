@@ -12,6 +12,7 @@ For water impacts and spillway spray, see [water](water.md#choose-a-discipline).
 | Task | Start with | Check in the game |
 | --- | --- | --- |
 | Effects and lighting | [Render diagnostics](../RENDER_DIAGNOSTICS.md), then the supported effect or light guide | Capture the effect with its trigger visible. Check repeated execution, depth, readability and the cost at the relevant quality tier. |
+| Bake bounced light from imported room geometry | [Windows room baker](../WINDOWS_ROOM_IRRADIANCE.md) | Sample the lit room and its shaded neighbor. Verify that turning the source away or placing a blocker changes the intended receiver before applying the bake. |
 | Reduce shimmer on detailed materials | [Normal-map filtering](../MATERIAL_AUTHORING.md#reduce-shimmer-from-fine-normal-map-detail) | Compare matched camera positions with the original and cooked normal maps. Verify the effective binding, stable normals and relocated export. |
 | Emit attached or detached particles | [Scene particles](../PARTICLES.md) | Compare source pose and live trajectories at committed ticks. Check named bursts, expiry and fresh save continuation, then capture the visible effect in the exported game. |
 | Compose a layered effect | [Layered effects authoring](../../packages/vfx/README.md) | Preview the placed entities or spawn template, then measure attached and detached layers through the trigger, fades, and a restored save. |

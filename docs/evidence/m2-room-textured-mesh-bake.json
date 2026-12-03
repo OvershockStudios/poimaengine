@@ -1,0 +1,49 @@
+{
+  "qualification": "Offline baked irradiance on static opaque test geometry; packaged Windows room-bake command over a retained native authoring host.",
+  "native_executable_sha256": "6a4e5d235af14781dba47de37105a5eff0082198f60d382140bdf58a27abef81",
+  "panel": {
+    "inherited": {
+      "observed": [
+        0.12408362085555058,
+        0.04450549519384768,
+        0.03267766640520307
+      ],
+      "reference": [
+        0.12420128708899414,
+        0.044315458221724766,
+        0.032397848683178174
+      ]
+    },
+    "override": {
+      "observed": [
+        0.15889182868076507,
+        0.13186175825263616,
+        0.09123032630588132
+      ],
+      "reference": [
+        0.15825679649972646,
+        0.13101390816127817,
+        0.09067234864272432
+      ]
+    },
+    "opaque_blocker": [
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "windows_command": {
+    "revision": 6,
+    "packaged_red": 0.15889182868076507,
+    "world_untouched_until_apply": true,
+    "expected_red": 0.15889182868076507
+  },
+  "packaged_lighting_files_sha256": {
+    "lighting/README.md": "5f61c9cca5fd1e6605476f6deb2f078eea77d70a07689dc541c116849dd8d3ee",
+    "lighting/bake.py": "2f53acf4f74004cd2d4dfc6947bdf3948187f798dbc78fc4a7f0264fd2aee4a3",
+    "lighting/examples/two-zone-starter.jsonl": "25e101003da584a8fcdc2f2f5faf857084e302c7ea195089b62aa9a9947b9b08",
+    "lighting/mesh_geometry.py": "4a5186d4bd15a8311b267801051f77afed8325d1c83193ea57550a2203d4b863",
+    "lighting/texture_sampling.py": "e2192102d0b56ba3fade0a388dda6f4275fc3c359a0cec2805f260abdd343933",
+    "poima-room-bake.cmd": "cd14b6360f952f57a3dfe2c8742c6d443c2810df2d38cf2fb65d55476981b59d"
+  }
+}

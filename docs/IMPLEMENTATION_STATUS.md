@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.578**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.579**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The [textured room-bake trial](evidence/m2-room-textured-mesh-bake.json) sampled an imported panel with its original material and with replacement maps. All three color channels agreed with an independent irradiance integral within 1% in both cases. An opaque blocker removed the measured contribution, and the extracted Windows bake command reproduced the replacement-map result before applying it at revision 6. This is an offline bake using UV0 at mip zero.
 
 In the [schema 280 Linux headless trial](evidence/m2-foliage-weather-wind-headless.json),
 world-space particles and a rotated, nonuniformly scaled plant responded to the
@@ -15,7 +17,7 @@ In [Village Lanes](evidence/m2-village-lanes.md), independently chosen pair corr
 
 A [sampled stair correction](../examples/traversal-yard/README.md#fit-a-sampled-swing-clearance-correction) preserved the courier's actor path and animation clock across three Windows replays. The swinging boot cleared the sampled step in both holdouts. The opposite boot still intersected the tread between some ticks, and the largest planned joint step increased by approximately 6–8 degrees. The experiment requires a recorded trajectory.
 
-An imported test panel baked with red irradiance 0.12742 against a projected-area reference of 0.12589. An intervening mesh reduced the measured contribution to zero. The Windows room-bake command extracted from a lighting-package fixture reproduced the panel result and applied the volume through the retained 0.0.528 native host at revision 10. The baker supports selected static opaque, untextured mesh surfaces.
+An imported test panel baked with red irradiance 0.12742 against a projected-area reference of 0.12589. An intervening mesh reduced the measured contribution to zero. The Windows room-bake command extracted from a lighting-package fixture reproduced the panel result and applied the volume through the retained 0.0.528 native host at revision 10.
 
 In the Windows Creator recovery trial, a manual export kept the passing recovered project automatically. After relocating the ZIP and hiding the authoring workspace, the bundled 0.0.548 verifier passed the three starter groups. All 58 inventory hashes matched.
 
