@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.535**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.536**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Windows Creator’s **Build C# and play** preview accepts the x64 .NET 10 SDK. With updated Creator assemblies over the 0.0.520 native package, an edited starter presented a game frame and the runtime reported its new value at tick 18. An invalid edit produced the compiler diagnostic and ordinary Play reopened the saved game. Standalone C# publication still requires the Native AOT toolchain. [Windows workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 
 A focused Linux Release build reduced the compiled size of the native gameplay dispatch object from 47,297,456 to 855,448 bytes. Native Tick and Control tests passed across 1,024 service combinations and with the retained 0.0.39 Native AOT game. Timings cover compilation of this engine source file only. [Gameplay ABI checks](NATIVE_GAMEPLAY.md)
 
