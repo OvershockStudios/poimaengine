@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.572**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.573**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+On a [retained NVIDIA underwater view](evidence/m2-water-tir-refined-crossing.json), refining the reflected ray's first depth crossing recovered sloped seabed detail. With reflection enabled, 40,801 upper-band pixels changed by at least five display levels relative to the disabled view, up from 3,220. Hidden receivers and a dry gap kept their fallback in controlled scenes. The comparison covers a single camera hold on a selectively built Windows 0.0.560 runtime.
+
+The Windows [room-bake command](WINDOWS_ROOM_IRRADIANCE.md) prepared two zones using bundled Python and applied them through the native world service. The Windows authoring overlay trial used system-only PATH, retained a neighboring zone during manual rebaking, and rejected a stale revision.
 
 The [deferred shadow fix](SHADOWS.md) cleared 319 of 320 false-shadow pixels in a distant ridge crop on NVIDIA. Both deferred attachment layouts passed Vulkan validation on AMD. A separate [room bake](DIFFUSE_BOUNCE.md) kept the shaded receiver’s red HDR channel at its original value while adding indirect light in the neighboring zone. These Windows checks used a retained 0.0.528 renderer and a selective relink for the shadow fix.
 

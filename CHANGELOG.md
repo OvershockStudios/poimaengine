@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.573
+
+- [Underwater reflections](docs/SHALLOW_WATER.md) follow sloped seabeds more reliably when viewed from below the surface, using the existing screen-space tracing budget.
+- The Windows Creator package includes [room irradiance baking](docs/WINDOWS_ROOM_IRRADIANCE.md), bundled Python, and a two-zone example for offline use.
+
 ## 0.0.572
 
 - Deferred lighting preserves shadow precision on distant ridges. The [room irradiance baker](docs/DIFFUSE_BOUNCE.md) can place probes inside up to four authored zones and bake them in one edit.
