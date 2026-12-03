@@ -65,7 +65,7 @@ target_sources(poima_core PRIVATE src/world_content.cpp src/world_region_assets.
 target_sources(poima_core PRIVATE src/world_asset_commands.cpp)
 target_sources(poima_core PRIVATE src/world_transaction_operations.cpp)
 target_sources(poima_core PRIVATE src/world_preferences_commands.cpp src/world_spatial_queries.cpp)
-target_sources(poima_core PRIVATE src/world_schema_asset.cpp)
+target_sources(poima_core PRIVATE src/world_schema_asset.cpp src/world_schema_ui.cpp)
 target_sources(poima_core PRIVATE src/world_discovery.cpp)
 target_sources(poima_core PRIVATE src/world_presentation_json.cpp)
 target_sources(poima_core PRIVATE src/world_capture.cpp src/render_schedule.cpp)
