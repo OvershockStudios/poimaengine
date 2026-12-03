@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.544
+
+- Agents can [fit a grip clip](examples/hand-grip/README.md#fit-an-imported-planar-grip) to an imported handle by selecting contact faces and specifying finger joint limits. The command returns fitted angles and predicted gaps for review.
+
 ## 0.0.543
 
 - The renderer now plans direct shadow batches once per caster roster. [Shadow planning measurements](docs/DRAW_INSTANCING.md#shadow-planning-cost)
