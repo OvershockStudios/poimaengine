@@ -218,15 +218,17 @@ project without modifying the creator's game.
 
 When the creator asks which button performs an action, resolve it from the
 saved input profile selected for that question. For the project's default,
-read the `input_profile` path returned by `project.inspect`. If the creator
-uses another saved profile, use that explicit path. Relative paths resolve
-beside the entry world. If the path is missing or null, ask which saved
-profile to inspect.
+call `project.inspect` with the configured development profile and the
+project manifest relative to that profile's project root. Pass the returned
+`input_profile` path directly to `input.inspect`. This also works when the
+entry world lives in a subdirectory or the project has moved. An explicit
+relative path passed to `input.inspect` resolves beside the entry world.
+If the creator asks about another saved profile, use its path.
 
-Call these through `poima_call`, substituting the saved profile path:
+Call these through `poima_call`, substituting the path returned for this project:
 
 ```json
-{"method":"input.inspect","params":{"path":"settings/default.poima-input.json","read_only":true}}
+{"method":"input.inspect","params":{"path":"<input_profile from project.inspect>","read_only":true}}
 {"method":"input.describe","params":{}}
 ```
 
