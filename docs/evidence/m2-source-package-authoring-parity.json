@@ -1,0 +1,19 @@
+{
+  "scope": "Byte comparison between the retained Linux 0.0.572 project-tool overlay, a Windows 0.0.578 authoring ZIP projection and the repository sources. The ZIP fixture used placeholder native binaries for the packaging step.",
+  "project_tool_host_sha256": "d78a55e4c7d1f71f765dabe78c86efec94a31112fb29319e8015b4d735f5b726",
+  "authoring_zip_sha256": "4d1c0e248c500ecdbcf61c17e24075cdf46c20d8ff67a60fe050ae42efb431cd",
+  "packages": [
+    {
+      "package": "poima.ai",
+      "csharp_files": 9,
+      "source_bytes": 63442,
+      "inventory_sha256": "11f1833dc1b74fbc0a4e8a8b479916af20289a5d4c60bd3f14e2779a8b692297"
+    },
+    {
+      "package": "poima.weather",
+      "csharp_files": 4,
+      "source_bytes": 21598,
+      "inventory_sha256": "bcd97fb787fcdd731d20b14bcc704f315cdcd830e6fc1ede12e31af874b9de76"
+    }
+  ]
+}

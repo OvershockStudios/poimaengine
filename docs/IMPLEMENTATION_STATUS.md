@@ -4,7 +4,7 @@ Updated 2026-12-03 for **0.0.582**. Capability discovery reports what is availab
 
 ## Current limits
 
-Through a configured MCP connection, an agent listed and installed the optional C# AI and weather sources without a shell. The installer published each package directory atomically, recognized identical existing sources and rejected conflicting files. The native project-tool trial used a Linux 0.0.572 host with the updated catalog and package code. See the [creator gameplay guide](CREATOR_GAMEPLAY.md#use-the-optional-ai-and-weather-sources).
+Through a configured MCP connection, an agent listed and installed the optional C# AI and weather sources without a shell. The installer published each package directory atomically, recognized identical existing sources and rejected conflicting files. The native project-tool trial used a Linux 0.0.572 host with the updated catalog and package code. All 13 C# sources also [matched the packaged Windows sources byte for byte](evidence/m2-source-package-authoring-parity.json). See the [creator gameplay guide](CREATOR_GAMEPLAY.md#use-the-optional-ai-and-weather-sources).
 
 An opt-in [live swing-clearance rule](../examples/traversal-yard/README.md#enable-live-swing-clearance) in Traversal Yard raised the lowest sampled swinging-foot marker from 6.98 mm inside a 100 mm tread to 7.21 mm above it. On a 110 mm tread with a later dispatch, the lowest marker moved from 27.62 mm inside to 4.86 mm above it. Each run saved during the lift and matched 16 selected observations in a fresh Windows 0.0.548 CoreCLR process. The trials cover the authored courier and supports; visible motion still needs a normal-speed review.
 
