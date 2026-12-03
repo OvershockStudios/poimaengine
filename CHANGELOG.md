@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.521
+
+- The Vulkan renderer groups repeated opaque shadow casters that share geometry and visibility. The profiler reports shadow commands and extra instance-upload bytes. [Shadow measurements](docs/evidence/m2-shadow-instance-groups.md)
+
 ## 0.0.520
 
 - Creators and agents can search imported assets by display name and select a matching asset for the chat draft. Search results use the same cooked IDs as placement and verification. [Catalog search](docs/ASSETS.md#browse-cooked-assets)

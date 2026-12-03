@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.520**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.521**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+On a coastal scene with four directional shadow cascades, grouping opaque instances reduced 1,729–1,733 shadow submissions to 295. The matched Windows RTX 4070 Laptop GPU runs averaged 2.13 ms and 1.37 ms for the two variants’ median CPU command-recording times. Shadow GPU time was essentially unchanged. [Image comparisons and profiling conditions](evidence/m2-shadow-instance-groups.md)
 
 Asset catalog name searches use the same native query in the world service and the Windows Creator. Native Windows and Linux tests covered imports, pagination and lookup while the project was open. Searching a large Windows library can take seconds, especially on the first read. [Catalog selection and limits](ASSETS.md#browse-cooked-assets)
 
