@@ -13,6 +13,8 @@ import tempfile
 import unittest
 import uuid
 
+from world_schema_revision import CURRENT_WORLD_SCHEMA_REVISION
+
 from world_contract import BINARY, SCRATCH, Client, create, native, uid
 
 
@@ -61,7 +63,8 @@ class EnvironmentIblContract(unittest.TestCase):
     def test_discovery_preserves_complete_environment_and_mutation_envelope(self):
         c = self.open()
         d = c.rpc('world.describe')
-        self.assertEqual(d['schema_revision'], 210)
+        self.assertIs(type(d['schema_revision']), int)
+        self.assertEqual(d['schema_revision'], CURRENT_WORLD_SCHEMA_REVISION)
         full = d['components']['LightingEnvironment']
         self.assertNotIn('ibl', full['required'])
         branch = full['properties']['ibl']

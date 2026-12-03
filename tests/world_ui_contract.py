@@ -11,6 +11,8 @@ import tempfile
 import unittest
 import uuid
 
+from world_schema_revision import CURRENT_WORLD_SCHEMA_REVISION
+
 parser=argparse.ArgumentParser(description=__doc__)
 parser.add_argument('binary',type=Path)
 parser.add_argument('--runtime',type=int,choices=(0,1),default=1)
@@ -52,7 +54,9 @@ class Contract(unittest.TestCase):
     def history(self,method,revision):return self.ok(method,request_id=uuid.uuid4().hex,base_revision=revision)
 
     def test_upgrade_preview_discovery_and_persistence(self):
-        discovery=self.ok('world.describe');self.assertEqual(discovery['schema_revision'],210)
+        discovery=self.ok('world.describe')
+        self.assertIs(type(discovery['schema_revision']),int)
+        self.assertEqual(discovery['schema_revision'],CURRENT_WORLD_SCHEMA_REVISION)
         self.assertIn('world.ui.list',discovery['methods']);self.assertIn('world.ui.get',discovery['methods'])
         self.assertEqual(self.ok('world.ui.list')['elements'],[])
         self.tx(0,[dict(op='entity.create',id=C,name='Legacy')]);self.assertEqual(json.loads(self.world.read_text())['version'],1)
