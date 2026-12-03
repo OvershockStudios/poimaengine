@@ -97,8 +97,37 @@ inline Match discriminator(const Json& branch, const char* key, std::string_view
     }
     return witness ? Match::supported : Match::unknown;
 }
+inline void select_ui_variant(Json& operation, std::string_view variant) {
+    const auto unsupported = "Unknown or unavailable UI mutation variant.";
+    auto& properties = operation.at("properties");
+    auto element = properties.find("element");
+    if (element == properties.end() || !element->is_object() || !element->contains("oneOf"))
+        throw std::invalid_argument(unsupported);
+    auto& alternatives = element->at("oneOf");
+    if (!alternatives.is_array()) throw std::invalid_argument(unsupported);
+    const Json* selected = nullptr;
+    for (const auto& alternative : alternatives) {
+        // Only required, exact kinds prove that the alternatives cannot overlap.
+        const auto match = discriminator(alternative, "kind", variant);
+        if (match == Match::unknown || !alternative.contains("required"))
+            throw std::invalid_argument(unsupported);
+        const auto& required = alternative.at("required");
+        if (!required.is_array() || std::find(required.begin(), required.end(), Json("kind")) == required.end() ||
+            !alternative.at("properties").at("kind").contains("const"))
+            throw std::invalid_argument(unsupported);
+        if (match == Match::supported) {
+            if (selected) throw std::invalid_argument(unsupported);
+            selected = &alternative;
+        }
+    }
+    if (!selected) throw std::invalid_argument(unsupported);
+    alternatives = Json::array({*selected});
+}
 inline Json mutation_schema(const Json& transaction, std::string_view operation,
-                            std::optional<std::string_view> type = {}) {
+                            std::optional<std::string_view> type = {},
+                            std::optional<std::string_view> variant = {}) {
+    if (variant && (operation != "ui.element.set" || type))
+        throw std::invalid_argument("Discovery variant applies only to ui.element.set.");
     Json result = transaction;
     auto& branches = result.at("properties").at("ops").at("items").at("oneOf");
     if (!branches.is_array() || branches.empty()) throw std::invalid_argument("Mutation discovery has no operation schemas.");
@@ -128,6 +157,13 @@ inline Json mutation_schema(const Json& transaction, std::string_view operation,
         retained.push_back(branch);
     }
     if (!supported) throw std::invalid_argument("Unknown or unavailable mutation operation or component type.");
+    if (variant) {
+        // A nested oneOf may also have path-dependent references. Only narrow
+        // after the operation union and all its source schema positions are known.
+        if (!can_prune || retained.size() != 1)
+            throw std::invalid_argument("UI mutation variant is unavailable in this schema.");
+        select_ui_variant(retained.front(), *variant);
+    }
     branches = std::move(retained);
     return result;
 }

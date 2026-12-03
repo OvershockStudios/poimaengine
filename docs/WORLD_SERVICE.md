@@ -92,12 +92,20 @@ malformed, unavailable, or oversized selection rejects the request with
 you need. Use an individual view if you need the complete schema. This
 operation is outside authoring-core v1.
 
-The mutation view selects a transaction operation, optionally a component type:
+The mutation view selects a transaction operation, optionally a component type
+or a UI element kind.
 
 ```json
 {"jsonrpc":"2.0","id":5,"method":"world.describe","params":{"view":"mutation","operation":"entity.create"}}
 {"jsonrpc":"2.0","id":6,"method":"world.describe","params":{"view":"mutation","operation":"component.set","type":"Transform"}}
+{"jsonrpc":"2.0","id":7,"method":"world.describe.select","params":{"mutations":[{"operation":"ui.element.set","variant":"label"}]}}
 ```
+
+For `ui.element.set`, `variant` selects the exact `panel`, `label` or
+`button` schema inside `properties.element.oneOf`. The result retains the
+complete selected kind, including its layout and style. Use one kind per
+request when the grouped result would exceed 24 KiB. Omit `variant`
+from the individual mutation view to read all three kinds.
 
 Its response includes `selection` and `methods.world.transact`. The selected
 schema keeps the transaction envelope, including `request_id`, `base_revision`,
@@ -143,8 +151,10 @@ without requiring a previous binary. Historical failed runs remain separate.
 
 Selectors contain 1–128 UTF-8 bytes. `operation` is required for `mutation`;
 `type` is optional only for
-`component.set` and `component.remove`. These selectors are forbidden in other
-views, and `name` is forbidden in mutation discovery. Exact custom selections
+`component.set` and `component.remove`. `variant` is optional only for
+`ui.element.set`. A variant of another operation or an unknown kind returns
+`-32602`. These selectors are forbidden in other views, and `name` is
+forbidden in mutation discovery. Exact custom selections
 require a registered `game:<type_id>`; use `component.schemas` for its fields.
 Unknown operations, unavailable types and impossible selections reject without
 editing the world. `Transform` can be set but cannot be removed.

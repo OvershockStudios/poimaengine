@@ -559,7 +559,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
             {"world.describe", {{"type","object"},{"description","Full discovery by default; catalog lists names, while method/component/section retrieves one entry and mutation selects transaction operation schemas. Read the invariants section before mutations."},{"oneOf",Json::array({
                 object_schema({{"view",{{"enum",{"full","catalog"}},{"default","full"}}}}),
                 object_schema({{"view",{{"enum",{"method","component","section"}}}},{"name",{{"type","string"},{"minLength",1}}}},{"view","name"}),
-                object_schema({{"view",{{"const","mutation"}}},{"operation",{{"type","string"},{"minLength",1},{"maxLength",128}}},{"type",{{"type","string"},{"minLength",1},{"maxLength",128}}}},{"view","operation"})
+                object_schema({{"view",{{"const","mutation"}}},{"operation",{{"type","string"},{"minLength",1},{"maxLength",128}}},{"type",{{"type","string"},{"minLength",1},{"maxLength",128}}},{"variant",discovery_detail::mutation_variant_schema()}},{"view","operation"})
             })}}}, {"world.inspect", object_schema(Json::object())},
             {"world.describe.select",discovery_detail::selection_parameters_schema()},
             {"world.dependencies",object_schema(Json::object())},

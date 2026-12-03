@@ -79,6 +79,13 @@ panel-text edit; native validation is unchanged. The focused discovery/authoring
 regression passes against the rebuilt Windows and Linux world hosts; the typed
 UI fixture also checks focused mutation discovery against the complete schema.
 
+For a single kind, call `poima_discover` with
+`{"selection":{"mutations":[{"operation":"ui.element.set","variant":"label"}]}}`.
+Use `panel`, `label` or `button` as needed. The selected kind retains its
+complete layout and style constraints. For all kinds, use the individual
+mutation view with `operation: "ui.element.set"` and omit `variant`.
+[Focused discovery](WORLD_SERVICE.md#select-multiple-schemas)
+
 `world.ui.get` and `world.ui.list` inspect authored definitions. Pagination uses `revision`, `after` and `limit`. `runtime.ui.inspect` accepts `session_id`, `tick`, optional `ui_revision`, `after` and `limit`. Continuation pages require `ui_revision`. It returns frozen metadata alongside live text, local and inherited visibility/enabled state, modal membership eligibility and the next cursor. Inspection does not search for pixels or require a window.
 
 `runtime.ui.edit` commits all supplied patches at the current simulation tick:

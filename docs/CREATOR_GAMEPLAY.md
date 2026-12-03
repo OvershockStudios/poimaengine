@@ -8,6 +8,11 @@ For a scene edit, select the operations and component types you need through
 `selection.mutations`. Reuse a schema you already read for this owner and
 schema revision. Inspect the current world and use revision guards for scene edits.
 Keep the player's controls and authored entity IDs available for replay tests.
+When the mutation selector advertises `variant`, request one UI kind at a time.
+For a label, pass
+`{"selection":{"mutations":[{"operation":"ui.element.set","variant":"label"}]}}`
+to `poima_discover`. For older owners use the individual mutation view with
+`{"view":"mutation","operation":"ui.element.set"}`.
 
 Read the section that matches the current task with `poima_reference`. Pass the
 guide name and exact heading title:
@@ -121,9 +126,10 @@ Start with the saved [jump-and-finish course](#add-a-jump-and-finish-course-with
 Ask `poima_discover` for the `ui.element.set` mutation before editing.
 
 ```json
-{"view": "mutation", "operation": "ui.element.set"}
+{"view": "mutation", "operation": "ui.element.set", "variant": "label"}
 ```
 
+When the tool input schema omits `variant`, leave that field out of the request.
 Look under the label alternative in the returned element schema for
 `properties.goal`. If the owner does not advertise it, keep the physical
 finish pad and its existing checks. A guide or newer client cannot enable

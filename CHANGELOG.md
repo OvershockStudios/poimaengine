@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.635
+
+- Agents can request the [authoring schema for just a panel, label, or button](docs/CREATOR_GAMEPLAY.md). Each choice preserves its field constraints and transaction guards and fits in a grouped discovery response.
+
 ## 0.0.634
 
 - Creators can [show a finish message on arrival](docs/CREATOR_GAMEPLAY.md#show-a-finish-message-when-the-player-reaches-the-pad) by placing a world-space goal box on a hidden UI label. The engine reveals it when a player reaches the box and saves its visibility.

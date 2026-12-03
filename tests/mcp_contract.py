@@ -853,6 +853,57 @@ class McpContract(unittest.TestCase):
         self.assertTrue(result['committed'])
         self.assertEqual(client.world('entity.get', {'id': entity, 'component': 'Transform'})['value']['position'], [1, 2, 3])
 
+    def test_ui_mutation_variant_keeps_exact_kind_under_the_grouped_limit(self):
+        client = self.client()
+        operation = {'operation': 'ui.element.set'}
+        original = client.tool('poima_discover', {'view': 'mutation', **operation})
+        transaction = original['methods']['world.transact']
+        branches = transaction['properties']['ops']['items']['oneOf']
+        self.assertEqual(len(branches), 1)
+        variants = branches[0]['properties']['element']['oneOf']
+        self.assertEqual({row['properties']['kind']['const'] for row in variants}, {'panel', 'label', 'button'})
+        discovery = next(tool for tool in client.rpc('tools/list')['tools'] if tool['name'] == 'poima_discover')
+        properties = discovery['inputSchema']['properties']
+        named = properties['selection']['properties']['mutations']['items']['properties']
+        self.assertEqual(properties['variant'], named['variant'])
+        self.assertEqual(set(named['variant']['enum']), {'panel', 'label', 'button'})
+        methods = client.world('world.describe.select', {'methods': ['world.describe', 'world.describe.select']})['methods']
+        self.assertEqual(methods['world.describe.select'], properties['selection'])
+        view = next(item for item in methods['world.describe']['oneOf']
+                    if item['properties']['view'].get('const') == 'mutation')
+        self.assertEqual(view['properties']['variant'], named['variant'])
+        before = client.world('world.inspect'), client.world('world.history')
+
+        client.tool('poima_discover', {'selection': {'mutations': [operation]}}, error=-32602)
+        for variant in variants:
+            kind = variant['properties']['kind']['const']
+            with self.subTest(kind=kind):
+                selector = {**operation, 'variant': kind}
+                expected = json.loads(json.dumps(transaction))
+                expected['properties']['ops']['items']['oneOf'][0]['properties']['element']['oneOf'] = [variant]
+                selection = {'mutations': [selector]}
+                grouped = client.tool('poima_discover', {'selection': selection})
+                self.assertEqual(grouped, client.world('world.describe.select', selection))
+                self.assertEqual(grouped['mutations'], [{'selection': selector, 'schema': expected}])
+                single = client.tool('poima_discover', {'view': 'mutation', **selector})
+                self.assertEqual(single['methods']['world.transact'], expected)
+                self.assertEqual(single['selection'], selector)
+                self.assertLess(len(json.dumps(grouped, separators=(',', ':')).encode()), 24 * 1024)
+
+        invalid = [
+            {**operation, 'variant': 'Label'}, {**operation, 'variant': ''}, {**operation, 'variant': None},
+            {**operation, 'variant': True}, {**operation, 'variant': ['label']},
+            {**operation, 'variant': 'label', 'type': 'Transform'},
+            {'operation': 'ui.element.remove', 'variant': 'button'},
+        ]
+        for selector in invalid:
+            with self.subTest(selector=selector):
+                client.tool('poima_discover', {'view': 'mutation', **selector}, error=-32602)
+                client.tool('poima_discover', {'selection': {'mutations': [selector]}}, error=-32602)
+        client.tool('poima_discover', {'view': 'catalog', 'variant': 'label'}, error=-32602)
+        self.assertEqual(client.tool('poima_discover', {'view': 'mutation', **operation}), original)
+        self.assertEqual((client.world('world.inspect'), client.world('world.history')), before)
+
     def test_engine_reference_pages_match_built_public_guides(self):
         client = self.client(cwd=self.temp.name)
         method = 'world.reference'

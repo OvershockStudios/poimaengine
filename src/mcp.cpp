@@ -181,8 +181,8 @@ Json source_tool(const char* description,bool packages=false) {
 }
 Json tools(bool review,bool draft,bool source){
     auto catalog=Json::array({
-        {{"name","poima_discover"},{"description","Discover the current native world API. Defaults to its compact catalog. Use selection alone to retrieve up to 12 exact method, component, section or scoped mutation schemas in one reply. Read invariants before editing. Select specific operations for transactions."},
-         {"inputSchema",schema({{"view",{{"type","string"},{"enum",{"full","catalog","method","component","section","mutation"}},{"default","catalog"}}},{"name",{{"type","string"},{"minLength",1}}},{"operation",{{"type","string"},{"minLength",1},{"maxLength",128}}},{"type",{{"type","string"},{"minLength",1},{"maxLength",128}}},{"selection",discovery_detail::selection_parameters_schema()}})},
+        {{"name","poima_discover"},{"description","Discover the current native world API. Defaults to its compact catalog. Use selection alone to retrieve up to 12 exact method, component, section or scoped mutation schemas in one reply. Read invariants before editing. Narrow ui.element.set with variant panel, label or button."},
+         {"inputSchema",schema({{"view",{{"type","string"},{"enum",{"full","catalog","method","component","section","mutation"}},{"default","catalog"}}},{"name",{{"type","string"},{"minLength",1}}},{"operation",{{"type","string"},{"minLength",1},{"maxLength",128}}},{"type",{{"type","string"},{"minLength",1},{"maxLength",128}}},{"variant",discovery_detail::mutation_variant_schema()},{"selection",discovery_detail::selection_parameters_schema()}})},
          {"annotations",{{"readOnlyHint",true},{"destructiveHint",false},{"idempotentHint",true},{"openWorldHint",false}}}},
         {{"name","poima_reference"},{"description","Read gameplay and verification guides bundled in the world owner's engine. Pass guide and an exact section heading for focused instructions. A guide alone lists its headings. Empty arguments list guides."},
          {"inputSchema",authoring_reference::schema()},

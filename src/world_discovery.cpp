@@ -7,6 +7,7 @@
 #include "poima/gameplay.hpp"
 #include "poima/runtime.hpp"
 #include "poima/world.hpp"
+#include <algorithm>
 #include <optional>
 #include <set>
 #include <utility>
@@ -14,7 +15,7 @@
 namespace poima::world_detail {
 
 std::string discovery_view(const Json& params) {
-    fields(params,{"view","name","operation","type"});
+    fields(params,{"view","name","operation","type","variant"});
     const auto view=params.value("view",std::string("full"));
     require(view=="full" || view=="catalog" || view=="method" || view=="component" || view=="section" || view=="mutation","Unknown discovery view.");
     const bool named=view=="method" || view=="component" || view=="section";
@@ -22,6 +23,14 @@ std::string discovery_view(const Json& params) {
     if(named)require(params.at("name").is_string() && !params.at("name").get_ref<const std::string&>().empty(),"Discovery name must be a nonempty string.");
     require(params.contains("operation")== (view=="mutation"),"Discovery operation is required only for the mutation view.");
     require(view=="mutation" || !params.contains("type"),"Discovery type applies only to the mutation view.");
+    if(params.contains("variant")) {
+        require(view=="mutation" && params.at("operation")=="ui.element.set",
+            "Discovery variant applies only to ui.element.set.");
+        const auto& variant=params.at("variant");
+        const auto& kinds=discovery_detail::ui_mutation_variants;
+        require(variant.is_string() && std::find(kinds.begin(),kinds.end(),variant.get_ref<const std::string&>())!=kinds.end(),
+            "Unknown UI variant; select panel, label or button.");
+    }
     if(view=="mutation") {
         for(const auto* key:{"operation","type"})if(params.contains(key))
             require(params.at(key).is_string() && !params.at(key).get_ref<const std::string&>().empty() &&
@@ -40,7 +49,7 @@ void validate_discovery_selection(const Json& params) {
         std::set<Json> seen;
         for(const auto& item:items) {
             if(field=="mutations") {
-                fields(item,{"operation","type"},{"operation"});
+                fields(item,{"operation","type","variant"},{"operation"});
                 auto selector=item;
                 selector["view"]="mutation";
                 (void)discovery_view(selector);
@@ -111,9 +120,11 @@ Json project_discovery(Json description,const Json& params,std::string_view view
             type=selector.at("type").get<std::string>();
             if(type->starts_with("game:"))registered_type(*type);
         }
+        std::optional<std::string_view> variant;
+        if(selector.contains("variant"))variant=selector.at("variant").get_ref<const std::string&>();
         try {
             return discovery_detail::mutation_schema(methods.at("world.transact"),operation,
-                type ? std::optional<std::string_view>(*type) : std::nullopt);
+                type ? std::optional<std::string_view>(*type) : std::nullopt,variant);
         } catch(const std::invalid_argument& error) { throw Error(-32602,error.what()); }
     };
     const auto select_named=[](const Json& values,const std::string& name) -> const Json& {
@@ -128,7 +139,7 @@ Json project_discovery(Json description,const Json& params,std::string_view view
     } else if(view=="mutation") {
         result["methods"]={{"world.transact",select_mutation(params)}};
         result["selection"]={{"operation",params.at("operation")}};
-        if(params.contains("type"))result["selection"]["type"]=params.at("type");
+        for(const auto* field:{"type","variant"})if(params.contains(field))result["selection"][field]=params.at(field);
     } else if(view=="selection") {
         for(const auto* field:discovery_detail::named_selection_fields) {
             if(!params.contains(field))continue;

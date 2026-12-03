@@ -102,6 +102,10 @@ def main():
     try:
         client.initialize()
         world_before = client.world('world.inspect')
+        tools = client.rpc('tools/list')['tools']
+        discovery_tool = next(tool for tool in tools if tool['name'] == 'poima_discover')
+        if 'variant' not in discovery_tool['inputSchema']['properties']:
+            discover.pop('variant', None)
         discovery = client.tool('poima_discover', discover)
         receipt('discovery', discovery)
         variants = discovery['methods']['world.transact']['properties']['ops']['items']['oneOf']

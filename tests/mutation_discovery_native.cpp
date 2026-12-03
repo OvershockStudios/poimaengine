@@ -45,6 +45,44 @@ int main() { try {
     rejects([&] { mutation_schema(source, "unknown"); });
     rejects([&] { mutation_schema(source, "component.set", "Missing"); });
 
+    auto ui = branch("ui.element.set");
+    auto panel = branch("unused");
+    panel["properties"] = {{"kind", {{"const", "panel"}}}, {"text", {{"const", ""}}}};
+    panel["required"] = {"kind", "text"};
+    auto label = panel;
+    label["properties"]["kind"]["const"] = "label";
+    label["properties"]["text"] = {{"type", "string"}};
+    label["properties"]["goal"] = {{"type", "object"}};
+    auto button = label;
+    button["properties"]["kind"]["const"] = "button";
+    button["properties"].erase("goal");
+    auto& element = ui["properties"]["element"];
+    element = {{"oneOf", Json::array({panel, label, button})}};
+    ui["required"].push_back("element");
+    const auto ui_source = envelope(Json::array({rename, ui}));
+    const auto ui_original = ui_source.dump();
+    const auto all_ui = envelope(Json::array({ui}));
+    check(mutation_schema(ui_source, "ui.element.set") == all_ui, "Unqualified UI projection changed.");
+    for (const auto& alternative : element.at("oneOf")) {
+        auto narrowed = ui;
+        narrowed["properties"]["element"]["oneOf"] = Json::array({alternative});
+        const auto kind = alternative.at("properties").at("kind").at("const").get<std::string>();
+        check(mutation_schema(ui_source, "ui.element.set", {}, kind) == envelope(Json::array({narrowed})),
+              "UI variant did not preserve the exact selected kind and transaction guards.");
+    }
+    check(ui_source.dump() == ui_original, "UI variant edited the source schema.");
+    rejects([&] { mutation_schema(ui_source, "ui.element.set", {}, "missing"); });
+    rejects([&] { mutation_schema(ui_source, "entity.rename", {}, "label"); });
+    rejects([&] { mutation_schema(ui_source, "ui.element.set", {}, "Label"); });
+    for (const auto* problem : {"duplicate","optional","opaque"}) {
+        auto ambiguous = ui;
+        auto& alternatives = ambiguous["properties"]["element"]["oneOf"];
+        if (std::string_view(problem) == "duplicate") alternatives.push_back(label);
+        else if (std::string_view(problem) == "optional") alternatives[0]["required"] = {"text"};
+        else alternatives[0]["properties"]["text"] = {{"$ref", "#/sibling"}};
+        rejects([&] { mutation_schema(envelope(Json::array({rename, ambiguous})), "ui.element.set", {}, "label"); });
+    }
+
     // Standard conditionals inside an unrelated value schema do not make
     // its explicit operation/type constants overlap the selected Transform.
     // Keep the selected rig's entire conditional subtree byte-for-byte.
