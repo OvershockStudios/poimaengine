@@ -430,3 +430,37 @@ A missing flag alone cannot establish driver-cache state.
 The [Windows qualification record](evidence/vulkan-pipeline-cache-windows.md)
 covers the 0.0.505 candidate on AMD and NVIDIA, including capture parity,
 cache recovery, and the scope of the startup measurements.
+
+### Compare primary optical entry with opaque depth offline
+
+Use `tools/water_optical_depth_audit.py` to review paired native probes
+from one successful capture. Save the original `runtime.capture`
+parameters as `capture_request` and its native result as `capture_reply`
+in a JSON packet. Add a `provenance` object with the original BMP's
+`frame_sha256` and the capture owner's executable hash, authored world
+hash and cooked asset IDs when available. The checker verifies the BMP
+hash and carries the other identities through as supplied metadata.
+Optionally set `witness_pixels` to an array of `[x, y]` pixels to select
+a subset or check whether those pixels were sampled.
+
+```sh
+python tools/water_optical_depth_audit.py capture-packet.json \
+  --frame original.bmp --output optical-depth.json
+```
+
+The checker validates the request and receipt for one single-sample,
+unreconstructed runtime capture. It unprojects opaque depth at the exact
+pixel center with the returned perspective lens and camera transform,
+then checks the native primary ray direction and opaque limit. Distances
+are metres along the sightline. A negative `entry_minus_opaque_m` puts the
+first selected enter interface before the opaque endpoint. Reported
+near-equality includes a conservative float-depth tolerance. A sky ray
+has no opaque comparison. Exits, wet segments without an optical
+interface, inactive water and unavailable pixels are recorded separately.
+
+The primary diagnostic is limited to the segment the renderer actually
+traversed. A missing interface gives no distance to water behind the
+opaque endpoint. These records do not identify opaque entities or
+explain a color, reflection, refraction or shading artifact. A pixel
+missing from the original capture needs a new instrumented capture;
+adjacent depth probes and collider hits cannot substitute for it.
