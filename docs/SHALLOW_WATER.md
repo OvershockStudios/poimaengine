@@ -1269,7 +1269,9 @@ Review the same plan SHA-256 during cook and install the resulting
 artifact and rendering paths. The patch leaves flood accounting,
 fitted surface entry, offshore coverage, refraction and transported
 foam unchanged. Where the coarse surface provides no first entry,
-the patch provides no foam. Water saves are still pinned to the
+the patch provides no foam. At a confirmed entry with positive
+patch weight, a blended bed at or above the water surface also
+suppresses shoreline foam. Water saves are still pinned to the
 authored asset identity.
 
 `project.inspect` reports `needs_water_foam_bathymetry` for a patched
@@ -1286,6 +1288,8 @@ include coarse and blended bed heights, foam depth and bathymetry
 weight. A missing entry, the offshore plane, and reservoirs have
 explicit reasons. `depth_eligible` means the fitted CPU reference is
 inside the profile's depth range and the authored opacity is positive.
+`emerged_bed` identifies a weighted bed at or above the entry while the
+coarse water intersection remains present.
 Pixel visibility and final foam coverage also depend on scene depth,
 view angle, pattern and lighting. Use a retained camera replay to
 judge the appearance.
