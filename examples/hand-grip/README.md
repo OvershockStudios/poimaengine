@@ -178,3 +178,11 @@ camera. Pass `--motion` with `--gpu` to capture the player and oblique views at 
 committed action tick. The filenames carry the tick number so a fixed-rate
 editor can play them in order at 60 fps. Add `--windows-interop` when invoking
 the Windows executable from WSL.
+
+## Measure a fitted grip on different geometry
+
+The [four-digit contact experiment](../../docs/evidence/hand-contact-fit.md)
+compares reference-rotation transfer with a grip fitted to planar contact
+patches and baked into the ordinary masked layer. It uses original skinned
+test geometry, independent surface samples and an interrupted replay.
+Treat the test's thresholds as fixture calibration.
