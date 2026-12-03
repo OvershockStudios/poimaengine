@@ -62,6 +62,12 @@ interval, shift the visibility change to a fully occluded pose or use an
 explicit draw transition. Check the returned empty pose and capture the
 same input sequence at normal speed through both joins.
 
+If the player view crops an otherwise sound hand pose, compare a small
+rig-root placement change while holding the player camera and lens fixed.
+Move the grip and tool together. Recheck the near plane through the moving
+take and the tool's visibility during the transition. An idle placement
+that reveals more of the hand can also expose a tool while it changes scale.
+
 For an authored grip that already follows the prop, measure pads through the
 use clip before replacing finger animation. A small hinge correction can
 be a held one-key additive clip masked to the joint. Use the rest pose
