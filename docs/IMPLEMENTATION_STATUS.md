@@ -4,7 +4,7 @@ Updated 2026-12-03 for **0.0.602**. Capability discovery reports what is availab
 
 ## Current limits
 
-C# gameplay can query committed water at a world position during a tick. The Linux [Filling Habitat trial](evidence/m2-gameplay-water-sample.md) tracked a rising basin and reproduced eleven sampled states after loading a checkpoint in a fresh process. The Windows Native AOT module compiled. Execution of its water callback on a compatible Windows host is pending.
+C# gameplay can query committed water at a world position during a tick. The Linux [Filling Habitat trial](evidence/m2-gameplay-water-sample.md) tracked a rising basin and reproduced eleven sampled states after loading a checkpoint in a fresh process. The installed Windows 0.0.597 host ran the Native AOT module. All 18 sampled gameplay states and marker transforms matched the Linux CoreCLR run, and the Windows host reproduced the continuation after a fresh-process restore.
 
 An opt-in listener-depth gain on audio emitters follows the committed water depth. In the Linux headless audio trial, dry spans matched the surface mix byte for byte and a fresh attachment after restoring mid-transition reproduced the continuation WAV and final save. The listener-depth fixture also passed on the Linux water-sampling host at discovery revision 282. [Emitter setup and qualification command](AUDIO_EVENTS.md#fade-in-a-submerged-ambience-layer)
 

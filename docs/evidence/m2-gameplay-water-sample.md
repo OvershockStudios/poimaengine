@@ -40,12 +40,22 @@ water sampling. Recompiling that test alone against the unchanged runtime
 archive passed the policy checks and bounded legacy callback view.
 
 The Native AOT generator emitted epoch 7, 616 bytes and the named baseline,
-reservoir exchange and water sample requirements. The Windows Native AOT build produced a seven-file module with DLL SHA-256 `faeaf5e16ca2134358971102fd4a7a0d5e48a3fc68f72f48c9096491b9e5519d`. The retained 608-byte Windows host refused its required service prefix, then loaded the older wind module and ran a tick in the same session. Native AOT execution of
-this new water module, packaged Windows execution, renderer presentation
-and performance with large query counts require separate qualification.
+reservoir exchange and water sample requirements. The Windows Native AOT
+build produced a seven-file module. The retained 608-byte Windows host
+refused its required prefix and then ran a tick with the older wind module.
+
+The installed Windows x64 0.0.597 host loaded the same Native AOT module.
+The basin reached 0.911276 m at tick 18. All 18 observations of the declared
+gameplay fields and marker transform matched the Linux CoreCLR results.
+After restoring the tick 8 checkpoint in a fresh Windows process, the
+checkpoint observation and ten further steps matched the continuous run.
+The Windows proof used local NTFS save storage. These checks exercised
+the native gameplay callback headlessly.
 
 | Artifact | SHA-256 |
 |---|---|
+| Windows 0.0.597 executable | `9d9c9b6bac3e75e16c9e32e3b22cf58844a1ee1af6a1e2416072138afee5d7f6` |
+| Windows Native AOT gameplay DLL | `faeaf5e16ca2134358971102fd4a7a0d5e48a3fc68f72f48c9096491b9e5519d` |
 | Linux exact-source executable | `911c359bd4079553cc870bcbf35500f370addce71b2ed3ea48f6c21789c1aea4` |
 | Retained Linux 0.0.572 control | `c88a74429d4fd9c2a13688727b4b8823df8b501b1f4f6c692aba8dfc49b3b21b` |
 | Managed bridge | `6508dbe9d6a7569f4b1333bddd84ef4918760a51273ee8add0204c955d2fff37` |
