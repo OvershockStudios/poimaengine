@@ -64,6 +64,7 @@ project manifest digest and current world revision. An owner-configured
 `precompiled_only` profile can install those fixed source bytes without
 a build toolchain. Compiling or publishing the installed C# is a separate
 operation. [Source package workflow](CREATOR_GAMEPLAY.md#install-built-in-gameplay-source)
+[Windows MCP qualification](evidence/m2-windows-602-precompiled-source-mcp.md#2026-12-03-windows-00607-follow-up).
 
 Read the editable suite with `project.verification.read` through `poima_call`.
 Check writes select only `game.verify.json` in the open project. The adapter

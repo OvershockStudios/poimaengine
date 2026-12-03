@@ -49,3 +49,26 @@ fix to repeat the checks. The original Windows ZIP predates this fix.
 | Windows 0.0.602 engine ZIP | `e114377b723f27639ee857f574ecffd94f906270e7aaf12b2a5bd47a626cbf91` |
 | Windows 0.0.602 native CLI | `9c94931ab4a65fb2dee3f0de874307be712d3945bbdd7e419ffc9aaadea0602e` |
 | Linux relinked regression CLI | `ab2ab77257fb960d3ff55a4706408ad91d154db313366899f9cbeaa424f699af` |
+
+## 2026-12-03 Windows 0.0.607 follow-up
+
+Both source-package cases in [the MCP contract suite](../../tests/mcp_contract.py)
+passed against the exact Windows x64 0.0.607 headless CLI from
+`7b7eb8b8a3ed387ece8a6f0c5748e4c67d819c38`. The build used LLVM MinGW
+Clang 23.1.2 in Release mode with `-O0 -g0 -DNDEBUG`, one Ninja worker,
+and link-time optimization disabled. The test client used fresh NTFS
+projects and real stdio MCP. Both cases completed in 2.45 seconds.
+
+In the precompiled profile, `poima_source` installed the pinned
+`poima.ai` and `poima.weather` bytes. The tests verified each file hash,
+rejected a wrong package digest and conflicting creator source, and
+checked that an exact retry left file timestamps unchanged. Source reads,
+source writes, compilation, and publishing remained unavailable in that
+profile. The build-tools profile passed the guarded source and package
+operations, including stale revision and conflict rejection. Its tool
+slots used fingerprint fixtures.
+
+The tested executable SHA-256 was
+`33db42f21699195714c2093920da0663dd3d1e529e3af48836a534760771ade7`.
+This follow-up covers headless Windows authoring. Launcher installation,
+Creator UI, and gameplay compilation were outside the 0.0.607 run.
