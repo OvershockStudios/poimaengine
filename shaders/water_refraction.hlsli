@@ -136,22 +136,29 @@ bool water_screen_hit(WaterConstants water, float3 interface_offset, float3 dire
             // Require a stable opaque span throughout refinement, even when the
             // coarse projected step spans several pixels at a silhouette.
             const float depth_tolerance = clamp(back.view_z * .03, .025, .20);
-            if (abs(front.view_z - back.view_z) > depth_tolerance) return false;
+            if (!first_opaque_crossing && abs(front.view_z - back.view_z) > depth_tolerance) return false;
             float lo = previous_fraction;
             float hi = fraction;
             const float reference_z = back.view_z;
             [unroll] for (uint i = 0; i < water_refraction_refinements; ++i) {
                 const float mid = .5 * (lo + hi);
                 WaterDepthProbe middle;
-                if (!water_probe_depth(ray, mid, middle) || abs(reference_z - middle.view_z) > depth_tolerance ||
+                if (!water_probe_depth(ray, mid, middle) ||
+                    (!first_opaque_crossing && abs(reference_z - middle.view_z) > depth_tolerance) ||
                     !water_probe_medium(water, ray, middle)) return false;
                 if (middle.gap < 0.0) {
                     lo = mid;
+                    front = middle;
                 } else {
                     hi = mid;
                     back = middle;
                 }
             }
+            // A coarse reflection interval can span a smooth slope across
+            // many pixels. Check depth continuity at the refined sign change.
+            // Missing/dry probes and the first-crossing veto still apply.
+            if (first_opaque_crossing && abs(front.view_z - back.view_z) >
+                clamp(back.view_z * .03, .025, .20)) return false;
             const float thickness = clamp(reference_z * .012, .012, .065);
             if (back.gap > thickness) return false;
             const float2 center = float2(back.pixel) + .5;
