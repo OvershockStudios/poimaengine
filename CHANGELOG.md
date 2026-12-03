@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.580
+
+- Creator opens connection settings and offers setup when the selected Codex, Claude Code or Antigravity executable is missing.
+- The Windows authoring package includes optional [AI and weather gameplay sources](docs/CREATOR_GAMEPLAY.md#use-the-optional-ai-and-weather-sources) and offline navigation and weather guides.
+
 ## 0.0.579
 
 - The [room irradiance baker](docs/WINDOWS_ROOM_IRRADIANCE.md) samples color, emission and metallic textures on static opaque meshes. Use `--mesh-occluder` for walls that should block bake rays without contributing light.

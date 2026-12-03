@@ -30,8 +30,9 @@ Clients on earlier builds can send the same arguments as `params` in a
 ## Bake localized indoor lighting
 
 From an authoring-enabled Windows install, use `poima-room-bake.cmd` beside
-`poima.exe` and follow the offline `lighting/README.md`. List the authored
-lighting environment, static box occluders and point lights before baking.
+`poima.exe` and follow the offline `lighting/README.md`. Select the lighting environment, the static boxes or meshes that contribute
+light, and the point lights or spotlights to bake. Use `--mesh-occluder` for
+geometry that should only block light.
 The command reads a saved world and emits a `world.transact` request with the
 saved revision. Review the new volume bounds and submit the request through
 the current world owner. If the revision changes, bake again from the latest

@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.579**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.580**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Windows Creator opened connection settings and offered installation after an empty Codex executable field or a missing Claude Code or Antigravity executable. The approved brief, scene and project manifest kept their original bytes. The setup trial ended before installing or signing in.
+
+A starter project compiled with the optional AI and weather C# sources extracted from a Windows authoring package fixture and the matching 0.0.578 SDK. Its generated service requirements named both navigation queries and committed weather wind at a 608-byte prefix. This trial covers compilation and feature discovery.
 
 The [textured room-bake trial](evidence/m2-room-textured-mesh-bake.json) sampled an imported panel with its original material and with replacement maps. All three color channels agreed with an independent irradiance integral within 1% in both cases. An opaque blocker removed the measured contribution, and the extracted Windows bake command reproduced the replacement-map result before applying it at revision 6. This is an offline bake using UV0 at mip zero.
 

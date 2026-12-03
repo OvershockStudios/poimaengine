@@ -183,6 +183,9 @@ Gameplay compilation packages include a [local gameplay guide](reference/CREATOR
 ## Connect an agent
 
 In the creator workspace, select **Codex**, **Antigravity**, or **Claude Code**.
+If the executable field is empty or the selected file is missing, Creator
+opens **Connection settings**. Choose the installed executable there, or
+use the provider’s install button.
 For an installed Codex client, choose **Connect Codex** and use **Open sign-in
 page** if prompted. Once your browser finishes, the conversation opens in
 Poima. If the client is missing, choose **Install Codex**. Windows x64 downloads
