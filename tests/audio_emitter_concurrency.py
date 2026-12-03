@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 import tempfile
 
-from audio_bus_meter_contract import Fixture, create, play, pose, set_component, uid
+from audio_bus_meter_contract import Fixture, create, load_wave, play, pose, set_component, uid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools/python'))
 from poima_client import RpcError, WorldClient, new_id
@@ -158,6 +158,7 @@ def qualify(binary, root):
             pcm=path.read_bytes()
             if label=='wet-control':
                 wet_reference=pcm
+                wet_samples=load_wave(path)
             else:
                 assert pcm==wet_reference and stream['voices_suppressed_by_emitter_limit']==1
             assert stream['voices_started']==1
@@ -166,8 +167,10 @@ def qualify(binary, root):
         revision=fixture.revision
         session=start(client,revision)
         path,_=replay(client,session,0,[dict(ticks=45,sounds=[play(BURST,.3)])],'remote-dry')
-        dry=path.read_bytes()
-        assert dry[58+10*800*8:]!=wet_reference[58+10*800*8:]
+        dry=load_wave(path)
+        first_late_sample=10*800*2
+        assert max(abs(a-b) for a,b in zip(dry[first_late_sample:],
+                    wet_samples[first_late_sample:],strict=True)) > 1e-8
         client.call('runtime.stop',dict(session_id=session))
 
     with owner('warm') as client:
@@ -180,8 +183,8 @@ def qualify(binary, root):
         try:
             client.call('runtime.step',dict(session_id=session,request_id=new_id(),expected_tick=5,ticks=1,
                                            sounds=[play(LOOP,.8),stop(999)]))
-        except RpcError:
-            pass
+        except RpcError as error:
+            assert error.code==-32040 and 'Sound voice is unknown' in str(error),error
         else:
             raise AssertionError('Invalid stop did not roll back the attempted play.')
         assert voices(client,session,5)==checkpoint
