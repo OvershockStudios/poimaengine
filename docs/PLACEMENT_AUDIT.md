@@ -226,3 +226,68 @@ isolated pixels. With 80 mm material relief, they measured 79.999 mm at
 the center and 80.002 mm off-center. The center collider hit stayed at
 the same world point. A render-only box, an unexpected nearer collider
 and a sky pixel all returned inconclusive in both captures.
+
+## Select rendered witnesses from prop bearings
+
+First generate a physical plan with
+[`plan-flat-base` or `plan-near-base`](GROUND_PLACEMENTS.md#generate-witness-points-from-a-flat-base)
+and run the headless placement audit. This uses cooked prop vertices and
+native bearing rays. Then provide the audit and a visual-depth report
+from a diagnostic copy with the prop removed from view. Keep the support
+collider and the rendered terrain configuration being evaluated. The
+first report for that camera can be a calibration capture with a sky
+pixel. The checker uses the reported camera and viewport to suggest
+terrain pixels from the bearing rays.
+
+```sh
+python tools/placement_bearing_review.py physical-audit.json substrate-depth/visual-depth.json \
+  --output bearing-review.json
+```
+
+Both reports must have the same world ID. By default the checker also
+requires matching recorded ticks, authored, material and structure
+revisions, and content hashes. A diagnostic copy with a prop hidden or
+material changed will usually have a different recorded state. To compare
+it deliberately, add `--reference-comparison`. The result labels that
+comparison hypothetical and records both states and executable hashes.
+Even when the recorded state matches, every gap is relative to the
+supplied rendered reference. Independently maintained copies can differ,
+and matching identifiers and revisions do not certify shared material
+state.
+
+The output's `suggested_plan` can be used for a subsequent visual-depth
+capture. Inspect the isolated camera view and declare substrate-only
+pixels with `isolated_control` before attributing a result. Suggested
+pixels are projections of native collider hits. Under perspective, relief
+and pixel rounding can cause a suggested pixel to sample a different
+world X/Z. If needed, center an overhead diagnostic camera at a selected
+bearing footprint and use an odd viewport. The checker compares up to 64
+bearing witnesses per invocation.
+
+The comparison reports `visual_gap_m` when an isolated depth sample is
+within 0.01 mm horizontally of the bearing point and both rays agree on
+collider ID, surface tag, height within 0.1 mm, and normal within a vector
+distance of 0.001. The gap is prop bearing height minus rendered height and
+uses the original audit's clearance and embed tolerances. Unsupported or
+unmatched bearings remain inconclusive in the report. Results apply to
+individual witnesses, with no whole-prop verdict or extrapolation across
+the footprint. Preserve matching support geometry in the diagnostic copy.
+The agreement checks establish local correspondence and do not identify
+rendered entities.
+
+On a sloped cooked tile, Linux 0.0.599 audited four automatic bearing
+points from an imported solid slab at three heights. The independently
+retained Windows 0.0.523 AMD terrain references supplied one coincident
+rendered point per audit. The other three points remained inconclusive
+for rendering.
+
+| Slab height relative to collider | Matched visual gap, undisplaced | Matched visual gap, 80 mm relief |
+|---|---:|---:|
+| Seated | 0 mm, supported | −80 mm, embedded |
+| Raised 80 mm | +80 mm, clearance | 0 mm, supported |
+| Raised 160 mm | +160 mm, clearance | +80 mm, clearance |
+
+To repeat, run `tests/placement_bearing_review_contract.py` with the
+terrain world and both visual-depth reports from the preceding fixture.
+It authors the slab into its own copy and retains the original reports
+and native ray readbacks.
