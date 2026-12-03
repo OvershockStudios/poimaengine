@@ -58,10 +58,23 @@ render diagnostics. Counts describe active draw instances and input patches
 across camera and shadow views before shadow reuse. Above 8,192 input patches, the
 renderer lowers the maximum segment count for the whole frame. The cap is
 the even floor of `sqrt(8192 × 16² / patches)`, bounded from 2 through 16.
-Above 32,768 input patches, every pass uses base geometry for the
-frame. `last_draws.displacement_segment_cap` and
-`last_draws.displacement_budget_fallback` describe that decision. The profiler
-records `renderer.displacement.input_patches`,
+Above 32,768 input patches, the renderer groups drawables whose displaced
+world-space bounds overlap or touch. The grouping is transitive and includes
+offscreen members. A group either keeps displacement in all camera and
+shadow draws or uses base geometry in all of them. Camera-visible groups are
+considered first, then distance to the nearest member and stable entity ID.
+Groups too large for the remaining budget use base geometry, allowing an
+independent smaller group to keep relief. Overlapping bounds may group
+objects that do not actually share an edge. When more than 128 displacement
+drawables would require grouping, all use base geometry for that frame.
+The segment cap still applies globally to admitted patches.
+
+`last_draws.displacement_rejected_patches` counts omitted patches in overload.
+`displacement_budget_groups` and `displacement_rejected_groups` describe
+oversubscribed group selection. `displacement_group_limit` reports when the
+128-drawable bound prevented that selection. `displacement_budget_fallback`
+is true when the budget forces every group onto base geometry.
+The profiler records `renderer.displacement.input_patches`,
 `renderer.displacement.segment_cap` and `renderer.displacement.budget_fallback`.
 Measure the elapsed time in the opaque and shadow passes.
 
