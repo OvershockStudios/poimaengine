@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.523
+
+- Creators can draw an arrow on a reference image, preview what the agent will receive, and restore the original attachment. [Creator reference images](docs/DESKTOP_EDITOR.md)
+- Windows asset name searches read each label through one checked file handle. A sparse search across 4,096 entries took 719 ms in the matched warm test, down from 1,387 ms. [Test conditions and results](docs/evidence/m2-asset-catalog-fresh-ntfs.md)
+
 ## 0.0.522
 
 - A looping audio emitter can follow wind motion from one to four nearby plants. Agents can inspect each plant’s speed and the gain applied to the existing voice. [Foliage rustle](docs/AUDIO_EVENTS.md#drive-a-continuous-rustle-from-local-wind)
