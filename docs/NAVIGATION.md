@@ -2,7 +2,7 @@
 
 Poima can bake capsule-clearance-aware walkable space from authored static collision geometry and query routes through the native world service. Configure `POIMA_ENABLE_NAVIGATION=ON` to build the pinned Recast/Detour module. The authoring module is independent of simulation and graphics; compiled runtime queries additionally require simulation and a frozen world binding. Discovery exposes `navigation.available` for authoring and `navigation.runtime_available` when both navigation and simulation are built. A compiled game additionally needs a bound world; build availability alone does not grant its per-instance callback. A disabled authoring backend returns `-32003` for the static methods.
 
-These APIs are evolving, outside the stable authoring-core v1 contract. Version 0.0.64 adds a durable world binding, checked export/save content closure and compiled gameplay queries. Navigation uses a single baked mesh with live filtering for declared obstacles. Crowds, avoidance, off-mesh actions, streaming and automatic rebaking remain separate work.
+These APIs are evolving, outside the stable authoring-core v1 contract. Version 0.0.64 adds a durable world binding, checked export/save content closure and compiled gameplay queries. Navigation uses a single baked mesh with live filtering for declared obstacles. Crowd simulation, off-mesh actions, streaming and automatic rebaking remain separate work. Games can opt into [local pair steering](../packages/ai/README.md#local-pair-avoidance) over these routes.
 
 ## Bake collision topology
 

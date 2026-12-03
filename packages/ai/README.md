@@ -303,3 +303,30 @@ authored response remains stable while the conversation completes.
 of four participant records per villager and a 120-tick window.
 The [managed checks](../../tests/ai_social_memory/Poima.SocialMemory.Tests.csproj)
 exercise identity, expiry, eviction, and refused writes.
+
+## Local pair avoidance
+
+Use `LocalAvoidance.Choose` once for a pair of actors on the same open
+walking surface. Supply both committed world positions, capsule radii,
+stable entity IDs and the horizontal velocities each actor would otherwise
+request. For an actor controlled elsewhere, set `CanSteer` to false and
+supply its observed horizontal velocity. Use a lookahead up to three seconds
+and a nonnegative clearance margin added to the two radii.
+
+The helper evaluates at most 13 velocity candidates per actor and at most
+169 candidate pairs. It includes the original velocity, left and right
+deflections, a slower velocity, and a stop. It predicts the minimum planar
+separation over the supplied interval and chooses the least changed clear
+pair in its finite candidate set. Exact ties use stable actor order and
+fixed candidate order. When the original pair satisfies clearance, both
+original velocities pass through. If no pair satisfies clearance, the
+result requests a stop for controlled actors and exposes
+`HasClearCandidate == false`.
+
+Apply both outputs against the same fixed tick and keep navigation goals
+and route progress in game state. The helper keeps no state or cache.
+The game owns obstacle selection, clearance to static geometry, and what
+happens if no candidate can proceed. Prediction uses constant horizontal
+velocities. Use the physics controller for actual movement and measure the
+committed result. For a full worked example with a retained moving
+checkpoint, see [Avoidance Plaza](../../examples/avoidance-plaza/README.md).
