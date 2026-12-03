@@ -46,7 +46,7 @@ internal sealed class CreatorWindow : Window
     private string? developmentFolder;
     private ManagedPreviewIdentity? agentManagedPreviewSource;
     private bool SupportsAgentManagedPreview => options is
-        { InstalledManagedPreviewSdk: not null, InstalledGameplayBuildToolsReady: false, DevelopmentProfiles: null } &&
+        { InstalledManagedPreviewSdk: not null, DevelopmentProfiles: null } &&
         File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject)) && CanEditStarterSource(project);
 
     private static bool CanEditStarterSource(ProjectLocation current)

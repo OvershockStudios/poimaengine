@@ -75,6 +75,7 @@ internal static class WindowsGameplayTools
             var projectFile = Path.GetFileName(project.Manifest);
             var context = tools?.Ready == true ? $$"""
                 Poima configured profile `{{ProfileName}}` for `{{projectFile}}`. Agree on the game brief before editing.
+                For a managed starter preview, use poima_managed_preview if the creator granted C# preview access. Use the project profile and its separate permissions for Native AOT publishing.
                 For build work, use `poima_reference` with guide `creator-gameplay` and the section that matches the task: `Write compiled C# gameplay`, `Publish and attach`, or `Check the playable build`. If that tool is absent, use `poima_call` with `world.reference`.
                 Inspect the world and starter source before editing. Use the profile to publish, run checks, and retain a passing build for Play. A guide name alone lists its headings.
                 """ : $$"""

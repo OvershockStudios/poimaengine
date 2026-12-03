@@ -77,7 +77,7 @@ diagnostic and leaves the last standalone build available. **Play** leaves
 the managed preview and opens the saved project, including any published
 Native AOT gameplay already attached to it.
 
-With the .NET SDK and without the native build tools, finish the game brief
+With the x64 .NET 10 SDK installed, finish the game brief
 and enable **Allow Codex to edit, build and run C# gameplay** in **Connection
 settings** before starting a new Codex chat. The tool reads and replaces only
 `gameplay-src/Game.cs` and builds that exact source with the installed SDK.
@@ -99,7 +99,8 @@ reconcile their contents before continuing.
 Use **Set up gameplay builds** to install MSVC and a Windows SDK when you
 want to publish new C# gameplay for standalone export. The full build tools
 profile also enables agent C# source editing and attachment of published
-modules. Without an SDK, **Create without build tools** gives you scene
+modules. The managed starter preview and Native AOT publishing have separate
+permissions when both workflows are available. Without an SDK, **Create without build tools** gives you scene
 editing, standalone export, and gameplay verification with engine components
 and any already attached Native AOT module. **Back** returns to the project
 form and keeps the name you entered.
