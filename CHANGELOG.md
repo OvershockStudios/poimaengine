@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.529
+
+- The locomotion yard includes an optional walk-to-idle recipe for the Knight. It holds the outgoing walk clock for one tick and supports resuming movement mid-transition. The example includes measured foot trajectories and landing offsets at two walk speeds. [Locomotion yard](examples/locomotion-yard/README.md)
+
 ## 0.0.528
 
 - The profiler can identify the cooked model, primitive and level of detail responsible for an immutable geometry upload. It reports copied bytes by buffer and records the wait once for the batch. [Geometry upload profiling](docs/PROFILER.md)

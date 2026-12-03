@@ -353,8 +353,11 @@ sole after body travel stopped.
 The supporting right sole stayed within 0.001 mm of the same anchor. The left
 sole landed one tick later and its support-relative landing point moved by
 179 mm at 1× and 110 mm at 0.75×. Its surface-normal step at 1× grew from 1.24
-to 2.11 mm. These are committed geometry measurements. Normal-speed visual
-review of the rate-held take remains open. [Native results](../../docs/evidence/m2-knight-held-stop.json)
+to 2.11 mm. Windows 0.0.523 also rendered 264 frames of the four takes from fixed side
+and three-quarter cameras. Both policies matched through the stop tick.
+In the side view the final boot positions differed by 32 and 19 pixels at
+the two paces. The three-quarter view partially obscured the feet. Use the
+recipe when that landing position suits the action. [Native results](../../docs/evidence/m2-knight-held-stop.json)
 
 ```sh
 python tests/knight_stop_contact_contract.py /path/to/poima \
