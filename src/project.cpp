@@ -450,6 +450,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_screen_reflections)result["needs_screen_reflections"]=true;
     if(p.content.needs_screen_contact_shadows)result["needs_screen_contact_shadows"]=true;
     if(p.content.needs_irradiance_volumes)result["needs_irradiance_volumes"]=true;
+    if(p.content.needs_solar_irradiance)result["needs_solar_irradiance"]=true;
     if(p.content.needs_screen_diffuse_bounce)result["needs_screen_diffuse_bounce"]=true;
     if(p.content.needs_screen_diffuse_bounce_half_resolution)
         result["needs_screen_diffuse_bounce_half_resolution"]=true;
@@ -564,6 +565,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Screen contact shadows require a compatible Vulkan runtime.");
     require(!content.needs_irradiance_volumes || runtime.at("features").value("irradiance_volumes",false),
         "Irradiance volumes require a compatible Vulkan runtime.");
+    require(!content.needs_solar_irradiance || runtime.at("features").value("solar_irradiance",false),
+        "Solar irradiance requires a compatible simulation and Vulkan runtime.");
     require(!content.needs_screen_diffuse_bounce || runtime.at("features").value("screen_diffuse_bounce",false),
         "Screen diffuse bounce requires a compatible Vulkan runtime.");
     require(!content.needs_screen_diffuse_bounce_half_resolution ||
@@ -741,7 +744,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
         "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_bathymetry","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_tint_gradients","scene_particle_ribbons",
         "particle_velocity_inheritance","particle_emission_toggle","particle_weather_wind","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","cloud_depth_composition","screen_reflections","depth_of_field","foliage_motion","foliage_water_current","foliage_weather_wind",
-        "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes",
+        "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes","solar_irradiance",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
         "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images","model_vertex_colors"},
         {"simulation","renderer","audio","managed","editor"});
@@ -766,6 +769,9 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         "Runtime ACES 2 SDR requires Vulkan tone mapping support.");
     require(!features.value("irradiance_volumes",false) || features.at("renderer")==true,
         "Irradiance volumes require renderer support.");
+    require(!features.value("solar_irradiance",false) ||
+        (features.value("irradiance_volumes",false) && features.at("simulation")==true),
+        "Runtime solar irradiance requires simulation and irradiance volumes.");
     require(!features.value("screen_contact_shadows",false) || features.at("renderer")==true,
         "Runtime screen contact shadows require renderer support.");
     require(!features.value("screen_diffuse_bounce",false) || features.at("renderer")==true,
@@ -964,6 +970,7 @@ struct VerifiedGame {
     bool needs_screen_contact_shadows=false;
     bool needs_screen_diffuse_bounce=false;
     bool needs_irradiance_volumes=false;
+    bool needs_solar_irradiance=false;
     bool needs_geometric_specular_aa=false;
     bool needs_screen_diffuse_bounce_half_resolution=false;
     bool needs_depth_of_field=false;
@@ -1092,6 +1099,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.needs_screen_reflections=content.needs_screen_reflections;
     result.needs_screen_contact_shadows=content.needs_screen_contact_shadows;
     result.needs_irradiance_volumes=content.needs_irradiance_volumes;
+    result.needs_solar_irradiance=content.needs_solar_irradiance;
     result.needs_screen_diffuse_bounce=content.needs_screen_diffuse_bounce;
     result.needs_geometric_specular_aa=content.needs_geometric_specular_aa;
     result.needs_screen_diffuse_bounce_half_resolution=content.needs_screen_diffuse_bounce_half_resolution;
@@ -1909,6 +1917,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.needs_screen_reflections)result["needs_screen_reflections"]=true;
         if(game.needs_screen_contact_shadows)result["needs_screen_contact_shadows"]=true;
         if(game.needs_irradiance_volumes)result["needs_irradiance_volumes"]=true;
+        if(game.needs_solar_irradiance)result["needs_solar_irradiance"]=true;
         if(game.needs_screen_diffuse_bounce)result["needs_screen_diffuse_bounce"]=true;
         if(game.needs_geometric_specular_aa)result["needs_geometric_specular_aa"]=true;
         if(game.needs_screen_diffuse_bounce_half_resolution)result["needs_screen_diffuse_bounce_half_resolution"]=true;

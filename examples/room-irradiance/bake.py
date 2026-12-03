@@ -146,7 +146,7 @@ def light_from(entities, identifier, kind):
                       light.get('range',0),light['enabled'],cone)
 
 
-def incoming(origin, direction, geometry, lights):
+def incoming(origin, direction, geometry, lights, toward_sun=None):
     closest, surface, nearest = MAX_DISTANCE, None, None
     for box in geometry:
         hit = box.hit(origin, direction, closest)
@@ -159,6 +159,14 @@ def incoming(origin, direction, geometry, lights):
     position = add(origin, direction, closest)
     offset = add(position, normal, EPSILON*2)
     albedo, radiance = surface.material_at(nearest)
+    if toward_sun is not None:
+        weight = dot(toward_sun, normal) / math.pi
+        if toward_sun[1] <= 0 or weight <= 0 or not any(albedo):
+            return (0., 0., 0.)
+        if any(box.contains(offset) or box.hit(offset, toward_sun, MAX_DISTANCE, occlusion=True)
+               for box in geometry):
+            return (0., 0., 0.)
+        return tuple(channel*weight for channel in albedo)
     if not any(albedo):
         return radiance
     for light in lights:
@@ -233,7 +241,8 @@ def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., f
     return bake_volume(geometry, lights, probe, minimum, maximum, strength, fade, samples_per_axis)
 
 
-def bake_volume(geometry, lights, probe, minimum, maximum, strength, fade, samples_per_axis):
+def bake_volume(geometry, lights, probe, minimum, maximum, strength, fade, samples_per_axis,
+                *, toward_sun=None):
     faces=[]
     weight = math.pi / samples_per_axis
     for axis in FACES:
@@ -245,7 +254,7 @@ def bake_volume(geometry, lights, probe, minimum, maximum, strength, fade, sampl
             angle=math.tau*i*((math.sqrt(5)-1)/2)
             direction=add(add(tuple(math.sqrt(1-u)*a for a in axis),tangent,math.sqrt(u)*math.cos(angle)),
                           bitangent,math.sqrt(u)*math.sin(angle))
-            total=add(total,incoming(probe,direction,geometry,lights),weight)
+            total=add(total,incoming(probe,direction,geometry,lights,toward_sun),weight)
         if any(c>64 for c in total):
             raise ValueError('Baked irradiance exceeds the supported 64-unit HDR range')
         faces.append(total)
@@ -311,6 +320,9 @@ def main():
     p.add_argument('--mesh-occluder',action='append',default=[],help='opaque mesh entity ID used only to block bake rays')
     p.add_argument('--point',action='append',default=[],help='static point light entity ID')
     p.add_argument('--spot',action='append',default=[],help='static spot light entity ID')
+    p.add_argument('--solar-id',action='append',default=[],help='stable room ID in placement order')
+    p.add_argument('--solar-key',action='append',nargs=4,default=[],metavar=('MINUTE','SUN_X','SUN_Y','SUN_Z'),
+                   help='minute of day and unit world direction toward the sun; supply two to eight in order')
     placement=p.add_mutually_exclusive_group(required=True)
     placement.add_argument('--probe',nargs=3,type=float)
     placement.add_argument('--zone',nargs=6,type=float,action='append',
@@ -337,6 +349,29 @@ def main():
         zones=[(bounds[:3],bounds[3:]) for bounds in args.zone] if args.zone else [(args.minimum,args.maximum)]
         planned=[room_bounds(minimum,maximum) for minimum,maximum in zones]
         validate_zones(rooms, planned, args.strength, args.fade)
+        solar_keys = []
+        if args.solar_key or args.solar_id:
+            sky = owner.get('sky')
+            if not isinstance(sky, dict) or sky.get('enabled') is not True:
+                raise ValueError('Solar bake needs an enabled sky linked to a directional Light')
+            sun_id = sky.get('sun')
+            sun_entity = world['entities'].get(sun_id) if isinstance(sun_id, str) else None
+            sun = sun_entity.get('components', {}).get('Light') if sun_entity else None
+            if not isinstance(sun, dict) or sun.get('kind') != 'directional' or sun.get('enabled') is not True:
+                raise ValueError('Solar bake needs an enabled directional Light at the sky sun link')
+            if len(args.solar_id) != len(zones) or not 2 <= len(args.solar_key) <= 8:
+                raise ValueError('Solar bake needs one ID per room and two to eight keys')
+            for room_id in args.solar_id:
+                if len(room_id) != 32 or any(c not in '0123456789abcdef' for c in room_id):
+                    raise ValueError('Solar room ID must use 32 lowercase hexadecimal digits')
+            for minute, *direction in args.solar_key:
+                minute = int(minute)
+                direction = tuple(map(float, direction))
+                if not 0 <= minute < 1440 or solar_keys and solar_keys[-1][0] >= minute:
+                    raise ValueError('Solar bake key minutes must be strictly increasing in [0,1439]')
+                if not math.isclose(math.hypot(*direction), 1., abs_tol=1e-6):
+                    raise ValueError('Each solar bake key requires a unit direction toward the sun')
+                solar_keys.append((minute, direction))
         films = {}
         for key,raw in args.box_wetness:
             film = float(raw)
@@ -346,14 +381,31 @@ def main():
         geometry, lights = scene_inputs(world, args.box, args.point, args.spot, args.samples_per_axis,
             mesh_ids=args.mesh,occluder_ids=args.mesh_occluder,assets=Path(str(args.world)+'.assets'),box_films=films)
         placements=[]
-        for bounds, (minimum, maximum) in zip(planned,zones,strict=True):
+        for index, (bounds, (minimum, maximum)) in enumerate(zip(planned,zones,strict=True)):
             probe = args.probe
             if probe is None:
                 probe = place_probe(minimum, maximum, geometry)
             else:
                 validate_probe(probe, minimum, maximum, geometry)
-            rooms[bounds]=bake_volume(geometry,lights,probe,minimum,maximum,args.strength,args.fade,args.samples_per_axis)
+            previous = rooms.get(bounds, {}).get('solar')
+            room = bake_volume(geometry,lights,probe,minimum,maximum,args.strength,args.fade,args.samples_per_axis)
+            if solar_keys:
+                room_id = args.solar_id[index]
+                if previous and room_id != previous['id']:
+                    raise ValueError('Solar rebake must keep the existing room ID')
+                keys = []
+                for minute, direction in solar_keys:
+                    transfer = bake_volume(geometry, (), probe, minimum, maximum, 1., 0.,
+                                           args.samples_per_axis, toward_sun=direction)
+                    keys.append(dict(minute_of_day=minute, irradiance_per_lux=transfer['irradiance']))
+                room['solar'] = dict(id=room_id, keys=keys)
+            elif previous:
+                room['solar'] = previous
+            rooms[bounds] = room
             placements.append(dict(minimum_m=minimum,maximum_m=maximum,probe_m=probe))
+        solar_ids = [room['solar']['id'] for room in rooms.values() if 'solar' in room]
+        if len(solar_ids) != len(set(solar_ids)):
+            raise ValueError('Solar irradiance room IDs must be unique')
     except (OSError, KeyError, ValueError) as error:
         p.error(str(error))
     owner['irradiance_volumes']=list(rooms.values())
