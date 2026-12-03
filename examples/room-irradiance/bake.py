@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Bake one static box room into a guarded LightingEnvironment edit."""
+"""Bake static box-room irradiance into one guarded LightingEnvironment edit."""
 import argparse
 from dataclasses import dataclass
+from itertools import combinations, product
 import json
 import math
 from pathlib import Path
+import struct
+import sys
 import uuid
 
 FACES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
@@ -140,20 +143,32 @@ def incoming(origin, direction, geometry, lights):
     return radiance
 
 
-def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., fade=0., *,
-         samples_per_axis=DEFAULT_SAMPLES_PER_AXIS):
-    if (not isinstance(samples_per_axis, int) or
+def scene_inputs(world, geometry_ids, light_ids, samples_per_axis):
+    if (type(samples_per_axis) is not int or
             not DEFAULT_SAMPLES_PER_AXIS <= samples_per_axis <= MAX_SAMPLES_PER_AXIS):
         raise ValueError(f'Samples per axis must be an integer in [{DEFAULT_SAMPLES_PER_AXIS}, {MAX_SAMPLES_PER_AXIS}]')
     if not (0<len(geometry_ids)<=128 and len(light_ids)<=16 and
             len(set(geometry_ids))==len(geometry_ids) and len(set(light_ids))==len(light_ids)):
         raise ValueError('Choose one to 128 unique boxes and up to 16 unique point lights')
+    return ([box_from(world['entities'], key) for key in geometry_ids],
+            [light_from(world['entities'], key) for key in light_ids])
+
+
+def validate_probe(probe, minimum, maximum, geometry):
     if not all(math.isfinite(x) and lo < x < hi for lo,x,hi in zip(minimum,probe,maximum,strict=True)):
         raise ValueError('The probe must lie strictly inside its room')
-    geometry=[box_from(world['entities'], key) for key in geometry_ids]
-    lights=[light_from(world['entities'], key) for key in light_ids]
     if any(box.contains(probe,EPSILON) for box in geometry):
         raise ValueError('The probe must be in free space')
+
+
+def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., fade=0., *,
+         samples_per_axis=DEFAULT_SAMPLES_PER_AXIS):
+    geometry, lights = scene_inputs(world, geometry_ids, light_ids, samples_per_axis)
+    validate_probe(probe, minimum, maximum, geometry)
+    return bake_volume(geometry, lights, probe, minimum, maximum, strength, fade, samples_per_axis)
+
+
+def bake_volume(geometry, lights, probe, minimum, maximum, strength, fade, samples_per_axis):
     faces=[]
     weight = math.pi / samples_per_axis
     for axis in FACES:
@@ -172,38 +187,107 @@ def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., f
     return dict(minimum_m=minimum, maximum_m=maximum, irradiance=faces, strength=strength, fade_m=fade)
 
 
+def float32(value):
+    return struct.unpack('f', struct.pack('f', value))[0]
+
+
+def room_bounds(minimum, maximum):
+    coordinates = (*minimum, *maximum)
+    if not all(math.isfinite(value) and -100000 <= value <= 100000 for value in coordinates):
+        raise ValueError('Room coordinates must be finite and within [-100000, 100000] meters')
+    # Honor the same stored precision as the renderer, including when the
+    # prior transaction wrote a decimal boundary back as a binary32 value.
+    return struct.unpack('6f', struct.pack('6f', *coordinates))
+
+
+def validate_zones(previous_rooms, planned, strength, fade):
+    if not (0 <= strength <= 1 and 0 <= fade <= 32):
+        raise ValueError('Strength and fade must be finite and within [0, 1] and [0, 32]')
+    if len(set(planned)) != len(planned):
+        raise ValueError('Each planned zone must have unique bounds')
+    bounds = set(previous_rooms) | set(planned)
+    if len(bounds) > 4:
+        raise ValueError('The lighting environment supports at most four irradiance zones')
+    for room in planned:
+        if any(float32(high-low) < max(float32(.01), 2*float32(fade))
+               for low,high in zip(room[:3],room[3:],strict=True)):
+            raise ValueError('Each zone axis needs at least 0.01 m and space for both fade edges')
+    for first, second in combinations(bounds, 2):
+        if all(a_lo < b_hi and b_lo < a_hi for a_lo,a_hi,b_lo,b_hi in
+               zip(first[:3], first[3:], second[:3], second[3:], strict=True)):
+            raise ValueError('Irradiance zones must have disjoint interiors')
+
+
+def place_probe(minimum, maximum, geometry):
+    extents = tuple(hi-lo for lo,hi in zip(minimum,maximum,strict=True))
+    center = tuple(lo + .5*extent for lo,extent in zip(minimum,extents,strict=True))
+    fractions = (.125, .25, .5, .75, .875)
+    margin = min(.02, .1*min(extents))
+    choices = []
+    for offset in product(fractions, repeat=3):
+        point = tuple(lo + fraction*extent for lo,fraction,extent in zip(minimum,offset,extents,strict=True))
+        # Reject points near a selected box face. The padding is applied
+        # along box-local axes, including rotated geometry.
+        if not any(box.contains(point, margin) for box in geometry):
+            choices.append(point)
+    if not choices:
+        raise ValueError(f'No free probe candidate inside zone {minimum} to {maximum}; adjust bounds or use a manual probe')
+    return min(choices, key=lambda point: (math.dist(point, center), point))
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('world',type=Path)
     p.add_argument('--environment',required=True)
     p.add_argument('--box',action='append',required=True)
     p.add_argument('--point',action='append',default=[])
-    p.add_argument('--probe',nargs=3,type=float,required=True)
-    p.add_argument('--minimum',nargs=3,type=float,required=True)
-    p.add_argument('--maximum',nargs=3,type=float,required=True)
+    placement=p.add_mutually_exclusive_group(required=True)
+    placement.add_argument('--probe',nargs=3,type=float)
+    placement.add_argument('--zone',nargs=6,type=float,action='append',
+                           metavar=('X_MIN','Y_MIN','Z_MIN','X_MAX','Y_MAX','Z_MAX'),
+                           help='place one probe inside these bounds; repeat for disjoint zones')
+    p.add_argument('--minimum',nargs=3,type=float)
+    p.add_argument('--maximum',nargs=3,type=float)
     p.add_argument('--strength',type=float,default=1.)
     p.add_argument('--fade',type=float,default=0.)
     p.add_argument('--samples-per-axis', type=int, metavar='COUNT', default=DEFAULT_SAMPLES_PER_AXIS,
                    help=f'offline rays per face ({DEFAULT_SAMPLES_PER_AXIS}–{MAX_SAMPLES_PER_AXIS}, '
                         f'default {DEFAULT_SAMPLES_PER_AXIS})')
+    p.add_argument('--report-probes',action='store_true', help='write selected bounds and probe positions to stderr')
     args=p.parse_args()
-    if not DEFAULT_SAMPLES_PER_AXIS <= args.samples_per_axis <= MAX_SAMPLES_PER_AXIS:
-        p.error(f'--samples-per-axis must be in [{DEFAULT_SAMPLES_PER_AXIS}, {MAX_SAMPLES_PER_AXIS}]')
-    world=json.loads(args.world.read_text(encoding='utf-8'))
-    room=bake(world,args.box,args.point,args.probe,args.minimum,args.maximum,args.strength,args.fade,
-              samples_per_axis=args.samples_per_axis)
-    owner=world['entities'][args.environment]['components']['LightingEnvironment']
-    rooms=owner.get('irradiance_volumes',[])
-    for index,previous in enumerate(rooms):
-        if previous['minimum_m']==room['minimum_m'] and previous['maximum_m']==room['maximum_m']:
-            rooms[index]=room
-            break
-    else:
-        rooms.append(room)
-    owner['irradiance_volumes']=rooms
-    print(json.dumps(dict(jsonrpc='2.0',id=1,method='world.transact',params=dict(
+    if args.zone and (args.minimum is not None or args.maximum is not None):
+        p.error('--zone supplies its own bounds')
+    if args.probe and (args.minimum is None or args.maximum is None):
+        p.error('--probe requires --minimum and --maximum')
+    try:
+        world=json.loads(args.world.read_text(encoding='utf-8'))
+        owner=world['entities'][args.environment]['components']['LightingEnvironment']
+        rooms={room_bounds(room['minimum_m'],room['maximum_m']):room
+               for room in owner.get('irradiance_volumes',[])}
+        zones=[(bounds[:3],bounds[3:]) for bounds in args.zone] if args.zone else [(args.minimum,args.maximum)]
+        planned=[room_bounds(minimum,maximum) for minimum,maximum in zones]
+        validate_zones(rooms, planned, args.strength, args.fade)
+        geometry, lights = scene_inputs(world, args.box, args.point, args.samples_per_axis)
+        placements=[]
+        for bounds, (minimum, maximum) in zip(planned,zones,strict=True):
+            probe = args.probe
+            if probe is None:
+                probe = place_probe(minimum, maximum, geometry)
+            else:
+                validate_probe(probe, minimum, maximum, geometry)
+            rooms[bounds]=bake_volume(geometry,lights,probe,minimum,maximum,args.strength,args.fade,args.samples_per_axis)
+            placements.append(dict(minimum_m=minimum,maximum_m=maximum,probe_m=probe))
+    except (OSError, KeyError, ValueError) as error:
+        p.error(str(error))
+    owner['irradiance_volumes']=list(rooms.values())
+    output=dict(jsonrpc='2.0',id=1,method='world.transact',params=dict(
         base_revision=world['revision'], request_id=uuid.uuid4().hex, ops=[dict(op='component.set',id=args.environment,
-        type='LightingEnvironment',value=owner)])), allow_nan=False))
+        type='LightingEnvironment',value=owner)]))
+    if args.report_probes:
+        print(json.dumps(dict(base_revision=world['revision'], samples_per_axis=args.samples_per_axis,
+                              placements=placements), allow_nan=False),file=sys.stderr)
+    print(json.dumps(output, allow_nan=False))
+
 
 if __name__=='__main__':
     main()

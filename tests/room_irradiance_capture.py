@@ -28,6 +28,7 @@ BLUE = [.015,.035,.85]
 BLACK = [0.,0.,0.]
 GEO = (DONOR, SEALED, FLOOR, FRONT, BACK)
 ROOM_IDS = (A, ROTATED, B)
+CENTER_OBSTRUCTION = uid(9815)
 PROBE_POINTS = ((-2.35,1.65,-5.035),(-1.15,.63,-5.1),(2.25,1.65,-5.035))
 NORMALS = ((0,0,1), (math.sin(math.radians(55)),0,math.cos(math.radians(55))), (0,0,1))
 SCALAR = .96 / math.pi
@@ -315,6 +316,91 @@ class Room(Qualification):
         finally:
             hidden.rename(self.source)
 
+    def qualify_zones(self):
+        self.author()
+        left, right = [(*minimum,*maximum) for minimum,maximum,_ in ROOMS]
+        center = [(lo + hi) / 2 for lo,hi in zip(left[:3],left[3:],strict=True)]
+        # Keep a 1.2 m doorway in the rear divider while the near jamb
+        # masks the adjacent alcove from the off-camera donor.
+        self.edit([*box(BACK,(0.,1.5,-6.6),(.2,3.,2.8),BLACK),
+                   dict(op='entity.create',id=CENTER_OBSTRUCTION,name='Masonry post in lit zone'),
+                   *box(CENTER_OBSTRUCTION,center,(.3,.45,.3),BLACK,angle=25)])
+        geometry = (*GEO,CENTER_OBSTRUCTION)
+        baker = Path(__file__).resolve().parents[1] / 'examples/room-irradiance/bake.py'
+        base = [sys.executable,baker,self.world,'--environment',ENV,'--point',POINT,'--report-probes']
+        for identifier in geometry:
+            base.extend(['--box',identifier])
+
+        def plan(*zones):
+            command = list(base)
+            for zone in zones:
+                command.extend(['--zone',*zone])
+            request = json.loads(self.invoke(command))
+            placement_report = json.loads(self.report['calls'][-1]['stderr'])
+            assert request['params']['base_revision'] == placement_report['base_revision'] == self.revision
+            return request, placement_report['placements']
+
+        before = self.world.read_bytes()
+        overlapping = (*left[:3], *right[3:])
+        filled = (-.1,1.4,-3.9,.1,1.6,-3.7)
+        for label,zones,message in (
+                ('overlap',(left,overlapping),'disjoint interiors'),
+                ('duplicate',(left,left),'unique bounds'),
+                ('filled',(left,filled),'No free probe candidate'),
+                ('over-cap',tuple((x,.01,-7,x+1,3,-.7) for x in range(5)),'at most four')):
+            try:
+                plan(*zones)
+            except RuntimeError:
+                failure=self.report['calls'][-1]
+                assert failure['exit_code']==2 and not failure['stdout'] and message in failure['stderr'], label
+            else:
+                raise AssertionError(f'Invalid zone plan accepted: {label}')
+            assert self.world.read_bytes()==before
+
+        request, placements = plan(left,right)
+        repeat_request, repeat_placements = plan(left,right)
+        assert request['params']['ops'] == repeat_request['params']['ops']
+        assert placements == repeat_placements and self.world.read_bytes()==before
+        assert placements[0]['probe_m'] != center
+        assert math.dist(placements[1]['probe_m'], [(lo+hi)/2 for lo,hi in zip(right[:3],right[3:],strict=True)]) < 1e-12
+        rooms = request['params']['ops'][0]['value']['irradiance_volumes']
+        assert rooms[0]['irradiance'][4][0]>.02
+        assert all(not any(face) for face in rooms[1]['irradiance'])
+        for placement,room in zip(placements,rooms,strict=True):
+            manual = bake(json.loads(before),geometry,[POINT],placement['probe_m'],placement['minimum_m'],placement['maximum_m'])
+            assert json.dumps(room,sort_keys=True) == json.dumps(manual,sort_keys=True)
+
+        def apply(request):
+            response = self.invoke([self.binary,'world',self.native(self.world)],stdin=json.dumps(request)+'\n')
+            result = json.loads(response)['result']
+            assert result['committed'] and result['revision']==self.revision+1
+            self.revision = result['revision']
+
+        omitted = self.frame('zones-omitted')
+        apply(request)
+        localized = self.frame('zones-automatic')
+        self.check_effect(omitted,localized,rooms)
+        saved = self.world.read_bytes()
+        response = self.invoke([self.binary,'world',self.native(self.world)],stdin=json.dumps(repeat_request)+'\n')
+        assert 'error' in json.loads(response) and self.world.read_bytes()==saved
+        refresh,_ = plan(left)
+        refreshed = refresh['params']['ops'][0]['value']['irradiance_volumes']
+        assert len(refreshed)==2 and refreshed[1]==json.loads(saved)['entities'][ENV]['components']['LightingEnvironment']['irradiance_volumes'][1]
+        apply(refresh)
+        assert self.frame('zones-rebaked')==localized
+        source = rooms[0]
+        wide=source | dict(maximum_m=right[3:])
+        self.edit([self.environment([wide])])
+        global_frame = self.frame('zones-room-wide')
+        if localized:
+            for i,(plain,broad,split) in enumerate(zip(omitted['probes'],global_frame['probes'],localized['probes'],strict=True)):
+                if i < 2:
+                    assert broad==split
+                else:
+                    assert plain==split and broad['raw_hdr'][0]-plain['raw_hdr'][0]>.004
+                assert plain['depth']==broad['depth'] and plain['shading_normal']==broad['shading_normal']
+        self.report['checks']['automatic_zones']=dict(placements=placements,rooms=rooms)
+
     def qualify(self):
         self.report['checks']['uniform_radiance']=uniform_radiance_control()
         self.report['checks']['sampling_quality']=sampling_quality_control()
@@ -376,7 +462,10 @@ class Room(Qualification):
 
     def run_checks(self):
         try:
-            self.qualify()
+            if self.options.auto_zones:
+                self.qualify_zones()
+            else:
+                self.qualify()
             self.report['passed']=True
         except BaseException:
             self.report['failure']=traceback.format_exc()
@@ -392,6 +481,7 @@ if __name__=='__main__':
     p.add_argument('binary',type=Path)
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--gpu',type=int)
+    p.add_argument('--auto-zones',action='store_true',help='compare automatic zones with a room-wide bake')
     p.add_argument('--retained',type=Path)
     p.add_argument('--runtime',type=Path)
     p.add_argument('--windows-interop',action='store_true')

@@ -157,6 +157,47 @@ donor against an independent irradiance integral and a fully blocked control.
 With `--runtime`, the witness also opens the relocated game with its source path
 hidden and compares the frame to the authored capture.
 
+### Place probes in several authored zones
+
+Use a repeatable `--zone X_MIN Y_MIN Z_MIN X_MAX Y_MAX Z_MAX` in place of
+`--probe`, `--minimum` and `--maximum`. Give the doorway side and the
+shaded alcove separate bounds. Use the same selected static `--box` and
+optional `--point` inputs across those zones so the bake can see occluders
+and lights outside each zone. The baker emits one revision-guarded
+`world.transact` request for all zones on standard output. An existing
+volume with matching bounds is replaced and other volumes are retained.
+Use the current committed world when preparing a replacement.
+
+```bash
+python examples/room-irradiance/bake.py world.json --environment "$environment" \
+  --box "$donor_panel" --box "$door_jamb" --box "$alcove_wall" --point "$light" \
+  --zone -4 0 -7 -0.1 3 -0.7 --zone 0.1 0 -7 4 3 -0.7 \
+  --samples-per-axis 768 --report-probes > room-bake.json
+```
+
+Each zone tests 125 candidate points on an interior lattice. The baker
+chooses the free point closest to the center. It pads the selected boxes by
+up to 2 cm during placement, including rotated boxes. A stable coordinate
+order breaks ties. If every candidate is blocked, the command stops before
+emitting a transaction. Adjust the zone or use a manually chosen probe in
+a tight space. `--report-probes` writes the source revision, sample count,
+bounds and chosen points as separate JSON on standard error. Keep that
+report alongside the generated transaction when the bake needs review.
+
+Choose bounds that correspond to meaningful differences in indirect light.
+Automatic placement uses the selected geometry for clearance and does
+one bake per zone. It does not detect room boundaries, doorway states, or
+where illumination changes within the zone. This option retains the same
+four-volume limit, output format and runtime lookup as manual placement.
+If the source revision advances before applying the request, inspect the
+new scene and regenerate the bake.
+
+Run `tests/room_irradiance_capture.py` with `--auto-zones` to exercise
+automatic placement around a blocked zone center, a shaded alcove,
+the revision guard, and rebaking a single zone while retaining its
+neighbor. Add `--gpu` for native comparisons of omitted, room-wide,
+and separate-zone lighting at unchanged exposure.
+
 ### Compare a bake in the Courtyard
 
 The comparison adds a hooded warm practical to the covered arcade in the
