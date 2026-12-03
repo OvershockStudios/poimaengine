@@ -28,6 +28,8 @@ X_AXIS = [1, 0, 0]
 RIG, CONTROL, ITEM = uid(101), uid(102), uid(103)
 CAMERAS = {name: uid(200 + i) for i, name in enumerate(('player', 'front', 'side', 'top'))}
 OBLIQUE = uid(204)
+FOREARM, PALM = uid(1002), uid(1001)
+FOREARM_LENGTH, WRIST_HEIGHT = .23, 1.0
 ITEM_OFFSET = [0, .128, -.055]
 
 
@@ -51,7 +53,7 @@ def rig_source(path):
     path.write_bytes(glb(doc, blob))
 
 
-def configure(session, motion=False, base_revision=0):
+def configure(session, motion=False, base_revision=0, *, wrist_owned_forearm=False):
     source = session.directory / 'segmented-ribbon.glb'
     rig_source(source)
     imported = session.rpc('asset.import', dict(source=native.native(source)))['asset']
@@ -115,8 +117,12 @@ def configure(session, motion=False, base_revision=0):
     for index in FINGERS:
         box(uid(1000 + index), f'Joint marker {index}', (0, .0215, 0), (.023, .041, .022),
             node(RIG, index), blue if index % 2 else [.26, .59, .9])
-    box(uid(1001), 'Palm marker', (0, .035, 0), (.177, .071, .029), node(RIG, WRIST), blue)
-    box(uid(1002), 'Forearm marker', (0, -.115, 0), (.11, .23, .039), node(RIG, WRIST), blue)
+    box(PALM, 'Palm marker', (0, .035, 0), (.177, .071, .029), node(RIG, WRIST), blue)
+    # Only the palm and fingers inherit wrist flex. Put the forearm's distal
+    # face at the wrist's rest origin in the driving body's frame.
+    parent, wrist_height = (WRIST, 0) if wrist_owned_forearm else (BODY, WRIST_HEIGHT)
+    box(FOREARM, 'Forearm marker', (0, wrist_height - FOREARM_LENGTH / 2, 0),
+        (.11, FOREARM_LENGTH, .039), node(RIG, parent), blue)
     entity(ITEM, 'Lantern handle anchor', transform())
     box(uid(1100), 'Lantern grip bar', (0, 0, 0), (.19, .023, .025), ITEM, amber)
     for index, x in enumerate((-.091, .091)):
@@ -188,11 +194,12 @@ class GripRun:
         return dict(tick=self.tick, weight=weight, wrist=states[node(RIG, WRIST)]['world_matrix'],
                     **self.anchor_alignment())
 
-    def capture(self, output, gpu, name, camera, *, width=640, height=360):
+    def capture(self, output, gpu, name, camera, *, width=640, height=360, reuse_renderer=False):
         path = output / f'{name}-{camera}.bmp'
         camera_id = OBLIQUE if camera == 'oblique' else CAMERAS[camera]
+        reuse = dict(reuse_renderer=True, capture_frames=1, reconstruction='none') if reuse_renderer else {}
         result = self.read('runtime.capture', camera=camera_id, path=native.native(path),
-                           width=width, height=height, samples=1, gpu=gpu)
+                           width=width, height=height, samples=1, gpu=gpu, **reuse)
         assert result['capture_written'] and result['hardware'] and result['nvrhi_errors'] == 0
         return hashlib.sha256(path.read_bytes()).hexdigest()
 

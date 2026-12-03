@@ -104,3 +104,42 @@ representative skinned rig and separately calibrated contacts.
 | Larger benchmark base cooked model | `5ed749ff3a81000c1c144b68a3d2fb85fa435d0be949ef42eee7e1a527700976` |
 | Larger benchmark cooked grip | `da93a5ae3e38abbb73f4f0262cabd16e4ff8845a640a810058ab670631b5e5e0` |
 | Ubuntu executable with cooked channel pages | `66e01753586c96aee61cfec507ca80dbd5b37b117edfd3a5eac065fc6a2d83b9` |
+
+## Forearm ownership and the player silhouette
+
+The original forearm marker inherited the wrist's animated flex. Mounting it
+on the body node puts its distal face at the unchanged wrist origin and
+keeps the proximal endpoint on the intended arm line. The palm, fingers and
+lantern remain on the wrist. The source rig, base clip, action sequence,
+and cameras are the same on both sides of the comparison.
+
+| Player-relative measurement | Wrist-owned | Body-owned |
+| --- | ---: | ---: |
+| Neutral proximal endpoint error | 60.04 mm | <0.001 mm |
+| Equipped proximal endpoint error | 34.49 mm | <0.001 mm |
+| Neutral forearm axis error | 15.0° | <0.001° |
+| Equipped forearm axis error | 8.6° | <0.001° |
+
+The native comparison covered every tick from 0 through 30. The camera,
+arm driver, wrist, palm, all 15 finger transforms and lantern matched
+exactly between the two takes. The distal endpoint stayed on the wrist
+origin and the calibrated attachment measurements stayed at 0 m and 0°.
+
+Windows Poima 0.0.523 passed 228 headless requests across two owners.
+The [fixture](../../tests/static_grip_forearm.py) separately ran 366 requests
+and verified 136 AMD Radeon Graphics hardware captures. Matched player and
+oblique views cover every tick. Front, side and top views cover neutral and
+equipped poses. The player and front views show the wrist flex without the
+old rotation of the entire forearm marker. The side view still crops part
+of the neutral fingertips. The segmented boxes show the hinge and attachment
+geometry. Anatomical skin deformation and physical grip contact remain
+separate observations. The existing corrected fixture also passed 75 native
+calls and two complete cold save comparisons.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Windows executable | `7e7ecec9569c01bc18dd9f7225880be893f665293192be8a6c953235d08e373c` |
+| Headless report | `0e1e3b4bd1c39adbd39090a92dd333362f58f84b89004e141976a73f7ee526f0` |
+| Rendered report | `ce8d69dca9eab2d6cb85d7a5bd2966430e0d24ab36ebeaa967c32f320be1b167` |
+| Native capture audit | `7c27e2278d6e2c062cd87b7345b6116deb26b55e4de9cacc874c9027df2d57c7` |
+| Matched 60 fps replay | `c43a1db6204794177d20400060686ddc68006a86dcdc441631f6d51714f115cb` |

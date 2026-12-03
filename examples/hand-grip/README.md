@@ -124,6 +124,33 @@ restored a 7.0° cruise step. This control smooths layer weight. A moving
 base rotation, blend, or IK solve can still affect final angular motion.
 [Compiled motion evidence](../../docs/evidence/interruptible-hand-grip.md)
 
+## Keep the forearm on the arm driver
+
+Mount a rigid forearm to the joint or entity that owns forearm movement.
+Attach the palm and fingers below the wrist so they inherit wrist flex.
+Align the distal end of the forearm to the wrist origin in the reference pose.
+For a rigid forearm of length `L` along local +Y with a wrist origin at
+`[0, y, 0]` in the driver frame, place the forearm center at
+`[0, y - L/2, 0]` in that frame. A rig with wrist translation needs forearm
+motion or skinning that follows the translating joint.
+
+In the original segmented lantern fixture, the driver is the rig's body node
+and the wrist flexes at a fixed offset in that frame. The old wrist-owned box
+swung its proximal end off the intended arm line by up to 60.04 mm. The
+body-owned box keeps that endpoint on the arm while the camera, wrist, palm,
+fingers and lantern keep identical committed transforms through the grip,
+opening and interrupted regrip. The proximal endpoint is an analytic arm
+marker. Anatomical elbow and shoulder deformation require a skinned rig.
+
+```sh
+python3 tests/static_grip_forearm.py --binary /path/to/poima \
+  --output build/static-grip-forearm
+```
+
+On a Windows Vulkan build, add `--gpu` to retain matched player and oblique
+frames at each tick and front, side and top views of the neutral and equipped
+poses. [Native comparison](../../docs/evidence/static-hand-grip.md#forearm-ownership-and-the-player-silhouette)
+
 ## Reproduce the first-person fixture
 
 ```sh
