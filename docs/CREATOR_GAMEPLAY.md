@@ -214,6 +214,58 @@ the current world owner. If the revision changes, bake again from the latest
 saved world. The bundled two-zone example can run in a separate starter
 project without modifying the creator's game.
 
+## Resolve control prompts from a saved profile
+
+When the creator asks which button performs an action, resolve it from the
+saved input profile selected for that question. For the project's default,
+read the `input_profile` path returned by `project.inspect`. If the creator
+uses another saved profile, use that explicit path. Relative paths resolve
+beside the entry world. If the path is missing or null, ask which saved
+profile to inspect.
+
+Call these through `poima_call`, substituting the saved profile path:
+
+```json
+{"method":"input.inspect","params":{"path":"settings/default.poima-input.json","read_only":true}}
+{"method":"input.describe","params":{}}
+```
+
+Read `profile` from the inspection only when `persisted` is true. Keep its
+`revision` and `content_hash` with the answer. An unpersisted inspection
+returns engine defaults in place of file contents. Ask for the saved path
+if the profile was never written.
+
+1. For a legacy action such as `use` or `jump`, read
+   `profile.bindings[action]`. For a named action, read
+   `profile.actions[action]` and any `profile.chords[action]` row. Each
+   single control and each chord are separate alternatives.
+2. Match every control ID to the exact `id` in `input.describe.controls`.
+   Use the returned `label` and `device`. Join keys within a chord with
+   **+** and present alternatives with **or**. A keyboard chord requires
+   all its keys held together. Offer the relevant alternatives for the
+   creator's requested device.
+3. If the action exists and there are no alternatives for the requested
+   device, report no digital binding for that device. Analog movement can
+   still be available. If the action is absent from both `bindings` and
+   `actions`, say the profile has no such action. If a control ID cannot
+   be matched, report the missing ID.
+
+For example, saved Use bindings `key.f`, `gamepad.east` and `mouse.3`
+resolve to **F**, **East face button**, or **Right mouse button**. A named
+Reload action can resolve to **Mouse button 4** or **Left Ctrl + R**.
+The catalog gives physical keyboard positions and generic gamepad labels.
+Device-specific glyphs and availability depend on the actual hardware.
+This lookup covers digital action bindings. Analog stick roles and mouse
+look are separate profile settings.
+
+Describe these as bindings in the saved revision. A running player can
+have built-in defaults or an earlier frozen snapshot, and replay consumes
+semantic actions without applying physical bindings. When the active owner
+exposes the applied profile, match its revision and content hash to the
+saved read before calling those bindings active. Otherwise label the answer
+as saved bindings. A saved lookup works without a compiler or a running player.
+[Input profiles](INPUT_PROFILES.md) · [Named actions and chords](INPUT_ACTIONS.md)
+
 ## Choose and place an asset
 
 List the project's cooked assets before importing another copy. Discover
