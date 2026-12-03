@@ -138,6 +138,11 @@ internal sealed class AgentChat : UserControl
         if (creator)
         {
             executable.Text = FindCodex();
+            if (OperatingSystem.IsWindows() && CreatorAgentPreference.Read() is { } saved)
+            {
+                provider.SelectedItem = saved.Provider;
+                if (saved.Executable is not null) SelectedExecutable.Text = saved.Executable;
+            }
             allowEdits.IsChecked = false;
             allowEdits.Content = "Allow Poima world calls without asking";
             ToolTip.SetTip(allowEdits, "Pre-approve Codex calls to Poima's world tools for this connection.");
@@ -241,13 +246,13 @@ internal sealed class AgentChat : UserControl
         AutomationProperties.SetName(allowEdits, "Agent allow world edits");
         AutomationProperties.SetLiveSetting(imageRetryNotice, AutomationLiveSetting.Polite);
         ToolTip.SetTip(addImages, "Send PNG or JPEG references with your next message.");
-        connect.Click += async (_, _) => await (connectingTask = Connect());
+        connect.Click += async (_, _) => await (connectingTask = Connect(remember: true));
         newChat.Click += async (_, _) =>
         {
             if (!newChat.IsEnabled) return;
             thread.Text = "";
             completedBriefReply = null;
-            await (connectingTask = Connect());
+            await (connectingTask = Connect(remember: true));
         };
         disconnect.Click += async (_, _) =>
         {
@@ -595,7 +600,7 @@ internal sealed class AgentChat : UserControl
         Controls();
     }
 
-    private async Task Connect(bool authenticateAntigravity = false)
+    private async Task Connect(bool authenticateAntigravity = false, bool remember = false)
     {
         if (brief?.Planning == true && !SupportsInterview) return;
         if (!CheckBriefSource(out _)) { Controls(); return; }
@@ -687,6 +692,8 @@ internal sealed class AgentChat : UserControl
                 Append("\nNew " + ProviderName + " conversation\n");
             if (current is AcpSession) displayedThread = null;
             ready = true;
+            if (creator && remember && OperatingSystem.IsWindows())
+                CreatorAgentPreference.Remember(ProviderName, SelectedExecutable.Text);
             sentGameplayContext = false;
             status.Text = historyUnavailable ? "Codex resumed the chat. Earlier messages couldn’t be displayed." : "Connected to " + ProviderName + ".";
             Controls();
@@ -742,7 +749,7 @@ internal sealed class AgentChat : UserControl
         finally { agentInstall = null; Controls(); }
         if (installed is null || closing) return;
         field.Text = installed;
-        await (connectingTask = Connect());
+        await (connectingTask = Connect(remember: true));
     }
 
     private static bool RequiresAcpAuthentication(AgentRpcException error) =>
@@ -754,7 +761,7 @@ internal sealed class AgentChat : UserControl
         if (!signIntoAntigravity.IsVisible || !signIntoAntigravity.IsEnabled) return;
         if (session is { } existing)
             await Retire(existing, "Opening Antigravity sign-in…", keepDraftImages: true);
-        if (!closing) await Connect(authenticateAntigravity: true);
+        if (!closing) await Connect(authenticateAntigravity: true, remember: true);
     }
 
     private async Task AuthenticateAntigravity(AcpSession agent, CancellationTokenSource startup)
@@ -793,7 +800,7 @@ internal sealed class AgentChat : UserControl
         }
         finally { connecting = false; Controls(); }
         if (closing) return;
-        if (signedIn) await Connect();
+        if (signedIn) await Connect(remember: true);
         else status.Text = "Claude Code sign-in did not finish. Try again when you’re ready.";
     }
 

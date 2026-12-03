@@ -32,3 +32,21 @@ The manifest, world and brief file remained byte-identical across recovery.
 All Creator processes exited normally. The optional `-CodexBrief` path in
 the [Creator workspace test](../../tests/creator_workspace.ps1) also checks
 the reopened prompt action and the retained brief hash.
+
+## Remembered connection
+
+A follow-up Windows trial used the same installed 0.0.548 native engine and
+desktop bridge with the managed change from `6ea8ff1e`. After the first
+successful connection, each fresh Creator process restored the selected
+provider and the corrected absolute executable path from the Windows user
+preferences. There was no peer traffic on reopen. **Connect** reached the
+local peer without changing the selector or executable field. The same
+three protocol requests in the table reached their peers with the approved
+brief hash intact and byte-identical manifest, world and brief files.
+
+For Antigravity, the trial also temporarily moved the saved executable out
+of place. **Connect** opened **Connection settings** and exposed
+**Install Antigravity**. The successful preference survived the failed
+connection, and **Connect** worked again when the file was restored.
+All Creator processes closed normally. The local peers exercised the
+connection and dispatch flows without provider accounts.

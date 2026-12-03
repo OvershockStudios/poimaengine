@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.587
+
+- Windows Creator remembers the provider and executable from your last successful connection. Reopen a project and select **Connect** to use them again.
+
 ## 0.0.586
 
 - In a reopened Creator project, **Use approved brief** prepares the saved game brief for the selected agent. You can review the request before sending it.
