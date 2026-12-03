@@ -236,7 +236,13 @@ profile adds `needs_foliage_water_current` and requires
 Run `python3 tests/foliage_motion_contract.py POIMA --output DIRECTORY`
 for the headless checks. Run
 `python3 tests/foliage_water_current.py POIMA --output DIRECTORY` for the
-opposing-flow, dry-control and save-continuation fixture. Run
+opposing-flow, dry-control and save-continuation fixture. Add
+`--runtime-root RUNTIME` to check the relocated package and fresh load.
+The Windows replay also compares 24 plants across three fixed underwater
+views under low flow, high flow and high flow with zero bend response.
+[Current-driven foliage qualification](evidence/m2-foliage-water-current-560.json)
+
+Run
 `python3 tests/foliage_motion_capture.py POIMA --runtime-root RUNTIME
 --output DIRECTORY --gpu GPU_INDEX --lighting-path deferred` on an
 installed Windows build for the relocated Vulkan checks. Use

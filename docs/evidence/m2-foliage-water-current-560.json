@@ -1,0 +1,126 @@
+{
+  "scope": "Authored current sampling, Windows native save/export replay and one retained underwater shot.",
+  "source_commit": "d975c3e7",
+  "schema_revision": 277,
+  "engine_version": "0.0.560",
+  "binary_sha256": "51c37f177b3e1d08949b12fc4806963bbe043a367d44ccda809f2f605349de43",
+  "runtime_descriptor_sha256": "82b716e6dcc5b711713c2848541a059a960339afba77d667a1e493f1d24dadd5",
+  "package_features": [
+    "foliage_motion",
+    "foliage_water_current",
+    "water_currents",
+    "cloud_depth_composition"
+  ],
+  "host": {
+    "platform": "Windows x64",
+    "renderer": "Vulkan",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU"
+  },
+  "headless": {
+    "flow_fixture_passed": true,
+    "opposing_direction": true,
+    "dry_plant_zero": true,
+    "initial_still_plant_zero": true,
+    "transformed_yaw_and_scale": true,
+    "continuations": [
+      "source",
+      "restored",
+      "relocated",
+      "fresh-save"
+    ],
+    "immutable_relocated_files": 54,
+    "native_owners_clean": 6,
+    "authoring_rejections": 50
+  },
+  "retained_scene": {
+    "source_world_sha256": "8d7404dac496d07dc9893e00b44fe0a79c5f0755e561e0b936e4a4fbe0e9e47d",
+    "originals_preserved": true,
+    "sample_count_per_hold": 24,
+    "camera_and_fish_equal": true,
+    "high_and_zero_response_committed_water_equal": true,
+    "represented_volume_m3": 281.8566464,
+    "capture_size": [
+      960,
+      540
+    ],
+    "samples": 1,
+    "frames_presented_per_capture": 2,
+    "capture_count": 9,
+    "nvrhi_errors": 0,
+    "scope_limit": "The comparison shows anchored vegetation response. The full pumped frames exposed angular seams at the upper refractive surface in both high-flow variants, including zero response."
+  },
+  "holds": [
+    {
+      "hold": 108,
+      "tick": 318,
+      "visible_projected_tips": 24,
+      "median_projected_tip_displacement_px": 36.42391137151026,
+      "native_pixels_changed_at_tip_projection": 8898,
+      "tip_projection_mask_pixels": 30757,
+      "native_pixels_changed_total": 19499,
+      "low": {
+        "median_current_m_s": 0.06446929483460961,
+        "median_tip_bend_m": 0.1128212677956004,
+        "capture_sha256": "1d0aa493a47decc12e5c826c39455cec2300f20e4ed302236f749352de5691d0"
+      },
+      "high": {
+        "median_current_m_s": 0.28580511331419645,
+        "median_tip_bend_m": 0.4600000025204784,
+        "capture_sha256": "a159a68ee2d6a6c9db9d9aafeedf0d889a2ebf957f8012c5e141a664f89e3f9d"
+      },
+      "still": {
+        "median_current_m_s": 0.28580511331419645,
+        "median_tip_bend_m": 0.0,
+        "capture_sha256": "2bef36270a777d1c2a598aaab612113bb856d3ba62416ab03ecd15e387c77d98"
+      }
+    },
+    {
+      "hold": 142,
+      "tick": 386,
+      "visible_projected_tips": 24,
+      "median_projected_tip_displacement_px": 37.689718584030146,
+      "native_pixels_changed_at_tip_projection": 9170,
+      "tip_projection_mask_pixels": 31017,
+      "native_pixels_changed_total": 25320,
+      "low": {
+        "median_current_m_s": 0.06449188916332835,
+        "median_tip_bend_m": 0.1128608056966236,
+        "capture_sha256": "f15a15191d91152d704f8743d5ba1069bcc3a3554c774ff2d819510bd50d4080"
+      },
+      "high": {
+        "median_current_m_s": 0.2858877455206341,
+        "median_tip_bend_m": 0.4600000025204784,
+        "capture_sha256": "f3c75dec186638a4c8a0d71bfee68fe6a334520424b7e38dc5ac8244a2378344"
+      },
+      "still": {
+        "median_current_m_s": 0.2858877455206341,
+        "median_tip_bend_m": 0.0,
+        "capture_sha256": "cd0b8a733753094f97952f7530ca8c216ff74dd2c342e6aa22fd3771b80723ed"
+      }
+    },
+    {
+      "hold": 181,
+      "tick": 464,
+      "visible_projected_tips": 24,
+      "median_projected_tip_displacement_px": 41.580472704371076,
+      "native_pixels_changed_at_tip_projection": 11173,
+      "tip_projection_mask_pixels": 36281,
+      "native_pixels_changed_total": 37264,
+      "low": {
+        "median_current_m_s": 0.06449640152154157,
+        "median_tip_bend_m": 0.11286870474267104,
+        "capture_sha256": "6f3474783e12a05ccf33af14c480db9aa08d771e460433d8d2666c765b1a066e"
+      },
+      "high": {
+        "median_current_m_s": 0.28590424853847113,
+        "median_tip_bend_m": 0.4600000025204784,
+        "capture_sha256": "751556890049e9e9012425b584b3401d5301dae2592705b70ae79cc572b0553f"
+      },
+      "still": {
+        "median_current_m_s": 0.28590424853847113,
+        "median_tip_bend_m": 0.0,
+        "capture_sha256": "65b57f40a078c3932d7cdf9cc10c34b0964be11bdb564351fcba26e048ea2cc2"
+      }
+    }
+  ]
+}
