@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.629
+
+- The [Creator gameplay guide](docs/CREATOR_GAMEPLAY.md#add-a-jump-and-finish-course-without-a-compiler) includes a precompiled starter recipe for a jump barrier, finish gate and landing pad, with checks an agent can run on the exported game.
+
 ## 0.0.628
 
 - Billboard emitters can [apply linear drag to spray, smoke and mist](docs/PARTICLES.md#slow-spray-and-mist-after-birth). The setting damps live particles in local or world space and survives a save and restart.

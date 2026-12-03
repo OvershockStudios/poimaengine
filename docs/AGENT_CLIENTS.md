@@ -158,6 +158,8 @@ You decide which agent settings to edit.
 
 The [Windows connection trial](evidence/m2-creator-standalone-agent.md)
 checked the three configuration formats against the live Creator project.
+For a compiler-free first edit, ask the connected agent to follow the
+[jump-and-finish starter recipe](CREATOR_GAMEPLAY.md#add-a-jump-and-finish-course-without-a-compiler).
 
 ### Connect from a CLI
 

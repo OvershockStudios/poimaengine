@@ -27,6 +27,94 @@ Clients on earlier builds can send the same arguments as `params` in a
 `poima_call` for `world.reference`.
 
 
+## Add a jump-and-finish course without a compiler
+
+Create a standard starter project. Agree with the creator that the goal is
+to jump the low orange barrier and stop on the green pad under the finish
+gate. The starter's camera looks down the route. The floor, collision and
+player controls use native components. The pad is a visible, solid finish
+marker. The checks below verify arrival on it. The course has no automatic
+win prompt, scoring or reset.
+
+Use the normal Creator connection, or connect an external agent to the
+open Creator project. Through `poima_call`, read `world.inspect`,
+`project.inspect` and `development.profiles`. A compiler-free installation can report
+`precompiled_only: true` and `candidate: true`. The recipe assumes the
+fresh player's entity ends in `02` and starts at `[0,1,2]` on the standard
+starter floor. Stop and inspect the scene if it has already changed.
+
+Preview the following batch with `world.transact` through `poima_call`.
+Use the inspected world revision as `base_revision`, a fresh 32-digit
+lowercase hexadecimal `request_id`, and `preview: true`. The code block
+contains the `ops` array. After the creator approves the change, submit the
+same operations with the current revision, a fresh request ID, and no
+`preview` flag. The five IDs below are reserved for this recipe in the
+fresh starter.
+
+```json
+[
+  {"op": "entity.create", "id": "00000000000000000000000000000065", "name": "Jump barrier"},
+  {"op": "component.set", "id": "00000000000000000000000000000065", "type": "Transform", "value": {"position": [0, 0.225, 0], "rotation": [0, 0, 0, 1], "scale": [1.8, 0.45, 0.35]}},
+  {"op": "component.set", "id": "00000000000000000000000000000065", "type": "MeshRenderer", "value": {"primitive": "box", "visible": true, "albedo": [0.88, 0.22, 0.04]}},
+  {"op": "component.set", "id": "00000000000000000000000000000065", "type": "BoxCollider", "value": {"half_extents": [0.5, 0.5, 0.5], "motion": "static", "mass": 10, "friction": 0.5, "restitution": 0}},
+  {"op": "entity.create", "id": "00000000000000000000000000000066", "name": "Finish gate, left"},
+  {"op": "component.set", "id": "00000000000000000000000000000066", "type": "Transform", "value": {"position": [-1.02, 0.85, -2.5], "rotation": [0, 0, 0, 1], "scale": [0.14, 1.7, 0.14]}},
+  {"op": "component.set", "id": "00000000000000000000000000000066", "type": "MeshRenderer", "value": {"primitive": "box", "visible": true, "albedo": [0.1, 0.8, 0.25]}},
+  {"op": "entity.create", "id": "00000000000000000000000000000067", "name": "Finish gate, right"},
+  {"op": "component.set", "id": "00000000000000000000000000000067", "type": "Transform", "value": {"position": [1.02, 0.85, -2.5], "rotation": [0, 0, 0, 1], "scale": [0.14, 1.7, 0.14]}},
+  {"op": "component.set", "id": "00000000000000000000000000000067", "type": "MeshRenderer", "value": {"primitive": "box", "visible": true, "albedo": [0.1, 0.8, 0.25]}},
+  {"op": "entity.create", "id": "00000000000000000000000000000068", "name": "Finish gate, top"},
+  {"op": "component.set", "id": "00000000000000000000000000000068", "type": "Transform", "value": {"position": [0, 1.77, -2.5], "rotation": [0, 0, 0, 1], "scale": [2.18, 0.14, 0.14]}},
+  {"op": "component.set", "id": "00000000000000000000000000000068", "type": "MeshRenderer", "value": {"primitive": "box", "visible": true, "albedo": [0.1, 0.8, 0.25]}},
+  {"op": "entity.create", "id": "00000000000000000000000000000069", "name": "Finish pad"},
+  {"op": "component.set", "id": "00000000000000000000000000000069", "type": "Transform", "value": {"position": [0, 0.06, -3], "rotation": [0, 0, 0, 1], "scale": [1.8, 0.12, 1]}},
+  {"op": "component.set", "id": "00000000000000000000000000000069", "type": "MeshRenderer", "value": {"primitive": "box", "visible": true, "albedo": [0.1, 0.8, 0.25]}},
+  {"op": "component.set", "id": "00000000000000000000000000000069", "type": "BoxCollider", "value": {"half_extents": [0.5, 0.5, 0.5], "motion": "static", "mass": 10, "friction": 0.5, "restitution": 0}}
+]
+```
+
+Through `poima_call`, read `project.verification.read` with the advertised
+profile name and the project-relative manifest filename. Use that suite's
+hash as `expected_sha256` in `project.verification.write` through
+`poima_checks`. Use the following complete JSON document as `text`.
+Authorize the gameplay check edit when the client asks.
+
+```json
+{
+  "format": "poima.game-verification",
+  "version": 1,
+  "groups": [
+    {"name": "Walking alone hits the barrier", "sequence": [
+      {"step": {"ticks": 40}},
+      {"step": {"ticks": 38, "inputs": [{"entity": "00000000000000000000000000000002", "move": [0, 1]}]}},
+      {"expect": {"label": "Barrier stops forward progress", "method": "runtime.entity", "params": {"id": "00000000000000000000000000000002"}, "path": "/world_matrix/14", "between": [0.35, 0.75]}}
+    ]},
+    {"name": "Jump and cross the finish gate", "sequence": [
+      {"step": {"ticks": 40}},
+      {"step": {"ticks": 13, "inputs": [{"entity": "00000000000000000000000000000002", "move": [0, 1]}]}},
+      {"step": {"ticks": 8, "inputs": [{"entity": "00000000000000000000000000000002", "move": [0, 1], "jump": true}]}},
+      {"expect": {"label": "Player rises above the barrier", "method": "runtime.entity", "params": {"id": "00000000000000000000000000000002"}, "path": "/world_matrix/13", "between": [0.42, 0.82]}},
+      {"step": {"ticks": 53, "inputs": [{"entity": "00000000000000000000000000000002", "move": [0, 1]}]}},
+      {"expect": {"label": "Player crosses the finish gate on the ground", "method": "runtime.entity", "params": {"id": "00000000000000000000000000000002"}, "path": "/world_matrix/14", "between": [-3.13, -2.73]}},
+      {"expect": {"label": "Player has landed", "method": "runtime.entity", "params": {"id": "00000000000000000000000000000002"}, "path": "/world_matrix/13", "between": [0.07, 0.16]}},
+      {"expect": {"label": "Player stays between the gate posts", "method": "runtime.entity", "params": {"id": "00000000000000000000000000000002"}, "path": "/world_matrix/12", "between": [-0.3, 0.3]}},
+      {"expect": {"label": "Finish pad is solid under the arrival point", "method": "runtime.raycast", "params": {"origin": [0, 0.43, -2.93], "direction": [0, -1, 0], "distance": 0.45, "ignore": ["00000000000000000000000000000002"]}, "path": "/hit/entity", "equals": "00000000000000000000000000000069"}}
+    ]}
+  ]
+}
+```
+
+Submit `development.candidate` through `poima_build` using the saved
+suite's hash and the same project selector. With the shipped Windows
+runtime and the compiler-free profile, the approved job exports and checks
+the native scene without compiling the starter's C#. Poll
+`development.inspect` and read `result.passed`. The first group shows
+that walking straight stops short. The second group jumps, lands on the
+finish pad and finds that exact collider under the arrival point. Use
+**Play** for the human run and **Keep tested build** to retain a passing
+candidate. [Check and keep the playable build](#check-the-playable-build) ·
+[Windows and Linux course checks](evidence/m2-compiler-free-starter-course.md).
+
 ## Bake localized indoor lighting
 
 From an authoring-enabled Windows install, use `poima-room-bake.cmd` beside

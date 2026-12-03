@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.628**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.629**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A [starter course trial](evidence/m2-compiler-free-starter-course.md) used the precompiled Windows authoring profile to add a barrier and finish pad, export the revised game, and verify the jump and landing. It used a scripted MCP client and the installed 0.0.602 native host. The course verifies arrival through gameplay checks and has no automatic win state.
 
 A [moving particle emitter](PARTICLES.md#slow-spray-and-mist-after-birth) exercised positive, explicit-zero and omitted drag on a Linux headless development build. Local and world trajectories matched the expected damped motion, and a fresh process reproduced the continuation save byte for byte. Eleven selected legacy responses matched the retained host. Windows rendering of these trajectories remains to be checked.
 
