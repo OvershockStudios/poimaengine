@@ -48,16 +48,87 @@ void triangle_apertures_and_winding(){
         near(back->distance,thick->distance);check(r.inspect().tick==0,"Mesh query advanced simulation.");
     }
 }
+void dense_layered_mesh_keeps_the_nearest_hit(){
+    auto mesh=std::make_shared<MeshAsset>();
+    const auto triangle=[&](float depth,float width){
+        const auto first=static_cast<std::uint32_t>(mesh->vertices.size());
+        for(const auto point:std::array<std::array<float,3>,3>{{
+            {-width,-1,depth},{width,-1,depth},{0,1,depth}}}) {
+            MeshVertex vertex;vertex.position=point;vertex.normal={0,0,1};vertex.tangent={1,0,0,1};
+            mesh->vertices.push_back(vertex);
+        }
+        mesh->indices.insert(mesh->indices.end(),{first,first+1,first+2});
+    };
+    const auto layers=capsule_query_contact_budget+100;
+    // Author the closest layer last. An extra triangle shares that plane
+    // and the contact but has distinct vertices and a higher source ordinal.
+    for(unsigned layer=layers;layer>0;--layer)
+        triangle(-1.f-static_cast<float>(layer-1)*.001f,1.f);
+    triangle(-1.f,.8f);
+    RuntimeEntityDefinition barrier;barrier.id=id(2);barrier.mesh_collider=MeshCollider{mesh};
+    auto d=walls();d.entities={box(1,{0,0,-1.5}),barrier};
+    Runtime r(d);
+    const auto saved=r.save_snapshot(digest);
+    for(const auto half_height:{0.,.2}) {
+        auto cast=query();cast.half_height=half_height;
+        const auto hit=r.capsule_cast(cast);
+        check(hit && hit->entity==id(2) && hit->triangle && hit->normal && !hit->initial_overlap,
+            "Dense mesh lost the nearest obstacle to the farther body.");
+        if(half_height==0) {
+            check(hit->triangle==layers-1,"Equal sphere fractions lost source triangle ordering.");
+        } else {
+            // The capsule solver can round fractions differently for triangles
+            // of different widths, even when both are on the same plane.
+            check(hit->triangle==layers-1 || hit->triangle==layers,
+                "Dense capsule sweep did not reach the closest layer.");
+        }
+        near(hit->distance,.9);
+        near(hit->point_on_query[2],-1);
+        near(hit->point_on_obstacle[2],-1);
+        near((*hit->normal)[2],1);
+    }
+    auto reverse=query();reverse.position[2]=-4;reverse.direction={0,0,1};
+    const auto back=r.capsule_cast(reverse);
+    check(back && back->entity==id(2) && back->triangle==0 && back->normal,
+        "Reversing a dense sweep did not pick the nearest layer on the other side.");
+    near(back->distance,2.9-static_cast<double>(layers-1)*.001);
+    near((*back->normal)[2],-1);
+    check(r.save_snapshot(digest)==saved,"Dense capsule queries modified the native archive.");
+}
 void initial_contacts_and_overlap_only(){
     Runtime r(walls());auto q=query();q.position={0,0,-2};const auto initial=r.capsule_cast(q);
     check(initial && initial->initial_overlap && initial->fraction==0 && initial->distance==0 && initial->penetration_depth>=0,"Start-inside shape was reported as free motion.");
     q.distance=0;const auto overlap=r.capsule_cast(q);check(overlap && overlap->initial_overlap && overlap->fraction==0 && overlap->distance==0,"Zero distance bypassed overlap detection.");
     q.position={0,0,0};check(!r.capsule_cast(q),"Separated zero-distance shape was reported overlapping.");
     q.position={0,0,-1.951};q.radius=.002;const auto touching=r.capsule_cast(q);check(touching && touching->initial_overlap,"Boundary overlap was lost at zero displacement.");
+    auto mesh=std::make_shared<MeshAsset>();
+    for(const auto position:std::array<std::array<float,3>,5>{{
+        {0,0,0},{1,0,0},{0,1,0},{2,0,0},{0,2,0}}}) {
+        MeshVertex vertex;vertex.position=position;vertex.normal={0,0,1};vertex.tangent={1,0,0,1};
+        mesh->vertices.push_back(vertex);
+    }
+    mesh->indices={0,1,2,0,3,4};
+    RuntimeEntityDefinition plane;plane.id=id(1);plane.mesh_collider=MeshCollider{mesh};
+    auto same_plane=walls();same_plane.entities={plane};
+    Runtime tangent(same_plane);
+    auto tangent_query=query();tangent_query.position[2]=.125;tangent_query.radius=.125;
+    tangent_query.distance=0;
+    const auto zero=tangent.capsule_cast(tangent_query);
+    check(zero && zero->initial_overlap && zero->penetration_depth==0 && zero->triangle==0,
+        "Exact signed-zero contact did not retain its source triangle tie.");
+    tangent_query.distance=1;
+    check(tangent.capsule_cast(tangent_query)==zero,"Sweep changed the exact starting contact.");
+    auto candidates=walls();candidates.entities={box(1,{0,0,-2.16}),box(2,{0,0,-2})};
+    Runtime overlaps(candidates);q.position[2]=-2;q.radius=.2;
+    const auto deepest=overlaps.capsule_cast(q);
+    check(deepest && deepest->initial_overlap && deepest->entity==id(2),
+        "A shallower starting contact suppressed the deepest candidate.");
 }
 void stable_ties_and_filters(){
     auto d=walls();d.entities.push_back(box(2,{0,0,-2}));RuntimeEntityDefinition cosmetic;cosmetic.id=id(3);d.entities.push_back(cosmetic);Runtime r(d);auto q=query();
     for(unsigned i=0;i<4;++i)check(r.capsule_cast(q)->entity==id(1),"Equal-fraction hit ignored stable entity tie order.");
+    auto overlap=q;overlap.position={0,0,-2};overlap.distance=0;
+    check(r.capsule_cast(overlap)->entity==id(1),"Equal-depth overlap ignored stable entity tie order.");
     q.ignore={id(1)};check(r.capsule_cast(q)->entity==id(2),"Explicit body ignore was not applied.");q.ignore={id(1),id(2),id(3)};check(!r.capsule_cast(q),"Ignored body or valid cosmetic identity fabricated a hit.");
     q.ignore={id(99)};rejects([&]{r.capsule_cast(q);});q.ignore={id(1),id(1)};rejects([&]{r.capsule_cast(q);});
     auto shifted=walls();shifted.entities[0].transform.position={900000,0,-2};Runtime far(shifted);q=query();q.position[0]=900000;const auto hit=far.capsule_cast(q);check(hit.has_value(),"Far-origin query lost its local narrow-phase contact.");near(hit->point_on_obstacle[0],900000,1e-3);near(hit->distance,1.85);
@@ -81,6 +152,6 @@ void invalid_requests_and_candidate_exhaustion(){
 }
 int main(){try{
     if(!Runtime::available()){std::cout<<"Native capsule queries unavailable; simulation groups skipped.\n";return 0;}
-    primitive_sweep_and_zero_height();triangle_apertures_and_winding();initial_contacts_and_overlap_only();stable_ties_and_filters();invalid_requests_and_candidate_exhaustion();
-    std::cout<<"5 native capsule query groups passed\n";
+    primitive_sweep_and_zero_height();triangle_apertures_and_winding();dense_layered_mesh_keeps_the_nearest_hit();initial_contacts_and_overlap_only();stable_ties_and_filters();invalid_requests_and_candidate_exhaustion();
+    std::cout<<"6 native capsule query groups passed\n";
 }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}}

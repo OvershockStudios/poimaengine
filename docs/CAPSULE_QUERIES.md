@@ -65,6 +65,9 @@ including touching within the narrow-phase tolerance. Initial overlaps select
 the deepest contact; moving casts select the earliest fraction. Exact ties use
 entity, source triangle and contact-point order. These rules stabilize selection
 within the supported backend, not floating-point replay across all platforms.
+The query tightens the native overlap depth or sweep fraction as it finds
+better contacts. Exact ties remain eligible. The same callback and body
+budgets still apply to difficult geometry with many competing contacts.
 
 Only physics colliders participate. HitRegion damage volumes, visual-only
 meshes and texture transparency are separate. Static mesh triangles retain

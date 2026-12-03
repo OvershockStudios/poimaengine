@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Included in Runtime::Impl. Queries never change bodies, clocks or game state.
+    static float capsule_query_cutoff(float ordering) noexcept {
+        // Jolt uses strict cutoffs. Leave equal values available for Poima's
+        // source-identity ties; normalize the zero case against denormal flush.
+        return ordering==0 ? std::numeric_limits<float>::min() :
+            std::nextafter(ordering,std::numeric_limits<float>::infinity());
+    }
     std::optional<CapsuleCastHit> capsule_cast(const CapsuleCastRequest& query) const {
         validate_capsule_cast_request(query);
         std::set<JPH::uint32> ignored;
@@ -42,7 +48,7 @@
             return result;
         };
         const auto key=[](const CapsuleCastHit& hit) {
-            return std::tuple(hit.entity,hit.triangle.value_or(std::numeric_limits<std::uint32_t>::max()),hit.point_on_obstacle,hit.point_on_query);
+            return std::tuple(std::string_view(hit.entity),hit.triangle.value_or(std::numeric_limits<std::uint32_t>::max()),hit.point_on_obstacle,hit.point_on_query);
         };
         struct Overlap final : JPH::CollideShapeCollector {
             const decltype(project)& project_hit;const decltype(key)& tie_key;Budget& budget;std::optional<CapsuleCastHit> hit;
@@ -53,7 +59,10 @@
                 if(value.mPenetrationDepth<0)return;
                 auto candidate=project_hit(value,0,true);
                 if(!hit || candidate.penetration_depth>hit->penetration_depth ||
-                    (candidate.penetration_depth==hit->penetration_depth && tie_key(candidate)<tie_key(*hit)))hit=std::move(candidate);
+                    (candidate.penetration_depth==hit->penetration_depth && tie_key(candidate)<tie_key(*hit))) {
+                    UpdateEarlyOutFraction(capsule_query_cutoff(-value.mPenetrationDepth));
+                    hit=std::move(candidate);
+                }
             }
         } overlap(project,key,budget);
         JPH::CollideShapeSettings overlap_settings;overlap_settings.mBackFaceMode=JPH::EBackFaceMode::CollideWithBackFaces;
@@ -70,7 +79,11 @@
                 if(value.mFraction<0 || value.mFraction>1)return;
                 auto candidate=project_hit(value,value.mFraction,value.mFraction==0);
                 if(!hit || candidate.fraction<hit->fraction || (candidate.fraction==hit->fraction &&
-                    (candidate.penetration_depth>hit->penetration_depth || (candidate.penetration_depth==hit->penetration_depth && tie_key(candidate)<tie_key(*hit)))))hit=std::move(candidate);
+                    (candidate.penetration_depth>hit->penetration_depth || (candidate.penetration_depth==hit->penetration_depth && tie_key(candidate)<tie_key(*hit))))) {
+                    const auto ordering=candidate.initial_overlap ? -static_cast<float>(candidate.penetration_depth) : value.mFraction;
+                    UpdateEarlyOutFraction(capsule_query_cutoff(ordering));
+                    hit=std::move(candidate);
+                }
             }
         } sweep(project,key,budget);
         JPH::ShapeCastSettings cast_settings;cast_settings.SetBackFaceMode(JPH::EBackFaceMode::CollideWithBackFaces);

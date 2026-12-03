@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.597
+
+- [Capsule sweeps](docs/CAPSULE_QUERIES.md) skip farther contacts once they find a closer surface. Fish steering now clears the original dense cove boulder while preserving the source triangle of the nearest hit.
+
 ## 0.0.596
 
 - The [Pickup Station](examples/authored-pickup/README.md) shows how compiled C# gameplay can pick up and place a prop, cancel a reach, and resume the interaction from a saved game.
