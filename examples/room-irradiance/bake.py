@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Bake static room irradiance into one guarded LightingEnvironment edit."""
+"""Bake static room irradiance and optional solar tracks into one guarded edit."""
 import argparse
 from dataclasses import dataclass
 from itertools import combinations, product
