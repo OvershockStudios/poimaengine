@@ -144,11 +144,16 @@ visible `StaticMesh` primitive in the committed scene's cooked asset store.
 You can mix `--box` and `--mesh` selections in one bake. Mesh positions use
 the entity's authored world transform. The bake uses material factors from
 the bound primitive, with `PbrMaterial` taking precedence when present.
-Winding determines which side can donate light unless the material is
-double-sided. Selected opaque triangles can block donor-to-light rays from
-either side. Use `--mesh-geometry` on the room witness to check a transformed
-imported panel against the projected-area integral and exercise imported
-occlusion, winding, a cutout rejection, and the cooked asset hash.
+Probe rays follow color-pass sidedness. A back-facing, single-sided
+triangle is skipped, so a farther donor can contribute through that side
+of the plane. A facing triangle or a double-sided material can stop the
+probe ray from reaching that donor. Use a double-sided material or
+correctly wound opposing faces for a thin divider that must keep both
+rooms separate. Selected opaque triangles block donor-to-light rays
+from either side, matching [direct shadow sidedness](SHADOWS.md).
+Use `--mesh-geometry` on the room witness to check the projected-area
+integral, a donor behind both orientations of a wall, shadow rays,
+cutout rejection, and the cooked asset hash.
 
 The mesh reader accepts static cooked formats v3, v5 and v6, with up to
 16,384 selected triangles and 128 MiB of unique cooked inputs per bake.

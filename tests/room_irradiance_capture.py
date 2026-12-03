@@ -404,6 +404,24 @@ class Room(Qualification):
         _,automatic=run((donor,),('--zone',-.8,-.8,-.8,.8,.8,.8))
         assert automatic==room
 
+        # The same opaque plane is invisible as a back face along a
+        # probe ray, yet blocks that ray when its visible face faces the
+        # probe. It sits in front of the emitter in all three versions.
+        away_wall = transform((0.,0.,-1.),(0,1,0,0),(1.3,1.3,1))
+        front_wall = transform((0.,0.,-1.),(0,0,0,1),(1.3,1.3,1))
+        self.edit([component(blocker,'Transform',away_wall)])
+        _,behind_back = run((donor,blocker))
+        assert behind_back['irradiance']==room['irradiance']
+        self.edit([component(blocker,'Transform',front_wall)])
+        _,behind_front = run((donor,blocker))
+        assert all(not any(face) for face in behind_front['irradiance'])
+        self.edit([component(blocker,'Transform',away_wall),
+                   component(blocker,'PbrMaterial',material(BLACK) | dict(double_sided=True))])
+        _,behind_double = run((donor,blocker))
+        assert all(not any(face) for face in behind_double['irradiance'])
+        self.edit([component(blocker,'Transform',transform((0.,0.,.25),(0,1,0,0),(1.3,1.3,1))),
+                   component(blocker,'PbrMaterial',material(BLACK))])
+
         self.edit([component(donor,'Transform',transform((0.,0.,-2.),(0.,1.,0.,0.),(1.1,.7,1.)))])
         _,back=run((donor,))
         assert all(not any(face) for face in back['irradiance'])
@@ -415,6 +433,10 @@ class Room(Qualification):
         assert lit['irradiance'][5][0]>.025
         _,blocked=run((donor,blocker),('--point',light))
         assert all(not any(face) for face in blocked['irradiance'])
+        # Reversing winding changes no donor-to-light shadow result.
+        self.edit([component(blocker,'Transform',transform((0.,0.,.25),(0,0,0,1),(1.3,1.3,1)))])
+        _,reverse_blocked=run((donor,blocker),('--point',light))
+        assert reverse_blocked['irradiance']==blocked['irradiance']
         run((donor,FLOOR),error='StaticMesh')
         self.edit([binding(donor,visible=False)])
         run((donor,),error='visible static mesh')
@@ -434,7 +456,11 @@ class Room(Qualification):
             package.write_bytes(original)
         self.report['checks']['cooked_mesh_room']=dict(actual=actual,reference=expected,
             backface=back['irradiance'],two_sided=two_sided['irradiance'][5],
-            lit=lit['irradiance'][5],blocked=blocked['irradiance'])
+            emitter_behind_back=behind_back['irradiance'][5],
+            emitter_behind_front=behind_front['irradiance'][5],
+            emitter_behind_double=behind_double['irradiance'][5],
+            lit=lit['irradiance'][5],blocked=blocked['irradiance'],
+            reverse_blocked=reverse_blocked['irradiance'])
 
     def qualify_spots(self):
         self.author()
