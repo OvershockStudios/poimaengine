@@ -101,3 +101,59 @@ checks a neutral and rotated limit frame, a signed hinge and cone projection,
 an admitted blend followed by an out-of-range composite, and a changed joint
 after live end-orientation IK. It retains the requests, results and
 byte-identical saves taken around inspection.
+
+## Review twist across ticks
+
+Record guarded `runtime.pose.joints` requests and responses at the endpoints
+and, when possible, every intervening fixed tick. Retain each node's live
+identity, parent, reference rotation and limit frame throughout the take.
+Review a known axis in the model's local chart. For a third-person limb,
+capture the corresponding player or observer view separately.
+
+```sh
+python3 scripts/review_joint_twist.py requests.jsonl responses.jsonl \
+  --session "$SESSION" --rig "$RIG" --node 7 --node 11 \
+  --first 12 --last 42 --large-step-degrees 90
+```
+
+The JSON report separates shortest endpoint orientation distance from the
+signed twist chart. A quaternion hemisphere change alone does not imply
+motion. The report flags a hemisphere change with effectively zero
+orientation step separately from a large orientation step. For example,
+a twist through 170° to 190° can read as 170° to −170° in the native chart.
+Its raw chart jump is −340°, but the shortest signed chart step is +20°.
+A half-turn tie has no preferred signed direction from its endpoints.
+An indeterminate endpoint chart leaves signed quantities null and still
+reports the shortest orientation distance.
+
+The shortest signed chart step is one candidate for net unwrapped twist.
+Each other candidate differs by a multiple of 360°. Gaps report how many
+ticks lack observations. Use `--max-twist-degrees-per-tick` only if an
+independent constraint bounds total absolute twist-chart travel per tick
+and the chart remains defined between the samples. An observed endpoint
+step or a maximum measured from the same take cannot establish that bound.
+
+- `unbounded` means no such independent bound was supplied.
+- `unique_net_twist` means one alias falls within the supplied bound.
+- `ambiguous_aliases` means more than one alias fits. `turn_offsets` gives
+  the inclusive integer range of aliases relative to the shortest step.
+- `incompatible_bound` means the observations contradict the bound.
+- `indeterminate_chart` means a signed endpoint could not be measured.
+
+Even a unique net twist leaves the exact motion between observations
+unknown. The chart depends on the calibrated axis. A large chart change
+during a swing is separate from a large sign-invariant joint orientation
+step. Each step carries its tick span, so a large step across missing ticks
+cannot be assigned to one tick. Use dense observations and matched views
+before tuning the animation.
+
+```sh
+python3 tests/joint_twist_review.py --binary build/linux-game/poima \
+  --output build/joint-twist-review
+```
+
+The native fixture observes an original strip rig with three 120° steps.
+Sampling only the start and end hides the full turn. A separate joint
+crosses the signed cut by 20° and a perpendicular half-turn tests the
+indeterminate chart. The exact antipodal quaternion case is a synthetic
+math check because the native joint method canonicalizes its samples.

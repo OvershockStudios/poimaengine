@@ -117,6 +117,12 @@ structure revision per clearance review.
 
 ## Third person
 
+When a limb seems to spin between frames, compare its local orientation
+step and signed chart wrap with the
+[joint twist reviewer](../JOINT_POSE_CHECKS.md#review-twist-across-ticks).
+Keep every committed tick when possible. A returning pose can conceal a
+full turn in a sparse take.
+
 For third person, select a visible weight shift or contact to verify. Keep the
 same camera, clips and player inputs across takes. Compare the pose and movement
 through a start, turn, stop or action. For a gait change, use [phase matching](../ANIMATION_PHASE_SYNC.md)
