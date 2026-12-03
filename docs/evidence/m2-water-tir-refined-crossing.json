@@ -1,0 +1,112 @@
+{
+  "scope": "Selective native shader comparison at one retained underwater camera hold, with controlled ray-reflection fixtures.",
+  "before_source": "d975c3e7",
+  "candidate_source": "a613d43a",
+  "engine_version": "0.0.560",
+  "before_executable_sha256": "51c37f177b3e1d08949b12fc4806963bbe043a367d44ccda809f2f605349de43",
+  "candidate_executable_sha256": "41b2e2f0d5dece264ed7501b13fcebecfd9e6df46b2a81cc05efa7ab7e78dbc5",
+  "adapter": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "shader_build_steps": 11,
+  "screen_march_limits": {
+    "steps": 24,
+    "refinements": 5,
+    "range_m": 12
+  },
+  "camera_tick": 318,
+  "viewport": [
+    960,
+    540
+  ],
+  "native_retained_captures": 6,
+  "frames_presented_per_capture": 2,
+  "nvrhi_errors": 0,
+  "feature_omitted_frame_sha256": "286c0e7cf59822fd2707bf58029fd82a5228e7a1a15e84a2bb73ef79107f318e",
+  "matched_probe_count": 62,
+  "matched_opaque_hdr_and_depth": true,
+  "reflected_receivers": {
+    "measurement": "CPU oracle using native collision depth and water queries, separate from native raster output.",
+    "top_rays_with_tir": 63,
+    "physically_visible_reflected_receivers": 62,
+    "crossing_estimates": {
+      "stock": {
+        "screen_march": {
+          "coarse_depth_jump": 52,
+          "accepted": 6,
+          "ambiguous_first_crossing": 4
+        },
+        "wet_leg_after_screen_acceptance": {
+          "accepted": 3,
+          "terminal_bed": 3
+        }
+      },
+      "candidate": {
+        "screen_march": {
+          "refinement_missing_or_dry": 2,
+          "accepted": 51,
+          "incoherent_midpoint_depth": 4,
+          "back_thickness": 1,
+          "ambiguous_first_crossing": 4
+        },
+        "wet_leg_after_screen_acceptance": {
+          "terminal_bed": 25,
+          "accepted": 26
+        }
+      }
+    }
+  },
+  "held_frame": {
+    "upper_rows": 170,
+    "change_threshold_in_at_least_one_rgb_channel": 5,
+    "stock_tir_pixels_changed_against_off": 3220,
+    "refined_tir_pixels_changed_against_off": 40801,
+    "stock_tir_exact_flat_color_pixels": 159492,
+    "refined_tir_exact_flat_color_pixels": 121922,
+    "stock_enabled_frame_sha256": "b692b92386f9f6e0aadb9d6c05a99777ad0d6cadd4a871039117324f18b4ffad",
+    "candidate_enabled_frame_sha256": "07ef26191f412a2940e263eb3057a0dc05215e3410aa3474d5be43eec0d3bd3d"
+  },
+  "controls": {
+    "guard": {
+      "receipt_sha256": "1b4d1f4abe15e009fe6a3e3113449c72a89d04c3300cd30cb1cf0996ffda384a",
+      "witnesses": [
+        {
+          "tick": 0,
+          "classifications": {
+            "red": 3,
+            "blue": 3,
+            "guard": 3,
+            "miss": 0,
+            "hidden": 3,
+            "ambiguous": 2
+          },
+          "against_air_decoy": 6
+        },
+        {
+          "tick": 1,
+          "classifications": {
+            "red": 3,
+            "blue": 3,
+            "guard": 3,
+            "miss": 0,
+            "hidden": 3,
+            "ambiguous": 2
+          },
+          "against_air_decoy": 6
+        }
+      ]
+    },
+    "dry": {
+      "receipt_sha256": "50b1d541b3d2fdd6118465651276e72e4e608bcfb36ae9c19bd596e975fe7c78",
+      "witnesses": [
+        {
+          "tick": 0,
+          "unmodified_dry_gap_witnesses": 6
+        },
+        {
+          "tick": 1,
+          "unmodified_dry_gap_witnesses": 6
+        }
+      ]
+    }
+  },
+  "limitation": "An isolated underwater view retains angular shapes near the far bed and surface transition. This comparison does not establish timeline, fish-lighting or performance quality."
+}

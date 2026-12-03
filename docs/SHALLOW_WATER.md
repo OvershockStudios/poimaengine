@@ -1026,10 +1026,13 @@ over both legs. This option is independent of refraction.
 Use single-sample forward or deferred world-media composition. The
 search uses at most 24 projected depth probes and five refinements
 within 12 m, followed by a bounded local water-column trace. It uses the
-opaque color and depth already available from the camera. An uncertain
-first depth crossing, disocclusion, offscreen direction, wrong medium,
-or unsupported interface retains the ordinary in-water reflection
-fallback. The supported interface is the local water top. Offshore,
+opaque color and depth already available from the camera. At the first signed
+depth crossing, the reflection trace refines the bracket before comparing
+the two depths. Each midpoint must stay consistent with the local
+perspective depth to keep smooth slopes eligible and reject changes to a
+different surface. An uncertain crossing, disocclusion, offscreen direction,
+wrong medium, or unsupported interface retains the in-water reflection
+fallback. [Refined crossing qualification](evidence/m2-water-tir-refined-crossing.json) The supported interface is the local water top. Offshore,
 reservoir and falling-sheet interfaces keep their current behavior.
 There is no recursive or geometry-complete reflection. The sprite
 optics path keeps its existing behavior.
