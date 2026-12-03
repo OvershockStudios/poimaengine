@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+using Poima;
 using Poima.Ai;
 
 DailyActivity[] authored = [new(360, 8), new(720, 3), new(721, 8), new(1320, 6)];
@@ -36,7 +37,33 @@ Reject<ArgumentException>(() => new DailyRoutine([new(7, 1), new(6, 2)]));
 Reject<ArgumentOutOfRangeException>(() => schedule.Resolve(-1));
 Reject<ArgumentOutOfRangeException>(() => schedule.Resolve(1440));
 Reject<ArgumentOutOfRangeException>(() => schedule.Resolve(0, -1));
-Console.WriteLine("Daily routine verified for all 1,440 minutes, interruption, midnight and invalid inputs.");
+DailyDestination[] places = [new(1, new(0, 10)), new(2, new(0, 20)), new(3, new(0, 30))];
+DailyActivityWindow[] windows = [new(1438, 2, 2), new(2, 3, 3), new(400, 480, 3)];
+var timed = new DailyDestinationSchedule(places, 1, windows);
+windows[0] = new(10, 11, 1);
+places[1] = new(2, new(0, 99));
+for (long minute = 0; minute < DailyRoutine.MinutesPerDay * 3; ++minute)
+{
+    int local = (int)(minute % DailyRoutine.MinutesPerDay);
+    int activity = local is < 2 or >= 1438 ? 2 : local is 2 or (>= 400 and < 480) ? 3 : 1;
+    Require(timed.Resolve(minute) == new DailyDestinationDecision(new(activity, activity, false), new(0, (ulong)activity * 10)));
+    Require(timed.Resolve(minute, 3) == new DailyDestinationDecision(new(activity, 3, true), new(0, 30)));
+}
+Require(timed.Resolve(long.MaxValue) == timed.Resolve(long.MaxValue % DailyRoutine.MinutesPerDay));
+Require(new DailyDestinationSchedule(places, 1, []).Resolve(1439).Destination == new EntityId(0, 10));
+Require(new DailyDestinationSchedule(places, 1, [new(1438, 0, 3)]).Resolve(1440).Destination == new EntityId(0, 10));
+
+Reject<ArgumentException>(() => new DailyDestinationSchedule(places, 1, [new(1438, 3, 2), new(1, 4, 3)]));
+Reject<ArgumentException>(() => new DailyDestinationSchedule(places, 1, [new(500, 700, 2), new(600, 800, 2)]));
+Reject<ArgumentException>(() => new DailyDestinationSchedule(places, 1, [new(10, 10, 2)]));
+Reject<ArgumentException>(() => new DailyDestinationSchedule(places, 1, [new(5, 6, 4)]));
+Reject<ArgumentException>(() => new DailyDestinationSchedule([new(1, default)], 1, []));
+Reject<ArgumentException>(() => new DailyDestinationSchedule([new(1, new(0, 10)), new(1, new(0, 20))], 1, []));
+Reject<ArgumentOutOfRangeException>(() => new DailyDestinationSchedule(places, 4, []));
+Reject<ArgumentOutOfRangeException>(() => new DailyDestinationSchedule(places, 1, [new(1430, 1440, 2)]));
+Reject<ArgumentOutOfRangeException>(() => timed.Resolve(-1));
+Reject<ArgumentOutOfRangeException>(() => timed.Resolve(0, 4));
+Console.WriteLine("Daily transitions and destination windows verified across midnight, interruption, overlaps and invalid inputs.");
 
 static void Require(bool condition)
 {

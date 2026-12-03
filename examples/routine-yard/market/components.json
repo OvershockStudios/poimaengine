@@ -1,0 +1,30 @@
+{
+    "format": "poima.components",
+    "version": 1,
+    "schemas": [
+        {
+            "id": "4bc3ea2add344845bec225bfd00d8f22",
+            "name": "MarketRoute",
+            "version": 2,
+            "fields": [
+                {
+                    "id": "00000000000000000000000000000001",
+                    "name": "Coordinates",
+                    "kind": "array",
+                    "element_kind": "float32",
+                    "capacity": 30,
+                    "default": [],
+                    "unit": ""
+                },
+                {
+                    "id": "00000000000000000000000000000002",
+                    "name": "Cursor",
+                    "kind": "int32",
+                    "default": 0,
+                    "unit": ""
+                }
+            ],
+            "fingerprint": "f0b041e313b057dee86e82a9f60997fc3654875718f508e51dc3653ce3478619"
+        }
+    ]
+}

@@ -78,3 +78,6 @@ The [recorded replay](../../docs/evidence/m2-routine-yard.md) covers
 Windows CoreCLR and NVIDIA Vulkan readbacks. Physical input, interactive
 window presentation, Native AOT and population-scale behavior need separate
 qualification.
+
+For explicit activity windows with destination markers, see
+[Night Market](market/README.md).

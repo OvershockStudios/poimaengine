@@ -244,6 +244,28 @@ activity, the route and its cursor as well. The compiled
 navigation and save integration. The standalone managed checks run with
 `dotnet run --project tests/ai_daily_routine/Poima.DailyRoutine.Tests.csproj -c Release`.
 
+Use `DailyDestinationSchedule` when the author specifies opening and closing
+times and stable destination markers. This shift opens at 23:58, closes at
+00:02 and uses home for the remaining minutes.
+
+```csharp
+using Poima;
+using Poima.Ai;
+
+const int home = 1, market = 2;
+var vendorSchedule = new DailyDestinationSchedule(
+    [new(home, new EntityId(0, 11)), new(market, new EntityId(0, 12))],
+    fallbackActivityId: home, windows: [new(1438, 2, market)]);
+
+var atMidnight = vendorSchedule.Resolve(1440); // Market marker 12
+var afterClose = vendorSchedule.Resolve(1442); // Home marker 11
+```
+
+Opening is inclusive and closing is exclusive. Windows cannot overlap.
+Resolve a saved absolute game minute and plan again when the effective
+activity changes. See the [agent recipe](DAILY_DESTINATIONS.md) and
+[Night Market](../../examples/routine-yard/market/README.md).
+
 ## Paired greetings
 
 Use `PairedGreeting` for one authored pair. Choose enter and exit distances

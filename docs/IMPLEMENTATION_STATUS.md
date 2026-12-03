@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.630**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.631**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The [Night Market replay](evidence/m2-night-market-routine.md) exercised a compiled vendor routine across midnight on a Linux headless development host. A second process restored the open stall and matched 28 selected observations through closing and the walk home.
 
 A [starter course trial](evidence/m2-compiler-free-starter-course.md) used the precompiled Windows authoring profile to add a barrier and finish pad, export the revised game, and verify the jump and landing. It used a scripted MCP client and the installed 0.0.602 native host. The course verifies arrival through gameplay checks and has no automatic win state.
 

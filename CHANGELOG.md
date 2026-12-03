@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.631
+
+- The optional [AI package](packages/ai/DAILY_DESTINATIONS.md) can assign daily activity windows to destination entities. In the [Night Market example](examples/routine-yard/market/README.md), a vendor walks to a stall, keeps it open across midnight, and closes it before heading home.
+
 ## 0.0.630
 
 - The [Knight stop recipe](examples/locomotion-yard/README.md#keep-more-outgoing-stride-during-the-stop) can preserve part of the outgoing stride during a walk-to-idle blend. The guide compares landing position, sole travel and contact timing at two walking speeds.
