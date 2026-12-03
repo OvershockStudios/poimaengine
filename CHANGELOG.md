@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.518
+
+- Viewed from underwater, the surface can reflect submerged objects visible to the camera. Water profiles can enable this on individual regions. [Underwater reflections](docs/SHALLOW_WATER.md#reflect-visible-underwater-geometry-at-a-total-internal-reflection-exit)
+
 ## 0.0.517
 
 - Developer Vulkan builds can report where a camera ray enters or leaves water and how far it travels underwater at selected pixels. [Water ray capture](docs/RENDER_DIAGNOSTICS.md#opt-in-gpu-water-rays)
