@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.517
+
+- Developer Vulkan builds can report where a camera ray enters or leaves water and how far it travels underwater at selected pixels. [Water ray capture](docs/RENDER_DIAGNOSTICS.md#opt-in-gpu-water-rays)
+
 ## 0.0.516
 
 - Audio emitters can turn down a named bus during playback. Overlapping dialogue can lower ambience together, and agents can inspect the active voices and applied gain. [Dialogue ducking](docs/AUDIO_EVENTS.md#dialogue-ducking)

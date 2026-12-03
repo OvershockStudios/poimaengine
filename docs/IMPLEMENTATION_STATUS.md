@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.516**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.517**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Developer Windows Vulkan builds can inspect the water traversed at up to 64 capture pixels. On the 0.0.512 qualification build, 70 sampled rays matched an independent geometry calculation on NVIDIA hardware. The default build omits the diagnostic. [Capture results and reproduction](evidence/gpu-primary-water-ray-prototype.md)
 
 Audio emitters can lower a named bus during logical playback. Native Linux replay measured the attack, overlap and release against independently rendered stems. Windows device playback remains unqualified for this feature. [Audio ducking measurements](evidence/m2-audio-bus-ducking.md)
 
