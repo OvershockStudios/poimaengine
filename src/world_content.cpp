@@ -222,7 +222,8 @@ void validate_surface_mark_assets(const Json& document, const fs::path& director
     (void)resolve_surface_mark_profiles(document,[&](const auto& id) { return assets.image(directory,id); });
 }
 
-FrozenContent freeze_world_content(const Json& source, const fs::path& directory) {
+FrozenContent freeze_world_content(const Json& source, const fs::path& directory,
+    WaterPortValidation water_ports) {
     WorldPackageContent result;
     result.revision=revision(source.at("revision"));
     std::map<std::string, WorldPackageAsset> files;
@@ -492,15 +493,15 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
     }
     result.needs_particle_water_flow=!particle_water_ports.empty();
     result.needs_audio_water_flow=!audio_water_ports.empty();
-    for (const auto& name : particle_water_ports) {
-        require(definition.water && definition.water->storage &&
-            std::ranges::any_of(definition.water->storage->ports,[&](const auto& port){return port.id==name;}),
-            "Water-driven particle emitter references an unknown storage port: "+name+".",-32050);
-    }
-    for (const auto& name : audio_water_ports) {
-        require(definition.water && definition.water->storage &&
-            std::ranges::any_of(definition.water->storage->ports,[&](const auto& port){return port.id==name;}),
-            "Water-driven audio references an unknown storage port: "+name+".",-32050);
+    if(water_ports==WaterPortValidation::require_resolved) {
+        const auto has_port=[&](const auto& name) {
+            return definition.water && definition.water->storage &&
+                std::ranges::any_of(definition.water->storage->ports,[&](const auto& port){return port.id==name;});
+        };
+        for(const auto& name:particle_water_ports)
+            require(has_port(name),"Water-driven particle emitter references an unknown storage port: "+name+".",-32050);
+        for(const auto& name:audio_water_ports)
+            require(has_port(name),"Water-driven audio references an unknown storage port: "+name+".",-32050);
     }
     if(definition.snow) {
         component_checked([&]{(void)snow::Region(definition);});

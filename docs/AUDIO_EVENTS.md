@@ -203,8 +203,10 @@ The full-gain rate is 0.000001–1,000,000 m³/s. The default `forward` selects
 positive discharge, `reverse` selects the magnitude of negative discharge,
 and `both` selects the absolute discharge. The chosen rate divided by the
 full-gain rate, capped at one, multiplies emitter, bus and event gain.
-Missing port references fail dependency resolution and export. The feature
-requires `features.audio_water_flow` in the installed runtime.
+Missing port references fail dependency resolution, runtime start, and
+export. An authoring session can reopen an unfinished binding and replace
+the port or bind the water asset. The installed runtime needs
+`features.audio_water_flow`.
 
 `runtime.audio.inspect` reports the sampled signed discharge and target
 multiplier under each bound source's `water_flow`. Frozen captures use

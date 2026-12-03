@@ -10,7 +10,11 @@ response checks. Generic calls retain access to the discovered native API.
 
 Open an existing project's entry world using `poima world --project
 <project-manifest>`. Relative entry paths resolve from the manifest directory.
-The command validates the project before opening its writer.
+The command validates the project before opening its writer. An unresolved
+`ParticleEmitter.water_flow` or `AudioEmitter.water_flow` port can remain
+during authoring. Project-mode world, shared, and MCP sessions can reopen
+the project to repair the binding. Dependency inspection, runtime start,
+project inspection, and export require the referenced storage ports.
 [Project format](PROJECTS.md#create-and-inspect)
 
 ## Source inspection

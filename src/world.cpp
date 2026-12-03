@@ -380,6 +380,9 @@ public:
         return freeze_world_content(source, asset_directory());
     }
     WorldPackageContent package_content() const { return freeze_content(doc_).package; }
+    WorldPackageContent project_authoring_content() const {
+        return freeze_world_content(doc_,asset_directory(),WaterPortValidation::allow_unresolved_for_authoring).package;
+    }
     std::shared_ptr<const ui::Presentation> runtime_ui_presentation() const {
         require(bool(runtime_),"No runtime is active for UI observation.",-32030);
         return runtime_->ui_model().presentation();
@@ -2206,6 +2209,11 @@ public:
         return result;
     }
 };
+}
+
+WorldPackageContent world_detail::read_project_authoring_content(const std::string& filename) {
+    World world(filename,WorldOpenMode::read_only_runtime,{});
+    return world.project_authoring_content();
 }
 
 struct WorldSession::Impl {

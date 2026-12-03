@@ -652,7 +652,8 @@ expire or hit a surface. The effect consumes no liquid from the water ledger.
 phase and scheduled births for each linked source. The ordinary particle
 counters report actual births, drops and live particles. Missing ports are
 rejected when resolving world dependencies, mounting the runtime or building
-a game. Exports require `features.particle_water_flow`. Saves retain the
+a game. An authoring session can reopen an unfinished binding and replace
+the port or bind the water asset. Exports require `features.particle_water_flow`. Saves retain the
 fractional phase and validate the last sample against the restored port.
 
 The [flow fixture](../tests/water_flow_particles_capture.py) checks sprayer

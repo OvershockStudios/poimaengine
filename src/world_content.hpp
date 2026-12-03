@@ -24,7 +24,13 @@ struct FrozenContent {
 
 // Verify the authored dependency closure with fresh caches before the caller
 // publishes a runtime or takes the document and inventory for packaging.
-FrozenContent freeze_world_content(const Json& document, const std::filesystem::path& directory);
+enum class WaterPortValidation { require_resolved, allow_unresolved_for_authoring };
+FrozenContent freeze_world_content(const Json& document, const std::filesystem::path& directory,
+    WaterPortValidation water_ports=WaterPortValidation::require_resolved);
+
+// Resolve a project's editable entry while permitting an unfinished flow binding.
+// Explicit dependency inspection, runtime start and export use strict closure.
+WorldPackageContent read_project_authoring_content(const std::string& filename);
 
 void resolve_ui_images(ui::Definition& elements, const std::filesystem::path& directory, ModelCache& assets);
 void validate_bc7_edits(const Json& document, const std::filesystem::path& directory,

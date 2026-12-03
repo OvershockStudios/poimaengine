@@ -277,7 +277,7 @@ Json apply_draft_transaction(const fs::path& world, const Json& transaction, std
 
 std::string project_draft_world_path(const std::string& manifest) {
     const auto [canonical, marker] = read_draft_marker(fs::absolute(path_of(manifest)).lexically_normal());
-    const auto draft = project(text(canonical));
+    const auto draft = project(text(canonical),std::nullopt,ProjectContent::authoring);
     require(draft.spec.at("project_id") == marker.at("project_id") &&
         draft.content.revision >= integer(marker.at("base_revision")),
         "Project draft lineage does not match the draft manifest identity or revision.");

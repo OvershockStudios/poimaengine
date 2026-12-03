@@ -11,6 +11,7 @@
 #include "project_io_path.hpp"
 #include "project_draft_paths.hpp"
 #include "world_storage.hpp"
+#include "world_content.hpp"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <array>
@@ -321,7 +322,9 @@ void require_player_reflection_runtime(bool enabled,const Json& runtime) {
     require(!enabled || runtime.at("features").value("player_early_reflections",false),
             "Early reflections require a compatible player runtime.");
 }
-Project project(const std::string& filename,const std::optional<Json>& prospective=std::nullopt) {
+enum class ProjectContent { runnable, authoring };
+Project project(const std::string& filename,const std::optional<Json>& prospective=std::nullopt,
+    ProjectContent purpose=ProjectContent::runnable) {
     Project p;p.manifest=fs::absolute(path_of(filename)).lexically_normal();regular(p.manifest);p.manifest=canonical_project_path(p.manifest);p.root=p.manifest.parent_path();require(fs::symlink_status(project_io_path(p.root/".poima-incomplete")).type()==fs::file_type::not_found,"Project publication is incomplete; retry with a new destination.");
     p.manifest_bytes=read(p.manifest,65536);p.spec=prospective ? *prospective : parse(p.manifest_bytes);
     fields(p.spec,{"format","version","project_id","name","entry","input_profile","audio","early_reflections","gameplay","startup_splash","startup_render"},{"format","version","project_id","name","entry"});
@@ -333,7 +336,12 @@ Project project(const std::string& filename,const std::optional<Json>& prospecti
     p.startup_render=parse_startup_render(p.spec);
     fields(p.spec.at("entry"),{"world","camera","controller"},{"world","camera","controller"});p.world=contained(p.root,relative_path(p.spec.at("entry").at("world")));
     require(p.world!=p.manifest,"World path overlaps project manifest.");p.world_bytes=read(p.world,16*1024*1024);
-    { WorldSession session(text(p.world),WorldOpenMode::read_only_runtime);p.content=session.package_content(); }
+    if(purpose==ProjectContent::authoring) {
+        p.content=world_detail::read_project_authoring_content(text(p.world));
+    } else {
+        WorldSession session(text(p.world),WorldOpenMode::read_only_runtime);
+        p.content=session.package_content();
+    }
     entry_validate(p.spec.at("entry"),parse(p.content.document));
     if(p.spec.contains("input_profile")) {
         p.profile=contained(p.root,relative_path(p.spec.at("input_profile")));require(p.profile!=p.world && p.profile!=p.manifest,"Input profile path overlaps project/world.");p.profile_bytes=read(p.profile,16*1024*1024);input_profiles::load_read_only(p.profile);
@@ -1450,7 +1458,9 @@ Reply configure_project(const std::string& filename,const std::string& patch_jso
         return configure_project_manifest(filename,parse(patch_json),expected_manifest);
     });
 }
-std::string project_world_path(const std::string& manifest) { return text(project(manifest).world); }
+std::string project_world_path(const std::string& manifest) {
+    return text(project(manifest,std::nullopt,ProjectContent::authoring).world);
+}
 Reply list_project_source_packages() {
     auto catalog=Json::array();
     for(const auto& package:source_packages())catalog.push_back(package.catalog);
