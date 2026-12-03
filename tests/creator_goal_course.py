@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Exercise the public Creator course and goal recipe through native stdio MCP."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import math
@@ -36,6 +37,29 @@ def equal_scalar(actual, expected):
     if number(expected):
         return number(actual) and actual == expected
     return type(actual) is type(expected) and actual == expected
+
+
+@contextmanager
+def relocated_standalone(project, bundle, expected_suite_sha256):
+    output = bundle.parent
+    detached_suite = output/'standalone-suite.json'
+    unavailable = output/'Course unavailable'
+    relocated = output/'Relocated Bundle'
+    for path in (unavailable, relocated):
+        assert not path.exists() and not path.is_symlink(), path
+
+    source_suite = project/'game.verify.json'
+    suite_bytes = source_suite.read_bytes()
+    assert hashlib.sha256(suite_bytes).hexdigest() == expected_suite_sha256
+    with detached_suite.open('xb') as target:
+        target.write(suite_bytes)
+    bundle.rename(relocated)
+    project.rename(unavailable)
+    try:
+        assert not project.exists() and not project.is_symlink()
+        yield relocated, detached_suite
+    finally:
+        unavailable.rename(project)
 
 
 def main():
@@ -219,20 +243,36 @@ def main():
         bundle = args.output/'Bundle'
         cli('project-build','project','build',native(manifest),'--runtime',native(args.runtime),'--output',native(bundle))
         game = bundle/'game.json'
-        game_spec = json.loads(game.read_bytes())
+        game_bytes = game.read_bytes()
+        game_spec = json.loads(game_bytes)
         assert 'gameplay' not in game_spec
+        bundle_sha256 = hashlib.sha256(game_bytes).hexdigest()
         report = args.output/'standalone-report.json'
-        result = cli('game-verify', 'game', 'verify', native(game), '--suite', native(suite_path),
-                     '--report', native(report), '--expected-suite-sha256', saved_suite['sha256'],
-                     '--expected-bundle-sha256', hashlib.sha256(game.read_bytes()).hexdigest(),
-                     executable=bundle/game_spec['engine']['executable'])
-        assert result['passed'] and result == json.loads(report.read_bytes())
-        standalone = [check for group in result['groups'] for check in group['checks']]
-        for source, exported in zip(observed, standalone, strict=True):
-            assert exported['observed'] and not exported['actual_omitted'] and exported['passed']
-            assert all(source[key] == exported[key] for key in ('tick', 'label', 'method'))
-            assert equal_scalar(source['actual'], exported['actual']), (source, exported)
-        receipt('standalone', result)
+        with relocated_standalone(project, bundle, saved_suite['sha256']) as (relocated, detached_suite):
+            game = relocated/'game.json'
+            assert hashlib.sha256(game.read_bytes()).hexdigest() == bundle_sha256
+            assert hashlib.sha256(detached_suite.read_bytes()).hexdigest() == saved_suite['sha256']
+            receipt('standalone-relocation', dict(
+                original_project=str(project), relocated_game=str(game), detached_suite=str(detached_suite),
+                bundle_sha256=bundle_sha256, suite_sha256=saved_suite['sha256']))
+            result = cli('game-verify', 'game', 'verify', native(game), '--suite', native(detached_suite),
+                         '--report', native(report), '--expected-suite-sha256', saved_suite['sha256'],
+                         '--expected-bundle-sha256', bundle_sha256,
+                         executable=relocated/game_spec['engine']['executable'])
+            assert not project.exists() and not project.is_symlink()
+            assert result['passed'] and result == json.loads(report.read_bytes())
+            assert result['bundle_sha256'] == bundle_sha256 and result['suite_sha256'] == saved_suite['sha256']
+            assert hashlib.sha256(game.read_bytes()).hexdigest() == bundle_sha256
+            assert hashlib.sha256(detached_suite.read_bytes()).hexdigest() == saved_suite['sha256']
+            for expected, actual in zip(suite['groups'], result['groups'], strict=True):
+                assert actual['name'] == expected['name'] and actual['passed']
+                assert len(actual['checks']) == sum('expect' in entry for entry in expected['sequence'])
+            standalone = [check for group in result['groups'] for check in group['checks']]
+            for source, exported in zip(observed, standalone, strict=True):
+                assert exported['observed'] and not exported['actual_omitted'] and exported['passed']
+                assert all(source[key] == exported[key] for key in ('tick', 'label', 'method'))
+                assert equal_scalar(source['actual'], exported['actual']), (source, exported)
+            receipt('standalone', result)
     assert descriptor_path.read_bytes() == descriptor_bytes
     receipt('qualification', dict(native_mcp=True, authored_checks=len(observed),
                                   focused_ui=focused_ui, authored_ui_ids=expected_ui_ids,
