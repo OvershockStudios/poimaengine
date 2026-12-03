@@ -16,7 +16,7 @@ from character_library_intake import LibraryOracle, decode_cooked
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'examples' / 'traversal-yard'))
 from run import ACTOR, COURIER_CAMERA as CAMERA, COURIER_TREAD as TREAD
-from run import RIG, OwnedGame, courier_profile, uid
+from run import CONFIG, COURIER_CLIMB, COURIER_PHASE_MARKER, RIG, OwnedGame, courier_profile, uid
 
 BOOT_VERTICES = {54: (88, 357, 116, 361), 55: (88, 357)}
 TICKS = 145
@@ -46,6 +46,28 @@ def expose_boots(app, asset, oracle, revision):
                                           ops=operations))['revision']
 
 
+def holdout_departure(app, authored, mode):
+    revision = authored['revision']
+    actor = app.rpc('entity.get', dict(revision=revision, id=uid(ACTOR)))['value']['components']
+    transform = actor['Transform']
+    transform['position'][0] -= .15
+    controller = dict(actor['CharacterController'], speed=3.52)
+    config = actor['game:' + CONFIG]
+    config[uid(6)] = transform['position'][0]
+    values = [(ACTOR, 'Transform', transform), (ACTOR, 'CharacterController', controller),
+              (ACTOR, 'game:' + CONFIG, config)]
+    if mode == 'phase-aligned':
+        values.append((COURIER_PHASE_MARKER, 'Transform', transform))
+    ops = [dict(op='component.set', id=uid(entity), type=kind, value=value)
+           for entity, kind, value in values]
+    changed = app.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=revision, ops=ops))
+    revision = changed['revision']
+    asset = app.rpc('world.navigation.bake', dict(revision=revision, profile=dict(
+        **authored['capsule'], climb=COURIER_CLIMB)))['asset']
+    return app.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=revision,
+        ops=[dict(op='navigation.set', asset=asset)]))['revision']
+
+
 def replay(args, mode, oracle, manifest, native):
     args.courier_step = mode
     directory = args.output / mode
@@ -57,11 +79,13 @@ def replay(args, mode, oracle, manifest, native):
     profile = courier_profile(args.courier_step_profile)
     try:
         authored = app.author(args.source_directory)
+        revision = holdout_departure(app, authored, mode) if args.holdout else authored['revision']
         pairs = probes(world, authored['asset'], oracle)
         if args.gpu is not None:
-            app.revision = expose_boots(app, authored['asset'], oracle, authored['revision'])
+            app.revision = expose_boots(app, authored['asset'], oracle, revision)
         app.start()
-        for sample in range(1, TICKS + 1):
+        samples = TICKS + (15 if args.holdout else 0)
+        for sample in range(1, samples + 1):
             app.step()
             tick = app.tick
             guard = dict(session_id=app.session, tick=tick)
@@ -80,6 +104,7 @@ def replay(args, mode, oracle, manifest, native):
                     assert hit and hit['entity'] in (uid(TREAD), uid(1)), hit
                     if hit['entity'] == uid(TREAD):
                         assert math.isclose(hit['position'][1], profile['height_m'], abs_tol=1e-6)
+                        assert hit['normal'][1] > .9999
                     row['sole'][marker] = dict(point=[x, y, z], support=hit['entity'],
                                                gap_m=y-hit['position'][1])
             if args.gpu is not None and 38 <= sample <= 92:
@@ -134,14 +159,15 @@ def run(args):
     base = replay(args, 'source', oracle, manifest, native)
     fixed = replay(args, 'phase-aligned', oracle, manifest, native)
     assert [row['actor'] for row in fixed] == [row['actor'] for row in base]
-    assert -2.4 < base[0]['actor'][12] < -2.2 and base[-1]['actor'][12] > 2.2
+    start = -2.45 if args.holdout else -2.3
+    assert math.isclose(base[0]['actor'][12],start,abs_tol=.01) and base[-1]['actor'][12] > 2.2
     assert max(row['actor'][13] for row in base) > courier_profile(args.courier_step_profile)['height_m'] - .005
     before, after = (next(row['playback'] for row in take if row['playback']['clip']==48) for take in (base,fixed))
     expected = courier_profile(args.courier_step_profile)['run_start_seconds']
     assert 0 <= before['time'] < .02 and math.isclose(after['time']-before['time'], expected, abs_tol=1e-8)
     assert [row['playback']['speed'] for row in base] == [row['playback']['speed'] for row in fixed]
     baseline, aligned = measure(base), measure(fixed)
-    if args.courier_step_profile is None:
+    if args.courier_step_profile is None and not args.holdout:
         assert baseline['worst_tread_sample'][0] < -.09, baseline
         assert aligned['worst_tread_sample'][0] > -.010, aligned
         assert aligned['penetrating_tread_samples'] < baseline['penetrating_tread_samples'], aligned
@@ -158,6 +184,7 @@ if __name__ == '__main__':
         parser.add_argument('--' + name.replace('_','-'),type=Path,required=True)
     parser.add_argument('--courier-step-profile',type=Path)
     parser.add_argument('--windows-interop',action='store_true')
+    parser.add_argument('--holdout',action='store_true',help='Move departure back 0.15 m and reduce the capsule speed by 12 percent.')
     parser.add_argument('--gpu',type=int)
     arguments = parser.parse_args()
     arguments.descriptor = None

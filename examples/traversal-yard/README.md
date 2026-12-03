@@ -243,3 +243,38 @@ using the existing runtime and DLL. `--gpu 0` adds paired side frames at the
 original 60 Hz fixed-tick cadence. The diagnostic side view reduces HUD
 density and hides the rigid carried equipment so both skinned legs are
 visible. Use `--windows-interop` from WSL.
+
+### Review between fixed ticks
+
+Replay both phase settings with `traversal_yard_courier_step.py`. Add
+`--holdout` to start 150 mm farther from the tread with the capsule speed
+12% lower. This control keeps the same authored phase and obstacle, and
+compares exact actor matrices and playback rates within each pair.
+
+```text
+python tests/traversal_yard_swept_sole.py <results>/phase-aligned --source <Knight.glb> --subdivisions 32
+```
+
+The sweep tool applies the original rig skin and interpolates the committed
+actor motion during the settled run. It checks the reconstructed observed
+markers against native whole-tick measurements. It then clips 126 fixed
+heel, sole and toe vertex trajectories to the tread's top footprint and
+measures signed separation in its tangent frame. Optional `--offset`
+scans candidate changes to playback time before a fresh native replay.
+These are reconstructed vertex paths. They do not sweep the entire boot
+volume, and the runtime observations stay at the original fixed tick rate.
+
+On the 100 mm reference tread, the same forefoot marker moves 183 mm
+horizontally between ticks 127 and 128. The corresponding heel is still
+419 mm and 380 mm above the tread at those ticks, consistent with a
+swing-phase skim. Another toe vertex drops 29.2 mm below the top before
+passing the far edge between ticks 128 and 129. The nearby sole geometry
+and support rays give better context than the toe's two near-surface
+samples alone.
+
+A prospective 0.580 s entry reduced the worst reconstructed depth on the
+reference course from 29.2 mm to 20.6 mm, but increased penetrating
+whole-tick samples from two to five. In the slower holdout, its worst
+reconstructed depth changed from 35.5 mm to 34.4 mm. The 0.610 s reference
+entry remains the default. Both phases still need swing clearance work
+before treating their sampled contact as a reliable foothold.
