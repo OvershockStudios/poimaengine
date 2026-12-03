@@ -2879,9 +2879,9 @@ AudioSnapshot Runtime::audio_snapshot(const std::string& listener) const {
     for (auto e:rooms) {
         const auto& node=rooms.get<const Node>(e);
         const auto& settings=rooms.get<const AudioRoom>(e);
-        audio_detail::select_room(result.room,result.listener,node.id,node.world,settings);
         result.room_volumes.push_back({node.id,node.world,settings});
     }
+    result.room=audio_detail::listener_room(result.room_volumes,result.listener);
     auto portals=impl_->registry.view<const AudioPortal,const Node>();
     for (auto e:portals) {
         const auto& node=portals.get<const Node>(e);

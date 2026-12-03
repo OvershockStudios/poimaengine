@@ -137,10 +137,10 @@ struct AudioStream::Impl {
             std::min<std::uint64_t>(room_boundary-cursor,samples.size()/2) : 0;
         const auto apply=[&](std::span<float> part,const std::optional<AudioRoomSelection>& selection) {
             if (part.empty()) return;
-            if (!room_reverb && selection && selection->settings.wet_gain>0)
-                room_reverb=std::make_unique<audio_detail::RoomReverb>(selection->settings,true);
+            if (!room_reverb && selection && selection->playback_settings().wet_gain>0)
+                room_reverb=std::make_unique<audio_detail::RoomReverb>(selection->playback_settings(),true);
             if (room_reverb) {
-                room_reverb->target(selection ? &selection->settings : nullptr);
+                room_reverb->target(selection ? &selection->playback_settings() : nullptr);
                 room_reverb->process(part);
             }
         };
@@ -494,8 +494,8 @@ AudioStream::AudioStream(std::uint64_t tick,const AudioSnapshot& initial):impl_(
     s.room=initial.room;
     if (s.room) {
         s.stats.room_reverb_used=true;
-        if (s.room->settings.wet_gain>0)
-            s.room_reverb=std::make_unique<audio_detail::RoomReverb>(s.room->settings);
+        if (s.room->playback_settings().wet_gain>0)
+            s.room_reverb=std::make_unique<audio_detail::RoomReverb>(s.room->playback_settings());
     }
     if (initial.water_medium) {
         s.water_filter.emplace(*initial.water_medium);

@@ -142,6 +142,7 @@ Reply capabilities() {
         ",\"cloud_shadows\":" + boolean(POIMA_RENDER_SMOKE != 0 && POIMA_SIMULATION != 0) +
         ",\"sound_events\":" + boolean(POIMA_SIMULATION != 0) + ",\"audio_stream_capture\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) + ",\"audio_authoring\":true,\"wav_import\":true,\"audio_capture\":" + boolean(POIMA_AUDIO != 0) +
         ",\"audio_room_reverb\":" + boolean(POIMA_AUDIO != 0) +
+        ",\"audio_room_listener_fade\":" + boolean(POIMA_AUDIO != 0) +
         ",\"audio_room_portal_returns\":" + boolean(POIMA_AUDIO != 0) +
         ",\"audio_room_return_committed_samples_v1\":" + boolean(POIMA_AUDIO != 0) +
         ",\"audio_bus_ducking\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +

@@ -208,6 +208,7 @@ class RoomFixture(Fixture):
                  '--expected-manifest-sha256',info['manifest_sha256'])
         descriptor = json.loads((self.args.runtime/'runtime.json').read_bytes())
         assert descriptor['features'].pop('audio_room_reverb') is True
+        descriptor['features'].pop('audio_room_listener_fade',None)
         legacy, refused = (self.root/name for name in ('Legacy runtime', 'Refused export'))
         legacy.mkdir()
         (legacy/'runtime.json').write_text(json.dumps(descriptor)+'\n')

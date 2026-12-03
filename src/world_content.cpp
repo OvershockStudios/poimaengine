@@ -383,6 +383,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
         if(components.contains("AudioRoom")) {
             result.needs_audio=true;
             result.needs_audio_room_reverb=true;
+            result.needs_audio_room_listener_fade|=components.at("AudioRoom").contains("listener_fade_m");
         }
         if(components.contains("AudioPortal")) {
             result.needs_audio=true;

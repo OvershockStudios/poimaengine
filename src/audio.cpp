@@ -239,8 +239,8 @@ AudioReport audio_detail::AudioObserver::observe(const AudioSnapshot& s,std::uin
         if(path.portal)mix_path(source,path.portal->propagation_delay_samples,path.portal->direction,
                                 audio_detail::acoustic_secondary_filter(*path.portal));
     }
-    if (s.room && s.room->settings.wet_gain>0) {
-        audio_detail::RoomReverb reverb(s.room->settings);
+    if (s.room && s.room->playback_settings().wet_gain>0) {
+        audio_detail::RoomReverb reverb(s.room->playback_settings());
         reverb.process(report.samples);
     }
     for(const auto& room:report.room_returns) {

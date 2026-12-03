@@ -6,6 +6,8 @@
 namespace poima::audio_detail {
 void select_room(std::optional<AudioRoomSelection>& selected, const Matrix4& listener,
                  std::string_view entity, const Matrix4& world, const AudioRoom& room);
+std::optional<AudioRoomSelection> listener_room(std::span<const AudioRoomInstance> rooms,
+                                               const Matrix4& listener);
 
 class RoomReverb {
 public:

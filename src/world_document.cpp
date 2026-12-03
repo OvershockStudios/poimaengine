@@ -383,7 +383,7 @@ AcousticMaterial acoustic_value(const Json& v) {
     return {v.at("absorption").get<std::array<float,3>>(),v.at("transmission").get<std::array<float,3>>(),v.at("scattering").get<float>(),v.at("enabled").get<bool>()};
 }
 AudioRoom audio_room_value(const Json& value) {
-    fields(value,{"half_extents","decay_seconds","high_frequency_decay_seconds","wet_gain","priority","portal_send"},
+    fields(value,{"half_extents","decay_seconds","high_frequency_decay_seconds","wet_gain","priority","portal_send","listener_fade_m"},
         {"half_extents","decay_seconds","high_frequency_decay_seconds","wet_gain"});
     const auto& extents=value.at("half_extents");
     require(extents.is_array() && extents.size()==3,"AudioRoom needs three half extents.");
@@ -398,6 +398,7 @@ AudioRoom audio_room_value(const Json& value) {
     room.high_frequency_decay_seconds=number(value.at("high_frequency_decay_seconds"));
     room.wet_gain=number(value.at("wet_gain"));
     if(value.contains("portal_send"))room.portal_send=number(value.at("portal_send"));
+    if(value.contains("listener_fade_m"))room.listener_fade_m=number(value.at("listener_fade_m"));
     const auto priority=revision(value.value("priority",Json(0)));
     require(priority<=255,"AudioRoom priority must be in [0,255].");
     room.priority=static_cast<std::uint8_t>(priority);

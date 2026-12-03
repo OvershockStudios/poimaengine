@@ -14,17 +14,72 @@ void validate_audio_room(const AudioRoom& room) {
         room.high_frequency_decay_seconds<=room.decay_seconds &&
         room.wet_gain>=0 && room.wet_gain<=1 && room.portal_send>=0 && room.portal_send<=1))
         throw std::invalid_argument("AudioRoom requires decay in [0.1,8] seconds, high-frequency decay no longer than the main decay, and wet gain and portal send in [0,1].");
+    if (!(room.listener_fade_m>=0 && room.listener_fade_m<=std::ranges::min(room.half_extents)))
+        throw std::invalid_argument("AudioRoom listener fade must be between zero and its smallest local half extent.");
 }
 
 namespace audio_detail {
+namespace {
+double edge_distance(const Matrix4& point,const Matrix4& world,const AudioRoom& room) {
+    const auto local=multiply(inverse_affine(world),point);
+    return std::min({room.half_extents[0]-std::abs(local[12]),
+                     room.half_extents[1]-std::abs(local[13]),
+                     room.half_extents[2]-std::abs(local[14])});
+}
+bool higher_priority(const AudioRoomInstance& a,const AudioRoomInstance& b) {
+    return a.settings.priority!=b.settings.priority ? a.settings.priority>b.settings.priority : a.entity<b.entity;
+}
+}
 void select_room(std::optional<AudioRoomSelection>& selected, const Matrix4& listener,
                  std::string_view entity, const Matrix4& world, const AudioRoom& room) {
     if (selected && (room.priority<selected->settings.priority ||
         (room.priority==selected->settings.priority && entity>=selected->entity))) return;
-    const auto local=multiply(inverse_affine(world),listener);
-    for (std::size_t axis=0;axis<3;++axis)
-        if (!(std::abs(local[12+axis])<=room.half_extents[axis])) return;
-    selected=AudioRoomSelection{std::string(entity),room};
+    if (edge_distance(listener,world,room)>=0)
+        selected=AudioRoomSelection{std::string(entity),room};
+}
+
+std::optional<AudioRoomSelection> listener_room(std::span<const AudioRoomInstance> rooms,
+                                               const Matrix4& listener) {
+    if (std::ranges::none_of(rooms,[](const auto& room) { return room.settings.listener_fade_m>0; })) {
+        std::optional<AudioRoomSelection> selected;
+        for (const auto& room:rooms) select_room(selected,listener,room.entity,room.world,room.settings);
+        return selected;
+    }
+    struct Layer {
+        const AudioRoomInstance* room;
+        double weight;
+    };
+    // An opaque layer completely covers every lower-priority layer.
+    std::array<Layer,max_audio_rooms> layers;
+    std::size_t count=0;
+    for (const auto& room:rooms) {
+        const auto distance=edge_distance(listener,room.world,room.settings);
+        if (!(distance>=0)) continue;
+        const auto fade=room.settings.listener_fade_m;
+        const auto t=fade>0 ? std::min(distance/fade,1.) : 1.;
+        layers.at(count++)={&room,t*t*(3-2*t)};
+    }
+    if (count==0) return {};
+    auto active=std::span(layers).first(count);
+    std::ranges::sort(active,[](const Layer& a,const Layer& b) { return higher_priority(*a.room,*b.room); });
+    const auto& top=*active.front().room;
+    AudioRoomSelection result{top.entity,top.settings};
+    if (active.front().weight==1 && top.settings.listener_fade_m==0) return result;
+
+    const auto first=std::ranges::find(active,1.,&Layer::weight);
+    if (first!=active.end()) active=active.first(static_cast<std::size_t>(first-active.begin())+1);
+    auto mix=active.back().room->settings;
+    mix.wet_gain*=active.back().weight;
+    for (std::size_t index=active.size()-1;index>0;--index) {
+        const auto& layer=active[index-1];
+        const auto& settings=layer.room->settings;
+        mix.wet_gain=std::lerp(mix.wet_gain,settings.wet_gain,layer.weight);
+        mix.decay_seconds=std::lerp(mix.decay_seconds,settings.decay_seconds,layer.weight);
+        mix.high_frequency_decay_seconds=std::lerp(mix.high_frequency_decay_seconds,
+                                                   settings.high_frequency_decay_seconds,layer.weight);
+    }
+    result.listener_mix=mix;
+    return result;
 }
 
 RoomReverb::RoomReverb(const AudioRoom& initial, bool fade_in) {

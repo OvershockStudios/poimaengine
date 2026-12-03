@@ -371,6 +371,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_particle_water_flow)result["needs_particle_water_flow"]=true;
     if(p.content.needs_audio_portals)result["needs_audio_portals"]=true;
     if(p.content.needs_audio_room_reverb)result["needs_audio_room_reverb"]=true;
+    if(p.content.needs_audio_room_listener_fade)result["needs_audio_room_listener_fade"]=true;
     if(p.content.needs_audio_water_flow)result["needs_audio_water_flow"]=true;
     if(p.content.needs_audio_bus_ducking)result["needs_audio_bus_ducking"]=true;
     if(p.content.needs_audio_foliage_rustle)result["needs_audio_foliage_rustle"]=true;
@@ -621,6 +622,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Audio portals require a compatible audio runtime.");
     require(!content.needs_audio_room_reverb || runtime.at("features").value("audio_room_reverb",false),
         "Project audio rooms require a compatible audio runtime.");
+    require(!content.needs_audio_room_listener_fade || runtime.at("features").value("audio_room_listener_fade",false),
+        "Project audio room listener fades require a compatible audio runtime.");
     require(!content.needs_audio_water_flow || runtime.at("features").value("audio_water_flow",false),
         "Project water-driven audio requires a compatible simulation and audio runtime.");
     require(!content.needs_audio_foliage_rustle || runtime.at("features").value("audio_foliage_rustle",false),
@@ -688,7 +691,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require((value.at("target_os")=="Windows" || value.at("target_os")=="Linux") && value.at("target_arch")=="x86_64","Only Windows/Linux x86_64 runtime targets are supported.");
     require(value.at("executable")== (value.at("target_os")=="Windows" ? "bin/poima.exe" : "bin/poima"),"Runtime executable path does not match target.");
     const auto& features=value.at("features");
-    fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_portals","player_early_reflections","planted_footsteps","audio_foliage_rustle","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
+    fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","audio_foliage_rustle","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
         "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
         "particle_velocity_inheritance","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
@@ -726,6 +729,8 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require(!features.value("audio_room_reverb",false) ||
         (features.at("audio")==true && features.at("simulation")==true),
         "Runtime audio rooms require simulation and audio support.");
+    require(!features.value("audio_room_listener_fade",false) || features.value("audio_room_reverb",false),
+        "Runtime audio room listener fades require audio room support.");
     require(!features.value("player_early_reflections",false) ||
         (features.at("simulation")==true && features.at("renderer")==true && features.at("audio")==true),
         "Runtime early reflections require simulation, renderer and audio support.");
@@ -857,6 +862,7 @@ struct VerifiedGame {
     bool needs_water_wave_layers=false;
     bool needs_water_listener_audio=false;
     bool needs_audio_room_reverb=false;
+    bool needs_audio_room_listener_fade=false;
     bool needs_audio_portals=false;
     bool needs_water_optics=false;
     bool needs_water_refraction=false;
@@ -946,6 +952,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.definition.needs_particle_water_contact=content.needs_particle_water_contact;
     result.definition.needs_particle_water_flow=content.needs_particle_water_flow;
     result.needs_audio_room_reverb=content.needs_audio_room_reverb;
+    result.needs_audio_room_listener_fade=content.needs_audio_room_listener_fade;
     result.needs_audio_portals=content.needs_audio_portals;
     result.definition.needs_audio_water_flow=content.needs_audio_water_flow;
     result.definition.needs_audio_bus_ducking=content.needs_audio_bus_ducking;
@@ -1581,6 +1588,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.definition.needs_particle_water_flow)result["needs_particle_water_flow"]=true;
         if(game.needs_audio_portals)result["needs_audio_portals"]=true;
         if(game.needs_audio_room_reverb)result["needs_audio_room_reverb"]=true;
+        if(game.needs_audio_room_listener_fade)result["needs_audio_room_listener_fade"]=true;
         if(game.definition.needs_audio_water_flow)result["needs_audio_water_flow"]=true;
         if(game.definition.needs_audio_bus_ducking)result["needs_audio_bus_ducking"]=true;
         if(game.definition.needs_audio_foliage_rustle)result["needs_audio_foliage_rustle"]=true;

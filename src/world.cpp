@@ -644,6 +644,7 @@ public:
             for(const auto& asset:content.assets)assets.push_back({{"filename",asset.filename},{"sha256",asset.sha256},{"bytes",asset.bytes}});
             Json result={{"revision",content.revision},{"needs_audio",content.needs_audio},{"assets",assets}};
             if(content.needs_audio_room_reverb)result["needs_audio_room_reverb"]=true;
+            if(content.needs_audio_room_listener_fade)result["needs_audio_room_listener_fade"]=true;
             if(content.needs_audio_portals)result["needs_audio_portals"]=true;
             if(content.needs_navigation)result["needs_navigation"]=true;
             if(content.needs_particles)result["needs_particles"]=true;
@@ -1085,9 +1086,15 @@ public:
     }
     static Json describe_audio_room(const AudioRoomSelection& selection) {
         const auto& room=selection.settings;
-        return {{"entity",selection.entity},{"decay_seconds",room.decay_seconds},
+        Json result={{"entity",selection.entity},{"decay_seconds",room.decay_seconds},
             {"high_frequency_decay_seconds",room.high_frequency_decay_seconds},{"wet_gain",room.wet_gain},
             {"priority",room.priority}};
+        if (selection.listener_mix) {
+            const auto& mix=*selection.listener_mix;
+            result["listener_mix"]={{"wet_gain",mix.wet_gain},{"decay_seconds",mix.decay_seconds},
+                                    {"high_frequency_decay_seconds",mix.high_frequency_decay_seconds}};
+        }
+        return result;
     }
     static Json describe_audio_portal(const AudioPortalPath& opening) {
         Json path={{"entity",opening.entity},{"sample",opening.sample},
@@ -1146,7 +1153,6 @@ public:
             for(const auto& e:source_definition.entities) {
                 if(e.audio_room) {
                     const auto world=pose(e.id);
-                    audio_detail::select_room(snapshot.room,snapshot.listener,e.id,world,*e.audio_room);
                     snapshot.room_volumes.push_back({e.id,world,*e.audio_room});
                 }
                 if(e.audio_portal)snapshot.portals.push_back({e.id,pose(e.id),*e.audio_portal});
@@ -1168,6 +1174,7 @@ public:
                 else throw Error(-32602,"Acoustic material lacks geometry.");
                 geometry.push_back({{"entity",e.id},{"shape",shape},{"world_matrix",g.world},{"absorption",g.material.absorption},{"scattering",g.material.scattering},{"transmission",g.material.transmission}});snapshot.geometry.push_back(std::move(g));
             }
+            snapshot.room=audio_detail::listener_room(snapshot.room_volumes,snapshot.listener);
             auto report=observe_audio(snapshot,static_cast<std::uint32_t>(frame_count));Json paths=Json::array();
             for(const auto& p:report.paths) {
                 Json path={{"entity",p.entity},{"asset",p.asset},{"source_position",p.source},{"listener_position",p.listener},{"listener_local_direction",p.direction},{"distance_m",p.distance},{"propagation_delay_samples",p.propagation_delay_samples},{"distance_gain",p.distance_gain},{"direct_visibility",p.occlusion},{"air_absorption",p.air},{"transmission",p.transmission}};

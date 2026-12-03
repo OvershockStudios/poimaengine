@@ -98,6 +98,7 @@
     "height_fog": @POIMA_RUNTIME_RENDER_SMOKE@,
     "audio": @POIMA_RUNTIME_AUDIO@,
     "audio_room_reverb": @POIMA_RUNTIME_SIMULATION_AUDIO@,
+    "audio_room_listener_fade": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_portals": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "player_early_reflections": @POIMA_RUNTIME_PLAYER_EARLY_REFLECTIONS@,
     "managed": @POIMA_RUNTIME_MANAGED_GAMEPLAY@,

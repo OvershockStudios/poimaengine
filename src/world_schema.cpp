@@ -376,7 +376,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"decay_seconds",bounded_number(min_room_decay_s,max_room_decay_s)},
         {"high_frequency_decay_seconds",bounded_number(min_room_decay_s,max_room_decay_s)},
         {"wet_gain",unit},{"priority",{{"type","integer"},{"minimum",0},{"maximum",255},{"default",0}}},
-        {"portal_send",{{"type","number"},{"minimum",0},{"maximum",1},{"default",0}}}},
+        {"portal_send",{{"type","number"},{"minimum",0},{"maximum",1},{"default",0}}},
+        {"listener_fade_m",{{"type","number"},{"minimum",0},{"maximum",max_room_extent_m},{"default",0},
+            {"description","Blend local reverb from the box's inner edge toward full strength. The width is in local metres and may not exceed the smallest half extent."}}}},
         {"half_extents","decay_seconds","high_frequency_decay_seconds","wet_gain"});
     audio_room["description"]="Diffuse late reverb in a transformed box. Highest priority wins; ties use the lowest entity ID. High-frequency decay must not exceed decay_seconds. A positive portal_send also routes the source room's late tail through visible apertures.";
     auto audio_portal=object_schema({
@@ -1160,7 +1162,8 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"selection","An occluded source can reach the listener through one or more visible openings. Each crossing uses committed acoustic geometry, including moving door panels."}};
     result["audio_rooms"]={{"maximum_rooms",max_audio_rooms},{"transition_frames",audio_rate/20},
         {"maximum_portal_sends",max_audio_room_sends},
-        {"feature","audio_room_reverb"},{"selection","Contain the committed listener in a transformed local box; prefer higher priority, then lower entity ID."}};
+        {"feature","audio_room_reverb"},{"selection","Contain the committed listener in a transformed local box; prefer higher priority, then lower entity ID."},
+        {"listener_fade_feature","audio_room_listener_fade"}};
     result["audio_buses"]={{"operation","audio.buses.set"},{"catalog",audio_bus_catalog},
         {"routing","Optional AudioEmitter.bus refers to one authored name. Unrouted sources keep unity gain."},
         {"runtime","The mix and routes freeze at session start and persist in the saved authored definition."},

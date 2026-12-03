@@ -192,6 +192,37 @@ tail is presentation state. A new stream or save load starts with fresh
 delay history and the room selected at the restored pose. A room can also
 [send its tail through doors](#hear-a-room-through-its-doorway).
 
+### Blend listener reverb at an opening
+
+Set `listener_fade_m` on an `AudioRoom` when a path crosses the volume
+near an opening. The fade width is measured in the room’s local space
+from the nearest face, so it follows the room’s authored transform. Use
+a width between zero and the smallest half extent. A 1 m fade is at
+half strength 0.5 m inside the box and at full strength 1 m inside.
+
+Within the fade, the winning room blends into any lower-priority rooms
+under the same listener position, or into dry air if there are none.
+Higher priority and equal-priority entity ID rules still identify the
+selected room. Wet gain and both decay settings use a smoothstep curve.
+The mixer continues to slew toward those targets on its existing 50 ms
+time constant. Omit the width or set it to zero for the hard authored
+box selection. Portal sends and direct acoustic paths use their
+existing source membership.
+
+Audio inspection and replay include `listener_room.listener_mix` for
+a selected fade-enabled room. It reports the effective wet gain and
+decay targets alongside the selected room’s authored settings. In a
+replay, inspect `listener_room.initial` and `listener_room.final` for
+those targets. Verify a slow walk across the opening with a continuous
+cue. Compare to the same replay with wet gain at zero so the difference
+isolates the room. Save and load recover the listener position and its
+targets. A fresh stream reconstructs the tail from subsequent sound.
+
+Check `audio_room_listener_fade` in capability discovery before
+exporting content that declares the field. The native fixture is
+`tests/audio_room_listener_fade.py`. It takes an audio-enabled CLI and
+an existing `--output` directory.
+
 The delay-dependent attenuation and orthogonal feedback follow published
 FDN designs. The engine uses fixed delays and one shelf per line. The
 papers evaluate FDNs with more flexible calibration, including fitted room

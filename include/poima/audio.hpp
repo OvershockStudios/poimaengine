@@ -83,11 +83,14 @@ struct AudioRoom {
     double decay_seconds=1, high_frequency_decay_seconds=.5, wet_gain=.25;
     std::uint8_t priority=0;
     double portal_send=0;
+    double listener_fade_m=0;
     bool operator==(const AudioRoom&) const=default;
 };
 struct AudioRoomSelection {
     std::string entity;
     AudioRoom settings;
+    std::optional<AudioRoom> listener_mix{};
+    const AudioRoom& playback_settings() const { return listener_mix ? *listener_mix : settings; }
 };
 void validate_audio_room(const AudioRoom& room);
 struct AudioRoomInstance {
