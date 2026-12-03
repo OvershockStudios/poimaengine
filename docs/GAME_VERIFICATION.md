@@ -20,6 +20,11 @@ Read the file again if a concurrent edit changes its hash. In the creator,
 Codex's **Allow gameplay check edits in this session** authorizes these
 writes. Run **Export build** to execute the saved suite.
 
+Use `poima_discover` with `{"view":"method","name":"project.verification.write"}`.
+When present, `properties.text.x-observation-methods` lists the current
+owner's allowed `expect.method` values. The suite still goes in `text` as
+a complete JSON string. Use the matching installed runtime when exporting.
+
 Fresh projects created by Creator Home or `poima project create` include
 a starter suite for native landing, idle position, movement and jump.
 Update the suite when changing the spawn, controller or game rules.
@@ -56,7 +61,9 @@ from `game inspect` when using a different project.
 `step` accepts 1 to 600 ticks and optional native [semantic input
 records](RUNTIME.md#try-the-physics-room). `expect` accepts `runtime.inspect`,
 `runtime.entity`, `runtime.gameplay.inspect`, `runtime.ui.inspect`,
-`runtime.component.get`, or `runtime.raycast`. Pass the method's ordinary
+`runtime.component.get`, `runtime.raycast`, `runtime.water.inspect`,
+`runtime.snow.inspect`, `runtime.wetness.inspect`, `runtime.particles.inspect`,
+or `runtime.audio.voices`. Pass the method's ordinary
 parameters and let the verifier supply the current session and tick. `path`
 is a JSON Pointer into the result. Use `equals` for JSON value equality or
 `between` for an inclusive numeric interval. A missing path fails even when
@@ -89,6 +96,38 @@ ticks and a nesting depth of 32. Each `step` accepts up to 32 input records.
 The verifier uses headless simulation with saving disabled. Use the [game
 session service](GAME_SERVICE.md) for save continuation, interactive
 presentation and checks beyond the suite format.
+
+## Check logical sound feedback
+
+Use `runtime.audio.voices` to check that a committed gameplay interaction
+started the intended sound. Start with an expectation on `/emitting`, then
+step with the game's normal semantic input and check the resulting voice
+record. For a fresh group with one expected sound, use a small page and
+assert its emitter and asset (or the handle if the game publishes it).
+The verifier supplies `session_id` and the exact committed `tick`.
+
+```json
+{
+  "expect": {
+    "label": "The Use chime starts at the signal",
+    "method": "runtime.audio.voices",
+    "params": {"limit": 1},
+    "path": "/voices/0/emitter",
+    "equals": "00000000000000000000000000000068"
+  }
+}
+```
+
+Substitute the authored emitter ID. A voice page is sorted by handle and can
+contain finished voices, so also check `/voices/0/emitting` when the sound
+should still be active. Compare `/voices/0/asset` with the emitter's cooked
+audio asset ID to verify the clip. Choose the same short tick window after
+input on every run. In a scene with other voices, establish the intended
+record's position in a bounded page or use an exclusive `after` cursor.
+An emitter ID or handle check identifies the logical event. Audibility,
+mixing, and device output need separate evidence. The observation does not
+advance simulation or start capture.
+[Logical audio event contract](AUDIO_EVENTS.md#logical-voice-ownership)
 
 ## Diagnose a failed Use check
 

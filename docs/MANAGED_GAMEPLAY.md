@@ -111,7 +111,7 @@ public sealed class CounterGame : Game<CounterState>
 | `Inputs`, `Pressed(entity, action)` | Current controller inputs; `Jump` and `Use` are press edges. |
 | `Get(entity)` | Live world transform, velocity, body motion kind and remaining motion ticks. |
 | `Raycast(origin, direction, distance, ignore)` | Closest collider hit, or null; see the [native ray contract](PHYSICS_INTERACTIONS.md). |
-| `PlaySound(emitter, gain)` / `StopSound(voice)` | Create/stop a native voice in the gameplay transaction; [event/recording contract](AUDIO_EVENTS.md). |
+| `PlaySound(emitter, gain)` / `StopSound(voice)` | Create/stop a native voice in the gameplay transaction. [Event contract](AUDIO_EVENTS.md) · [Verify logical sound feedback](GAME_VERIFICATION.md#check-logical-sound-feedback) |
 | `BurstParticles(emitter, count)` | Stage a [particle burst](PARTICLES.md#trigger-a-burst-from-gameplay) at the emitter's final pose in the tick. Requires `IParticleBurstGame`. |
 | `PlaceSurfaceMark(receiver, origin, direction, distance, style, source)` | Stage a [persistent material mark](SURFACE_MARKS.md#place-marks-from-gameplay) using a world ray or the completed frame of a source entity. Requires `ISurfaceMarkGame`. |
 | `PlaceDirectionalSurfaceMark(receiver, origin, direction, distance, style, travelDirection, source)` | Align the first axis of a [surface mark](SURFACE_MARKS.md#place-marks-from-gameplay) to the projected direction of travel. Requires `IDirectionalSurfaceMarkGame`. |

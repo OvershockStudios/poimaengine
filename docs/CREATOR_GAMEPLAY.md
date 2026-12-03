@@ -594,6 +594,11 @@ project's selected tools.
 
 ## Check the playable build
 
+For a sound cue, check its logical voice with `runtime.audio.voices` after
+the intended step or input. Check the expected emitter or clip, then listen
+separately when the brief calls for audible feedback.
+[Verify logical sound feedback](GAME_VERIFICATION.md#check-logical-sound-feedback)
+
 Call `development.profiles` through `poima_call` with empty `params`. Inspect
 the current project's `creator` entry for `verification_suite` and `candidate`.
 

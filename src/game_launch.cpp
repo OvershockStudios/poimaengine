@@ -7,10 +7,12 @@
 #include "poima/build_metadata.hpp"
 #include "poima/local_session.hpp"
 #include "poima/shared_session.hpp"
+#include "game_verification_observers.hpp"
 #include "game_verification_report.hpp"
 #include "world_stdio.hpp"
 #include "world_storage.hpp"
 #include <nlohmann/json.hpp>
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -218,10 +220,8 @@ Json parse_suite(std::string_view bytes) {
             const auto check=expect.at("label").get<std::string>();
             require(!check.empty() && check.size()<=96,"Expectation labels must be 1 to 96 bytes.");
             const auto method=expect.at("method").get<std::string>();
-            static const std::set<std::string_view> observers={"runtime.inspect","runtime.entity","runtime.gameplay.inspect",
-                "runtime.ui.inspect","runtime.component.get","runtime.raycast","runtime.water.inspect","runtime.snow.inspect",
-                "runtime.wetness.inspect","runtime.particles.inspect"};
-            require(observers.contains(method),"Unsupported verification observation: "+method);
+            require(std::find(game_verification_observers.begin(),game_verification_observers.end(),method)
+                !=game_verification_observers.end(),"Unsupported verification observation: "+method);
             if(expect.contains("params")) {
                 const auto& params=expect.at("params");
                 require(params.is_object() && !params.contains("session_id") && !params.contains("tick"),
