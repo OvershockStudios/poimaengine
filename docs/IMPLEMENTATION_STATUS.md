@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.569**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.570**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Native project creation now writes three starter movement checks alongside the scene. A Linux candidate created the suite through the CLI. A Windows Creator trial using the 0.0.548 runtime exercised equivalent checks through export and produced a game ZIP. Removing forward and jump input caused those two checks to fail while the floor check still passed.
+
+A [water-flow authoring regression](evidence/project-water-flow-repair.md) covers reopening a project or worker draft with an unresolved particle or sound outlet, attaching the outlet and reopening again. The Linux candidate also refused to start or export the incomplete world.
 
 The [installed Windows 0.0.548 runtime](evidence/m2-windows-preview-548-package.md) created a starter with no gameplay module attached. A manual scene edit survived a fresh open at revision 2, and the player moved 1.07 m forward in 16 headless ticks. A separate Avalonia fixture exercised both Home creation routes. For authored C# games, the source-distribution publisher built Collection Room as a Windows x64 Native AOT library from a WSL ext4 checkout containing Linux build outputs. All seven published inventory entries matched their recorded hashes and the existing Linux intermediates retained their contents.
 

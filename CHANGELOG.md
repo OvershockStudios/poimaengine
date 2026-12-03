@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.570
+
+- New starter projects include editable gameplay checks for landing, forward movement and jumping. Both the CLI and Windows Home use the same native project template.
+- Agents can reopen a project or worker draft to finish connecting water-driven spray and audio to an outlet. Playback and export check that each outlet exists.
+
 ## 0.0.569
 
 - In [Doorway Crossing](examples/doorway-crossing/README.md), an NPC stops for a visitor blocking its route, keeps its turn through the passage, and resumes when the path clears.
