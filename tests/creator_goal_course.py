@@ -65,6 +65,110 @@ def relocated_standalone(project, bundle, expected_suite_sha256):
         relocated.rename(bundle)
 
 
+
+def verify_completion_save(executable, game, arrival, finish_id, hud_ids, output, native):
+    """Replay the authored arrival, then restore its save in a second exported host."""
+    sys.path.insert(0, str(ROOT/'tools/python'))
+    from poima_client import RpcError, WorldClient
+
+    bundle = json.loads(game.read_bytes())
+    revision = bundle['source']['revision']
+    output.mkdir()
+    saves = output/'saves'
+    saves.mkdir()
+    slot = 'course-completed'
+    owners = []
+
+    @contextmanager
+    def owner(name):
+        with WorldClient.open_game(str(executable), native(game), save_root=native(saves),
+                                   save_write_mode='synchronous', trace_directory=output/name) as client:
+            yield client.call
+        assert client.transport.returncode == 0 and client.cleanup_error is None
+        owners.append(dict(label=name, pid=client.transport.process_id, exit_code=client.transport.returncode))
+
+    def capture(call):
+        status = call('runtime.status')
+        assert status['active']
+        boundary = dict(session_id=status['session_id'], tick=status['tick'])
+        runtime = call('runtime.inspect', dict(session_id=status['session_id']))
+        components = call('runtime.components', dict(session_id=status['session_id']))
+        gameplay = call('runtime.gameplay.inspect', boundary)
+        assert runtime['authored_revision'] == revision and not runtime['source_stale']
+        assert runtime['tick'] == components['tick'] == gameplay['tick'] == status['tick']
+        guard = {f'expected_{key}': runtime[key] for key in
+                 ('structure_revision','ui_revision','control_sequence','material_revision')}
+        guard.update(expected_tick=status['tick'], expected_component_revision=components['component_revision'],
+                     expected_gameplay_revision=gameplay['revision'])
+        elements = {}
+        for identity in hud_ids:
+            observed = call('runtime.ui.inspect', dict(boundary, id=identity, ui_revision=runtime['ui_revision']))
+            row, = observed['elements']
+            assert row['id'] == identity and observed['next_after'] is None
+            elements[identity] = row
+        state = {}
+        for key in ('controller','camera'):
+            observed = call('runtime.entity', dict(boundary, id=bundle['entry'][key]))
+            state[key] = {field: observed[field] for field in ('world_matrix','velocity','ground','yaw','pitch')}
+        return boundary, guard, dict(ui=elements, entities=state)
+
+    with owner('original') as call:
+        start = call('runtime.status')
+        assert start['active'] and start['tick'] == 0
+        tick = 0
+        for entry in arrival['sequence']:
+            if 'step' in entry:
+                step = entry['step']
+                advanced = call('runtime.step', dict(step, session_id=start['session_id'],
+                    request_id=uuid.uuid4().hex, expected_tick=tick))
+                tick += step['ticks']
+                assert advanced['current_tick'] == tick and advanced['current_session_id'] == start['session_id']
+            else:
+                expect = entry['expect']
+                observed = call(expect['method'], dict(expect['params'], session_id=start['session_id'], tick=tick))
+                value = pointer(observed, expect['path'])
+                if 'equals' in expect:
+                    assert equal_scalar(value, expect['equals'])
+                else:
+                    low, high = expect['between']
+                    assert number(value) and low <= value <= high
+        completed, completion_guard, expected = capture(call)
+        assert expected['ui'][finish_id]['effective_visible'] and completed['tick'] == tick
+        saved = call('save.write', dict(completion_guard, request_id=uuid.uuid4().hex, slot=slot,
+            configuration_generation=call('save.status')['generation'], expected_generation=0,
+            session_id=completed['session_id']))
+        payload, = (saves/f'slot-{slot}').glob('*.bin')
+        raw = payload.read_bytes()
+        assert saved['generation'] == 1 and saved['bytes'] == len(raw)
+        assert saved['sha256'] == hashlib.sha256(raw).hexdigest()
+
+    with owner('fresh') as call:
+        fresh, guard, initial = capture(call)
+        assert fresh['session_id'] != completed['session_id'] and fresh['tick'] == 0
+        assert not initial['ui'][finish_id]['effective_visible'] and initial['entities'] != expected['entities']
+        params = dict(guard, request_id=uuid.uuid4().hex, slot=slot, expected_generation=saved['generation'],
+            revision=revision, configuration_generation=call('save.status')['generation'],
+            expected_session_id=fresh['session_id'], new_session_id=uuid.uuid4().hex)
+        try:
+            call('save.load', dict(params, request_id=uuid.uuid4().hex, revision=revision+1))
+        except RpcError as err:
+            assert err.code == -32009
+        else:
+            raise AssertionError('Wrong authored revision was accepted.')
+        assert capture(call) == (fresh, guard, initial)
+        loaded = call('save.load', params)
+        assert loaded['authored_revision'] == loaded['current_authored_revision'] == revision
+        assert loaded['selected_generation'] == saved['generation'] and not loaded['recovered']
+        assert not loaded['source_stale'] and loaded['session_id'] == params['new_session_id']
+        boundary, restored_guards, restored = capture(call)
+        assert boundary == dict(session_id=loaded['session_id'], tick=completed['tick'])
+        assert restored_guards == completion_guard and restored_guards['expected_ui_revision'] == loaded['ui_revision']
+        assert restored == expected and payload.read_bytes() == raw
+    return dict(authored_revision=revision, original=completed, fresh=fresh, restored=boundary,
+                initial=initial, selected_state=restored, save=saved, load=loaded,
+                wrong_revision_code=-32009, original_slot_unchanged=True, owners=owners)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--binary', required=True, type=Path)
@@ -74,7 +178,11 @@ def main():
     runtime_options.add_argument('--runtime-descriptor', type=Path, help='Matching native runtime.json for authored-world checks only.')
     parser.add_argument('--legacy', action='store_true', help='Require an older host without goal discovery.')
     parser.add_argument('--windows-interop', action='store_true')
+    parser.add_argument('--verify-completed-save', action='store_true',
+                        help='Save the completed relocated course and reopen it in a fresh native process.')
     args = parser.parse_args()
+    if args.verify_completed_save and not args.runtime:
+        parser.error('--verify-completed-save requires --runtime.')
     if not __debug__:
         parser.error('The course checks require Python assertions.')
     if args.legacy:
@@ -163,6 +271,8 @@ def main():
         receipt('runtime-ui-discovery', inspect_schema)
         focused_ui = any('id' in schema.get('properties', {})
                          for schema in inspect_schema.get('anyOf', [inspect_schema]))
+        if args.verify_completed_save and not focused_ui:
+            raise SystemExit('--verify-completed-save requires stable UI ID inspection.')
         finish_id = label['id']
         hud = dict(op='ui.element.set', id='0'*31+'1',
                    element=dict(parent=None, name='Course HUD', kind='label', text='Jump the barrier',
@@ -276,6 +386,11 @@ def main():
                 assert all(source[key] == exported[key] for key in ('tick', 'label', 'method'))
                 assert equal_scalar(source['actual'], exported['actual']), (source, exported)
             receipt('standalone', result)
+            if args.verify_completed_save:
+                continuation = verify_completion_save(relocated/game_spec['engine']['executable'],
+                    game, suite['groups'][1], finish_id, expected_ui_ids, args.output/'save-continuation', native)
+                assert not project.exists() and hashlib.sha256(game.read_bytes()).hexdigest() == bundle_sha256
+                receipt('save-continuation', continuation)
     assert descriptor_path.read_bytes() == descriptor_bytes
     receipt('qualification', dict(native_mcp=True, authored_checks=len(observed),
                                   focused_ui=focused_ui, authored_ui_ids=expected_ui_ids,

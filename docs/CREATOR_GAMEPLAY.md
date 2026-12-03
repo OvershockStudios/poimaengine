@@ -196,6 +196,12 @@ over stdio MCP. Pass a matching CMake-generated `runtime.json` with
 `--runtime-descriptor` for authored-world checks. Pass `--runtime` for a matching
 game-UI-enabled distribution to run the same saved suite from its standalone
 exported executable.
+Add `--verify-completed-save` to replay the successful arrival in the
+relocated export, save it to an isolated external root, then restore it
+in a fresh native process. This check uses stable UI IDs and compares the
+restored HUD, controller, and camera observations with the saved tick.
+[Windows course save evidence](evidence/m2-windows-goal-course-save-637.md)
+
 On hosts with focused inspection, the regression places an earlier
 unrelated HUD label to check that the suite still selects the finish.
 Pass `--legacy` with an older host that lacks goals to check discovery on
