@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.541
+
+- The [hand contact experiment](docs/evidence/hand-contact-fit.md) shows how to refit a four-digit grip when finger lengths or planar handle faces change. It measures fingertip gaps and penetration on points held out of the fit, including after an interrupted grip.
+
 ## 0.0.540
 
 - In a Windows Creator workspace with the .NET SDK, creators can let Codex edit the starter C# file and prepare a preview from chat. Play checks the source and project against the build receipt. Competing writes preserve the winning edit, and interrupted writes can recover the original file. [C# preview workflow](docs/WINDOWS_PREVIEW.md#build-c-gameplay)

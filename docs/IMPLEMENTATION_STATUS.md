@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.540**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.541**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+In a headless stock Windows experiment, fitting four articulated pads to planar handle faces reduced the peak held-out gap from over 11 mm to below 0.5 mm on each of two changed geometries. Camera, wrist and prop motion matched the controls. Connected hand skin, curved handles and player-visible motion remain unqualified. [Grip experiment and reproduction](evidence/hand-contact-fit.md)
 
 A scripted Codex app-server peer exercised the SDK-only starter C# tool in Windows Creator. It prepared an edited build from chat. Play refused a superseded build before presentation even though the world revision stayed constant, then loaded the rebuilt assembly and the runtime reported the replacement value. The trial used a simulated SDK-only tool selection on a Windows host with both toolchains installed. Authenticated provider and clean-machine qualification remain open. [Creator setup and scope](WINDOWS_PREVIEW.md#build-c-gameplay)
 
