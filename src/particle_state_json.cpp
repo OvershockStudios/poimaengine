@@ -140,12 +140,13 @@ Json config_json(const EmitterConfig& value) {
     if (value.expire_on_contact) result["expire_on_contact"] = true;
     if (value.inherit_velocity > 0) result["inherit_velocity"] = value.inherit_velocity;
     if (value.wind_response_s_inv > 0) result["wind_response_s_inv"] = value.wind_response_s_inv;
+    if (value.linear_drag_s_inv > 0) result["linear_drag_s_inv"] = value.linear_drag_s_inv;
     return result;
 }
 
 EmitterConfig config(const Json& value) {
     fields(value, {"seed", "spawn_space", "simulation_space", "particles_per_second", "lifetime_ticks", "live_limit",
-        "offset_m", "velocity_m_s", "acceleration_m_s2", "size_m", "linear_rgba", "emitting"}, {"expire_on_contact", "inherit_velocity", "wind_response_s_inv"});
+        "offset_m", "velocity_m_s", "acceleration_m_s2", "size_m", "linear_rgba", "emitting"}, {"expire_on_contact", "inherit_velocity", "wind_response_s_inv", "linear_drag_s_inv"});
     EmitterConfig result;
     result.seed = unsigned_integer(value.at("seed"));
     result.spawn_space = space(value.at("spawn_space"));
@@ -172,6 +173,11 @@ EmitterConfig config(const Json& value) {
         result.wind_response_s_inv = number<double>(value.at("wind_response_s_inv"));
         require(result.wind_response_s_inv > 0 && result.wind_response_s_inv <= max_wind_response_s_inv,
             "Saved wind response must be positive and at most four.");
+    }
+    if (value.contains("linear_drag_s_inv")) {
+        result.linear_drag_s_inv = number<double>(value.at("linear_drag_s_inv"));
+        require(result.linear_drag_s_inv > 0 && result.linear_drag_s_inv <= max_linear_drag_s_inv,
+            "Saved particle linear drag must be positive and at most 60 inverse seconds.");
     }
     return result;
 }

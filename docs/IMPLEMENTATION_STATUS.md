@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.627**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.628**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A [moving particle emitter](PARTICLES.md#slow-spray-and-mist-after-birth) exercised positive, explicit-zero and omitted drag on a Linux headless development build. Local and world trajectories matched the expected damped motion, and a fresh process reproduced the continuation save byte for byte. Eleven selected legacy responses matched the retained host. Windows rendering of these trajectories remains to be checked.
 
 The [imported hand limit check](../examples/hand-grip/README.md#review-wrist-and-finger-limits-against-neutral) measured a static pose on a retained Linux headless runtime. A known-good wrist and finger passed. In the deliberately broken pose it identified a wrist swing violation and a fingertip with both off-axis swing and excess twist. The sequence check also stepped an imported clip. In a separate control on the same rig, both endpoints passed while the fingertip first exceeded its limit at tick 4. Rendered grip quality remains a separate review.
 

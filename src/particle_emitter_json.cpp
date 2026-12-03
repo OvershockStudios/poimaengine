@@ -130,7 +130,7 @@ Json curve_schema(double max_multiplier) {
 RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     fields(value, {"spawn_space", "simulation_space", "lifetime_ticks", "size_m", "linear_rgb"},
         {"seed", "particles_per_second", "live_limit", "emitting", "offset_m", "velocity_m_s", "acceleration_m_s2",
-            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow", "ribbon", "inherit_velocity", "emission_toggle_action", "wind_response_s_inv"});
+            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow", "ribbon", "inherit_velocity", "emission_toggle_action", "wind_response_s_inv", "linear_drag_s_inv"});
     RuntimeParticleEmitter result;
     auto& config = result.config;
     config.spawn_space = space(value.at("spawn_space"));
@@ -140,6 +140,11 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
         require(config.inherit_velocity == 0 || (config.simulation_space == particles::Space::World &&
             !value.contains("rain") && !value.contains("water_flow") && !value.contains("ribbon")),
             "Particle velocity inheritance needs world billboard simulation without weather or water-driven births.");
+    }
+    if (value.contains("linear_drag_s_inv")) {
+        config.linear_drag_s_inv = number(value.at("linear_drag_s_inv"), 0, particles::max_linear_drag_s_inv);
+        require(config.linear_drag_s_inv == 0 || !value.contains("ribbon"),
+            "Particle linear drag is unavailable for ribbons.");
     }
     if (value.contains("wind_response_s_inv")) {
         config.wind_response_s_inv = number(value.at("wind_response_s_inv"), 0, particles::max_wind_response_s_inv);
@@ -422,6 +427,13 @@ Json particle_emitter_schema() {
     const Json wind_constraints = {{"properties", {{"simulation_space", {{"const", "world"}}}}},
         {"not", {{"required", {"ribbon"}}}}};
     result["allOf"].push_back({{"if", wind_enabled}, {"then", wind_constraints}});
+    result["properties"]["linear_drag_s_inv"] = range("number", 0, particles::max_linear_drag_s_inv);
+    result["properties"]["linear_drag_s_inv"]["default"] = 0;
+    result["properties"]["linear_drag_s_inv"]["description"] =
+        "Damp velocity relative to the simulation frame every fixed tick, in inverse seconds.";
+    const Json drag_enabled = {{"required", {"linear_drag_s_inv"}},
+        {"properties", {{"linear_drag_s_inv", {{"exclusiveMinimum", 0}}}}}};
+    result["allOf"].push_back({{"if", drag_enabled}, {"then", {{"not", {{"required", {"ribbon"}}}}}}});
     auto ribbon_exclusions = Json::array();
     for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
         "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow"})

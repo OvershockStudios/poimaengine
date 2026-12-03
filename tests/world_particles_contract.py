@@ -553,9 +553,10 @@ class ParticleContract(TerrainContract):
 class MovingEmitterContract(ParticleContract):
     """Observe old and new cohorts on an effect parent that translates and turns."""
 
-    def run(self):
+    def run(self, *, drag=False):
         parent = uid(180)
         layer_spaces = (('local', 'local'), ('local', 'world'), ('world', 'local'), ('world', 'world'))
+        rates = (0, 0, 60, 30) if drag else (0, 0, 0, 0)
         origins = ([2, 2, -4], [2.8, 2.6, -3.4], [3.4, 2, -3.4])
         offsets = [[index*.25, .25, 0] for index in range(len(layer_spaces))]
 
@@ -576,15 +577,28 @@ class MovingEmitterContract(ParticleContract):
         ]
         for index, (spawn_space, simulation_space) in enumerate(layer_spaces):
             entity = uid(181+index)
+            particle = dict(spawn_space=spawn_space, simulation_space=simulation_space,
+                            lifetime_ticks=20, size_m=.1, linear_rgb=[.35, .7, 1],
+                            offset_m=fixed([.4, 0, 0]), velocity_m_s=fixed([3, 0, 0]),
+                            burst=dict(action=ACTION, count=1))
+            if drag and index > 0:
+                particle['linear_drag_s_inv'] = rates[index]
             ops.extend([
                 dict(op='entity.create', id=entity, parent=parent, name=f'{spawn_space} birth, {simulation_space} motion'),
                 component(entity, 'Transform', transform(offsets[index])),
-                component(entity, 'ParticleEmitter', dict(
-                    spawn_space=spawn_space, simulation_space=simulation_space,
-                    lifetime_ticks=20, size_m=.1, linear_rgb=[.35, .7, 1],
-                    offset_m=fixed([.4, 0, 0]), velocity_m_s=fixed([3, 0, 0]),
-                    burst=dict(action=ACTION, count=1))),
+                component(entity, 'ParticleEmitter', particle),
             ])
+        if drag:
+            schema = self.world_call('world.describe', view='component', name='ParticleEmitter')
+            prop = schema['components']['ParticleEmitter']['properties']['linear_drag_s_inv']
+            assert (prop['minimum'], prop['maximum'], prop['default']) == (0, 60, 0), prop
+            original = self.world.read_bytes()
+            for index, invalid in enumerate((-1, 60.01, '60', True)):
+                bad = [*ops[:-1], ops[-1] | dict(value=particle | dict(linear_drag_s_inv=invalid))]
+                reply = self.world_calls(rpc('world.transact', request_id=uid(3290+index),
+                                             base_revision=revision, ops=bad))[0]
+                error(reply, -32602)
+                assert self.world.read_bytes() == original
         revision = self.world_call('world.transact', request_id=uid(3300), base_revision=revision, ops=ops)['revision']
 
         cohorts = {}
@@ -614,8 +628,10 @@ class MovingEmitterContract(ParticleContract):
                         world_turn += turns-birth_turns
                         source_turn = turns
                     origin = add(origins[source_turn], rotate(offsets[index], source_turn))
-                    near_vector(row['position_m'], add(origin, rotate([.4 + age*3/60, 0, 0], world_turn)))
-                    near_vector(row['velocity_m_s'], rotate([3, 0, 0], world_turn))
+                    decay = 60/(60+rates[index])
+                    displacement = sum(decay**step for step in range(1, age+1)) * 3/60
+                    near_vector(row['position_m'], add(origin, rotate([.4 + displacement, 0, 0], world_turn)))
+                    near_vector(row['velocity_m_s'], rotate([3*decay**age, 0, 0], world_turn))
             return observed
 
         def turn(position, rotation):
@@ -632,7 +648,17 @@ class MovingEmitterContract(ParticleContract):
             self.step(client, session, 2, 3313, ticks=4, motions=turn(origins[1], TURN), inputs=inputs())
             self.step(client, session, 6, 3314, inputs=inputs(pressed=True))
             checkpoint = verify(client, session, 7, 1)
-            self.save(client, saves, 'turned', session, 7, 3315)
+            checkpoint_bytes = self.save(client, saves, 'turned', session, 7, 3315)
+            if drag:
+                saved_particles = json.loads(checkpoint_bytes)['snapshot']['payload']['particles']
+                config_by_id = {row['id']: row['config'] for row in saved_particles['state']['emitters']}
+                saved_ids = {source['entity']: source['id'] for source in saved_particles['sources']}
+                for index, rate in enumerate(rates):
+                    config = config_by_id[saved_ids[uid(181+index)]]
+                    if rate:
+                        assert config['linear_drag_s_inv'] == rate
+                    else:
+                        assert 'linear_drag_s_inv' not in config
             self.step(client, session, 7, 3316, ticks=5, motions=turn(origins[2], HALF_TURN), inputs=inputs())
             expected = verify(client, session, 12, 2)
             archive = self.save(client, saves, 'continued', session, 12, 3317)
@@ -671,11 +697,12 @@ def main():
         try:
             test.run()
             if args.runtime:
-                moving_path = Path(directory)/'moving spray'
-                moving_path.mkdir()
-                moving = MovingEmitterContract(args, moving_path)
-                evidence['moving_spray'] = dict(calls=moving.calls, measurements=moving.measurements)
-                moving.run()
+                for scenario, drag in (('moving_spray', False), ('moving_spray_with_drag', True)):
+                    moving_path = Path(directory)/scenario
+                    moving_path.mkdir()
+                    moving = MovingEmitterContract(args, moving_path)
+                    evidence[scenario] = dict(calls=moving.calls, measurements=moving.measurements)
+                    moving.run(drag=drag)
             evidence['passed'] = True
         except BaseException:
             evidence['failure'] = traceback.format_exc()

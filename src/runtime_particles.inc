@@ -100,7 +100,7 @@
         require(definition.sprite && !definition.sprite->flipbook && definition.sprite->spotlight_entity.empty() &&
             config.spawn_space == particles::Space::World && config.simulation_space == particles::Space::World &&
             config.lifetime_ticks >= 2 && !config.particles_per_second && !config.expire_on_contact &&
-            config.wind_response_s_inv == 0 && !definition.burst_count &&
+            config.wind_response_s_inv == 0 && config.linear_drag_s_inv == 0 && !definition.burst_count &&
             !definition.rain && !definition.water_flow && !definition.water_contact && !definition.impact_burst &&
             ribbon.sample_limit >= 2 && ribbon.sample_limit <= max_ribbon_samples &&
             ribbon.min_spacing_m >= min_ribbon_spacing_m && ribbon.min_spacing_m < ribbon.break_distance_m &&

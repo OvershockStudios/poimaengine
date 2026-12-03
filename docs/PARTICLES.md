@@ -73,6 +73,22 @@ children of a moving source. It checks the second cohort on the tick the
 source completes its turn, then follows both cohorts through a second turn
 and a cold save restore.
 
+### Slow spray and mist after birth
+
+Set `linear_drag_s_inv` on a billboard emitter to damp live particle
+velocity relative to its simulation frame. The value is in inverse
+seconds and ranges from 0 to 60. The default of 0 preserves the
+undamped motion. Drag applies after birth, so the first position and
+velocity still come from the source pose and authored birth settings.
+
+Each 60 Hz update adds the tick's acceleration and divides the result
+by `1 + linear_drag_s_inv / 60` before advancing the particle center.
+At 60 inverse seconds this halves the velocity each tick in the absence
+of acceleration. Authored acceleration and optional committed weather
+wind can continue to move damped particles. A local particle still follows
+the source, and a detached particle is damped in world space. Ribbons
+follow their sampled source path and cannot use this control.
+
 ## Compose a layered effect
 
 Use the [layered effects authoring package](../packages/vfx/README.md) to

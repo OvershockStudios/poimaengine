@@ -557,6 +557,60 @@ void changing_weather_wind() {
         "The wind-driven crossing failed to expire its particle.");
 }
 
+void linear_drag() {
+    System system({3, 8});
+    EmitterConfig config;
+    config.velocity_m_s = {{12, 0, 0}, {12, 0, 0}};
+    config.acceleration_m_s2 = {0, -6, 0};
+    config.linear_drag_s_inv = 60;
+    system.add_emitter(1, config);
+    config.linear_drag_s_inv = 0;
+    system.add_emitter(2, config);
+    config.linear_drag_s_inv = 60;
+    config.simulation_space = Space::Local;
+    system.add_emitter(3, config);
+    for (const auto id : {1, 2, 3}) system.burst(id, 1);
+    system.step();
+    auto birth = instances(system);
+    for (const auto& particle : birth)
+        check_vector(particle.velocity_m_s, {12, 0, 0}, "Drag changed the age-zero velocity.");
+
+    const Pose turn{{1, 2, 0}, {0, 0, std::sqrt(.5), std::sqrt(.5)}};
+    for (const auto id : {1, 2, 3}) {
+        system.set_pose(id, turn);
+        system.burst(id, 1);
+    }
+    system.step();
+    const auto observed = instances(system);
+    check_vector(observed[0].velocity_m_s, {6, -.05, 0}, "Detached drag velocity differs.");
+    check_vector(observed[0].position_m, {.1, -.05/60, 0}, "Detached drag integration differs.");
+    check_vector(observed[1].velocity_m_s, {12, -.1, 0}, "Drag affected the zero response control.");
+    check_vector(observed[2].velocity_m_s, {.05, 6, 0}, "Attached drag did not use the new simulation basis.");
+    check_vector(observed[2].position_m, {1+.05/60, 2+.1, 0}, "Attached drag placement differs.");
+    for (std::size_t i = 3; i < observed.size(); ++i) {
+        check_vector(observed[i].velocity_m_s, {0, 12, 0}, "New birth was damped on the turn tick.");
+        check_vector(observed[i].position_m, turn.position_m, "New birth missed the committed source pose.");
+    }
+
+    auto restored = System::restore(system.snapshot());
+    system.step();
+    restored.step();
+    check_exact(system.snapshot(), restored.snapshot());
+    check_vector(instances(restored)[0].velocity_m_s, {3, -.075, 0}, "Drag continuation velocity differs.");
+
+    auto malformed = system.snapshot();
+    malformed.particles.front().velocity[0] = 100;
+    rejects<std::invalid_argument>([&] { (void)System::restore(malformed); },
+        "A damped snapshot restored a velocity outside the conservative motion bound.");
+
+    for (const auto invalid : {-1., 60.01, std::numeric_limits<double>::infinity(),
+                               std::numeric_limits<double>::quiet_NaN()}) {
+        config.linear_drag_s_inv = invalid;
+        System rejected({1, 1});
+        rejects<std::invalid_argument>([&] {rejected.add_emitter(1, config);}, "Invalid linear drag was accepted.");
+    }
+}
+
 }
 
 int main() {
@@ -572,6 +626,7 @@ int main() {
         maximum_lifetime_checkpoint();
         swept_contacts();
         changing_weather_wind();
+        linear_drag();
         std::cout << "CPU particles passed moving-source, replay, capacity, lifecycle, exact checkpoint and contact checks.\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';

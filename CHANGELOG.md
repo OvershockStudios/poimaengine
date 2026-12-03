@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.628
+
+- Billboard emitters can [apply linear drag to spray, smoke and mist](docs/PARTICLES.md#slow-spray-and-mist-after-birth). The setting damps live particles in local or world space and survives a save and restart.
+
 ## 0.0.627
 
 - The optional AI package lists the [navigation follower guide](packages/ai/NAVIGATION_FOLLOWER.md) under the agent reference ID `ai-navigation-follower`. The Windows package includes the guide alongside the gameplay source.

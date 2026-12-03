@@ -28,6 +28,7 @@ enum class Space { Local, World };
 
 // A larger committed origin change is a discontinuous sample at 60 Hz.
 inline constexpr double max_inheritance_displacement_m = 4.0;
+inline constexpr double max_linear_drag_s_inv = 60.0;
 
 struct Pose {
     Vec3 position_m{};
@@ -55,6 +56,7 @@ struct EmitterConfig {
     bool expire_on_contact = false;
     double inherit_velocity = 0.0; // Fraction of continuous world-origin motion applied at birth.
     double wind_response_s_inv = 0.0;
+    double linear_drag_s_inv = 0.0; // Damps velocity relative to the simulation frame.
     bool operator==(const EmitterConfig&) const = default;
 };
 

@@ -89,6 +89,9 @@ void validate(const EmitterConfig& config, std::size_t capacity) {
     if (!(config.wind_response_s_inv >= 0 && config.wind_response_s_inv <= max_wind_response_s_inv) ||
         (config.wind_response_s_inv > 0 && config.simulation_space != Space::World))
         throw std::invalid_argument("Particle wind response needs world simulation and a response in [0, 4].");
+    if (!std::isfinite(config.linear_drag_s_inv) || config.linear_drag_s_inv < 0 ||
+        config.linear_drag_s_inv > max_linear_drag_s_inv)
+        throw std::invalid_argument("Particle linear drag must be between zero and 60 inverse seconds.");
     if (!valid_range(config.offset_m) || !valid_range(config.velocity_m_s) || !bounded(config.acceleration_m_s2))
         throw std::invalid_argument("Particle emitter vector or range is outside its bounds.");
     if (!std::isfinite(config.size_m) || config.size_m <= 0 || config.size_m > component_limit)
@@ -212,11 +215,15 @@ void validate_motion(const SnapshotParticle& particle, const EmitterConfig& conf
         const auto acceleration = config.acceleration_m_s2[axis];
         const auto initial_speed = bounds.initial_velocity_bound[axis];
         const auto wind_bound = axis == 1 ? 0.0 : config.wind_response_s_inv * weather_wind_axis_limit_m_s;
+        // Drag contracts every velocity update. Use a conservative zero-centered
+        // bound for damped trajectories and keep the tighter legacy bound otherwise.
+        const auto centered_acceleration = config.linear_drag_s_inv > 0 ? 0.0 : acceleration;
+        const auto variation = wind_bound + std::abs(acceleration - centered_acceleration);
         const auto position_radius = bounds.initial_position_bound[axis] + seconds * initial_speed +
-            acceleration_scale * wind_bound;
-        require_snapshot(within_integrated_bound(particle.velocity[axis], acceleration * seconds,
-                initial_speed + seconds * wind_bound) &&
-            within_integrated_bound(particle.position[axis], acceleration * acceleration_scale, position_radius),
+            acceleration_scale * variation;
+        require_snapshot(within_integrated_bound(particle.velocity[axis], centered_acceleration * seconds,
+                initial_speed + seconds * variation) &&
+            within_integrated_bound(particle.position[axis], centered_acceleration * acceleration_scale, position_radius),
             "Particle snapshot motion exceeds the integration bounds for its age.");
     }
 }
@@ -351,7 +358,9 @@ void System::step(ContactTest contacts, const HorizontalWind& wind) {
             acceleration[0] += config.wind_response_s_inv * wind[0];
             acceleration[2] += config.wind_response_s_inv * wind[1];
         }
-        return add(particle.velocity, scale(acceleration, tick_dt));
+        const auto velocity = add(particle.velocity, scale(acceleration, tick_dt));
+        if (config.linear_drag_s_inv == 0) return velocity;
+        return scale(velocity, 1.0 / (1.0 + config.linear_drag_s_inv * tick_dt));
     };
     if (status_.tick == last_tick) throw std::overflow_error("Particle system tick counter is exhausted.");
     std::optional<std::bitset<max_particles>> impacts;
