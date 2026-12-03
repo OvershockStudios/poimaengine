@@ -377,8 +377,11 @@ class InstalledPayloadTests(unittest.TestCase):
             ai_path = prefix+'authoring-sources/ai/'
             ai_readme = bundle.read(ai_path+'README.md')
             self.assertIn(b'(WATER_CROSSING.md)', ai_readme)
-            guide = Path(bundle.extract(ai_path+'WATER_CROSSING.md', self.root/'extracted-guide'))
-            self.assertEqual(guide.read_bytes(), (ROOT/'packages/ai/WATER_CROSSING.md').read_bytes())
+            self.assertIn(b'(NAVIGATION_FOLLOWER.md)', ai_readme)
+            for guide in ('WATER_CROSSING.md', 'NAVIGATION_FOLLOWER.md'):
+                installed = Path(bundle.extract(ai_path+guide, self.root/'extracted-guide'))
+                self.assertEqual(installed.read_bytes(), (ROOT/'packages/ai'/guide).read_bytes())
+            self.assertIn(ai_path+'NavigationFollower.cs', bundle.namelist())
             for guide in ('WEATHER_CYCLE.md', 'NAVIGATION.md'):
                 self.assertEqual(bundle.read(prefix+'reference/'+guide), (ROOT/'docs'/guide).read_bytes())
             self.assertIn(b'authoring-sources/ai', bundle.read(prefix+'reference/CREATOR_GAMEPLAY.md'))

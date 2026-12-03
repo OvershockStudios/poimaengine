@@ -1182,7 +1182,7 @@ const auto& source_packages() {
             "packages/camera/CinematicCameraPath.cs","gameplay-src/CinematicCameraPath.cs"),
         source_package(ai_sources,"poima.ai","Poima AI",
             "Deterministic NPC decisions, routines, perception and local steering.",
-            "packages/ai","gameplay-src/ai",{"ai-gameplay","ai-behavior-tree","ai-water-crossing"}),
+            "packages/ai","gameplay-src/ai",{"ai-gameplay","ai-behavior-tree","ai-water-crossing","ai-navigation-follower"}),
         source_package(weather_sources,"poima.weather","Poima Weather",
             "Deterministic weather, solar time and rain integration.",
             "packages/weather","gameplay-src/weather",{"weather-cycle"})

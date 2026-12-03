@@ -219,7 +219,8 @@ def main(binary, output, previous_binary=None):
     cinema = packages["poima.cinematic_camera"]
     require("reference_guides" not in package and "reference_guides" not in cinema,
             "Optional guide links changed existing unrelated catalog entries")
-    require(packages["poima.ai"]["reference_guides"] == ["ai-gameplay", "ai-behavior-tree", "ai-water-crossing"] and
+    require(packages["poima.ai"]["reference_guides"] ==
+            ["ai-gameplay", "ai-behavior-tree", "ai-water-crossing", "ai-navigation-follower"] and
             packages["poima.weather"]["reference_guides"] == ["weather-cycle"],
             "The catalog did not identify the optional source package guides")
     require(cinema["license"] == "Apache-2.0" and
