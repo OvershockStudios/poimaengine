@@ -141,6 +141,7 @@ Run `ctest --test-dir build -R audio_emitter_concurrency_contract` with
 simulation and audio enabled. The fixture compares native stereo WAVs with
 the rejected handles removed from the schedule, including a wet remote
 room return, and checks fresh checkpoint continuation.
+[Windows 0.0.638 qualification and export reproduction](evidence/m2-audio-emitter-concurrency-638.md)
 
 ## DSP timing and propagation
 
