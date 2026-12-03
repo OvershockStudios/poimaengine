@@ -149,3 +149,80 @@ Run the original fixture with a supporting CLI using
 It checks a rotated and nonuniformly scaled prop, clearance, burial, exposed
 height, a blocked nearest hit, the underside of a span, a sloped cooked
 terrain collider, and stale-tick rejection through the shared host.
+
+## Compare actual rendered depth with collision
+
+Use `tools/placement_visual_depth.py` when a prop is seated against the
+collider but appears buried or floating in the player view. Material
+tessellation can move the opaque surface while leaving collision unchanged.
+This tool captures native opaque depth and raycasts at each reconstructed
+rendered point's world X/Z. It starts its own runtime at tick zero, does
+not edit the world or step time, and retains the native capture, raw wire
+and report. It requires a Vulkan host with single-sample scene products.
+
+Author a diagnostic camera in a copy of the scene. Keep its view clear
+of props, overhangs, characters and other foreground geometry at each
+measured pixel. A straight-down camera centered on a chosen bearing
+point with odd viewport dimensions puts the center pixel directly above
+that point. Leave the tested terrain collider and render material active.
+
+```json
+{
+  "format": "poima.placement-visual-depth-plan.v1",
+  "camera": "00000000000000000000000000000001",
+  "viewport": [401, 321],
+  "support_entities": ["00000000000000000000000000000005"],
+  "above_m": 0.35,
+  "below_m": 0.7,
+  "samples": [
+    {
+      "name": "bearing point",
+      "pixel": [200, 160],
+      "isolated_control": "Verified terrain alone at this pixel in the diagnostic view"
+    }
+  ]
+}
+```
+
+```sh
+python tools/placement_visual_depth.py PATH_TO_POIMA plan.json \
+  --world NATIVE_WORLD_PATH --output NEW_DIRECTORY
+```
+
+From WSL with a Windows host, use a native Windows world path and add
+`--windows-interop` for capture path translation. Use `--gpu` to select
+the renderer adapter. A plan allows 1–64 distinct samples.
+
+Pixels are zero-based `[x, y]` from the top-left of the captured viewport.
+The tool unprojects the pixel center `(x + 0.5, y + 0.5)` using raw
+device depth, the captured perspective lens and its world transform, with
+local −Z forward and world +Y up. The report records the actual sampled
+world point. Moving the surface can change sampled X/Z at an off-center
+pixel, even with a fixed camera.
+
+`visual_minus_collision_y_m` is positive when the opaque surface is
+above the collider and negative when it is below. At the same verified
+bearing X/Z, subtract this offset from the physical placement gap to
+estimate the vertical visual gap. Sky and far-plane results, misses,
+inside origins and wrong nearest colliders are inconclusive. The depth
+product has no rendered entity ID. Supply `isolated_control` only for a
+verified substrate-only pixel. Omit it for an ambiguous pixel, including
+one with a visible prop in front of the substrate. The report retains the
+raw depth and ray but leaves the attributed offset null in that case.
+
+The result describes the selected pixels of this native capture. It does
+not measure the complete footprint, recover a surface hidden by an
+occluder, or infer relief from a source texture. Compare displaced and
+flat material controls at the same center bearing point when diagnosing
+material relief. Inspect the native draw diagnostics when the active
+adapter or patch budget may have fallen back to the base mesh.
+
+The focused native fixture is
+`python tests/placement_visual_depth_contract.py PATH_TO_POIMA --output NEW_DIRECTORY`.
+
+On Windows 0.0.523, two 401×321 AMD Vulkan captures of the same sloped
+cooked tile measured less than 0.001 mm of baseline offset at the two
+isolated pixels. With 80 mm material relief, they measured 79.999 mm at
+the center and 80.002 mm off-center. The center collider hit stayed at
+the same world point. A render-only box, an unexpected nearer collider
+and a sky pixel all returned inconclusive in both captures.
