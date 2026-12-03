@@ -4,7 +4,7 @@ Updated 2026-12-03 for **0.0.572**. Capability discovery reports what is availab
 
 ## Current limits
 
-The [deferred shadow fix](SHADOWS.md) cleared 319 of 320 false-shadow pixels in a distant ridge crop on NVIDIA. Both deferred attachment layouts passed Vulkan validation on AMD. A separate [room bake](DIFFUSE_BOUNCE.md) kept an alcove at its original luminance while adding indirect light in the neighboring zone. These Windows checks used a retained 0.0.528 renderer and a selective relink for the shadow fix.
+The [deferred shadow fix](SHADOWS.md) cleared 319 of 320 false-shadow pixels in a distant ridge crop on NVIDIA. Both deferred attachment layouts passed Vulkan validation on AMD. A separate [room bake](DIFFUSE_BOUNCE.md) kept the shaded receiver’s red HDR channel at its original value while adding indirect light in the neighboring zone. These Windows checks used a retained 0.0.528 renderer and a selective relink for the shadow fix.
 
 On the combined schema 279 Linux headless build, direct wind input and a compiled C# weather schedule reproduced the same final save bytes after fresh-process replay within each trial. Committing wind during animated foot release preserved the sampled cue audio across restores. The qualification covers simulation and offline mixing. Windows and Native AOT wind execution require separate trials.
 
