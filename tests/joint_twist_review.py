@@ -8,6 +8,7 @@ import math
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import time
 
 from animation_fixture import ribbon
@@ -123,11 +124,11 @@ def math_checks():
     assert twist_aliases(20, 1, None)["status"] == "unbounded"
 
 
-def run(args):
+def run(args, output):
     math_checks()
-    args.output.mkdir()
+    output.mkdir()
     native.ARGS, native.DEADLINE = args, time.monotonic() + 150
-    dense = native.Session(args.output / "every-tick")
+    dense = native.Session(output / "every-tick")
     try:
         revision = configure(dense)
         authored = dense.world.read_bytes()
@@ -137,7 +138,7 @@ def run(args):
         assert dense.owner["natural_exit"] and dense.owner["exit_code"] == 0
         fast, = report(dense, owner, "twist-review", (1,), 125)
         wrap, swing = report(dense, owner, "unbounded-review", (2, 3))
-        check_decreasing_ticks(dense, owner, args.output / "reverse-order")
+        check_decreasing_ticks(dense, owner, output / "reverse-order")
         increments = [row["sampling"]["net_twist_degrees"] for row in fast["steps"]]
         assert all(row["large_chart_step"] for row in fast["steps"]), fast
         assert all(math.isclose(a, 120, abs_tol=.0001) for a in increments), increments
@@ -149,7 +150,7 @@ def run(args):
         assert math.isclose(crossing["shortest_chart_step_degrees"], 20, abs_tol=.0001)
         assert all(row["sampling"]["status"] == "indeterminate_chart" for row in swing["steps"])
 
-        sparse = native.Session(args.output / "endpoints", world=dense.world)
+        sparse = native.Session(output / "endpoints", world=dense.world)
         try:
             sparse_owner, raw = observe(sparse, revision, 3)
             assert len(raw) == 2 and sparse.world.read_bytes() == authored
@@ -174,8 +175,11 @@ def run(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
     parser.add_argument("--windows-interop", action="store_true")
     args = parser.parse_args()
-    args.output = args.output.resolve()
-    run(args)
+    if args.output is not None:
+        run(args, args.output.resolve())
+    else:
+        with tempfile.TemporaryDirectory(prefix="poima-joint-twist-", dir=args.binary.resolve().parent) as directory:
+            run(args, Path(directory) / "check")
