@@ -314,6 +314,41 @@ Directional lights partition the camera depth interval into four practical split
 
 Directional depth bounds extend toward the light by the configured shadow distance beyond the receiver sphere, allowing relevant offscreen casters. Casters outside these bounds cannot contribute; there is no scene-wide caster-bound analysis yet.
 
+### Deferred receiver depth
+
+Single-sample deferred lighting reconstructs receiver positions from
+reciprocal clip W captured during opaque rasterization. Screen-space contact
+rays use that same depth for receivers and visible blockers. This helps wide
+views retain shadow precision at the authored near plane. The geometry
+attachment packs the octahedral triangle normal into two signed 16-bit
+coordinates, leaving room for the full-precision depth without increasing the
+attachment size. Device depth remains the [public scene product](SCENE_PRODUCTS.md).
+
+A Windows Vulkan test used a selectively relinked 0.0.528 runtime
+(`ee363b2fe27c7d84d27ad57d009cbc57bc8bfed3abb7d84be83a36d98190b84b`).
+At 960 × 540 on an RTX 4070, three headland camera holds retained their
+0.45 m near plane and 33 km far plane. The fix cleared 319 of 320 selected
+false-shadow pixels in the affected ridge crop. All 45 matched probes
+retained their exact device-depth, shading-normal, motion and validity
+values. Core and synchronization validation reported no warnings or errors
+in the headland captures. The close-contact fixture retained nine expected
+shadowed probes and twelve unchanged controls.
+
+To check an installed Windows runtime from the repository root, use a
+Vulkan-capable desktop and select the adapter with `--gpu`. The fixtures report
+the adapter and retain their captures and checks.
+
+```powershell
+python tests/screen_contact_shadow_capture.py path/to/poima.exe --output contact-check
+python tests/scene_products_capture.py path/to/poima.exe --output depth-check --deferred-player-color
+```
+
+For a suspected false shadow in your own project, capture the same camera
+pose at one sample in both `deferred` and `forward`, with reconstruction
+disabled. Pick probes inside and beside the patch. Compare device depth and
+raw HDR while keeping the light, materials and camera settings fixed.
+
+
 Local lights use a perspective depth map: one cone for a spot, or +X/−X/+Y/−Y/+Z/−Z views for a point. Point selection uses the dominant direction axis of the normal-biased receiver relative to the light. Percentage-closer filtering averages depth comparisons. Each tap uses an analytic receiver-plane depth adjustment, so a sloping unoccluded surface does not shadow itself merely because adjacent texels store different depths. The triangle plane is derived from world-position derivatives before divergent light/cascade branches; smoothed vertex normals and normal maps affect shading, not this depth plane. A normal map does not change caster geometry.
 
 Point-face filter taps clamp to the current face at its edges. Cross-face filtering is not seamless, and complex silhouettes crossing cube edges can show discontinuities. The tests cover six orientations and one seam-spanning blocker, not every seam configuration. Local-light filtering remains fixed-width; the directional option below does not add point/spot area-light penumbrae. Bias can trade acne for detached shadows, especially with large near/far ratios or fine geometry. Floating-point precision at extreme scales remains unqualified.
