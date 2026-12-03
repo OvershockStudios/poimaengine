@@ -183,7 +183,9 @@ try {
     $dialog = Open-AssetDialog
     $search = Wait-AssetCondition 'the native search text box' { Find-AssetControl $dialog 'Search assets by name' }
     $value = $search.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     $value.SetValue('SHELF')
+    $report.initial_input_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
     $more = Wait-AssetCondition 'the filtered continuation' {
         $button = Find-AssetControl $dialog 'Load more'
         if ($button -and $button.Current.IsEnabled) { $button }
@@ -289,7 +291,9 @@ try {
             $child.Dispose()
         }
     } else {
+        $clock = [Diagnostics.Stopwatch]::StartNew()
         Invoke-AssetButton (Find-AssetControl $dialog 'Done')
+        $report.idle_close_input_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
     }
     $null = Wait-AssetCondition 'return to Creator after closing the asset dialog' {
         [AssetSearchTestWindow]::FindDialog($creatorHandle, 'Import assets') -eq [IntPtr]::Zero
