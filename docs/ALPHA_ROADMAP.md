@@ -63,6 +63,8 @@ The [0.0.309 release-set test](evidence/m2-windows-release-set-309.json)
 builds the matching engine and launcher from source, installs the exact
 release ZIP and completes the bundled Collection Room game after moving
 it away from the installation and hiding its authored project path.
+A later [launcher update trial](evidence/m2-launcher-release-pair-520.md) installed the original 0.0.485 and 0.0.520 packages from a controlled feed. It verified rollback, exact-version recovery, and the empty-feed first launch.
+The [SDK-only Windows Creator trial](DESKTOP_EDITOR.md#qualify-the-sdk-only-agent-preview) exercised an edited starter in separate headless and visible sessions using updated managed assemblies over the 0.0.520 runtime. First-time installation of a matching package containing those changes remains an Alpha gate.
 The [0.0.310 build setup test](evidence/m2-windows-first-build-310.json)
 starts the packaged creator with an empty .NET package directory, compiles
 the starter and checks input through its Native AOT module. A second build
