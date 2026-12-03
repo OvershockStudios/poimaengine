@@ -86,7 +86,9 @@ Managed release builds map checkout and intermediate paths to stable
 debugger roots under `/_/poima/` and `/_/work/`. The distribution Editor
 omits debug symbols because its XAML compiler rewrites the PDB reference
 after Roslyn. Local Editor builds retain their symbols. The Windows Native AOT
-sample uses a filename-only PDB reference. These settings apply to the
+sample uses a filename-only PDB reference and writes MSBuild intermediates
+under the release work directory so Windows .NET can use a WSL checkout with
+existing Linux .NET build files. These settings apply to the
 distribution producer. Creating a fresh Collection Room world still gives
 the world a new identity, so two fresh releases can have different ZIPs.
 

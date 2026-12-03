@@ -275,17 +275,20 @@ def main():
     <LinkerArg Include="/PDBALTPATH:Poima.NativeGame.pdb" />
     <LinkerArg Include="/Brepro" />'''
     built = work / 'game'
-    if pack is None:
-        build(dotnet, 'build', project, '-c', 'Release', '-o', built, '--nologo', *build_paths)
-        name = build(dotnet, 'msbuild', project, '-getProperty:AssemblyName', '-nologo', capture=True)
-    else:
+    context = {} if pack is None else {'cwd': project.parent, 'authoring_root': pack.root}
+    # Release builds may run Windows .NET over a checkout also used by
+    # Linux .NET. Keep its restore and reference assemblies out of shared obj.
+    game_artifacts = work / 'game-artifacts'
+    isolated_artifacts = pack is not None or args.distribution
+    game_build_options = ['--artifacts-path', game_artifacts] if isolated_artifacts else []
+    game_query_options = ['-p:ArtifactsPath='+str(game_artifacts), '-p:UseArtifactsOutput=true',
+                          '-p:Configuration=Release'] if isolated_artifacts else []
+    if pack is not None:
         pack.verify()
-        build(dotnet, 'build', project, '-c', 'Release', '-o', built, '--nologo',
-              '--artifacts-path', work / 'game-artifacts', cwd=project.parent, authoring_root=pack.root)
-        name = build(dotnet, 'msbuild', project, '-getProperty:AssemblyName', '-nologo',
-                     '-p:ArtifactsPath='+str(work / 'game-artifacts'), '-p:UseArtifactsOutput=true',
-                     '-p:Configuration=Release',
-                     capture=True, cwd=project.parent, authoring_root=pack.root)
+    build(dotnet, 'build', project, '-c', 'Release', '-o', built, '--nologo',
+          *build_paths, *game_build_options, **context)
+    name = build(dotnet, 'msbuild', project, '-getProperty:AssemblyName', '-nologo',
+                 *game_query_options, capture=True, **context)
     assembly = built / (name + '.dll')
     if not assembly.is_file():
         raise ValueError('Selected project produced no game assembly: ' + str(assembly))
@@ -295,7 +298,8 @@ def main():
     generated = work / 'generated'
     if pack is None:
         generator = ROOT / 'managed/Poima.NativeGame.Generator/Poima.NativeGame.Generator.csproj'
-        build(dotnet, 'build', generator, '-c', 'Release', '-o', work / 'generator', '--nologo', *build_paths)
+        artifacts = ['--artifacts-path', work / 'generator-artifacts'] if args.distribution else []
+        build(dotnet, 'build', generator, '-c', 'Release', '-o', work / 'generator', '--nologo', *build_paths, *artifacts)
         run([dotnet, work / 'generator/Poima.NativeGame.Generator.dll', assembly, args.game_type, generated], ROOT)
         entry = ROOT / 'managed/Poima.NativeGame/Entry.cs'
     else:
@@ -328,21 +332,25 @@ def main():
     generated_project = generated / 'Poima.NativeGame.csproj'
     generated_project.write_text(project_xml, encoding='utf-8')
     published = work / 'publish'
-    if pack is None:
-        build(dotnet, 'publish', generated_project, '-c', 'Release', '-r', rid, '-o', published, '--nologo', *build_paths)
+    if not isolated_artifacts:
+        build(dotnet, 'publish', generated_project, '-c', 'Release', '-r', rid, '-o', published, '--nologo')
         assets_path = generated / 'obj/project.assets.json'
     else:
-        pack.verify()
+        if pack is not None:
+            pack.verify()
+        publish_artifacts = work / 'publish-artifacts'
         build(dotnet, 'publish', generated_project, '-c', 'Release', '-r', rid, '-o', published, '--nologo',
-              '--artifacts-path', work / 'publish-artifacts', cwd=project.parent, authoring_root=pack.root)
-        pack.verify()
+              '--artifacts-path', publish_artifacts, *build_paths, **context)
+        if pack is not None:
+            pack.verify()
         selected_assets = build(dotnet, 'msbuild', generated_project, '-getProperty:ProjectAssetsFile', '-nologo',
-            '-p:ArtifactsPath='+str(work / 'publish-artifacts'), '-p:UseArtifactsOutput=true',
-            '-p:Configuration=Release', '-p:RuntimeIdentifier='+rid,
-            capture=True, cwd=project.parent, authoring_root=pack.root)
+            '-p:ArtifactsPath='+str(publish_artifacts), '-p:UseArtifactsOutput=true',
+            '-p:Configuration=Release', '-p:RuntimeIdentifier='+rid, capture=True, **context)
         assets_path = Path(selected_assets)
-        if not assets_path.is_absolute() or not assets_path.resolve(strict=True).is_relative_to(work):
-            raise ValueError('Resolved NativeAOT assets must be inside installed publication work.')
+        if not assets_path.is_absolute() or not assets_path.resolve(strict=True).is_relative_to(work.resolve()):
+            scope = 'installed publication' if pack is not None else 'distribution publication'
+            raise ValueError(f'Resolved NativeAOT assets must be inside {scope} work.')
+
     library_name = 'Poima.NativeGame.dll' if rid == 'win-x64' else 'Poima.NativeGame.so'
     library = published / library_name
     if not library.is_file():

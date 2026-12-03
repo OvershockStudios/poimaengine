@@ -15,6 +15,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 import xml.etree.ElementTree as ET
@@ -165,13 +166,16 @@ class PublisherPack(unittest.TestCase):
         if self.after is not None: self.after(event)
         return result
 
-    def invoke(self, *, installed=True, expected=None, engine_version=None, work=None, output=None):
+    def invoke(self, *, installed=True, distribution=False, expected=None, engine_version=None, work=None, output=None):
         args = ['publisher', '--project', str(self.project), '--type', 'Synthetic.Game', '--output',
                 str(output or self.output), '--work', str(work or self.work), '--dotnet', 'synthetic-dotnet', '--rid', self.rid]
         if installed: args += ['--authoring-pack', str(self.pack)]
+        if distribution: args += ['--distribution']
         if expected is not None: args += ['--authoring-sha256', expected]
         if engine_version is not None: args += ['--engine-version', engine_version]
+        host = SimpleNamespace(name='nt') if distribution else os
         with (patch.object(publish, 'ROOT', self.checkout), patch.object(publish, 'run', side_effect=self.fake_run),
+              patch.object(publish, 'os', host),
               patch.object(publish.platform, 'machine', return_value='x86_64'), patch.object(sys, 'argv', args),
               contextlib.redirect_stdout(io.StringIO()),
               patch.object(publish.subprocess, 'run', side_effect=AssertionError('Real process forbidden'))):
@@ -306,10 +310,13 @@ class PublisherPack(unittest.TestCase):
         self.assertEqual((self.output/'sentinel').read_bytes(), b'owned by caller')
         self.assertEqual(self.commands, [])
 
-    def test_omitted_pack_preserves_checkout_build_cwd_entry_and_notices(self):
+    def create_checkout(self):
         for name,data in {'CMakeLists.txt':'project(poima VERSION 1.2.3)', 'LICENSE':'checkout license',
                           'THIRD_PARTY_NOTICES.md':'checkout notices', 'managed/Poima.NativeGame/Entry.cs':'checkout entry'}.items():
             path=self.checkout/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(data,encoding='utf-8')
+
+    def test_omitted_pack_preserves_checkout_build_cwd_entry_and_notices(self):
+        self.create_checkout()
         self.invoke(installed=False)
         self.assertEqual(self.descriptor()['engine_version'], '1.2.3')
         self.assertEqual([c['argv'][1] for c in self.commands], ['build','msbuild','build',str(self.work/'generator/Poima.NativeGame.Generator.dll'),'publish'])
@@ -319,6 +326,23 @@ class PublisherPack(unittest.TestCase):
         self.assertEqual(ET.parse(self.work/'generated/Poima.NativeGame.csproj').find('.//Compile').get('Include'),
                          str(self.checkout/'managed/Poima.NativeGame/Entry.cs'))
         self.assertEqual((self.output/'notices/POIMA-LICENSE.txt').read_text(), 'checkout license')
+
+    def test_windows_distribution_uses_separate_artifact_roots_and_queries_the_same_assets(self):
+        self.create_checkout()
+        for package in list(self.packages.glob('*linux-x64')):
+            package.rename(self.packages/package.name.replace('linux-x64', 'win-x64'))
+        self.rid, self.library_name = 'win-x64', 'Poima.NativeGame.dll'
+        self.invoke(installed=False, distribution=True)
+        builds = [row['argv'] for row in self.commands if row['argv'][1] in ('build', 'publish')]
+        roots = [Path(command[command.index('--artifacts-path')+1]) for command in builds]
+        self.assertEqual(roots, [self.work/name for name in ('game-artifacts', 'generator-artifacts', 'publish-artifacts')])
+        for command in builds:
+            self.assertIn('-p:ContinuousIntegrationBuild=true', command)
+        queries = [row['argv'] for row in self.commands if row['argv'][1] == 'msbuild']
+        self.assertIn('-p:ArtifactsPath='+str(roots[0]), queries[0])
+        self.assertIn('-p:ArtifactsPath='+str(roots[2]), queries[1])
+        self.assertIn('-getProperty:ProjectAssetsFile', queries[1])
+        self.assertEqual(self.descriptor()['target_os'], 'Windows')
 
 
 if __name__ == '__main__':
