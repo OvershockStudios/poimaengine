@@ -319,6 +319,78 @@ class Room(Qualification):
         finally:
             hidden.rename(self.source)
 
+    def qualify_wet_boxes(self):
+        self.author()
+        donor, light = map(uid,range(9870,9872))
+        texture = ((203,100,55),(61,149,113),(97,60,218),(166,196,76))
+        source = self.run/'wet-floor.png'
+        source.write_bytes(png(2,2,[x for texel in texture for x in (*texel,255)]))
+        imported,=self.rpc(('asset.image.import',dict(source=self.native(source),color_space='srgb')))
+        base = (.62,.51,.44)
+        lamp = (.15,.2,.25)
+        colors = (1.,.85,.7)
+        darkening, light_intensity = .42,15.
+        self.edit([dict(op='entity.create',id=donor,name='Wet textured panel'),
+                   dict(op='entity.create',id=light,name='Point facing the panel'),
+                   *box(donor,(0.,0.,-2.05),(1.4,1.2,.1),base),
+                   component(donor,'PbrTextures',dict(base_color=dict(asset=imported['asset'],
+                             mag_filter=9728,wrap_s=33071,wrap_t=33071))),
+                   component(donor,'SurfaceWetness',dict(capacity_nm=38000,retention_q16=59000,
+                       drying_nm_per_second=950,probe_local_m=[0,1,0],darkening=darkening,roughness_factor=.28)),
+                   component(light,'Transform',transform(lamp)),
+                   component(light,'Light',dict(kind='point',color=colors,intensity=light_intensity,enabled=True,range=5.))])
+
+        def reference(count):
+            result=[0.,0.,0.]
+            steps=(1.4/count,1.2/count)
+            for j in range(count):
+                y=steps[1]*(j+.5)-.6
+                for i in range(count):
+                    x=steps[0]*(i+.5)-.7
+                    sample=texture[(y>=0)*2+(x>=0)]
+                    light_r2=(x-lamp[0])**2+(y-lamp[1])**2+(2+lamp[2])**2
+                    direct=light_intensity*(2+lamp[2])/light_r2**1.5*(1-light_r2**2/5**4)
+                    transfer=4/(4+x*x+y*y)**2
+                    for c in range(3):
+                        t=sample[c]/255
+                        value=t/12.92 if t<=.04045 else ((t+.055)/1.055)**2.4
+                        result[c]+=base[c]*colors[c]*value*direct*transfer
+            return [r*math.prod(steps)*.96/math.pi for r in result]
+
+        script=Path(__file__).resolve().parents[1]/'examples/room-irradiance/bake.py'
+        cmd=[sys.executable,script,self.world,'--environment',ENV,'--box',donor,'--point',light,
+            '--zone',-.75,-.75,-.75,.75,.75,.75,'--samples-per-axis',3072]
+        def reject(args,error):
+            before=self.world.read_bytes()
+            try:
+                self.invoke([*cmd,*args])
+            except RuntimeError:
+                failed=self.report['calls'][-1]
+                assert failed['exit_code']==2 and not failed['stdout'] and error in failed['stderr'],failed
+            else:
+                raise AssertionError(f'Expected wet donor rejection: {error}')
+            assert self.world.read_bytes()==before
+
+        reject([], 'needs --box-wetness')
+        reject(['--box-wetness',donor,'nan'], 'fraction in [0, 1]')
+        reject(['--box-wetness',light,'.5'], 'must name a selected --box')
+        expected=reference(256)
+        assert max(abs(a-b) for a,b in zip(expected,reference(128),strict=True))<1e-6
+        records={}
+        for fraction in (0.,.5,1.):
+            plan=json.loads(self.invoke([*cmd,'--box-wetness',donor,fraction]))
+            face=plan['params']['ops'][0]['value']['irradiance_volumes'][0]['irradiance'][5]
+            if fraction==0.:
+                assert all(abs(a-b)<.04*b for a,b in zip(face,expected,strict=True)),(face,expected)
+            else:
+                assert all(abs(a-b*(1-fraction*darkening))<2e-7
+                           for a,b in zip(face,records['0.0'],strict=True)),face
+            accepted=json.loads(self.invoke([self.binary,'world',self.native(self.world)],stdin=json.dumps(plan)+'\n'))['result']
+            assert accepted['committed'] and accepted['revision']==self.revision+1
+            self.revision=accepted['revision']
+            records[str(fraction)]=face
+        self.report['checks']['wet_textured_box']=dict(reference=expected,samples=records)
+
     def qualify_textured_meshes(self):
         self.author()
         donor,blocker,source = map(uid,range(9850,9853))
@@ -822,7 +894,9 @@ class Room(Qualification):
 
     def run_checks(self):
         try:
-            if self.options.textured_meshes:
+            if self.options.wet_boxes:
+                self.qualify_wet_boxes()
+            elif self.options.textured_meshes:
                 self.qualify_textured_meshes()
             elif self.options.mesh_geometry:
                 self.qualify_meshes()
@@ -852,6 +926,7 @@ if __name__=='__main__':
     modes.add_argument('--spot-lights',action='store_true',help='test photometric spot bakes against a projected-area integral')
     modes.add_argument('--mesh-geometry',action='store_true',help='test cooked mesh donors and occluders against an area integral')
     modes.add_argument('--textured-meshes',action='store_true',help='test embedded and overridden maps against an area integral')
+    modes.add_argument('--wet-boxes',action='store_true',help='test textured box UVs and static surface film inputs')
     p.add_argument('--retained',type=Path)
     p.add_argument('--runtime',type=Path)
     p.add_argument('--windows-interop',action='store_true')

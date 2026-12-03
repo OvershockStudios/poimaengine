@@ -78,3 +78,8 @@ opaque material. Keep the committed world and its adjacent asset store
 together for cooked RGBA8 base-color, emissive, and metallic-roughness maps.
 Use `--mesh-occluder ENTITY_ID` for an opaque primitive that only blocks
 bake rays.
+
+Textured primitive boxes also use `--box`. For a textured box with
+`SurfaceWetness`, add `--box-wetness ENTITY_ID FRACTION` for the static
+film you intend to bake. Use zero for dry or supply the fraction from the
+chosen native runtime snapshot.

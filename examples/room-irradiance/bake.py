@@ -14,6 +14,7 @@ import uuid
 # Embedded Windows Python leaves the sibling script directory off sys.path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from mesh_geometry import CookedMeshes, add, cross, dot, rotate
+from texture_sampling import SurfaceMaterial
 
 FACES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
 DEFAULT_SAMPLES_PER_AXIS = 96
@@ -30,12 +31,15 @@ class Box:
     inverse_rotation: tuple
     albedo: tuple
     emission: tuple
+    texture_material: SurfaceMaterial | None = None
 
     def contains(self, position, margin=0.):
         local = rotate(add(position, self.center, -1), self.inverse_rotation)
         return all(abs(x)<=bound+margin for x,bound in zip(local,self.half,strict=True))
 
     def material_at(self, hit):
+        if self.texture_material is not None:
+            return self.texture_material.sample(hit[2])
         return self.albedo,self.emission
 
     def hit(self, position, direction, limit, *, occlusion=False):
@@ -56,7 +60,12 @@ class Box:
         if index is None:
             return None
         normal = tuple(sign if i==index else 0. for i in range(3))
-        return low, rotate(normal, self.rotation)
+        world_normal = rotate(normal, self.rotation)
+        if self.texture_material is None:
+            return low,world_normal
+        point = add(start,ray,low)
+        uv = tuple(.5+point[i]/(2*self.half[i]) for i in ((index+1)%3,(index+2)%3))
+        return low,world_normal,uv
 
 
 def static_components(entities, identifier):
@@ -69,23 +78,38 @@ def static_components(entities, identifier):
     return components
 
 
-def box_from(entities, identifier):
+def box_from(entities, identifier, models=None, film=None):
     components = static_components(entities, identifier)
     transform = components['Transform']
     mesh = components['MeshRenderer']
     material = components.get('PbrMaterial', {})
-    if (mesh['primitive'] != 'box' or not mesh['visible'] or material.get('alpha_mode', 'opaque') != 'opaque' or
-            'PbrTextures' in components):
-        raise ValueError(f'{identifier} must be a visible opaque untextured box')
+    if mesh['primitive'] != 'box' or not mesh['visible'] or material.get('alpha_mode','opaque') != 'opaque':
+        raise ValueError(f'{identifier} must be a visible opaque box')
     rotation = tuple(transform['rotation'])
     if abs(math.hypot(*rotation)-1)>1e-5 or min(transform['scale'])<.01:
         raise ValueError(f'{identifier} has invalid rotation or scale')
-    albedo = material.get('base_color', mesh['albedo'])
-    metallic = material.get('metallic', 0)
+    wetness = components.get('SurfaceWetness')
+    if film is not None and wetness is None:
+        raise ValueError(f'{identifier} has no authored surface wetness')
+    textured = 'PbrTextures' in components
+    if textured and wetness is not None and film is None:
+        raise ValueError(f'{identifier} needs --box-wetness ENTITY FRACTION for a textured wetness receiver')
+    wet_scale = 1. if film is None else 1.-film*wetness['darkening']
+    base = tuple(c*wet_scale for c in material.get('base_color',mesh['albedo']))
+    metallic = material.get('metallic',0)
+    transmission = material.get('diffuse_transmission',0)
+    texture_material = None
+    if textured:
+        if models is None or transmission:
+            raise ValueError(f'{identifier} needs cooked box texture assets and zero diffuse transmission')
+        # Native procedural boxes have one authored UV0 chart per face.
+        primitive = dict(textures=[None]*5,has_uv=True)
+        texture_material = models.material_for(primitive,material | dict(base_color=base,metallic=metallic),
+                                               components,())
     return Box(tuple(transform['position']), tuple(scale*.5 for scale in transform['scale']), rotation,
                (-rotation[0],-rotation[1],-rotation[2],rotation[3]),
-               tuple(.96*(1-metallic)*(1-material.get('diffuse_transmission',0))*channel for channel in albedo),
-               tuple(material.get('emissive',(0,0,0))))
+               tuple(.96*(1-metallic)*(1-transmission)*channel for channel in base),
+               tuple(material.get('emissive',(0,0,0))),texture_material)
 
 
 @dataclass(frozen=True)
@@ -168,7 +192,7 @@ def incoming(origin, direction, geometry, lights):
     return radiance
 
 
-def scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis, *, mesh_ids=(), occluder_ids=(), assets=None):
+def scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis, *, mesh_ids=(), occluder_ids=(), assets=None, box_films=None):
     if (type(samples_per_axis) is not int or
             not DEFAULT_SAMPLES_PER_AXIS <= samples_per_axis <= MAX_SAMPLES_PER_AXIS):
         raise ValueError(f'Samples per axis must be an integer in [{DEFAULT_SAMPLES_PER_AXIS}, {MAX_SAMPLES_PER_AXIS}]')
@@ -179,11 +203,14 @@ def scene_inputs(world, geometry_ids, light_ids, spot_ids, samples_per_axis, *, 
             len({key for key,_ in sources})==len(sources)):
         raise ValueError('Choose one to 128 unique boxes or meshes and up to 16 unique point or spot lights')
     entities = world['entities']
-    geometry = [box_from(entities,key) for key in geometry_ids]
+    films = {} if box_films is None else box_films
+    if not films.keys() <= set(geometry_ids):
+        raise ValueError('--box-wetness must name a selected --box')
+    models = CookedMeshes(assets) if assets is not None else None
+    geometry = [box_from(entities,key,models,films.get(key)) for key in geometry_ids]
     if meshes:
-        if assets is None:
+        if models is None:
             raise ValueError('Cooked mesh bake needs the world asset store')
-        models = CookedMeshes(assets)
         for key,is_blocker in meshes:
             try:
                 geometry.append(models.load(static_components(entities,key),occluder_only=is_blocker))
@@ -278,6 +305,8 @@ def main():
     p.add_argument('world',type=Path)
     p.add_argument('--environment',required=True)
     p.add_argument('--box',action='append',default=[],help='static box entity ID')
+    p.add_argument('--box-wetness',nargs=2,action='append',default=[],metavar=('ENTITY','FRACTION'),
+                   help='normalized surface film for a selected box with SurfaceWetness')
     p.add_argument('--mesh',action='append',default=[],help='visible static opaque cooked primitive entity ID')
     p.add_argument('--mesh-occluder',action='append',default=[],help='opaque mesh entity ID used only to block bake rays')
     p.add_argument('--point',action='append',default=[],help='static point light entity ID')
@@ -308,8 +337,14 @@ def main():
         zones=[(bounds[:3],bounds[3:]) for bounds in args.zone] if args.zone else [(args.minimum,args.maximum)]
         planned=[room_bounds(minimum,maximum) for minimum,maximum in zones]
         validate_zones(rooms, planned, args.strength, args.fade)
+        films = {}
+        for key,raw in args.box_wetness:
+            film = float(raw)
+            if key in films or not 0<=film<=1:
+                raise ValueError('Each --box-wetness needs a unique entity and fraction in [0, 1]')
+            films[key] = film
         geometry, lights = scene_inputs(world, args.box, args.point, args.spot, args.samples_per_axis,
-                                        mesh_ids=args.mesh,occluder_ids=args.mesh_occluder,assets=Path(str(args.world)+'.assets'))
+            mesh_ids=args.mesh,occluder_ids=args.mesh_occluder,assets=Path(str(args.world)+'.assets'),box_films=films)
         placements=[]
         for bounds, (minimum, maximum) in zip(planned,zones,strict=True):
             probe = args.probe
@@ -326,8 +361,10 @@ def main():
         base_revision=world['revision'], request_id=uuid.uuid4().hex, ops=[dict(op='component.set',id=args.environment,
         type='LightingEnvironment',value=owner)]))
     if args.report_probes:
-        print(json.dumps(dict(base_revision=world['revision'], samples_per_axis=args.samples_per_axis,
-                              placements=placements), allow_nan=False),file=sys.stderr)
+        report=dict(base_revision=world['revision'],samples_per_axis=args.samples_per_axis,placements=placements)
+        if films:
+            report['box_wetness']=films
+        print(json.dumps(report,allow_nan=False),file=sys.stderr)
     print(json.dumps(output, allow_nan=False))
 
 

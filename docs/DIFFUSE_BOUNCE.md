@@ -180,7 +180,20 @@ primitives without diffuse transmission, LODs or displacement. Imported
 blocker-only materials can carry wetness or surface layers since the
 bake uses their fixed triangle geometry. Place zones in the room's free
 air. Automatic placement checks clearance from imported triangle surfaces
-and solid boxes. Primitive-box donors still require untextured materials.
+and solid boxes.
+
+Textured `--box` donors use the same map inputs and static filtering as
+meshes, with the procedural box's per-face UV0 chart. For any selected
+textured box with `SurfaceWetness`, give an explicit normalized film with
+`--box-wetness ENTITY_ID FRACTION`. Use zero for the dry state, or divide
+the committed `film_nm_q16` from `runtime.wetness.inspect` by
+`capacity_nm × 65,536` at the intended bake tick. The baker applies the
+native diffuse base scale `1 - fraction × darkening` before sampling the
+base map. `--report-probes` records the selected film fractions. Film does
+not scale emission. Re-bake for a materially different
+wetness snapshot. This approximates static diffuse response and omits
+wet specular reflection and runtime updates. Use `--wet-boxes` on the room
+witness to verify the UV chart and dry-to-wet diffuse scaling.
 
 Pass `--samples-per-axis 768` to increase sampling for small donors or
 narrow openings. The optional count accepts integers from 96 to 3072,

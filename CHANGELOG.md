@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.588
+
+- The offline room-lighting baker samples textures on opaque boxes. Use `--box-wetness` to bake diffuse bounce at a specific surface film, such as rain-darkened paving outside a doorway.
+
 ## 0.0.587
 
 - Windows Creator remembers the provider and executable from your last successful connection. Reopen a project and select **Connect** to use them again.
