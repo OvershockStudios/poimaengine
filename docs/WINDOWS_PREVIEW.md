@@ -60,6 +60,18 @@ its build targets execute with your account. Build projects you trust.
 Poima checks the files under `gameplay-src` before compiling and again before
 Play. If you save a change during the build, run **Build C# and play** again.
 
+After playing a C# preview, stop it and choose **Export C# development
+build**. A completed agent headless playtest also makes this action available.
+The export checks the prepared starter assembly and saved scene, then creates
+a portable folder beside the project. Custom C# dependencies require a separate
+publication workflow. Move or share the entire folder and open
+**Play.cmd**. The receiving PC needs Windows x64, the x64 .NET 10 Runtime and a
+Vulkan driver. Install the runtime in its default location or point
+`DOTNET_ROOT_X64` to a custom runtime location. Each launch starts a fresh
+session and uses writable temporary space approximately the size of the build
+folder. Bundled C# runs with the recipient's Windows account permissions. Standalone release
+export still uses Native AOT.
+
 The C# preview is local to the open Creator window. A failed compile shows a
 diagnostic and leaves the last standalone build available. **Play** leaves
 the managed preview and opens the saved project, including any published

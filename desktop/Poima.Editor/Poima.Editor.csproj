@@ -17,6 +17,7 @@
     <DebugSymbols Condition="'$(PoimaDistributionBuild)' == 'true'">false</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="DevelopmentPreviewPlayer.ps1" LogicalName="Poima.DevelopmentPreviewPlayer.ps1" />
     <ProjectReference Include="../Poima.AgentHost/Poima.AgentHost.csproj" />
     <PackageReference Include="Avalonia" Version="12.1.3" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.3" />

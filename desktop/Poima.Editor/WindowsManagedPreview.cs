@@ -45,6 +45,8 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
                       <Import Project="$(PoimaAuthoringRoot)/build/Poima.Gameplay.props" />
                       <PropertyGroup>
                         <AssemblyName>ProjectGameplay</AssemblyName>
+                        <DebugType>none</DebugType>
+                        <DebugSymbols>false</DebugSymbols>
                         <RestoreConfigFile>$(MSBuildProjectDirectory)/NuGet.Config</RestoreConfigFile>
                         <NuGetAudit>false</NuGetAudit>
                       </PropertyGroup>
@@ -57,6 +59,8 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
             environment["PoimaAuthoringRoot"] = authoring;
             environment["DOTNET_ROOT"] = Path.GetDirectoryName(dotnet)!;
             environment["DOTNET_CLI_HOME"] = scratch;
+            environment["DebugType"] = "none";
+            environment["DebugSymbols"] = "false";
             environment["DOTNET_NOLOGO"] = "1";
             environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
             environment["DOTNET_GENERATE_ASPNET_CERTIFICATE"] = "false";

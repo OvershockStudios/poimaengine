@@ -40,6 +40,10 @@ internal sealed class CreatorWindow : Window
     private readonly Button playAgentPreview = new() { Content = "Play C# preview", IsVisible = false };
     private readonly Button managedPreview = new() { Content = "Build C# and play", IsVisible = false };
     private WindowsManagedPreview? compiledPreview;
+    private TestedDevelopmentPreview? activeDevelopmentPreview, testedDevelopmentPreview;
+    private readonly Button exportDevelopment = new() { Content = "Export C# development build", IsVisible = false };
+    private readonly Button showDevelopment = new() { Content = "Open C# development build", IsVisible = false };
+    private string? developmentFolder;
     private ManagedPreviewIdentity? agentManagedPreviewSource;
     private bool SupportsAgentManagedPreview => options is
         { InstalledManagedPreviewSdk: not null, InstalledGameplayBuildToolsReady: false, DevelopmentProfiles: null } &&
@@ -186,6 +190,8 @@ internal sealed class CreatorWindow : Window
                 UpdateControls();
             }
         };
+        exportDevelopment.Click += async (_, _) => await ExportDevelopmentAsync();
+        showDevelopment.Click += (_, _) => OpenExportItem(developmentFolder, Directory.Exists);
         showChecks.Click += async (_, _) => await ShowPlaytestResultsAsync();
         keepTestedBuild.Click += async (_, _) => await KeepTestedBuildAsync();
         buildHistory.Click += async (_, _) => await ShowBuildHistoryAsync();
@@ -362,6 +368,8 @@ internal sealed class CreatorWindow : Window
         var result = new StackPanel { Spacing = 8 };
         result.Children.Add(status);
         result.Children.Add(playVerified);
+        result.Children.Add(exportDevelopment);
+        result.Children.Add(showDevelopment);
         result.Children.Add(verifiedPlayStatus);
         var sharing = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
         sharing.Children.Add(showExport);
@@ -424,7 +432,15 @@ internal sealed class CreatorWindow : Window
         {
             if (compiledPreview is not { } prepared || agentManagedPreviewSource is not { } identity)
                 throw new InvalidOperationException("Build the starter C# preview before playtesting it.");
-            return await WindowsManagedPreviewPlaytest.RunAsync(project.Manifest, prepared, identity, sdk, request, cancellation);
+            var current = await OpenCurrentProject();
+            identity.RequireCurrent(current);
+            var tested = TestedDevelopmentPreview.From(prepared, current);
+            var observed = await WindowsManagedPreviewPlaytest.RunAsync(project.Manifest, prepared, identity, sdk, request, cancellation);
+            if (!closing && ReferenceEquals(compiledPreview, prepared))
+                testedDevelopmentPreview = tested;
+            observed["creator_export_action"] = "Export C# development build";
+            UpdateControls();
+            return observed;
         }
         host.RefreshState();
         if (model.RuntimeId is not null)
@@ -598,6 +614,7 @@ internal sealed class CreatorWindow : Window
             host.RefreshState();
             viewport.Child = new VulkanView(host, "game", game);
             previewSession = session;
+            activeDevelopmentPreview = preview is not null ? TestedDevelopmentPreview.From(preview, current) : null;
             waitingForPreviewFrame = true;
         }
         catch (Exception failure)
@@ -633,6 +650,7 @@ internal sealed class CreatorWindow : Window
     {
         viewport.Child = null;
         previewSession = null;
+        activeDevelopmentPreview = null;
         waitingForPreviewFrame = false;
     }
 
@@ -649,6 +667,7 @@ internal sealed class CreatorWindow : Window
         {
             host.Call("desktop.play.resume", new() { ["session_id"] = session });
             waitingForPreviewFrame = false;
+            if (activeDevelopmentPreview is not null) testedDevelopmentPreview = activeDevelopmentPreview;
             host.RefreshState();
         }
         catch (Exception failure) { AbandonPreview(session, failure.Message); }
@@ -674,6 +693,23 @@ internal sealed class CreatorWindow : Window
         throw new InvalidOperationException("Move the project into its own folder before creating a build.");
 
     private string HistoryDirectory() => Path.Combine(ProjectParent(), ".poima-history", project.ProjectId);
+
+    private Task ExportDevelopmentAsync()
+    {
+        if (!exportDevelopment.IsEnabled || testedDevelopmentPreview is not { } tested ||
+            !ReferenceEquals(tested.Build, compiledPreview))
+            return Task.CompletedTask;
+
+        return ProjectWork("Exporting the C# development build…", async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            checking = cancellation;
+            var current = await OpenCurrentProject();
+            developmentFolder = await DevelopmentPreviewExport.CreateAsync(current, tested, agentManagedPreviewSource,
+                ProjectParent(), cancellation.Token);
+            shareNotice = "C# development build saved. Open Play.cmd on a Windows PC with the x64 .NET 10 Runtime.";
+        });
+    }
 
     private async Task ExportAsync()
     {
@@ -1089,6 +1125,10 @@ internal sealed class CreatorWindow : Window
         emptyPreview.IsVisible = previewSession is null && !starting;
         managedPreview.IsEnabled = play.IsEnabled;
         export.IsEnabled = play.IsEnabled;
+        exportDevelopment.IsVisible = compiledPreview is not null && ReferenceEquals(testedDevelopmentPreview?.Build, compiledPreview);
+        exportDevelopment.IsEnabled = play.IsEnabled && exportDevelopment.IsVisible;
+        showDevelopment.IsVisible = developmentFolder is not null;
+        showDevelopment.IsEnabled = ready;
         importAssets.IsEnabled = play.IsEnabled;
         reviewSpecialists.IsEnabled = ready && (specialistReviews is not null || chat.ReviewClient is not null);
         var codexConnected = chat.ReviewClient is not null;

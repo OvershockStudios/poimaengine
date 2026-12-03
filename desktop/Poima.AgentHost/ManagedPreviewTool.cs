@@ -22,7 +22,7 @@ public static class ManagedPreviewTool
             "Read first, then pass its source_sha256 as expected_source_sha256 to write or build. " +
             "To run the prepared build, pass its assembly_sha256 to playtest with up to 16 semantic steps " +
             "and 120 ticks total. This runs a separate headless simulation and reports observed gameplay values. " +
-            "The creator can use Play C# preview to see and control the game.",
+            "The creator can use Play C# preview to see and control the game, then Export C# development build to share the exact preview.",
         ["inputSchema"] = JsonNode.Parse("""
             {"type":"object","additionalProperties":false,"required":["action"],"properties":{
                 "action":{"type":"string","enum":["read","write","build","playtest"]},
