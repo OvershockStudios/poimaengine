@@ -104,7 +104,10 @@ The named gameplay feature `weather_wind_v1` uses a 608-byte service
 prefix in epoch 7. Run `tests/particle_weather_wind.py` with a native
 simulation build to verify burst and flow motion and cold continuation.
 The fixture also accepts a compiled CoreCLR game, bridge and hostfxr or
-a Native AOT descriptor.
+a Native AOT descriptor. The [Windows publication trial](evidence/m2-windows-aot-weather-publication.json)
+records the x64 DLL and descriptor hashes. A 0.0.523 host rejected the
+descriptor before loading gameplay and continued ticking. Check the named
+feature on the destination host before using this module.
 
 ## Author a seasonal climate
 

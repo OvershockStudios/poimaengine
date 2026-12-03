@@ -1,0 +1,37 @@
+{
+  "source_engine_version": "0.0.573",
+  "target": "Windows x86_64",
+  "published_library": {
+    "path": "Poima.NativeGame.dll",
+    "size": 1376768,
+    "sha256": "88c79a8a090eb82ef821badf64b511759447bbfec98644ea4e2c390fce4a34fd",
+    "role": "library"
+  },
+  "descriptor_sha256": "e21b2845e6de855fda504288c0859107d29cfb951e3543766e834731cbd6760d",
+  "required_features": [
+    "baseline_v7",
+    "weather_wind_v1"
+  ],
+  "minimum_services_bytes": 608,
+  "older_host": {
+    "engine_version": "0.0.523",
+    "executable_sha256": "7e7ecec9569c01bc18dd9f7225880be893f665293192be8a6c953235d08e373c",
+    "load_refusal": {
+      "code": -32060,
+      "message": "Runtime does not provide the required gameplay service prefix."
+    },
+    "observations": [
+      {
+        "module": null,
+        "revision": 0,
+        "tick": 0
+      },
+      {
+        "module": null,
+        "revision": 0,
+        "tick": 1
+      }
+    ]
+  },
+  "qualification": "Windows publication and older-host rejection. Compatible Windows host execution and rollback require a separate run."
+}
