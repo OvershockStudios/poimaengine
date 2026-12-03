@@ -218,6 +218,32 @@ Use tests that express the agreed game brief. Coverage is visible in the named
 checks and their exact input hash. Rendered appearance, audible output and
 physical controls require their own observations.
 
+## Run starter checks from an installed Windows package
+
+A new starter includes `game.verify.json` beside `project.poimaproject`.
+The suite checks standing on the floor, walking forward and jumping.
+Set `$PoimaHome` to the folder containing the project’s installed
+`poima.exe`. Launcher installations keep each engine under `versions` in
+the install location shown in **Installation options**. From PowerShell in
+the project folder, run:
+
+```powershell
+$manifest = (Resolve-Path '.\project.poimaproject').Path
+$suite = Join-Path (Split-Path -Parent $manifest) 'game.verify.json'
+$workspace = Split-Path -Parent (Split-Path -Parent $manifest)
+$bundle = Join-Path $workspace ('starter-check-' + [guid]::NewGuid().ToString('N'))
+& "$PoimaHome\poima.exe" project build $manifest --output $bundle --runtime "$PoimaHome\samples\Collection Room\runtime"
+if ($LASTEXITCODE -ne 0) { throw "Project export failed with exit code $LASTEXITCODE." }
+& "$bundle\runtime\bin\poima.exe" game verify "$bundle\game.json" --suite $suite
+```
+
+Read `result.passed` and the named checks in the JSON printed to stdout.
+The export goes into a new folder beside the starter project. This
+checks the saved scene and any attached compiled gameplay. Publish and attach
+edited C# first if the changes need to be included. Use the connected
+`development.candidate` workflow above when keeping a verified build with
+editable source.
+
 ## Reproduce the CLI contract
 
 Run `python tests/game_verification_cli.py --runtime <installed-runtime> --output <new-directory>`

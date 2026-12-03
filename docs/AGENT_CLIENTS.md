@@ -186,6 +186,13 @@ Claude Code accepts a server definition in a JSON configuration file:
 
 Launch the official CLI with `--mcp-config PATH`. For an isolated test, `--strict-mcp-config` restricts servers to that configuration, and `--allowedTools mcp__poima__poima_discover,mcp__poima__poima_call` pre-authorizes Poima's tools. These options do not sign the user in; use the provider's normal authentication flow separately. Use an executable built for the platform running it, especially when switching between WSL and Windows.
 
+### Verify starter gameplay from a Windows shell
+
+New projects include a suite for standing, walking and jumping. Use the
+installed engine to export the saved project and have the exported
+executable run those checks. It prints a JSON verdict without a report
+path. [Installed starter verification](GAME_VERIFICATION.md#run-starter-checks-from-an-installed-windows-package)
+
 ### Build and playtest starter C# from a Windows shell
 
 From the folder containing the starter project's `project.poimaproject`,
