@@ -66,15 +66,16 @@ the managed preview and opens the saved project, including any published
 Native AOT gameplay already attached to it.
 
 With the .NET SDK and without the native build tools, finish the game brief
-and enable **Allow Codex to edit and build the C# preview** in **Connection
+and enable **Allow Codex to edit, build and run C# gameplay** in **Connection
 settings** before starting a new Codex chat. The tool reads and replaces only
 `gameplay-src/Game.cs` and builds that exact source with the installed SDK.
-The agent can prepare a fresh **Play C# preview** after each edit. Choose
-**Play C# preview** to try its result, or **Play** to open the saved project
-and leave the managed preview. A successful agent build prepares the preview
-for play. Creator reports the native preview separately after you start it.
-If the source or project revision changes before you play, ask the agent to
-build a fresh preview.
+The agent can playtest the exact prepared assembly in a separate headless
+session on a temporary project checkpoint. It can send up to 16 semantic
+steps and 120 ticks in total using movement and Use, then read the initial
+and final gameplay values, committed player positions and the assembly hash. The game code runs with
+your Windows account permissions. Choose **Play C# preview** to see and
+control the game, or **Play** to open the saved project. If the source or
+saved project changes, ask the agent to build a fresh preview.
 If a write is interrupted between moving the original and installing the
 replacement, the tool restores its sole recovery copy on the next read when
 the source path is empty. If both files exist, it keeps both and asks you to

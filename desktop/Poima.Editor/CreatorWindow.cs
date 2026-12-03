@@ -40,8 +40,7 @@ internal sealed class CreatorWindow : Window
     private readonly Button playAgentPreview = new() { Content = "Play C# preview", IsVisible = false };
     private readonly Button managedPreview = new() { Content = "Build C# and play", IsVisible = false };
     private WindowsManagedPreview? compiledPreview;
-    private sealed record AgentManagedPreviewSource(string ProjectId, long Revision, string ManifestSha256, string SourceSha256);
-    private AgentManagedPreviewSource? agentManagedPreviewSource;
+    private ManagedPreviewIdentity? agentManagedPreviewSource;
     private bool SupportsAgentManagedPreview => options is
         { InstalledManagedPreviewSdk: not null, InstalledGameplayBuildToolsReady: false, DevelopmentProfiles: null } &&
         File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject)) && CanEditStarterSource(project);
@@ -421,6 +420,12 @@ internal sealed class CreatorWindow : Window
         if (!SupportsAgentManagedPreview || options.InstalledManagedPreviewSdk is not { } sdk ||
             closing || closeRequested || starting || exporting || verifiedPlayActive || buildTeam?.IsVerifying == true)
             throw new InvalidOperationException("The C# preview is unavailable while the workspace has another active operation.");
+        if (request.Action == "playtest")
+        {
+            if (compiledPreview is not { } prepared || agentManagedPreviewSource is not { } identity)
+                throw new InvalidOperationException("Build the starter C# preview before playtesting it.");
+            return await WindowsManagedPreviewPlaytest.RunAsync(project.Manifest, prepared, identity, sdk, request, cancellation);
+        }
         host.RefreshState();
         if (model.RuntimeId is not null)
             throw new InvalidOperationException("Stop the current playtest before editing or building the C# preview.");
@@ -450,14 +455,12 @@ internal sealed class CreatorWindow : Window
             var current = await OpenCurrentProject();
             if (!CanEditStarterSource(current))
                 throw new InvalidOperationException("The starter source directory overlaps saved project content.");
-            var manifestHash = WindowsManagedPreview.Hash(current.Manifest);
+            var identity = new ManagedPreviewIdentity(current.ProjectId, current.Revision, current.ManifestSha256,
+                current.WorldSha256, currentSource.Sha256);
             candidate = await WindowsManagedPreview.CompileAsync(current, sdk, buildCancellation.Token, currentSource);
             var updated = await OpenCurrentProject();
             buildCancellation.Token.ThrowIfCancellationRequested();
-            if (updated.ProjectId != current.ProjectId || updated.Revision != current.Revision ||
-                WindowsManagedPreview.Hash(updated.Manifest) != manifestHash)
-                throw new InvalidOperationException("The project changed while building gameplay. Build it again.");
-            ManagedPreviewSource.Read(updated.Root).Require(currentSource.Sha256);
+            identity.RequireCurrent(updated);
             host.RefreshState();
             if (model.RuntimeId is not null)
                 throw new InvalidOperationException("Stop the current playtest before preparing the new preview.");
@@ -470,11 +473,12 @@ internal sealed class CreatorWindow : Window
             {
                 ["state"] = "built", ["source_sha256"] = currentSource.Sha256,
                 ["assembly_sha256"] = candidate.Sha256, ["project_id"] = current.ProjectId,
-                ["revision"] = current.Revision, ["manifest_sha256"] = manifestHash, ["playtest"] = "not_run"
+                ["revision"] = current.Revision, ["manifest_sha256"] = current.ManifestSha256,
+                ["world_sha256"] = current.WorldSha256, ["playtest"] = "not_run"
             };
             compiledPreview = candidate;
             candidate = null;
-            agentManagedPreviewSource = new(current.ProjectId, current.Revision, manifestHash, currentSource.Sha256);
+            agentManagedPreviewSource = identity;
             if (previous is not null) WindowsManagedPreview.Retire(previous.Directory);
             return receipt;
         }
@@ -541,14 +545,7 @@ internal sealed class CreatorWindow : Window
             if (preview is not null)
             {
                 preview.HumanSource?.RequireCurrent();
-                if (agentManagedPreviewSource is { } source)
-                {
-                    if (current.ProjectId != source.ProjectId || current.Revision != source.Revision ||
-                        WindowsManagedPreview.Hash(current.Manifest) != source.ManifestSha256)
-                        throw new InvalidOperationException("The project changed after the agent built the C# preview. Ask the agent to build it again.");
-                    if (ManagedPreviewSource.Read(current.Root).Sha256 != source.SourceSha256)
-                        throw new InvalidOperationException("The starter C# source changed after the agent built the preview. Ask the agent to build it again.");
-                }
+                agentManagedPreviewSource?.RequireCurrent(current);
                 if (WindowsManagedPreview.Hash(preview.Assembly) != preview.Sha256)
                     throw new InvalidOperationException("The compiled preview changed. Build C# and play again.");
                 if (configured["profile"] is null && agentManagedPreviewSource is not null)

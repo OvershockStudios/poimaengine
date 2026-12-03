@@ -7,7 +7,8 @@ using System.Text.Json;
 namespace Poima.Editor;
 
 internal sealed record ProjectLocation(string Manifest, string Name, string World, string Root, string ProjectId, string Endpoint,
-    long Revision, string Camera, string? InputProfile, bool Audio, JsonElement? Gameplay);
+    long Revision, string Camera, string? InputProfile, bool Audio, JsonElement? Gameplay,
+    string ManifestSha256, string WorldSha256, string? Controller);
 
 internal sealed class NativeCommandFailure(string stage, uint? exitCode, string message, Exception? inner = null)
     : InvalidOperationException(message, inner)
@@ -29,9 +30,9 @@ internal static class ProjectFiles
         string.Equals(Path.GetExtension(path), Extension, StringComparison.OrdinalIgnoreCase) ||
         string.Equals(Path.GetFileName(path), LegacyManifestName, StringComparison.OrdinalIgnoreCase);
 
-    public static async Task<ProjectLocation> Open(string manifest)
+    public static async Task<ProjectLocation> Open(string manifest, CancellationToken cancellation = default)
     {
-        var project = await Command("inspect", Path.GetFullPath(manifest));
+        var project = await Command(cancellation, "inspect", Path.GetFullPath(manifest));
         var path = project.GetProperty("manifest").GetString()!;
         var root = Path.GetDirectoryName(path)!;
         var entry = project.GetProperty("entry");
@@ -40,7 +41,9 @@ internal static class ProjectFiles
         return new(path, project.GetProperty("name").GetString()!, world, root, projectId,
             "poima-" + projectId, project.GetProperty("revision").GetInt64(),
             entry.GetProperty("camera").GetString()!, project.GetProperty("input_profile").GetString(),
-            project.GetProperty("audio").GetBoolean(), project.TryGetProperty("gameplay", out var gameplay) ? gameplay : null);
+            project.GetProperty("audio").GetBoolean(), project.TryGetProperty("gameplay", out var gameplay) ? gameplay : null,
+            project.GetProperty("manifest_sha256").GetString()!, project.GetProperty("world_sha256").GetString()!,
+            entry.TryGetProperty("controller", out var controller) ? controller.GetString() : null);
     }
 
     public static Process Start(string executable, params string[] arguments) => Start(executable, null, arguments);

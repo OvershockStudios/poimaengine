@@ -2,6 +2,8 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using Poima.AgentHost;
 using Poima.Editor;
 
 if (!OperatingSystem.IsWindows() || args.Length is not (1 or 2 or 5))
@@ -35,6 +37,23 @@ if (args is [var project, var digest, var id, var ready, var go])
 
 var root = Directory.CreateDirectory(args[0]).FullName;
 Require(!Directory.EnumerateFileSystemEntries(root).Any(), "Use an empty test directory.");
+var playtestHash = new string('c', 64);
+var playtest = new JsonObject
+{
+    ["action"] = "playtest", ["expected_assembly_sha256"] = playtestHash,
+    ["steps"] = JsonNode.Parse("""[{"ticks":1,"move":[0.5,-1],"use":true},{"ticks":119}]""")
+};
+var request = ManagedPreviewTool.Read(playtest);
+Require(request.ExpectedAssemblySha256 == playtestHash && request.Steps is { Count: 2 } &&
+    request.Steps[0] == new ManagedPreviewStep(1, 0.5, -1, true) &&
+    request.Steps[1] == new ManagedPreviewStep(119, 0, 0, false), "Bounded semantic steps and defaults");
+playtest["steps"]!.AsArray()[1]!["ticks"] = 120;
+Reject<ArgumentException>(() => ManagedPreviewTool.Read(playtest));
+playtest["steps"] = JsonNode.Parse("""[{"ticks":1,"move":[0,1.1]}]""");
+Reject<ArgumentException>(() => ManagedPreviewTool.Read(playtest));
+playtest["steps"] = JsonNode.Parse("""[{"ticks":1,"entity":"other"}]""");
+Reject<ArgumentException>(() => ManagedPreviewTool.Read(playtest));
+
 var source = Path.Combine(root, ManagedPreviewSource.RelativePath);
 Directory.CreateDirectory(Path.GetDirectoryName(source)!);
 File.WriteAllText(source, "original");

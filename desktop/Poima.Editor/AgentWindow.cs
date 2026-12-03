@@ -61,7 +61,7 @@ internal sealed class AgentChat : UserControl
     private readonly CheckBox allowBuilds = new() { Content = "Allow gameplay builds in this session" };
     private readonly CheckBox allowChecks = new() { Content = "Allow gameplay check edits in this session" };
     private readonly CheckBox allowWorkers = new() { Content = "Allow Codex to assign scene workers" };
-    private readonly CheckBox allowManagedPreview = new() { Content = "Allow Codex to edit and build the C# preview" };
+    private readonly CheckBox allowManagedPreview = new() { Content = "Allow Codex to edit, build and run C# gameplay" };
     private readonly CheckBox allowShell = new() { Content = "Allow Codex shell access" };
     private readonly TextBox prompt = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85, MaxHeight = 180 };
     private readonly AgentTranscript transcript = new();
@@ -152,7 +152,7 @@ internal sealed class AgentChat : UserControl
             if (managedPreview is not null)
             {
                 AutomationProperties.SetName(allowManagedPreview, "Agent allow managed preview");
-                ToolTip.SetTip(allowManagedPreview, "Allow this Codex chat to edit the starter C# file and prepare a development preview. Start a new chat to add the tool.");
+                ToolTip.SetTip(allowManagedPreview, "Allow this Codex chat to edit the starter C# file, compile it and run headless playtests with your Windows account permissions. Start a new chat to add the tool.");
                 settings.Children.Add(allowManagedPreview);
             }
             if (gameplayToolStatus is not null)
@@ -1263,6 +1263,7 @@ internal sealed class AgentChat : UserControl
     private async Task HandleManagedPreviewCallAsync(IAgentSession current, JsonNode requestId, JsonObject parameters)
     {
         JsonObject response;
+        ManagedPreviewRequest? request = null;
         try
         {
             if (parameters["namespace"] is not null || managedPreview is null || allowManagedPreview.IsChecked != true ||
@@ -1275,7 +1276,7 @@ internal sealed class AgentChat : UserControl
                 throw new InvalidOperationException("C# preview actions require the current Codex turn.");
             if (managedPreviewCall is not null)
                 throw new InvalidOperationException("Wait for the current C# preview action to finish.");
-            var request = ManagedPreviewTool.Read(parameters["arguments"]);
+            request = ManagedPreviewTool.Read(parameters["arguments"]);
             using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             managedPreviewCall = cancellation;
             try { response = CodexWorkerTool.Response(true, await managedPreview(request, cancellation.Token)); }
@@ -1283,7 +1284,13 @@ internal sealed class AgentChat : UserControl
         }
         catch (Exception failure)
         {
-            response = CodexWorkerTool.Response(false, new JsonObject { ["error"] = failure.Message });
+            var detail = new JsonObject { ["error"] = failure.Message };
+            if (request is { Action: "playtest" })
+            {
+                detail["state"] = "failed";
+                detail["requested_assembly_sha256"] = request.ExpectedAssemblySha256;
+            }
+            response = CodexWorkerTool.Response(false, detail);
         }
         if (!closing && ReferenceEquals(session, current)) await Reply(current, requestId, response);
     }

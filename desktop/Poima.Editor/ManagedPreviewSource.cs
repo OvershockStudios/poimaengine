@@ -13,10 +13,10 @@ internal sealed record ManagedPreviewSource(string Text, string Sha256)
     internal const string RelativePath = "gameplay-src/Game.cs";
     private static readonly UTF8Encoding Utf8 = new(false, true);
 
-    internal static ManagedPreviewSource Read(string projectRoot)
+    internal static ManagedPreviewSource Read(string projectRoot, bool recoverInterrupted = true)
     {
         var source = Path.GetFullPath(RelativePath, projectRoot);
-        RecoverInterruptedWrite(source);
+        if (recoverInterrupted) RecoverInterruptedWrite(source);
         using var stream = OpenOwned(source, allowRename: false);
         return Read(stream);
     }
