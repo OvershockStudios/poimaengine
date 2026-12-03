@@ -32,7 +32,8 @@ uses a single guarded native transaction. A retry sends the same request
 ID and arguments. If the authored revision has changed, inspect the world
 and preview the operation again with the current revision and a fresh
 request ID. Use `plan` to get the native operation batch without starting
-an engine process.
+an engine process. A shared-world client can submit those `ops` with the
+same native `world.transact` revision and request guards.
 
 Placed effects use the supplied ID as their root entity. Add `--parent
 <entity-id>` to attach the effect beneath an existing moving object.

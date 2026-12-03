@@ -25,3 +25,6 @@ The fixture checks six ticks from held input through the final expiration,
 the positions and presentation of each cohort, a template spawn, and exact
 archive continuation in a fresh process. The optional capture checks the
 colored layers at their projected positions and compares the resumed image.
+
+See the [native qualification evidence](../../docs/evidence/m2-layered-vfx-author.md)
+for the captured layer counts and warm/cold comparisons.
