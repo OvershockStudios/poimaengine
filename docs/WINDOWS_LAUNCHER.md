@@ -132,7 +132,9 @@ Collection Room export remains a complete standalone bundle in the work
 directory. The large ZIPs stage on the destination filesystem and use hard
 links for final publication. A desktop-only publication through
 `scripts/build_desktop.py` with the same pair of prebuilt options still
-creates a complete runnable desktop directory.
+creates a complete runnable desktop directory. The [assembly comparison](evidence/m2-windows-direct-zip-inputs.json)
+records the matching ZIP and manifest hashes. On the measured filesystem,
+direct input avoided 143,138,816 bytes of duplicate staging across 54 files.
 
 Run `python3 tests/desktop_native_payload.py` to check payload selection,
 hash and version rejection, and release staging without invoking CMake.

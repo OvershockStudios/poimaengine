@@ -1,0 +1,29 @@
+{
+  "comparison": "Same retained Windows 0.0.548 binaries and same package content assembled with the previous and direct-input packagers.",
+  "qualification": "Release assembly only.",
+  "engine_files": 544,
+  "sample_manifest_sha256": "d427d47c942e328e25f8ba084ca2d54581c76aedb758272a4ccdea6aedfbd6ab",
+  "identical_outputs": [
+    {
+      "name": "Poima-0.0.548-Windows-x64.zip",
+      "bytes": 166393861,
+      "sha256": "1302425099f388dff77898e76d0551838cdcbe166b48e3a4b0bb1bbe2a3a0a06"
+    },
+    {
+      "name": "Poima-0.0.548-Windows-x64.manifest.json",
+      "bytes": 97337,
+      "sha256": "298fd4f96762349c16e91db502726867dcfb0b8a9d6f4404e7089d53cfbdedac"
+    },
+    {
+      "name": "Poima-Launcher-0.0.548-Windows-x64.zip",
+      "bytes": 46200954,
+      "sha256": "bb4007670e3d3beb0520c788eb54ded978f0c7435f1b39cba832ba4a3fb4d8d7"
+    }
+  ],
+  "identical_receipt_sha256": "8ea1378e86a094659cb42972ab3239e9bbbe33b73da85f9c7c8bfb634dcc6a69",
+  "redundant_staging_removed": {
+    "files": 54,
+    "logical_bytes": 143001118,
+    "allocated_bytes": 143138816
+  }
+}
