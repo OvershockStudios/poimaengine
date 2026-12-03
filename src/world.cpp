@@ -124,6 +124,8 @@ Json read_asset_catalog(const fs::path& directory,const Json& params) {
 }
 
 void describe_audio_routing(Json& observation, const AudioEmitter& emitter, float event_gain = 1) {
+    if (emitter.max_presented_voices)
+        observation["max_presented_voices"]=emitter.max_presented_voices;
     if (emitter.ducking)
         observation["ducking"]={{"target_bus",emitter.ducking->target_bus},{"gain",emitter.ducking->gain}};
     if (!emitter.bus) return;
@@ -169,7 +171,7 @@ std::string read(const fs::path& path) {
     require(bytes.size() <= max_document_bytes, "World document exceeds 16 MiB.");
     return bytes;
 }
-constexpr std::array authoring_methods{"component.schema.import","world.reference","world.transact","world.undo","world.redo","asset.import","asset.image.import","asset.image.cutout","asset.image.normal_variance","asset.audio.import","asset.post-effect.import","asset.label","input.transact","settings.transact","development.compile","development.profiles","development.publish","development.export","development.verify","development.candidate","project.candidate.retain","development.jobs","development.inspect","development.diagnostics","development.cancel","development.forget","project.inspect","project.gameplay.adopt","project.source.read","project.source.write","project.package.list","project.package.install","project.verification.read","project.verification.write","asset.material.generate","asset.material.job","asset.material.jobs","asset.material.cancel","asset.material.forget","world.navigation.bake","asset.provenance.create","asset.animation.author","asset.mesh.extract_rigid","world.terrain.inspect","world.terrain.cook","world.foliage.plan","world.water.plan","world.water.cook"};
+constexpr std::array authoring_methods{"component.schema.import","world.reference","world.transact","world.undo","world.redo","asset.import","asset.image.import","asset.image.cutout","asset.image.normal_variance","asset.audio.import","asset.post-effect.import","asset.label","input.transact","settings.transact","development.compile","development.profiles","development.publish","development.export","development.verify","development.candidate","project.candidate.retain","development.jobs","development.inspect","development.diagnostics","development.cancel","development.forget","project.inspect","project.configure","project.gameplay.adopt","project.source.read","project.source.write","project.package.list","project.package.install","project.verification.read","project.verification.write","asset.material.generate","asset.material.job","asset.material.jobs","asset.material.cancel","asset.material.forget","world.navigation.bake","asset.provenance.create","asset.animation.author","asset.mesh.extract_rigid","world.terrain.inspect","world.terrain.cook","world.foliage.plan","world.water.plan","world.water.cook"};
 class World {
     profiling::Service profiler_;
     frame_performance::Service performance_;
@@ -560,7 +562,7 @@ public:
                     active && player_owner_->window->ready(),active ? std::function<void()>([this]{player_owner_->window->drain_performance();}) : std::function<void()>{});
             } catch(const frame_performance::ServiceError& e) {throw Error(e.code,e.what());}
         }
-        if(method.starts_with("development.") || method=="project.inspect" || method=="project.gameplay.adopt" || method=="project.source.read" || method=="project.source.write" || method=="project.package.list" || method=="project.package.install" || method=="project.verification.read" || method=="project.verification.write" || method=="project.candidate.retain") {
+        if(method.starts_with("development.") || method=="project.inspect" || method=="project.configure" || method=="project.gameplay.adopt" || method=="project.source.read" || method=="project.source.write" || method=="project.package.list" || method=="project.package.install" || method=="project.verification.read" || method=="project.verification.write" || method=="project.candidate.retain") {
             try { return development_.dispatch(method,params,path_); }
             catch(const development::ServiceError& error) { throw Error(error.code,error.what()); }
         }
@@ -661,6 +663,7 @@ public:
             if(content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
             if(content.needs_footstep_release_audio)result["needs_footstep_release_audio"]=true;
             if(content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
+            if(content.needs_particle_tint_gradients)result["needs_particle_tint_gradients"]=true;
             if(content.needs_particle_collisions)result["needs_particle_collisions"]=true;
             if(content.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
             if(content.needs_particle_impact_marks)result["needs_particle_impact_marks"]=true;
@@ -672,6 +675,7 @@ public:
             if(content.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
             if(content.needs_audio_listener_depth_gain)result["needs_audio_listener_depth_gain"]=true;
             if(content.needs_audio_listener_room_gain)result["needs_audio_listener_room_gain"]=true;
+            if(content.needs_audio_emitter_concurrency)result["needs_audio_emitter_concurrency"]=true;
             if(content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
             if(content.needs_water_currents)result["needs_water_currents"]=true;
             if(content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -1340,6 +1344,8 @@ public:
                 {"gain",voice.gain},{"emitter_gain",voice.sound.gain},{"loop",voice.sound.loop},{"emitting",active},
                 {"clip_frame",active ? Json((tick*audio_tick_frames-voice.start_tick*audio_tick_frames)%voice.sound.clip->samples.size()) : Json(nullptr)}});
             describe_audio_routing(voices.back(),voice.sound,voice.gain);
+            if(voice.sound.max_presented_voices)
+                voices.back()["presentation_admission"]=voice.presentation_suppressed ? "emitter_limit" : "admitted";
         }
         return {{"session_id",runtime_id_},{"tick",tick},{"next_voice",state.next_id()},{"emitting",emitting},{"retained",state.voices().size()},{"has_more",more},{"voices",voices}};
     }
@@ -1423,6 +1429,8 @@ public:
             result["capture"]={{"path",output},{"sha256",content_hash(bytes)},{"frames",pcm.size()/2},{"channels",2},{"sample_rate",audio_rate},{"format","WAV IEEE float32"}};result["success"]=true;result["detail"]="Committed simulation recorded with persistent direct/HRTF voices; no audio device.";
         }catch(const std::exception& e) { result["detail"]=e.what(); }
         result["current_session_id"]=runtime_id_;const auto stats=stream->stats();result["tick"]=runtime_->inspect().tick;result["stream"]={{"frames",stats.frames},{"blocks",stats.blocks},{"voices_started",stats.voices_started},{"path_updates",stats.path_updates},{"peak",stats.peak},{"over_range_samples",stats.over_range_samples},{"dsp_ms",stats.dsp_ms}};
+        if(stats.voices_suppressed_by_emitter_limit)
+            result["stream"]["voices_suppressed_by_emitter_limit"]=stats.voices_suppressed_by_emitter_limit;
         if(!stats.ducking.empty()) {
             auto ducking=Json::object();
             for(const auto& [name,row]:stats.ducking)

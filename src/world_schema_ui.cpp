@@ -20,9 +20,16 @@ void add_ui_schemas(Json& result, const Json& id, const Json& rev, const Json& s
         element_schema["properties"]["style"]=ui_authoring_schema::style();
         if(std::string_view(kind)=="label") {
             const auto point=vector(ui_authoring_schema::number(-1e6,1e6),3);
-            auto zone=object_schema({{"min",point},{"max",point}},{"min","max"});
+            auto hide_label=stable_type;
+            hide_label["description"]="Stable ID of a label without a goal. Hides the label in the same UI revision that reveals this objective.";
+            auto zone=object_schema({{"min",point},{"max",point},{"hide_label",hide_label}},{"min","max"});
             zone["description"]="World-space AABB in metres with strictly increasing min/max on each axis. Reveals this label on the first committed tick with a camera-linked player inside.";
             element_schema["properties"]["goal"]=std::move(zone);
+            auto use=object_schema({{"target",stable_type},{"reach",ui_authoring_schema::number(.001,10000)},
+                {"hide_label",hide_label}},{"target","reach"});
+            use["description"]="Reveal this label on a semantic Use edge when the camera's first collider hit is this entity within reach in metres.";
+            element_schema["properties"]["use_goal"]=std::move(use);
+            element_schema["allOf"].push_back(Json{{"not",{{"required",Json::array({"goal","use_goal"})}}}});
         }
         element_schema.update(ui_authoring_schema::rounded_clip_exclusion());
         return element_schema;

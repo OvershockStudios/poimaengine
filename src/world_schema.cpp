@@ -416,6 +416,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     const Json emitter=object_schema({{"asset",asset_id},{"gain",{{"type","number"},{"minimum",0},{"maximum",4}}},{"loop",{{"type","boolean"}}},{"enabled",{{"type","boolean"}}},{"bus",audio_bus_name},{"water_flow",std::move(water_flow)},{"foliage_rustle",rustle},
         {"rain_gain",object_schema({{"full_rain_nm",unsigned_range(1,wetness::max_rain_nm)},
             {"dry_gain",unit},{"wet_gain",unit}}, {"full_rain_nm"})},
+        {"max_presented_voices",unsigned_range(1,max_audio_emitter_concurrency)},
         {"listener_room_gain",object_schema({{"room",id},{"side",{{"enum",{"inside","outside"}}}}},{"room","side"})},
         {"listener_depth_gain",object_schema({{"onset_depth_m",bounded_number(0,10)},
             {"full_depth_m",bounded_number(.01,10)}},{"onset_depth_m","full_depth_m"})},
@@ -1192,6 +1193,10 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"runtime","The mix and routes freeze at session start and persist in the saved authored definition."},
         {"observation","Routed sources and voices report bus, bus_gain and effective_gain before acoustic path attenuation and output-sink gain."},
         {"metering","Opt in with runtime.audio.replay meter_buses. Bus and unassigned rows tap the routed stereo sums before shared listener effects. Master measures emitted stereo float PCM before device gain."}};
+    result["audio_emitter_concurrency"]={{"available",Runtime::available() && audio_available()},
+        {"component","AudioEmitter.max_presented_voices"},{"runtime_feature","audio_emitter_concurrency"},
+        {"policy","Drop the newest presentation on a full emitter, retaining its logical voice and timing."},
+        {"observation","runtime.audio.voices and runtime.audio.replay"}};
     result["audio_listener_room_gain"]={{"available",Runtime::available() && audio_available()},
         {"component","AudioEmitter.listener_room_gain"},{"runtime_feature","audio_listener_room_gain"},
         {"observation","runtime.audio.inspect"},{"fade_width","AudioRoom.listener_fade_m"}};
@@ -1249,6 +1254,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     result["weather_wind"]={{"available",Runtime::available()},{"axes",{"x","z"}},
         {"maximum_axis_m_s",weather_wind_axis_limit_m_s},{"step_method","runtime.weather.step"},
         {"inspect_method","runtime.weather.inspect"},{"particle_response","ParticleEmitter.wind_response_s_inv"}};
+    result["particle_tint_gradients"]={{"available",Runtime::available()},
+        {"component","ParticleEmitter.sprite.tint_over_life"},{"observation","runtime.particles.inspect"},
+        {"runtime_feature","scene_particle_tint_gradients"}};
     result["particle_ribbons"]={{"available",Runtime::available()},{"component","ParticleEmitter.ribbon"},
         {"observation","runtime.particles.inspect"},{"runtime_feature","scene_particle_ribbons"},
         {"sample_rate_hz",particles::ticks_per_second},{"max_samples_per_source",max_ribbon_samples},

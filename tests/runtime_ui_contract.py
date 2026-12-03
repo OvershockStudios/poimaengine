@@ -160,6 +160,38 @@ class RuntimeUi(unittest.TestCase):
         self.assertEqual([e['id'] for e in authored['elements']], [uid(i) for i in range(100, 107)])
         self.assertEqual(json.loads(self.world.read_text())['version'], 4)
 
+    def test_use_goal_authoring_and_target_retirement(self):
+        description = self.rpc('world.describe')
+        variants = description['ui']['element']['oneOf']
+        self.assertEqual([row['properties']['kind']['const'] for row in variants
+                          if 'use_goal' in row['properties']], ['label'])
+        prop, label = uid(200), uid(107)
+        goal = element(107, None, 'label', 'Switch used', visible=False)
+        goal['element']['use_goal'] = dict(target=prop, reach=2.5)
+        make_prop = dict(op='entity.create', id=prop, name='Switch')
+        collider = dict(op='component.set', id=prop, type='BoxCollider',
+                        value=dict(half_extents=[.25, .5, .25], motion='static', friction=.5, restitution=0, mass=1))
+        transform = dict(op='component.set', id=prop, type='Transform',
+                         value=dict(position=[0, 1, -2], rotation=[0, 0, 0, 1], scale=[1]*3))
+
+        def transact(operations, revision, error=None):
+            return self.rpc('world.transact', dict(request_id=uuid.uuid4().hex,
+                base_revision=revision, ops=operations), error=error)
+
+        before = self.world.read_bytes()
+        transact([goal], self.revision, -32602)
+        transact([make_prop, transform, goal], self.revision, -32602)
+        self.assertEqual(self.world.read_bytes(), before)
+        receipt = transact([goal, make_prop, transform, collider], self.revision)
+        revision = receipt['revision']
+        authored = self.rpc('world.ui.get', dict(id=label, revision=revision))
+        self.assertEqual(authored['element']['use_goal'], goal['element']['use_goal'])
+        delete_prop = dict(op='entity.delete', id=prop, recursive=False)
+        before = self.world.read_bytes()
+        transact([delete_prop], revision, -32602)
+        self.assertEqual(self.world.read_bytes(), before)
+        self.assertTrue(transact([delete_prop, dict(op='ui.element.remove', id=label)], revision)['committed'])
+
     @unittest.skipUnless(ARGS.runtime, 'Requires native runtime.')
     def test_same_tick_guards_atomic_edits_and_retained_retry(self):
         self.start(); authored = self.world.read_bytes(); history = self.rpc('world.history')

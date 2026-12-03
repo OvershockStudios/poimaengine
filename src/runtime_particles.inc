@@ -98,6 +98,7 @@
         const auto& ribbon = *definition.ribbon;
         const auto& config = definition.config;
         require(definition.sprite && !definition.sprite->flipbook && definition.sprite->spotlight_entity.empty() &&
+            definition.sprite->tint_over_life.empty() &&
             config.spawn_space == particles::Space::World && config.simulation_space == particles::Space::World &&
             config.lifetime_ticks >= 2 && !config.particles_per_second && !config.expire_on_contact &&
             config.wind_response_s_inv == 0 && config.linear_drag_s_inv == 0 && !definition.burst_count &&

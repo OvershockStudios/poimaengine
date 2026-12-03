@@ -9,6 +9,8 @@ Reply create_project(const std::string& directory,const std::string& name,bool g
 Reply inspect_project(const std::string& manifest);
 Reply set_project_startup_splash(const std::string& manifest,bool enabled,const std::string& expected_manifest);
 Reply configure_project(const std::string& manifest,const std::string& patch_json,const std::string& expected_manifest);
+Reply configure_owned_project_input(const std::string& manifest,const std::string& owned_world,
+    const std::string& patch_json,const std::string& expected_manifest);
 // Resolve the entry world only after validating the existing project.
 std::string project_world_path(const std::string& manifest);
 // Resolve a draft's entry only after verifying its local lineage marker and project.
@@ -55,6 +57,7 @@ struct GameDefinition {
     bool needs_audio_rain_gain=false;
     bool needs_audio_listener_depth_gain=false;
     bool needs_audio_listener_room_gain=false;
+    bool needs_audio_emitter_concurrency=false;
     StartupRenderOptions startup_render;
     bool needs_sprite_particles=false;
     bool needs_particle_ribbons=false;
@@ -64,6 +67,7 @@ struct GameDefinition {
     bool needs_particle_emission_toggle=false;
     bool needs_particle_weather_wind=false;
     bool needs_particle_spotlights=false;
+    bool needs_particle_tint_gradients=false;
     bool needs_particle_collisions=false;
     bool needs_particle_impact_bursts=false;
     bool needs_particle_impact_marks=false;

@@ -196,11 +196,66 @@ over stdio MCP. Pass a matching CMake-generated `runtime.json` with
 `--runtime-descriptor` for authored-world checks. Pass `--runtime` for a matching
 game-UI-enabled distribution to run the same saved suite from its standalone
 exported executable.
-On hosts with focused inspection, the regression places an earlier
-unrelated HUD label to check that the suite still selects the finish.
+On hosts with focused inspection, the regression places the instruction
+before the finish label and checks both stable IDs when the transition is
+available. Pass `--require-instruction-transition` when qualifying the
+instruction transition itself. The check fails before editing the course
+if the host does not advertise the field.
 Pass `--legacy` with an older host that lacks goals to check discovery on
 an unchanged starter. [Course regression](../tests/creator_goal_course.py) ·
 [Native MCP goal course evidence](evidence/m2-compiler-free-goal-course.md)
+
+## Retire the active instruction on completion
+
+On a host that advertises `goal.properties.hide_label` under the label
+schema, author the instruction below and set the finish message's
+`element.goal.hide_label` to the same stable ID. Preview and commit both
+edits in one `world.transact`. The active instruction and finish message
+then change visibility together at the arrival tick. On an older host,
+keep the original finish-label example until the field is advertised.
+
+```json
+{
+  "op": "ui.element.set",
+  "id": "00000000000000000000000000000001",
+  "element": {
+    "parent": null,
+    "name": "Course instruction",
+    "kind": "label",
+    "text": "Jump the barrier",
+    "action": null,
+    "visible": true,
+    "enabled": true
+  }
+}
+```
+
+Keep the finish-message checks and add these checks for the instruction
+at the same committed ticks.
+
+```json
+{
+  "blocked": [
+    {"expect": {"label": "The obstacle still needs a jump", "method": "runtime.ui.inspect", "params": {"id": "00000000000000000000000000000001"}, "path": "/elements/0/effective_visible", "equals": true}}
+  ],
+  "arrival": [
+    {"expect": {"label": "The completed course retires the jump instruction", "method": "runtime.ui.inspect", "params": {"id": "00000000000000000000000000000001"}, "path": "/elements/0/effective_visible", "equals": false}}
+  ]
+}
+```
+
+[Objective transition and save behavior](GAME_UI.md#replace-the-active-instruction-when-a-goal-completes)
+
+## Make a prop complete an objective without a compiler
+
+For a switch, bell, or other prop, use a hidden
+[`use_goal` label](GAME_UI.md#reveal-a-goal-label-when-the-player-uses-a-prop).
+Discover the label variant of `ui.element.set` and confirm it advertises
+`use_goal`. The target is the stable ID of the prop's collider entity.
+Use a reachable collider directly ahead of the player to establish a
+positive check, then add a nearer blocker and verify that the same Use
+press leaves the label hidden. Use `runtime.ui.inspect` with the stable
+label ID to assert the outcome in both cases.
 
 ## Bake localized indoor lighting
 
