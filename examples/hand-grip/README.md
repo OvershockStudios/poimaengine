@@ -675,3 +675,16 @@ a separate control with a short out-of-limit fingertip excursion between
 two accepted poses and checks that the neighboring joint stays unchanged.
 The report samples discrete commits. Use normal-speed playback and
 viewmodel framing to review the visible motion.
+
+Add `--summary-only` for a compact report with the same limit verdict, first
+violation, and per-joint peaks. It also gives the sampled tick range and the
+number of ticks in each verdict. The `counts` field still counts individual
+joint observations. The command reads every fixed step and keeps only the
+running totals and peaks. Omit the flag to retain the per-tick rows for
+diagnosis. Both modes use the same `--require-within` exit status.
+
+```sh
+python3 examples/hand-grip/review_limits.py --binary /path/to/poima \
+  --world /path/to/world.json --profile limits.json --ticks 240 \
+  --summary-only --require-within
+```

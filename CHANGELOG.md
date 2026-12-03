@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.624
+
+- Agents can request a compact hand-motion report with `--summary-only`. It checks every selected tick and returns the first violation, joint peaks and counts. [Hand motion review](examples/hand-grip/README.md#review-wrist-and-finger-limits-against-neutral)
+
 ## 0.0.623
 
 - The [hand limit reviewer](examples/hand-grip/README.md#review-wrist-and-finger-limits-against-neutral) can step a playing rig and identify the first offending joint and tick, including violations between two acceptable poses.

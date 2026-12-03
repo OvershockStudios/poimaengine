@@ -136,7 +136,12 @@ def qualify(rpc, args, world, native_path):
         for sample in transient['samples']:
             assert sample['joints'][2]['status'] == 'within_limits'
         assert neighbor['peak_rotation']['degrees'] < .0001
+        compact = inspect(ticks=12, summary_only=True)
+        interval = dict(first_tick=0, last_tick=12, tick_count=13,
+                        tick_counts=dict(within_limits=8, outside_limits=5, indeterminate=0))
+        assert compact == dict(interval, **{key: value for key, value in transient.items() if key != 'samples'})
         reports['transient'] = transient
+        reports['transient_summary'] = compact
     return reports
 
 
