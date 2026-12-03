@@ -5,6 +5,7 @@ import importlib.util
 import json
 import os
 import stat
+import shutil
 from pathlib import Path
 import sys
 import tempfile
@@ -14,7 +15,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
 import build_windows_release as release
-from package_windows_preview import verify_runtime_selection
+from package_windows_preview import package_preview, verify_runtime_selection
 from distribution_build import compiler_arguments
 spec = importlib.util.spec_from_file_location('desktop_payload_under_test', ROOT/'scripts/build_desktop.py')
 desktop = importlib.util.module_from_spec(spec)
@@ -262,6 +263,67 @@ class InstalledPayloadTests(unittest.TestCase):
         self.assertEqual(len(staged_paths), 1)
         self.assertFalse(staged_paths[0].exists())
         self.assertEqual(list(work.iterdir()), [])
+
+    def test_detached_desktop_release_matches_complete_input_and_retries(self):
+        prebuilt = desktop.PrebuiltRuntime(self.install, desktop.inventory(self.install),
+                                          desktop.installed_native_payload(self.install, VERSION))
+        detached, complete, sample = (self.root/name for name in ('detached', 'complete', 'sample'))
+        for stage in (detached, complete):
+            stage.mkdir()
+            (stage/'Poima.Editor.exe').write_bytes(b'managed')
+        desktop.copy_installed_native(self.install, complete, VERSION)
+        shutil.copytree(self.install/'share/poima', complete/'licenses/engine')
+        for stage in (detached, complete):
+            receipt = {'format': 'poima.desktop-build', 'version': 1, 'native_version': VERSION,
+                       'files': desktop.inventory(stage)}
+            if stage == detached:
+                receipt['release_runtime'] = prebuilt.hashes
+            (stage/desktop.MANIFEST).write_text(json.dumps(receipt))
+        shutil.copytree(self.install, sample/'runtime')
+        (sample/'content').mkdir()
+        (sample/'content/world.json').write_text('{}')
+        (sample/'game.json').write_text(json.dumps({
+            'format': 'poima.game', 'name': 'Collection Room',
+            'engine': dict(version=VERSION, target_os='Windows', target_arch='x86_64',
+                           executable='runtime/bin/poima.exe'),
+        }))
+        control = self.root/'complete.zip'
+        planned = self.root/'detached.zip'
+        with mock.patch('package_windows_preview.source_engine_version', return_value=VERSION):
+            package_preview(complete, sample, control, prebuilt=prebuilt)
+            with self.assertRaisesRegex(ValueError, 'requires a pinned'):
+                package_preview(detached, sample, planned)
+            alternate_pins = {**prebuilt.hashes, 'bin/poima.exe': '0'*64}
+            alternate = desktop.PrebuiltRuntime(self.install, alternate_pins, prebuilt.native_payload)
+            with self.assertRaisesRegex(ValueError, 'different runtime inventory'):
+                package_preview(detached, sample, planned, prebuilt=alternate)
+            with self.assertRaisesRegex(ValueError, 'outside the input trees'):
+                package_preview(detached, sample, self.install/'package.zip', prebuilt=prebuilt)
+            executable = self.install/'bin/poima.exe'
+            original = executable.read_bytes()
+            executable.unlink()
+            with self.assertRaisesRegex(ValueError, 'changed since selection'):
+                package_preview(detached, sample, planned, prebuilt=prebuilt)
+            executable.write_bytes(b'different')
+            with self.assertRaisesRegex(ValueError, 'changed since selection'):
+                package_preview(detached, sample, planned, prebuilt=prebuilt)
+            executable.write_bytes(original)
+            overlap = detached/'Poima.exe'
+            overlap.write_bytes(b'collision')
+            detached_manifest = detached/desktop.MANIFEST
+            original_manifest = detached_manifest.read_bytes()
+            receipt = json.loads(original_manifest)
+            receipt['files'][overlap.name] = desktop.digest(overlap)
+            detached_manifest.write_text(json.dumps(receipt))
+            with self.assertRaisesRegex(ValueError, 'overlaps the prebuilt'):
+                package_preview(detached, sample, planned, prebuilt=prebuilt)
+            detached_manifest.write_bytes(original_manifest)
+            overlap.unlink()
+            self.assertFalse(planned.exists())
+            package_preview(detached, sample, planned, prebuilt=prebuilt)
+        self.assertEqual(control.read_bytes(), planned.read_bytes())
+        self.assertEqual(desktop.inventory(self.install), prebuilt.hashes)
+        self.assertFalse((detached/'poima.exe').exists())
 
     def test_main_rejects_bad_install_before_managed_publish_or_activation(self):
         checkout = self.root/'checkout'

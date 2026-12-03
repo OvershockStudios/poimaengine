@@ -175,6 +175,12 @@ def select_prebuilt_runtime(parser, args, expected_version):
         parser.error(str(error))
 
 
+def prebuilt_desktop_inputs(prebuilt):
+    return {**{name: 'bin/'+name for name in prebuilt.native_payload['files']},
+            **{name.replace('share/poima/', 'licenses/engine/', 1): name
+               for name in prebuilt.hashes if name.startswith('share/poima/')}}
+
+
 def copy_installed_native(installed, stage, expected_version, expected=None):
     """Copy only admitted install files into a new managed publication stage."""
     installed, stage = Path(installed), Path(stage)
@@ -296,6 +302,8 @@ def main():
                         help='Use stable debug source paths in the managed publication.')
     parser.add_argument('--no-activate', action='store_true', help='Publish a candidate without changing the editor launcher pointer.')
     parser.add_argument('--output', type=Path, default=ROOT/'build/desktop-win-x64')
+    parser.add_argument('--release-input', action='store_true',
+                        help='Stage managed files for ZIP assembly against the pinned prebuilt runtime.')
     args = parser.parse_args()
     output = args.output.absolute()
     if output.is_symlink():
@@ -307,7 +315,11 @@ def main():
     prebuilt = select_prebuilt_runtime(parser, args, expected_version)
     if prebuilt and (output.is_relative_to(prebuilt.root) or prebuilt.root.is_relative_to(output)):
         parser.error('Desktop output must be separate from the prebuilt runtime.')
+    if args.release_input and (prebuilt is None or not args.no_activate or not args.distribution or output.exists()):
+        parser.error('Release input requires a pinned prebuilt runtime, --no-activate, --distribution and a new output.')
     previous = prior_output(output)
+    if previous is not None and json.loads((output/MANIFEST).read_bytes()).get('release_runtime'):
+        parser.error('Choose a new output for a standalone desktop build.')
     sdk = ROOT/'.cache/toolchains/dotnet-10.0.404/dotnet'
     if not sdk.is_file():
         parser.error('Bootstrap the pinned .NET SDK with scripts/bootstrap_tools.py --only dotnet first.')
@@ -361,14 +373,16 @@ def main():
             if not source.is_file():
                 raise RuntimeError('Missing managed gameplay bridge artifact: '+name)
             shutil.copy2(source, gameplay/name)
-        copy_installed_native(installed, stage, expected_version, native_payload)
-        # A fresh install tree also prevents obsolete native notices persisting.
-        shutil.copytree(installed/'share/poima', stage/'licenses/engine')
-        if prebuilt is not None:
-            notices = {name.removeprefix('share/poima/'): value for name, value in prebuilt.hashes.items()
-                       if name.startswith('share/poima/')}
-            if inventory(stage/'licenses/engine') != notices:
-                raise RuntimeError('Copied engine license inventory differs from the prebuilt runtime.')
+        if not args.release_input:
+            copy_installed_native(installed, stage, expected_version, native_payload)
+            # A fresh install tree also prevents obsolete native notices persisting.
+            shutil.copytree(installed/'share/poima', stage/'licenses/engine')
+            if prebuilt is not None:
+                notices = {name.removeprefix('share/poima/'): value for name, value in prebuilt.hashes.items()
+                           if name.startswith('share/poima/')}
+                if inventory(stage/'licenses/engine') != notices:
+                    raise RuntimeError('Copied engine license inventory differs from the prebuilt runtime.')
+        (stage/'licenses').mkdir(exist_ok=True)
         shutil.copy2(ROOT/'desktop/Branding/Landscape-NOTICE.md', stage/'licenses/Landscape-NOTICE.md')
         shutil.copy2(ROOT/'docs/branding/Playball-OFL.txt', stage/'licenses/Playball-OFL.txt')
         # Inter is embedded in the desktop resources; Source Sans remains in
@@ -446,6 +460,10 @@ def main():
                     'limitations': ['Prototype; complete source-level license audit and clean-machine distribution qualification remain required.',
                                     'Windows Scene and Game require Vulkan. Desktop controls prefer Vulkan and can use software.'],
                     'files': inventory(stage)}
+        if args.release_input:
+            if set(prebuilt_desktop_inputs(prebuilt)) & manifest['files'].keys():
+                raise RuntimeError('Managed stage overlaps the prebuilt desktop payload.')
+            manifest['release_runtime'] = prebuilt.hashes
         (stage/MANIFEST).write_text(json.dumps(manifest, indent=2)+'\n')
         try:
             publish(stage, output, previous)
@@ -455,7 +473,7 @@ def main():
                                '--output build/desktop-next. The launcher pointer was not changed.') from error
         if not args.no_activate:
             update_launcher_pointer(output)
-    print(output/'Poima.Editor.exe')
+    print(output if args.release_input else output/'Poima.Editor.exe')
 
 
 if __name__ == '__main__':

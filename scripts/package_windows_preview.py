@@ -11,7 +11,7 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from authoring_pack import load_pack
-from build_desktop import MANIFEST, digest, inventory, prior_output, source_engine_version
+from build_desktop import MANIFEST, digest, inventory, prebuilt_desktop_inputs, prior_output, source_engine_version
 
 PYTHON_EMBED_SHA256 = '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38'
 CREATOR_REFERENCE = (
@@ -103,9 +103,25 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
     desktop, sample, output = desktop.resolve(), sample.resolve(), output.absolute()
     version = source_engine_version()
     files = prior_output(desktop)
-    if not files or 'Poima.Editor.exe' not in files or 'poima.exe' not in files:
+    if not files or 'Poima.Editor.exe' not in files:
         raise ValueError('Supply a complete Poima desktop build.')
     desktop_manifest = json.loads((desktop/MANIFEST).read_text(encoding='utf-8'))
+    native_sources = {}
+    release_runtime = desktop_manifest.pop('release_runtime', None)
+    if release_runtime is not None:
+        if prebuilt is None:
+            raise ValueError('This desktop release input requires a pinned prebuilt runtime.')
+        if release_runtime != prebuilt.hashes:
+            raise ValueError('The desktop release input was prepared for a different runtime inventory.')
+        mapping = prebuilt_desktop_inputs(prebuilt)
+        if {name.casefold() for name in mapping} & {name.casefold() for name in files}:
+            raise ValueError('Desktop release input overlaps the prebuilt runtime.')
+        if inventory(prebuilt.root) != prebuilt.hashes:
+            raise ValueError('Prebuilt runtime changed since selection.')
+        files.update({name: prebuilt.hashes[path] for name, path in mapping.items()})
+        native_sources = {name: prebuilt.root/path for name, path in mapping.items()}
+    if 'poima.exe' not in files:
+        raise ValueError('Supply a complete Poima desktop build.')
     if desktop_manifest.get('native_version') != version:
         raise ValueError('The desktop build must match the selected engine version.')
     preview_paths = {'samples', 'start.md', 'authoring', 'publisher-python', 'reference', 'diagnostics',
@@ -127,6 +143,8 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
     if bool(authoring) != bool(python_embed):
         raise ValueError('Supply the authoring pack and embedded Python together.')
     roots = [desktop, sample]
+    if native_sources:
+        roots.append(prebuilt.root)
     python_files = {}
     if authoring:
         authoring = authoring.resolve(strict=True)
@@ -141,11 +159,11 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
     source = Path(__file__).resolve().parents[1]
     docs = source/'docs'
     readme_files = {f'{prefix}/START.md': (docs/'WINDOWS_PREVIEW.md').read_bytes()}
-    desktop_files = {name: checksum for name, checksum in files.items()
+    desktop_files = {name: checksum for name, checksum in sorted(files.items(), key=lambda item: Path(item[0]))
                      if name != MANIFEST and Path(name).suffix.lower() != '.pdb'}
     desktop_manifest['files'] = desktop_files
     receipt = (json.dumps(desktop_manifest, indent=2)+'\n').encode('utf-8')
-    payload = {f'{prefix}/{name}': (desktop/name, checksum) for name,checksum in desktop_files.items()}
+    payload = {f'{prefix}/{name}': (native_sources.get(name, desktop/name), checksum) for name,checksum in desktop_files.items()}
     payload.update({f'{prefix}/samples/Collection Room/{name}': (sample/name, checksum)
                     for name,checksum in sample_files.items()})
     if authoring:

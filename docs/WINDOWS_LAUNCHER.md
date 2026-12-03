@@ -125,9 +125,14 @@ unchanged while assembling the release. The desktop and Collection Room must
 both match the selected runtime before the release archives are published.
 Native compilation and installation are skipped. Managed desktop, authoring,
 Collection Room and launcher publication still run from the selected source.
-The large ZIPs stage on the destination filesystem so moving them from
-the assembly area can use hard links. The same pair of options
-works with `scripts/build_desktop.py` for a desktop-only publication.
+The release-only desktop stage contains the managed files. ZIP assembly
+streams the desktop native files and engine notices from the pinned runtime
+and verifies the archived bytes against the expected hashes. The verified
+Collection Room export remains a complete standalone bundle in the work
+directory. The large ZIPs stage on the destination filesystem and use hard
+links for final publication. A desktop-only publication through
+`scripts/build_desktop.py` with the same pair of prebuilt options still
+creates a complete runnable desktop directory.
 
 Run `python3 tests/desktop_native_payload.py` to check payload selection,
 hash and version rejection, and release staging without invoking CMake.

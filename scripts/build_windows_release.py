@@ -223,7 +223,8 @@ def main():
     if prebuilt is not None:
         require(not any(path.resolve().is_relative_to(prebuilt.root) for path in (work, destination)),
                 'Work and output must be separate from the prebuilt runtime.')
-        native_args = ['--prebuilt-runtime', prebuilt.root, '--runtime-hashes', args.runtime_hashes.resolve()]
+        native_args = ['--prebuilt-runtime', prebuilt.root, '--runtime-hashes', args.runtime_hashes.resolve(),
+                       '--release-input']
     work.mkdir(parents=True, exist_ok=False)
     script = ROOT/'scripts'
     run([sys.executable, script/'build_desktop.py', '--output', work/'desktop', '--no-activate', '--distribution',
