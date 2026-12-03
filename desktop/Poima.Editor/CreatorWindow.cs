@@ -103,12 +103,6 @@ internal sealed class CreatorWindow : Window
     {
         this.project = project;
         this.options = options;
-        if (SupportsAgentManagedPreview)
-        {
-            try { ManagedPreviewSource.Recover(project.Root); }
-            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException)
-            { error = failure.Message; }
-        }
         Title = project.Name + " — Poima Creator";
         Width = 1180; Height = 760; MinWidth = 760; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -156,6 +150,15 @@ internal sealed class CreatorWindow : Window
                         (combinedCheck, verifiedCombined) = await BuildTeam().RestoreAsync(cancellation.Token);
                 }
             });
+            if (!closing && SupportsAgentManagedPreview)
+            {
+                try { ManagedPreviewSource.Recover(project.Root); }
+                catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    error = failure.Message;
+                    UpdateControls();
+                }
+            }
         };
         play.Click += async (_, _) => await PlayAsync();
         playAgentPreview.Click += async (_, _) =>
