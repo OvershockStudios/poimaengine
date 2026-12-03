@@ -65,9 +65,6 @@ def main():
     native, Client = client_api['native'], client_api['Client']
     course, suite = guide_blocks('Add a jump-and-finish course without a compiler')
     discover, label, checks = guide_blocks('Show a finish message when the player reaches the pad')
-    for group, key in zip(suite['groups'], ('blocked', 'arrival'), strict=True):
-        group['sequence'].extend(checks[key])
-
     def receipt(name, value):
         (args.output/f'{name}.json').write_text(json.dumps(value,indent=2)+'\n', encoding='utf-8')
 
@@ -134,7 +131,18 @@ def main():
             return
         assert [row['properties']['kind']['const'] for row in elements
                 if 'goal' in row['properties']] == ['label']
-        for index, operations in enumerate((course, [label])):
+        inspect = client.tool('poima_discover', {'view': 'method', 'name': 'runtime.ui.inspect'})
+        inspect_schema = inspect['methods']['runtime.ui.inspect']
+        receipt('runtime-ui-discovery', inspect_schema)
+        focused_ui = any('id' in schema.get('properties', {})
+                         for schema in inspect_schema.get('anyOf', [inspect_schema]))
+        finish_id = label['id']
+        hud = dict(op='ui.element.set', id='0'*31+'1',
+                   element=dict(parent=None, name='Course HUD', kind='label', text='Jump the barrier',
+                                action=None, visible=True, enabled=True))
+        assert hud['id'] < finish_id
+        goal_ops = [hud, label] if focused_ui else [label]
+        for index, operations in enumerate((course, goal_ops)):
             revision = client.world('world.inspect')['revision']
             saved = world.read_bytes()
             request = dict(request_id=uuid.uuid4().hex, base_revision=revision, ops=operations)
@@ -148,6 +156,17 @@ def main():
             assert result['committed'] and result['revision'] == revision+1
             receipt(f'commit-{index}', result)
 
+        authored_ui = client.world('world.ui.list')
+        expected_ui_ids = [op['id'] for op in goal_ops]
+        assert authored_ui['next_after'] is None
+        assert [row['id'] for row in authored_ui['elements']] == expected_ui_ids
+        for group, key in zip(suite['groups'], ('blocked', 'arrival'), strict=True):
+            for entry in checks[key]:
+                assert entry['expect']['params'] == {'id': finish_id}
+                if not focused_ui:
+                    entry['expect']['params'] = {}
+                group['sequence'].append(entry)
+
         old_suite = client.world('project.verification.read', selector)
         suite_text = json.dumps(suite, indent=2)+'\n'
         saved_suite = client.tool('poima_checks', dict(method='project.verification.write',
@@ -157,12 +176,17 @@ def main():
         receipt('suite', saved_suite)
         authored = world.read_bytes()
         revision = client.world('world.inspect')['revision']
-        observed = []
+        observed, ordering_controls = [], []
         for group in suite['groups']:
             session = uuid.uuid4().hex
             client.world('runtime.start', dict(session_id=session, revision=revision))
             tick = 0
             try:
+                if focused_ui:
+                    unfiltered = client.world('runtime.ui.inspect', dict(session_id=session, tick=0, limit=1))
+                    assert unfiltered['elements'][0]['id'] == hud['id']
+                    assert unfiltered['elements'][0]['effective_visible'] is True
+                    ordering_controls.append(dict(group=group['name'], first=unfiltered['elements'][0]))
                 for entry in group['sequence']:
                     if 'step' in entry:
                         params = dict(session_id=session, request_id=uuid.uuid4().hex, expected_tick=tick)
@@ -171,6 +195,8 @@ def main():
                     else:
                         check = entry['expect']
                         reply = client.world(check['method'], dict(check['params'], session_id=session, tick=tick))
+                        if check['method'] == 'runtime.ui.inspect':
+                            assert [row['id'] for row in reply['elements']] == [finish_id]
                         actual = pointer(reply, check['path'])
                         if 'equals' in check:
                             assert equal_scalar(actual, check['equals']), (check, actual)
@@ -181,6 +207,8 @@ def main():
             finally:
                 client.world('runtime.stop', dict(session_id=session))
         receipt('live-checks', observed)
+        if focused_ui:
+            receipt('unfiltered-hud-controls', ordering_controls)
         assert world.read_bytes() == authored
         assert manifest.read_bytes() == manifest_original
         assert {p.name: p.read_bytes() for p in (project/'gameplay-src').iterdir()} == gameplay
@@ -207,6 +235,7 @@ def main():
         receipt('standalone', result)
     assert descriptor_path.read_bytes() == descriptor_bytes
     receipt('qualification', dict(native_mcp=True, authored_checks=len(observed),
+                                  focused_ui=focused_ui, authored_ui_ids=expected_ui_ids,
                                   standalone_verified=args.runtime is not None,
                                   runtime_descriptor_sha256=hashlib.sha256(descriptor_bytes).hexdigest(),
                                   suite_sha256=hashlib.sha256(suite_path.read_bytes()).hexdigest()))

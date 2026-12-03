@@ -161,20 +161,26 @@ compiled gameplay module.
 
 Add the `blocked` expectations below at the end of **Walking alone hits
 the barrier**, and the `arrival` expectations at the end of **Jump and
-cross the finish gate**. The fresh course has only one UI element.
-Checking its ID along with the visibility ties the assertion to the label
-that this recipe authored.
+cross the finish gate**. Discover `runtime.ui.inspect` with
+`{"view":"method","name":"runtime.ui.inspect"}`. If a schema alternative advertises `id`,
+pass the finish label ID as shown. The focused response returns just that
+label at `/elements/0`, even when another HUD label sorts before it.
+
+On an older goal-capable host without `id`, use empty `params` for these
+checks only when `world.ui.list` confirms the finish label is the entire
+UI. Keep the ID assertion. If the scene has other UI elements, keep the
+physical course checks until the runtime supports focused UI inspection.
 
 ```json
 {
   "blocked": [
-    {"expect": {"label": "This is the finish message", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/id", "equals": "0000000000000000000000000000006a"}},
-    {"expect": {"label": "The barrier run keeps the finish message hidden", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/effective_visible", "equals": false}}
+    {"expect": {"label": "This is the finish message", "method": "runtime.ui.inspect", "params": {"id": "0000000000000000000000000000006a"}, "path": "/elements/0/id", "equals": "0000000000000000000000000000006a"}},
+    {"expect": {"label": "The barrier run keeps the finish message hidden", "method": "runtime.ui.inspect", "params": {"id": "0000000000000000000000000000006a"}, "path": "/elements/0/effective_visible", "equals": false}}
   ],
   "arrival": [
-    {"expect": {"label": "This is the finish message", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/id", "equals": "0000000000000000000000000000006a"}},
-    {"expect": {"label": "Reaching the pad shows the finish message", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/effective_visible", "equals": true}},
-    {"expect": {"label": "The finish message gives feedback", "method": "runtime.ui.inspect", "params": {}, "path": "/elements/0/text", "equals": "Course complete!"}}
+    {"expect": {"label": "This is the finish message", "method": "runtime.ui.inspect", "params": {"id": "0000000000000000000000000000006a"}, "path": "/elements/0/id", "equals": "0000000000000000000000000000006a"}},
+    {"expect": {"label": "Reaching the pad shows the finish message", "method": "runtime.ui.inspect", "params": {"id": "0000000000000000000000000000006a"}, "path": "/elements/0/effective_visible", "equals": true}},
+    {"expect": {"label": "The finish message gives feedback", "method": "runtime.ui.inspect", "params": {"id": "0000000000000000000000000000006a"}, "path": "/elements/0/text", "equals": "Course complete!"}}
   ]
 }
 ```
@@ -190,8 +196,10 @@ over stdio MCP. Pass a matching CMake-generated `runtime.json` with
 `--runtime-descriptor` for authored-world checks. Pass `--runtime` for a matching
 game-UI-enabled distribution to run the same saved suite from its standalone
 exported executable.
-Pass `--legacy` with an older host to check the discovery fallback on an
-unchanged starter. [Course regression](../tests/creator_goal_course.py) ·
+On hosts with focused inspection, the regression places an earlier
+unrelated HUD label to check that the suite still selects the finish.
+Pass `--legacy` with an older host that lacks goals to check discovery on
+an unchanged starter. [Course regression](../tests/creator_goal_course.py) ·
 [Native MCP goal course evidence](evidence/m2-compiler-free-goal-course.md)
 
 ## Bake localized indoor lighting
