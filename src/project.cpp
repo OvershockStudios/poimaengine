@@ -344,7 +344,9 @@ Project project(const std::string& filename,const std::optional<Json>& prospecti
     }
     entry_validate(p.spec.at("entry"),parse(p.content.document));
     if(p.spec.contains("input_profile")) {
-        p.profile=contained(p.root,relative_path(p.spec.at("input_profile")));require(p.profile!=p.world && p.profile!=p.manifest,"Input profile path overlaps project/world.");p.profile_bytes=read(p.profile,16*1024*1024);input_profiles::load_read_only(p.profile);
+        p.profile=contained(p.root,relative_path(p.spec.at("input_profile")));
+        require(p.profile!=p.world && p.profile!=p.manifest,"Input profile path overlaps project/world.");
+        input_profiles::load_read_only(p.profile,p.profile_bytes);
     }
     if(p.spec.contains("gameplay")) {
         const auto& config=p.spec.at("gameplay");fields(config,{"descriptor","values"},{"descriptor"});
@@ -1409,9 +1411,10 @@ Reply project_text_reply(const std::string& manifest,const std::string& owned_wo
     }
 }
 
-Json configure_project_manifest(const std::string& filename,const Json& patch,const std::string& expected_manifest) {
-    fields(patch,{"startup_splash","startup_render","audio","early_reflections"});
-    require(!patch.empty(),"Supply startup_splash, startup_render, audio or early_reflections.");
+Json configure_project_manifest(const std::string& filename,const Json& patch,const std::string& expected_manifest,
+    const std::string& owned_world={}) {
+    fields(patch,{"startup_splash","startup_render","audio","early_reflections","input_profile"});
+    require(!patch.empty(),"Supply startup_splash, startup_render, audio, early_reflections or input_profile.");
     require(!patch.contains("startup_splash") || patch.at("startup_splash").is_boolean(),"startup_splash must be Boolean.");
     require(hexadecimal(expected_manifest,64),"Expected a lowercase manifest SHA-256.");
     const auto requested=fs::absolute(path_of(filename)).lexically_normal();
@@ -1419,11 +1422,17 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
     const auto manifest=canonical_project_path(requested);
     const auto root=manifest.parent_path();
     const auto original=read(manifest,65536);
-    require(hash(original)==expected_manifest,"Project manifest changed; inspect it again.");
+    adoption_require(hash(original)==expected_manifest,"Project manifest changed; inspect it again.",-32009);
     const auto previous=parse(original);
     require(previous.is_object(),"Expected an object.");
     require(!previous.contains("startup_splash") || previous.at("startup_splash").is_boolean(),
         "startup_splash must be Boolean.");
+    if(!owned_world.empty()) {
+        const auto owner=canonical_project_path(path_of(owned_world));
+        const auto world=canonical_project_path(contained(root,relative_path(previous.at("entry").at("world"))));
+        adoption_require(within(owner,world) && within(world,owner),
+            "Project configuration requires this owner's entry world.",-32009);
+    }
     auto spec=previous;
     if(patch.contains("startup_splash") && patch.at("startup_splash")!=previous.value("startup_splash",true))
         spec["startup_splash"]=patch.at("startup_splash");
@@ -1431,6 +1440,11 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
         const auto& render=patch.at("startup_render");
         if(render.is_null())spec.erase("startup_render");
         else spec["startup_render"]=render;
+    }
+    if(patch.contains("input_profile")) {
+        const auto& profile=patch.at("input_profile");
+        if(profile.is_null())spec.erase("input_profile");
+        else spec["input_profile"]=relative_path(profile);
     }
     for(const auto* key:{"audio","early_reflections"}) {
         const auto value=patch.find(key);
@@ -1441,12 +1455,13 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
     // Validate the proposed settings so the creator can repair a profile
     // that became incompatible with the world after an edit.
     const auto current=project(text(manifest),spec);
-    require(current.manifest_bytes==original,"Project manifest changed; inspect it again.");
+    adoption_require(current.manifest_bytes==original,"Project manifest changed; inspect it again.",-32009);
     require_startup_render_content(current.startup_render,current.content);
     const bool changed=spec!=previous;
     Json result={{"startup_splash",spec.value("startup_splash",true)},
         {"manifest_sha256",expected_manifest},{"changed",changed}};
     if(spec.contains("startup_render"))result["startup_render"]=spec.at("startup_render");
+    if(patch.contains("input_profile"))result["input_profile"]=spec.value("input_profile",Json(nullptr));
     if(patch.contains("audio") || patch.contains("early_reflections")) {
         result["audio"]=spec.value("audio",false);
         result["early_reflections"]=project_early_reflections(spec);
@@ -1461,7 +1476,7 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
     adoption_safe_path(lock_path,true);
     adoption_case_name(lock_path);
     world_detail::WriterLock lock(project_io_path(lock_path));
-    require(read(manifest,65536)==original,"Project manifest changed; inspect it again.");
+    adoption_require(read(manifest,65536)==original,"Project manifest changed; inspect it again.",-32009);
     const auto stage=root/(std::string(project_configuration_stage_prefix)+new_id());
     require(fs::create_directory(project_io_path(stage)),"Cannot reserve project setting staging.");
     const auto payload=stage/"manifest.pending";
@@ -1475,8 +1490,13 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
         fs::permissions(project_io_path(payload),fs::status(project_io_path(manifest)).permissions()&fs::perms::all,
             fs::perm_options::replace);
         adoption_safe_path(manifest);
-        require(read(manifest,65536)==original,"Project manifest changed during publication.");
-        require(read(current.world,16*1024*1024)==current.world_bytes,"Project world changed during configuration; retry.");
+        adoption_require(read(manifest,65536)==original,"Project manifest changed during publication.",-32009);
+        adoption_require(read(current.world,16*1024*1024)==current.world_bytes,"Project world changed during configuration; retry.",-32009);
+        if(!current.profile.empty()) {
+            const auto selected=contained(root,relative_path(spec.at("input_profile")));
+            adoption_require(read(selected,16*1024*1024)==current.profile_bytes,
+                "Project input profile changed during configuration; retry.",-32009);
+        }
         adoption_replace_file(payload,manifest);
     }catch(...) {clean();throw;}
     clean();
@@ -1632,6 +1652,22 @@ Reply configure_project(const std::string& filename,const std::string& patch_jso
         require(patch_json.size()<=65536,"Project configuration exceeds 64 KiB.");
         return configure_project_manifest(filename,parse(patch_json),expected_manifest);
     });
+}
+Reply configure_owned_project_input(const std::string& manifest,const std::string& owned_world,
+    const std::string& patch_json,const std::string& expected_manifest) {
+    constexpr auto method="project.configure";
+    try {
+        require(!owned_world.empty(),"Project configuration requires a world owner.");
+        require(patch_json.size()<=65536,"Project configuration exceeds 64 KiB.");
+        const auto patch=parse(patch_json);
+        fields(patch,{"input_profile"},{"input_profile"});
+        return {0,result_reply(method,configure_project_manifest(manifest,patch,expected_manifest,owned_world)).dump()};
+    } catch(const std::exception& error) {
+        const auto* classified=dynamic_cast<const AdoptionError*>(&error);
+        auto reply=result_reply(method,Json::object(),false,error.what());
+        reply["diagnostics"][0]["error_code"]=classified ? classified->code : -32091;
+        return {4,reply.dump()};
+    }
 }
 std::string project_world_path(const std::string& manifest) {
     return text(project(manifest,std::nullopt,ProjectContent::authoring).world);

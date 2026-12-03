@@ -9,6 +9,8 @@ Reply create_project(const std::string& directory,const std::string& name,bool g
 Reply inspect_project(const std::string& manifest);
 Reply set_project_startup_splash(const std::string& manifest,bool enabled,const std::string& expected_manifest);
 Reply configure_project(const std::string& manifest,const std::string& patch_json,const std::string& expected_manifest);
+Reply configure_owned_project_input(const std::string& manifest,const std::string& owned_world,
+    const std::string& patch_json,const std::string& expected_manifest);
 // Resolve the entry world only after validating the existing project.
 std::string project_world_path(const std::string& manifest);
 // Resolve a draft's entry only after verifying its local lineage marker and project.
