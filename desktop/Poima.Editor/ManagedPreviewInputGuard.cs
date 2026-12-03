@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+using System.ComponentModel;
 using System.Security.Cryptography;
 
 namespace Poima.Editor;
@@ -6,7 +7,10 @@ namespace Poima.Editor;
 internal sealed class ManagedPreviewInputGuard : IDisposable
 {
     internal const string ChangedMessage = "C# gameplay source changed during the preview build. Save your edits and choose Build C# and play again.";
+    internal const string UnsupportedWatcherMessage = "Windows cannot monitor C# source changes in this folder. Copy the project to a local NTFS folder, reopen it, and build again.";
+    internal const string OverflowMessage = "Windows lost some C# source change notifications during the build. Let other tools finish editing the gameplay folder, then build again.";
     private readonly FileSystemWatcher watcher;
+    private Exception? watcherFailure;
     private int edited;
     public ManagedPreviewInputs Inputs { get; }
 
@@ -27,11 +31,13 @@ internal sealed class ManagedPreviewInputGuard : IDisposable
             MarkEdited(args.OldFullPath);
             MarkEdited(args.FullPath);
         };
-        watcher.Error += (_, _) => Interlocked.Exchange(ref edited, 1);
+        watcher.Error += (_, error) => Interlocked.CompareExchange(ref watcherFailure, error.GetException(), null);
         try
         {
-            watcher.EnableRaisingEvents = true;
+            try { watcher.EnableRaisingEvents = true; }
+            catch (Win32Exception failure) { throw WatcherException(failure); }
             Inputs = ManagedPreviewInputs.Capture(projectRoot);
+            RequireMonitoring();
         }
         catch
         {
@@ -51,6 +57,24 @@ internal sealed class ManagedPreviewInputGuard : IDisposable
         Inputs.RequireCurrent();
         if (Volatile.Read(ref edited) != 0)
             throw new InvalidOperationException(ChangedMessage);
+        RequireMonitoring();
+    }
+
+    private void RequireMonitoring()
+    {
+        if (Volatile.Read(ref watcherFailure) is { } failure)
+            throw WatcherException(failure);
+    }
+
+    internal static InvalidOperationException WatcherException(Exception failure)
+    {
+        var message = failure switch
+        {
+            InternalBufferOverflowException => OverflowMessage,
+            Win32Exception { NativeErrorCode: 1 or 50 } => UnsupportedWatcherMessage,
+            _ => "Windows stopped monitoring C# source changes. Reopen the project and build again. If this repeats, use a local NTFS folder."
+        };
+        return new InvalidOperationException(message, failure);
     }
 
     public void Dispose() => watcher.Dispose();

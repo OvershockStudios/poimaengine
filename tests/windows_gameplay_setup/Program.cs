@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Text.Json;
 using Poima.Editor;
 
@@ -37,6 +39,27 @@ using (var guard = new ManagedPreviewInputGuard(project))
     await Task.Run(() => Write(project, "gameplay-src/New.cs", "added source"));
     RejectChangedSource(inputs.RequireCurrent);
 }
+
+using (var guard = new ManagedPreviewInputGuard(project))
+{
+    var baseline = File.ReadAllBytes(source);
+    File.AppendAllText(source, "temporary edit");
+    File.WriteAllBytes(source, baseline);
+    var deadline = Stopwatch.StartNew();
+    while (true)
+    {
+        try { guard.RequireCurrent(); }
+        catch (InvalidOperationException failure) when (failure.Message == ManagedPreviewInputGuard.ChangedMessage) { break; }
+        Require(deadline.Elapsed < TimeSpan.FromSeconds(5), "The watcher rejected a change with restored source bytes.");
+        await Task.Delay(20);
+    }
+}
+var unsupported = new Win32Exception(1);
+var monitoringFailure = ManagedPreviewInputGuard.WatcherException(unsupported);
+Require(monitoringFailure.Message == ManagedPreviewInputGuard.UnsupportedWatcherMessage &&
+    ReferenceEquals(monitoringFailure.InnerException, unsupported), "Unsupported watcher result preserves its cause.");
+Require(ManagedPreviewInputGuard.WatcherException(new InternalBufferOverflowException()).Message ==
+    ManagedPreviewInputGuard.OverflowMessage, "Overflow is distinct from an edit or unsupported storage.");
 
 var invalidDotnet = Path.Combine(root, "not a compiler");
 Write(invalidDotnet, "dotnet.exe", "Not a PE executable");
@@ -104,7 +127,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
     passed = true, real_windows_prerequisites_ready = actual.Ready, windows_sdk = actual.Sdk!.Version,
     winget_available = WindowsBuildToolchain.WinGet is not null,
     microsoft_installers_started = 0,
-    cases = new[] { "fully_missing_prerequisites", "sdk_only_preview_status", "managed_source_edit_guard", "generated_output_ignored", "invalid_dotnet_pe_and_older_sdk", "complete_msvc_fallback",
+    cases = new[] { "fully_missing_prerequisites", "sdk_only_preview_status", "managed_source_edit_guard", "source_edit_and_revert", "watcher_failure_diagnostics", "generated_output_ignored", "invalid_dotnet_pe_and_older_sdk", "complete_msvc_fallback",
         "complete_windows_sdk_fallback", "exact_winget_packages", "existing_visual_studio_route", "vendor_download_fallback" }
 }));
 

@@ -129,9 +129,14 @@ replacement, the tool restores its sole recovery copy on the next read when
 the source path is empty. If both files exist, it keeps both and asks you to
 reconcile their contents before continuing.
 
+For **Build C# and play**, Creator watches the gameplay source while the
+compiler runs, including edits that are reverted during the build. If
+Windows cannot monitor a shared folder such as a WSL project directory,
+copy the project to a local NTFS folder, reopen it and build again.
+
 For a shell-based agent working in the project folder, the package includes
-`poima-starter.cmd`. It uses the same guarded starter source, compiler and
-headless player. [Run starter previews from a Windows shell](https://github.com/OvershockStudios/poimaengine/blob/main/docs/AGENT_CLIENTS.md#build-and-playtest-starter-c-from-a-windows-shell)
+`poima-starter.cmd`. It builds a local snapshot of the guarded starter
+source with the fixed starter target and can playtest it headlessly. [Run starter previews from a Windows shell](https://github.com/OvershockStudios/poimaengine/blob/main/docs/AGENT_CLIENTS.md#build-and-playtest-starter-c-from-a-windows-shell)
 
 Use **Set up gameplay builds** to install MSVC and a Windows SDK when you
 want to publish new C# gameplay for standalone export. The full build tools
