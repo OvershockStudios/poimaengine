@@ -48,6 +48,7 @@ internal sealed class CreatorWindow : Window
     private readonly Button keepManaged = new() { Content = "Keep tested C# preview", IsVisible = false };
     private readonly Button restoreManaged = new() { Content = "Recover kept C# copy", IsVisible = false };
     private ManagedPreviewIdentity? agentManagedPreviewSource;
+    private string? observedStarterSourceSha256;
     private bool SupportsAgentManagedPreview => options is
         { InstalledManagedPreviewSdk: not null, DevelopmentProfiles: null } &&
         File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject)) && ManagedPreviewSource.CanEdit(project);
@@ -152,6 +153,7 @@ internal sealed class CreatorWindow : Window
                                 compiledPreview = ready.Preview.Build;
                                 testedDevelopmentPreview = ready.Preview;
                                 agentManagedPreviewSource = ready.Identity;
+                                observedStarterSourceSha256 = ready.Identity.SourceSha256;
                                 shareNotice = $"Recovered C# preview ({ready.Preview.Build.Sha256[..12]}). Choose Play C# preview.";
                             }
                         }
@@ -461,6 +463,7 @@ internal sealed class CreatorWindow : Window
         if (request.Action == "read")
         {
             var source = ManagedPreviewSource.Read(project.Root);
+            ObserveStarterSource(source.Sha256);
             return new() { ["path"] = ManagedPreviewSource.RelativePath, ["source_sha256"] = source.Sha256,
                 ["text"] = source.Text };
         }
@@ -468,14 +471,11 @@ internal sealed class CreatorWindow : Window
         if (request.Action == "write")
         {
             var written = ManagedPreviewSource.Replace(project.Root, request.ExpectedSourceSha256!, request.Source!);
-            if (written.Sha256 != request.ExpectedSourceSha256)
-            {
-                shareNotice = "C# source updated. Build it before testing or exporting the preview.";
-                UpdateControls();
-            }
+            ObserveStarterSource(written.Sha256, written.Sha256 != request.ExpectedSourceSha256);
             return new() { ["path"] = ManagedPreviewSource.RelativePath, ["source_sha256"] = written.Sha256 };
         }
         var currentSource = ManagedPreviewSource.Read(project.Root);
+        ObserveStarterSource(currentSource.Sha256);
         currentSource.Require(request.ExpectedSourceSha256!);
         using var buildCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         checking = buildCancellation;
@@ -519,6 +519,25 @@ internal sealed class CreatorWindow : Window
             UpdateControls();
             CloseWhenWorkEnds();
         }
+    }
+
+    private bool StarterPreviewSourceIsCurrent => agentManagedPreviewSource is null ||
+        observedStarterSourceSha256 == agentManagedPreviewSource.SourceSha256;
+
+    private void ObserveStarterSource(string sha256, bool changedByWrite = false)
+    {
+        var wasCurrent = StarterPreviewSourceIsCurrent;
+        observedStarterSourceSha256 = sha256;
+        if (!StarterPreviewSourceIsCurrent || (changedByWrite && agentManagedPreviewSource is null))
+            shareNotice = "C# source updated. Build it before testing or exporting the preview.";
+        else if (!wasCurrent && compiledPreview is { } prepared)
+        {
+            if (testedDevelopmentPreview is { } tested && ReferenceEquals(tested.Build, prepared))
+                PublishTestedDevelopmentPreview(tested);
+            else
+                shareNotice = $"C# preview ({prepared.Sha256[..12]}) built. Playtest it before exporting.";
+        }
+        UpdateControls();
     }
 
     private void PublishTestedDevelopmentPreview(TestedDevelopmentPreview preview)
@@ -1168,14 +1187,15 @@ internal sealed class CreatorWindow : Window
         projectSettings.IsEnabled = ready;
         var canPreview = ready && !verifiedPlayActive && model.RuntimeId is null;
         play.IsEnabled = canPreview && !chat.Busy;
-        playAgentPreview.IsVisible = agentManagedPreviewSource is not null;
-        playAgentPreview.IsEnabled = play.IsEnabled;
+        playAgentPreview.IsVisible = agentManagedPreviewSource is not null && StarterPreviewSourceIsCurrent;
+        playAgentPreview.IsEnabled = play.IsEnabled && playAgentPreview.IsVisible;
         stop.IsEnabled = ready && !chat.Busy && model.RuntimeId is not null;
         stop.IsVisible = model.RuntimeId is not null;
         emptyPreview.IsVisible = previewSession is null && !starting;
         managedPreview.IsEnabled = play.IsEnabled;
         export.IsEnabled = play.IsEnabled;
-        exportDevelopment.IsVisible = compiledPreview is not null && ReferenceEquals(testedDevelopmentPreview?.Build, compiledPreview);
+        exportDevelopment.IsVisible = StarterPreviewSourceIsCurrent && compiledPreview is not null &&
+            ReferenceEquals(testedDevelopmentPreview?.Build, compiledPreview);
         exportDevelopment.IsEnabled = play.IsEnabled && exportDevelopment.IsVisible;
         keepManaged.IsVisible = exportDevelopment.IsVisible && agentManagedPreviewSource is not null;
         keepManaged.IsEnabled = play.IsEnabled && keepManaged.IsVisible;
