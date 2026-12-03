@@ -156,3 +156,43 @@ checks native authoring and deterministic bakes, including a narrow emissive
 donor against an independent irradiance integral and a fully blocked control.
 With `--runtime`, the witness also opens the relocated game with its source path
 hidden and compares the frame to the authored capture.
+
+### Compare a bake in the Courtyard
+
+The comparison adds a hooded warm practical to the covered arcade in the
+[Courtyard](../examples/courtyard.jsonl). It keeps the original geometry and
+palette, and pins daylight, exposure, and two cameras. One stone wall patch
+sees the practical and the adjacent patch sits behind a column. Run the
+[comparison](../examples/room-irradiance/compare_courtyard.py) with a Windows
+Vulkan build and an empty output folder.
+
+```powershell
+python examples/room-irradiance/compare_courtyard.py poima.exe courtyard-bake --gpu 1
+```
+
+Select the appropriate adapter index. Omit `--gpu` for the authoring and
+bake-only phase. From WSL add `--windows-interop` and use a Windows-accessible
+output folder.
+
+On stock 0.0.528, the two fixed 960×540 deferred views gave these red HDR
+deltas relative to the omitted profile. The independent reference integrates
+the visible emitting faces at each wall patch and applies the stone's diffuse
+reflectance. Probe depth and normal matched across profiles.
+
+| Treatment | Lit patch | Masked patch |
+| --- | ---: | ---: |
+| Independent reference | 0.00547 | 0 |
+| Room-wide, 96 rays per axis | 0.00959 | 0.00959 |
+| Room-wide, 768 rays per axis | 0.00520 | 0.00520 |
+| Localized, 768 rays per axis | 0.00520 | 0 |
+
+The higher count reduced the error at the lit patch. The smaller volume and
+its inward fade kept the sampled shadow patch at its baseline. Its boundary
+is authored for this view of the static scene. A new doorway state or a
+different receiver layout can require a new bake or volume placement.
+
+The [native comparison sheet](evidence/m2-courtyard-room-irradiance-528.png)
+shows inside and opening views. From left to right each row shows the omitted
+profile, room-wide 96, room-wide 768 and localized 768. The fixed-exposure
+localized capture lifts the lit patch from `[34, 41, 52]` to `[42, 45, 53]`
+in displayed 8-bit RGB. The masked patch retains `[34, 41, 52]`.
