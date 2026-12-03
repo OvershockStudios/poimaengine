@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.570**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.571**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+On a Windows project stored on a WSL share, C# preview reported unsupported source monitoring after the Windows watcher returned error 1. The same source built on local NTFS, and a real edit reverted during compilation still invalidated that build. A separate Windows Creator test resolved the exact shell item for a saved ZIP with a comma and an accented character in its name. The test intercepted the final Explorer display call.
 
 Native project creation now writes three starter movement checks alongside the scene. A Linux candidate created the suite through the CLI. The installed Windows 0.0.548 verifier passed the exact native-generated suite. In a separate Creator trial, a managed test overlay supplied equivalent checks to that runtime. The exported ZIP ran from a separate folder with no SDK on PATH. Its bundled launcher presented 16 Vulkan frames on the RTX 4070 Laptop GPU and moved the player 1.07 m forward, matching the native headless replay. Removing forward and jump input caused those two checks to fail while the floor check still passed.
 

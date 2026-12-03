@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.571
+
+- After saving a verified game, **Show ZIP in Explorer** selects the archive. Creator explains when a previously saved ZIP has moved.
+- C# preview now explains when Windows cannot monitor the project's source folder or loses change notifications during a build.
+
 ## 0.0.570
 
 - New starter projects include editable gameplay checks for landing, forward movement and jumping. Both the CLI and Windows Home use the same native project template.
