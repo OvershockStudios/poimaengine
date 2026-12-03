@@ -2896,7 +2896,8 @@ void Runtime::component_edit(const std::string& type,const std::string& entity,c
 const SoundState& Runtime::sound_state() const { return impl_->sounds; }
 AudioSnapshot Runtime::audio_snapshot(const std::string& listener) const {
     AudioSnapshot result;result.listener=impl_->registry.get<Node>(impl_->find(listener)).world;
-    result.water_medium=audio_detail::listener_water_medium(water_region(),result.listener);
+    const auto* region=water_region();
+    result.water_medium=audio_detail::listener_water_medium(region,result.listener);
     auto rooms=impl_->registry.view<const AudioRoom,const Node>();
     for (auto e:rooms) {
         const auto& node=rooms.get<const Node>(e);
@@ -2912,10 +2913,15 @@ AudioSnapshot Runtime::audio_snapshot(const std::string& listener) const {
     for(const auto& source:impl_->topology->acoustic_geometry) {
         auto g=source;g.world=multiply(impl_->registry.get<Node>(impl_->find(g.entity)).world,g.world);result.geometry.push_back(std::move(g));
     }
+    std::optional<double> depth;
     for(auto e:impl_->topology->order)if(auto* emitter=impl_->registry.try_get<AudioEmitter>(e);emitter && emitter->enabled) {
         const auto& n=impl_->registry.get<Node>(e);
         AudioSource source{n.id,*emitter,n.world,audio_detail::sample_water_flow(*emitter,water_region())};
         source.rain_gain=audio_detail::sample_rain_gain(*emitter,impl_->wetness_live.get(),impl_->tick);
+        if(emitter->listener_depth_gain) {
+            if(!depth)depth=region ? region->submersion_at(result.listener[12],result.listener[13],result.listener[14]) : 0.;
+            source.listener_depth_gain=audio_detail::sample_listener_depth_gain(*emitter,*depth);
+        }
         if(const auto& rule=emitter->foliage_rustle) {
             AudioFoliageRustleSample sample;
             double squared_speed=0;

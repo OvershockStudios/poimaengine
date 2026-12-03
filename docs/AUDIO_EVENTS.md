@@ -332,6 +332,42 @@ Check `audio_rain_gain` in runtime capabilities and use
 `tests/audio_rain_gain.py` with an audio-enabled simulation build to compare
 the weather mix against independent native stems.
 
+## Fade in a submerged ambience layer
+
+Bind an authored water region, then add `listener_depth_gain` to a looping
+`AudioEmitter`. For example:
+
+```json
+{"listener_depth_gain":{"onset_depth_m":0.05,"full_depth_m":0.40}}
+```
+
+Use metres below the committed water surface. The cue is silent through
+`onset_depth_m` and rises smoothly to its authored gain at `full_depth_m`.
+The full depth must exceed onset and lie in 0.01–10 m. Start the voice once,
+even in air, so its clip phase advances through entry, submersion and return.
+The source mixer interpolates consecutive committed gain targets across
+each audio tick. A missing or dry water column gives zero gain.
+
+Use an appropriately attributed loop and keep its authored gain low enough
+to sit under the main mix. This profile cannot share an emitter with rain,
+water-flow or foliage gain, or trigger bus ducking. It can coexist with the
+region's [listener low-pass](SHALLOW_WATER.md#author-the-waterline-sound-transition).
+The region effect processes the combined spatial mix. The depth envelope
+mutes the cue's direct, early-reflection and portal paths at zero. An
+authored room can still decay from energy it received before resurfacing.
+
+Inspect `listener_depth_gain` on each source in `runtime.audio.inspect`.
+It reports the observed submersion, the two authored depths and the target.
+Save during the transition and compare fresh attached replays from the same
+tick. The saved simulation recovers the depth and logical voice phase.
+Each playback attachment initializes its presentation envelope at the
+current target. Find compatible runtimes through `audio_listener_depth_gain`.
+
+Run `ctest --test-dir build -R audio_listener_depth_gain_contract` on an
+audio-enabled simulation build. The fixture compares the native stereo
+mix to an independently weighted pair of recorded stems, checks exact
+dry lead and tail, and compares fresh attachments after a mid-fade save.
+
 ## Drive a continuous rustle from local wind
 
 An authored world `AudioEmitter` can use a stable group of one to four

@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.591
+
+- Audio emitters can fade in as the listener goes underwater. Author the onset and full-volume depths to introduce a submerged ambience while its loop continues playing. [Audio events](docs/AUDIO_EVENTS.md)
+
 ## 0.0.590
 
 - The optional AI package provides school steering for two to eight swimmers. In [Underwater School](examples/underwater-school/README.md), five swimmers turn together at basin walls and maintain separation through a saved turn.

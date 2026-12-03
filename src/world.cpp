@@ -669,6 +669,7 @@ public:
             if(content.needs_audio_bus_ducking)result["needs_audio_bus_ducking"]=true;
             if(content.needs_audio_foliage_rustle)result["needs_audio_foliage_rustle"]=true;
             if(content.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
+            if(content.needs_audio_listener_depth_gain)result["needs_audio_listener_depth_gain"]=true;
             if(content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
             if(content.needs_water_currents)result["needs_water_currents"]=true;
             if(content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -1151,12 +1152,12 @@ public:
             require(std::any_of(source_definition.entities.begin(),source_definition.entities.end(),[&](const auto& e){return e.id==listener;}),"Audio listener entity does not exist.",-32004);
             snapshot.listener=pose(listener);
             const auto audio_tick=live ? revision(params.at("tick")) : 0;
-            if (live) snapshot.water_medium=audio_detail::listener_water_medium(runtime_->water_region(),snapshot.listener);
-            else if (doc_.contains("water")) {
-                const auto asset=resolve_water_binding(doc_,asset_directory()).first;
-                const water::Region region(asset.definition);
-                snapshot.water_medium=audio_detail::listener_water_medium(&region,snapshot.listener);
-            }
+            std::optional<water::Region> initial_water;
+            if(!live && doc_.contains("water"))
+                initial_water.emplace(resolve_water_binding(doc_,asset_directory()).first.definition);
+            const auto* region=live ? runtime_->water_region() : initial_water ? &*initial_water : nullptr;
+            snapshot.water_medium=audio_detail::listener_water_medium(region,snapshot.listener);
+            std::optional<double> depth;
             std::optional<AudioSnapshot> live_rustle;
             if(live && std::ranges::any_of(source_definition.entities,[](const auto& entity) {
                 return entity.emitter && entity.emitter->enabled && entity.emitter->foliage_rustle;
@@ -1173,6 +1174,10 @@ public:
                         audio_detail::sample_water_flow(*e.emitter,live ? runtime_->water_region() : nullptr)};
                     source.rain_gain=audio_detail::sample_rain_gain(*e.emitter,
                         live ? runtime_->wetness_state() : nullptr,audio_tick);
+                    if(e.emitter->listener_depth_gain) {
+                        if(!depth)depth=region ? region->submersion_at(snapshot.listener[12],snapshot.listener[13],snapshot.listener[14]) : 0.;
+                        source.listener_depth_gain=audio_detail::sample_listener_depth_gain(*e.emitter,*depth);
+                    }
                     if(live_rustle && e.emitter->foliage_rustle) {
                         const auto found=std::ranges::find(live_rustle->sources,e.id,&AudioSource::entity);
                         require(found!=live_rustle->sources.end(),"Live audio emitter is missing.");
@@ -1216,6 +1221,12 @@ public:
                     paths[i]["rain_gain"]={{"rain_nm",rain->rain_nm},{"full_rain_nm",rule.full_rain_nm},
                         {"dry_gain",rule.dry_gain},{"wet_gain",rule.wet_gain},{"target_gain",rain->gain}};
                     paths[i]["effective_gain"]=source.emitter.gain*source.emitter.bus_gain()*rain->gain;
+                }
+                if(const auto& layer=source.listener_depth_gain) {
+                    const auto& rule=*source.emitter.listener_depth_gain;
+                    paths[i]["listener_depth_gain"]={{"submersion_m",layer->depth_m},{"onset_depth_m",rule.onset_depth_m},
+                        {"full_depth_m",rule.full_depth_m},{"target_gain",layer->gain}};
+                    paths[i]["effective_gain"]=source.emitter.gain*source.emitter.bus_gain()*layer->gain;
                 }
                 if(const auto& rustle=source.foliage_rustle) {
                     const auto& rule=*source.emitter.foliage_rustle;

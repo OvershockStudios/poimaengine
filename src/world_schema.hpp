@@ -5,7 +5,7 @@
 #include <nlohmann/json.hpp>
 
 namespace poima::world_schema {
-inline constexpr std::uint32_t discovery_revision = 280;
+inline constexpr std::uint32_t discovery_revision = 281;
 
 // Base discovery has no owner state. Defaults and document bounds come from
 // the same serializers/constants used by the world owner.

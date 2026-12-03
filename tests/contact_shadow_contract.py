@@ -14,6 +14,7 @@ import uuid
 from pathlib import Path
 
 from world_contract import BINARY, SCRATCH, Client, create, native, uid
+from world_schema_revision import CURRENT_WORLD_SCHEMA_REVISION
 
 
 MODES = ['pcf3_point', 'pcf3_fractional', 'pcss_directional']
@@ -61,7 +62,7 @@ class ContactShadowContract(unittest.TestCase):
     def test_schema_and_focused_discovery_keep_complete_branches(self):
         c = self.open()
         d = c.rpc('world.describe')
-        self.assertEqual(d['schema_revision'], 280)
+        self.assertEqual(d['schema_revision'], CURRENT_WORLD_SCHEMA_REVISION)
         variants = d['components']['Light']['oneOf']
         self.assertEqual(len(variants), 3)
         for branch in variants:

@@ -22,6 +22,7 @@ from benchmark_shared_session import OwnedHost
 from gltf_fixture import glb
 from texture_fixture import png,quad
 from animation_fixture import ribbon
+from world_schema_revision import CURRENT_WORLD_SCHEMA_REVISION
 ARGS=None
 REPORTS=[]
 TRANSFORM={'position':[0,0,0],'rotation':[0,0,0,1],'scale':[1,1,1]}
@@ -94,7 +95,7 @@ class References(unittest.TestCase):
         self.tx(0,[create(1)])
         self.assertEqual(json.loads(self.world.read_text())['version'],1)
         before=self.preserved();full=self.call('world.describe')
-        self.assertEqual(full['protocol_version'],1);self.assertEqual(full['schema_revision'],280)
+        self.assertEqual(full['protocol_version'],1);self.assertEqual(full['schema_revision'],CURRENT_WORLD_SCHEMA_REVISION)
         self.assertEqual(full['authoring_contract']['version'],1)
         focused=self.call('world.describe',dict(view='method',name=METHOD))
         self.assertEqual(focused['methods'],{METHOD:full['methods'][METHOD]})

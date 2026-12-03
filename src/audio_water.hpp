@@ -28,6 +28,13 @@ inline std::optional<AudioWaterMedium> listener_water_medium(const water::Region
     return AudioWaterMedium{profile.cutoff_hz, profile.gain, depth, t * t * (3 - 2 * t)};
 }
 
+inline std::optional<AudioListenerDepthGainSample> sample_listener_depth_gain(const AudioEmitter& emitter,double depth_m) {
+    if(!emitter.listener_depth_gain)return {};
+    const auto& profile=*emitter.listener_depth_gain;
+    const double t=std::clamp((depth_m-profile.onset_depth_m)/(profile.full_depth_m-profile.onset_depth_m),0.,1.);
+    return AudioListenerDepthGainSample{depth_m,static_cast<float>(t*t*(3-2*t))};
+}
+
 // A stereo one-pole low-pass with unity DC gain and the specified digital
 // -3 dB cutoff. Smooth the depth-dependent wet/dry blend across output samples.
 class WaterFilter {

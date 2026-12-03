@@ -422,7 +422,7 @@ AudioPortal audio_portal_value(const Json& value) {
     return portal;
 }
 AudioEmitter emitter_value(const Json& v) {
-    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain"},{"asset","gain","loop","enabled"});
+    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain","listener_depth_gain"},{"asset","gain","loop","enabled"});
     require(v.at("asset").is_string() && valid_asset_id(v.at("asset").get<std::string>()),"AudioEmitter needs a clip content hash.");
     require(v.at("gain").is_number() && std::isfinite(v.at("gain").get<double>()) && v.at("gain")>=0 && v.at("gain")<=4,"Audio gain must be in [0,4].");
     require(v.at("loop").is_boolean() && v.at("enabled").is_boolean(),"Audio loop/enabled must be Boolean.");
@@ -473,6 +473,18 @@ AudioEmitter emitter_value(const Json& v) {
             return value.get<float>();
         };
         emitter.rain_gain=AudioRainGain{static_cast<std::uint32_t>(full_rain),gain("dry_gain",0),gain("wet_gain",1)};
+    }
+    if(v.contains("listener_depth_gain")) {
+        require(emitter.loop && !v.contains("water_flow") && !v.contains("foliage_rustle") &&
+            !v.contains("rain_gain") && !v.contains("ducking"),
+            "Listener depth gain requires a looping emitter without other gain modulation or ducking.");
+        const auto& profile=v.at("listener_depth_gain");
+        fields(profile,{"onset_depth_m","full_depth_m"},{"onset_depth_m","full_depth_m"});
+        const auto& onset=profile.at("onset_depth_m");const auto& full=profile.at("full_depth_m");
+        require(onset.is_number() && full.is_number() && std::isfinite(onset.get<double>()) &&
+            std::isfinite(full.get<double>()) && onset>=0 && full>=.01 && full<=10 &&
+            full.get<double>()>onset.get<double>(),"Listener depths must satisfy 0 <= onset < full <= 10 m, with full >= 0.01 m.");
+        emitter.listener_depth_gain=AudioListenerDepthGain{onset.get<double>(),full.get<double>()};
     }
     if (v.contains("ducking")) {
         const auto& duck=v.at("ducking");
