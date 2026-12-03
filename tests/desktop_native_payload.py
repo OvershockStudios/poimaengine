@@ -365,7 +365,7 @@ class InstalledPayloadTests(unittest.TestCase):
             package_preview(stage, sample, plain)
         prefix = f'Poima-{VERSION}-Windows-x64/'
         with ZipFile(full) as bundle:
-            for name in ('ai', 'weather'):
+            for name in ('ai', 'weather', 'interaction'):
                 project_sources = sorted((ROOT/'packages'/name).glob('*.cs'))
                 self.assertTrue(project_sources)
                 base = prefix+f'authoring-sources/{name}/'
@@ -374,6 +374,10 @@ class InstalledPayloadTests(unittest.TestCase):
                                  [path.name for path in project_sources])
                 for source in project_sources:
                     self.assertEqual(bundle.read(base+source.name), source.read_bytes())
+            interaction = prefix+'authoring-sources/interaction/'
+            self.assertIn(interaction+'FocusedUse.cs', bundle.namelist())
+            self.assertEqual(bundle.read(interaction+'README.md'),
+                             (ROOT/'packages/interaction/README.md').read_bytes())
             ai_path = prefix+'authoring-sources/ai/'
             ai_readme = bundle.read(ai_path+'README.md')
             self.assertIn(b'(WATER_CROSSING.md)', ai_readme)

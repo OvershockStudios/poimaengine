@@ -1185,7 +1185,10 @@ const auto& source_packages() {
             "packages/ai","gameplay-src/ai",{"ai-gameplay","ai-behavior-tree","ai-water-crossing","ai-navigation-follower"}),
         source_package(weather_sources,"poima.weather","Poima Weather",
             "Deterministic weather, solar time and rain integration.",
-            "packages/weather","gameplay-src/weather",{"weather-cycle"})
+            "packages/weather","gameplay-src/weather",{"weather-cycle"}),
+        source_package(interaction_sources,"poima.interaction","Poima Interaction",
+            "Camera-centred focus queries for authored Use targets.",
+            "packages/interaction","gameplay-src/interaction",{"focused-interaction"})
     };
     return packages;
 }

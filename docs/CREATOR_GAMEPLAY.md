@@ -377,9 +377,11 @@ if (hit is RayHit surface && surface.Entity == valve)
 This example uses `System` for `ReadOnlySpan`. Use actual authored IDs for
 the player, camera, valve and HUD. A game with a proximity interaction can
 compare the player's world position with the interactive prop instead. A
-[focused pickup and handoff recipe](../packages/interaction/README.md#build-a-pickup-and-handoff)
-uses the same aim ray for prompts, saved carry state and a physical parcel
-at the receiving counter.
+focused pickup and handoff recipe uses the same aim ray for prompts,
+saved carry state and a physical parcel at the receiving counter.
+Use `poima_reference` with guide `focused-interaction` and section
+**Build a pickup and handoff**, or open
+`authoring-sources/interaction/README.md` in the Windows installation.
 
 ## Install built-in gameplay source
 
@@ -397,9 +399,10 @@ and source SHA-256. Read the project's manifest hash and revision with
 | `poima.cinematic_camera` | `gameplay-src/CinematicCameraPath.cs` | Sample a fixed-tick camera path with `Poima.Camera.CinematicCameraPath` and apply it using the [camera pose service](CAMERA_POSES.md). |
 | `poima.ai` | `gameplay-src/ai/` | NPC decisions, daily routines, perception and local steering. |
 | `poima.weather` | `gameplay-src/weather/` | Deterministic weather, solar time and rain integration. |
+| `poima.interaction` | `gameplay-src/interaction/` | Focused Use, pickup and handoff. Guide: `focused-interaction`. |
 
 A project created with gameplay source has a C# project that includes the
-installed files. AI and weather each install in one operation. Their catalog
+installed files. AI, weather and interaction each install as a directory. Their catalog
 entries list each filename, byte count and SHA-256 under `files`. The
 package digest identifies that complete inventory. Keep the returned
 package identity, digest and destination in the job's evidence.

@@ -64,13 +64,14 @@ A project manifest has this shape; actual generated identities differ:
 
 ### Find the built-in source package guides
 
-The entries for `poima.ai` and `poima.weather` in `project.package.list`
-include optional `reference_guides`. Pass any listed ID to
+The entries for `poima.ai`, `poima.weather` and `poima.interaction` in
+`project.package.list` include optional `reference_guides`. Pass any listed ID to
 `poima_reference` as `guide` to read that guide in the agent session. This
 metadata is available from the CLI catalog too. In the AI package,
 `ai-navigation-follower` explains how to persist and advance copied Detour
-route corners with `NavigationFollower.cs`. The package digest identifies
-the source inventory, and installation receipts retain that identity.
+route corners with `NavigationFollower.cs`. The interaction package links
+`focused-interaction` for camera-centred Use and handoff. The package digest
+identifies the source inventory, and installation receipts retain that identity.
 [Install built-in gameplay source](CREATOR_GAMEPLAY.md#install-built-in-gameplay-source) ·
 [Windows 0.0.586 MCP qualification](evidence/m2-windows-586-source-package-mcp.md)
 

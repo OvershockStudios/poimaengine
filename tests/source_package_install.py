@@ -23,7 +23,7 @@ def require(condition, message):
 
 
 def check_directory_packages(output, packages, cli, run, keep):
-    ai, weather = (packages[name] for name in ("poima.ai", "poima.weather"))
+    ai, weather, interaction = (packages[name] for name in ("poima.ai", "poima.weather", "poima.interaction"))
     references = {}
     observations = {}
 
@@ -74,13 +74,13 @@ def check_directory_packages(output, packages, cli, run, keep):
         label = f"directory-wrong-{guard}"
         install(label, manifest, request(label, ai, identity, **{guard: wrong}), error=-32009)
         record(label, canonical, expected)
-    for selected in (ai, weather):
+    for selected in (ai, weather, interaction):
         label = f"directory-reference-{selected['id']}"
         case_request = request(label, selected, identity)
         check_receipt(label, install(label, manifest, case_request), selected, identity, True)
         folder = canonical / selected["path"]
         files = selected["files"]
-        require(len(files) > 1 and sum(file["bytes"] for file in files) == selected["bytes"] and
+        require(bool(files) and sum(file["bytes"] for file in files) == selected["bytes"] and
                 sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
                 == selected["sha256"], f"{label}: invalid directory catalog")
         contents = entries(folder)
@@ -88,6 +88,10 @@ def check_directory_packages(output, packages, cli, run, keep):
                 all(len(contents[file["path"]]) == file["bytes"] and
                     sha256(contents[file["path"]]).hexdigest() == file["sha256"] for file in files),
                 f"{label}: native files differ from catalog")
+        if selected["id"] == "poima.interaction":
+            source = Path(__file__).resolve().parents[1] / "packages/interaction/FocusedUse.cs"
+            require(contents == {source.name: source.read_bytes()}, "Installed interaction source differs from checkout")
+            check_receipt(label, install(label+"-retry", manifest, case_request), selected, identity, False)
         references[selected["id"]] = contents
         expected.update({f"{folder.name}/{name}": data for name, data in contents.items()})
     record("directory-reference", canonical, expected)
@@ -221,7 +225,8 @@ def main(binary, output, previous_binary=None):
             "Optional guide links changed existing unrelated catalog entries")
     require(packages["poima.ai"]["reference_guides"] ==
             ["ai-gameplay", "ai-behavior-tree", "ai-water-crossing", "ai-navigation-follower"] and
-            packages["poima.weather"]["reference_guides"] == ["weather-cycle"],
+            packages["poima.weather"]["reference_guides"] == ["weather-cycle"] and
+            packages["poima.interaction"]["reference_guides"] == ["focused-interaction"],
             "The catalog did not identify the optional source package guides")
     require(cinema["license"] == "Apache-2.0" and
             cinema["source"] == "packages/camera/CinematicCameraPath.cs" and

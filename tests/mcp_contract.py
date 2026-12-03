@@ -577,6 +577,7 @@ class McpContract(unittest.TestCase):
         expected_guides = {
             'poima.ai': ['ai-gameplay', 'ai-behavior-tree', 'ai-water-crossing', 'ai-navigation-follower'],
             'poima.weather': ['weather-cycle'],
+            'poima.interaction': ['focused-interaction'],
         }
         for package_id, guides in expected_guides.items():
             linked = catalog[package_id]['reference_guides']
@@ -589,7 +590,8 @@ class McpContract(unittest.TestCase):
                 self.assertTrue(page['text'])
                 self.assertEqual(page['sha256'], outline['sha256'])
 
-        for package_id, source_folder in (('poima.ai', 'ai'), ('poima.weather', 'weather')):
+        for source_folder in ('ai', 'weather', 'interaction'):
+            package_id = 'poima.'+source_folder
             package = catalog[package_id]
             self.assertEqual(package['path'], 'gameplay-src/'+source_folder)
             self.assertEqual(package['source'], 'packages/'+source_folder)
@@ -659,7 +661,7 @@ class McpContract(unittest.TestCase):
         selectors = dict(profile='creator', project=manifest.name)
         before = client.world('project.inspect', selectors)
         catalog = {item['id']: item for item in client.world('project.package.list')['packages']}
-        for package_id in ('poima.ai', 'poima.weather'):
+        for package_id in ('poima.ai', 'poima.weather', 'poima.interaction'):
             package = catalog[package_id]
             guards = dict(selectors, package=package_id, expected_package_sha256=package['sha256'],
                           expected_project_sha256=before['manifest_sha256'], expected_revision=before['revision'])
@@ -921,7 +923,8 @@ class McpContract(unittest.TestCase):
                     'ai-gameplay': 'packages/ai/README.md', 'ai-behavior-tree': 'packages/ai/BEHAVIOR_TREE.md',
                     'ai-water-crossing': 'packages/ai/WATER_CROSSING.md',
                     'ai-navigation-follower': 'packages/ai/NAVIGATION_FOLLOWER.md',
-                    'weather-cycle': 'docs/WEATHER_CYCLE.md', 'navigation': 'docs/NAVIGATION.md'}
+                    'weather-cycle': 'docs/WEATHER_CYCLE.md', 'navigation': 'docs/NAVIGATION.md',
+                    'focused-interaction': 'packages/interaction/README.md'}
         self.assertEqual(set(discovery['methods'][method]['properties']['guide']['enum']), set(expected))
         self.assertIn('section', discovery['methods'][method]['properties'])
         self.assertEqual({guide['guide'] for guide in catalog['guides']}, set(expected))

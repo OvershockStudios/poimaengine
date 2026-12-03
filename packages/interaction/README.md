@@ -1,8 +1,14 @@
 # Focused interaction
 
-Reference `Poima.Interaction.csproj` from compiled C# gameplay. Set
-`PoimaGameplayAssembly` to the matching SDK assembly when building outside
-the engine source tree.
+Install `poima.interaction` through the guarded source package interface,
+or copy `FocusedUse.cs` from `authoring-sources/interaction` into
+`gameplay-src/interaction` in a Windows Creator project. The starter's
+SDK-style project compiles the file with the rest of the gameplay sources.
+If your project lists compile inputs explicitly, add the source file.
+
+In the engine checkout you can also reference `Poima.Interaction.csproj`.
+Set `PoimaGameplayAssembly` to the matching SDK assembly when building it
+outside the engine source tree.
 
 Call `FocusedUse.Probe` during gameplay Tick with the actor, the native
 camera entity, a span of up to 64 eligible collider IDs and the reach in

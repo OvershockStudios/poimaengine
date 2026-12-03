@@ -77,7 +77,7 @@ def hand_authoring_files(source):
 
 def optional_gameplay_sources(source):
     files = {}
-    for name in ('ai', 'weather'):
+    for name in ('ai', 'weather', 'interaction'):
         directory = source/'packages'/name
         sources = sorted(directory.glob('*.cs'))
         if not sources or any(path.is_symlink() or not path.is_file() for path in sources):
@@ -85,6 +85,7 @@ def optional_gameplay_sources(source):
         files.update({f'authoring-sources/{name}/{path.name}': path.read_bytes() for path in sources})
     for name in ('README.md', 'BEHAVIOR_TREE.md', 'WATER_CROSSING.md', 'NAVIGATION_FOLLOWER.md', 'DAILY_DESTINATIONS.md'):
         files[f'authoring-sources/ai/{name}'] = (source/'packages/ai'/name).read_bytes()
+    files['authoring-sources/interaction/README.md'] = (source/'packages/interaction/README.md').read_bytes()
     return files
 
 
