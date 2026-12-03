@@ -244,6 +244,17 @@ python tools/placement_bearing_review.py physical-audit.json substrate-depth/vis
   --output bearing-review.json
 ```
 
+Both reports must have the same world ID. By default the checker also
+requires matching recorded ticks, authored, material and structure
+revisions, and content hashes. A diagnostic copy with a prop hidden or
+material changed will usually have a different recorded state. To compare
+it deliberately, add `--reference-comparison`. The result labels that
+comparison hypothetical and records both states and executable hashes.
+Even when the recorded state matches, every gap is relative to the
+supplied rendered reference. Independently maintained copies can differ,
+and matching identifiers and revisions do not certify shared material
+state.
+
 The output's `suggested_plan` can be used for a subsequent visual-depth
 capture. Inspect the isolated camera view and declare substrate-only
 pixels with `isolated_control` before attributing a result. Suggested

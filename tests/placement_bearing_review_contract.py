@@ -35,6 +35,14 @@ def slab():
     return glb(doc,blob)
 
 
+def refused(audit, reference, output, message, *options):
+    process = subprocess.run([sys.executable, '-B', str(ROOT/'tools/placement_bearing_review.py'),
+        str(audit), str(reference), '--output', str(output), *options],
+        text=True, capture_output=True, timeout=60)
+    output.with_suffix('.stderr').write_text(process.stderr, encoding='utf-8')
+    assert process.returncode == 2 and message in process.stderr and not output.exists(), process
+
+
 def invoke(script, *params):
     subprocess.run([sys.executable,'-B',str(ROOT/'tools'/script),*map(str,params)],
                    check=True,timeout=60)
@@ -82,10 +90,30 @@ def main():
         a=json.loads(audit.read_bytes())
         assert len(a['targets'][0]['samples'])==4
         assert [a['targets'][0]['status']]==['supported' if label=='seated' else 'clearance']
+        refused(audit, args.raised_reference, case/'default-refusal.json', 'Recorded state differs')
+        if label == 'seated':
+            unrelated = args.output/'unrelated.json'
+            copy = json.loads(world.read_bytes())
+            copy['world_id'] = uid(701)
+            save(unrelated, copy)
+            shutil.copytree(world.with_name(world.name+'.assets'),
+                            unrelated.with_name(unrelated.name+'.assets'))
+            unrelated_audit = case/'unrelated-audit.json'
+            invoke('placement_audit.py', args.binary, plan, '--world', unrelated,
+                   '--output', unrelated_audit, '--trace-directory', case/'unrelated-wire')
+            for mode in ((), ('--reference-comparison',)):
+                refused(unrelated_audit, args.raised_reference, case/f'unrelated-{len(mode)}.json',
+                        'different world IDs', *mode)
         for name, ref, surface in (('base',args.flat_reference,0),('relief',args.raised_reference,.08)):
             output=case/f'{name}-joined.json'
-            invoke('placement_bearing_review.py',audit,ref,'--output',output)
+            invoke('placement_bearing_review.py',audit,ref,'--output',output,'--reference-comparison')
             report=json.loads(output.read_bytes())
+            assert report['comparison_mode'] == 'hypothetical_reference_comparison'
+            assert report['gap_basis'] == 'relative_to_supplied_rendered_reference'
+            assert 'authored_revision' in report['differing_state_fields']
+            assert report['physical_identity']['tick'] == report['visual_reference_identity']['tick'] == 0
+            assert report['physical_identity']['executable_sha256'] == a['executable_sha256']
+            assert report['visual_reference_identity']['executable_sha256'] == json.loads(ref.read_bytes())['executable_sha256']
             assert len(report['suggested_plan']['samples'])==4
             joined=[r for r in report['samples'] if r['visual_gap_m'] is not None]
             assert len(joined)==1

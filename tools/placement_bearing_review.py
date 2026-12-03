@@ -29,9 +29,25 @@ def project(point, camera, lens, viewport):
     return pixel if all(0 <= p < size for p, size in zip(pixel, viewport, strict=True)) else None
 
 
-def review(audit, reference):
+def report_identity(report):
+    fields = ('world_id', 'tick', 'authored_revision', 'current_authored_revision',
+              'structure_revision', 'material_revision', 'content_sha256')
+    return {key: report['runtime_before'][key] for key in fields} | {
+        'executable_sha256': report['executable_sha256'],
+    }
+
+
+def review(audit, reference, *, reference_comparison=False):
     check(audit['format'] == 'poima.placement-audit-result.v1', 'Expected a native placement audit.')
     check(reference['format'] == 'poima.placement-visual-depth-result.v1', 'Expected a native visual depth report.')
+    physical_identity = report_identity(audit)
+    visual_identity = report_identity(reference)
+    check(physical_identity['world_id'] == visual_identity['world_id'],
+          'Physical audit and rendered reference belong to different world IDs.')
+    crossed = [key for key in physical_identity if key != 'executable_sha256' and
+               physical_identity[key] != visual_identity[key]]
+    check(reference_comparison or not crossed,
+          f'Recorded state differs ({", ".join(crossed)}). Use --reference-comparison for a hypothetical comparison.')
     capture = reference['capture_reply']
     viewport = [capture['width'], capture['height']]
     usable = [row for row in reference['samples'] if row['status'] == 'measured_in_declared_isolation']
@@ -87,6 +103,10 @@ def review(audit, reference):
             viewport=viewport, support_entities=sorted(support), above_m=above, below_m=below,
             samples=list(pixels.values())))
     return dict(format='poima.placement-bearing-review.v1', samples=rows, suggested_plan=plan,
+                physical_identity=physical_identity, visual_reference_identity=visual_identity,
+                comparison_mode=('hypothetical_reference_comparison' if reference_comparison else
+                                 'matching_recorded_state'),
+                differing_state_fields=crossed, gap_basis='relative_to_supplied_rendered_reference',
                 visual_capture_sha256=reference['capture_sha256'])
 
 
@@ -94,13 +114,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('audit', type=Path, help='Native physical placement audit JSON')
     parser.add_argument('reference', type=Path, help='Native visual-depth report from the isolated substrate view')
+    parser.add_argument('--reference-comparison', action='store_true',
+                        help='Compare differing recorded states of the same world as a hypothetical.')
     parser.add_argument('--output', required=True, type=Path)
     args = parser.parse_args()
     try:
         audit_bytes = args.audit.read_bytes()
         reference_bytes = args.reference.read_bytes()
         audit, reference = map(json.loads, (audit_bytes, reference_bytes))
-        result = review(audit, reference)
+        result = review(audit, reference, reference_comparison=args.reference_comparison)
         result.update(audit_report_sha256=hashlib.sha256(audit_bytes).hexdigest(),
                       visual_report_sha256=hashlib.sha256(reference_bytes).hexdigest())
         with args.output.open('x', encoding='utf-8') as stream:
