@@ -1,0 +1,133 @@
+{
+  "scope": "Headless native committed sole geometry and walk resume on the original CC0 Knight.",
+  "native_version": "0.0.523",
+  "target": "Windows x86-64",
+  "fixed_hz": 60,
+  "crossfade_ticks": 16,
+  "source": "Unmodified KayKit Knight Walking_B and Idle. Prescribed 1.045 m kinematic path through a 90-degree turn on a rolling physical heightfield.",
+  "qualification_report_sha256": "49fe19dd8d519fea8d61f016698ccef50b6e22f1559a8957790d86bb9829a026",
+  "owners": {
+    "0.75-crossfade": {
+      "pairs": 987,
+      "owner": {
+        "closed": true,
+        "exit": 0
+      },
+      "stdin_sha256": "93258721840c4054df1d7a386c6eb66a6a568186d18c316e8c27c793e5291d2b",
+      "stdout_sha256": "cdd54f2b365ea0f988850d7f39942a0789a74a96a09734d7ae2a8f16e4a0646b"
+    },
+    "0.75-hold_then_crossfade": {
+      "pairs": 1034,
+      "owner": {
+        "closed": true,
+        "exit": 0
+      },
+      "stdin_sha256": "2668bc502417fc2fcb095cc379bad732876fa5dc66ad580aba65ae9ce570c0c0",
+      "stdout_sha256": "12ee32bc6576c227def538074190c343115a41d54a98dd238e40286364568d80"
+    },
+    "1-crossfade": {
+      "pairs": 783,
+      "owner": {
+        "closed": true,
+        "exit": 0
+      },
+      "stdin_sha256": "27f0f6eac915ce0e44f60bcb66bea20d51a78c707e79dc1a1f9cbddb893e4064",
+      "stdout_sha256": "f1531a2c82f868382a73cb7c888d5784f401982e695f0993a0cef4348b912d16"
+    },
+    "1-hold_then_crossfade": {
+      "pairs": 830,
+      "owner": {
+        "closed": true,
+        "exit": 0
+      },
+      "stdin_sha256": "61e6c0920a6be8908f56ae8a30948474a91bf5b6c965c24f1db9ddd8adf47f1d",
+      "stdout_sha256": "738c8dd66d73e3826da250f3a35e1e58f348f3cf0c84456803c7bfe43c6f7714"
+    }
+  },
+  "fixture_report": {
+    "passed": true,
+    "sha256": {
+      "binary": "7e7ecec9569c01bc18dd9f7225880be893f665293192be8a6c953235d08e373c",
+      "source": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168",
+      "license": "ae322141814056dda0deea7540d74c41d87aee1da319977cd1bd84ee5a923629"
+    },
+    "comparisons": [
+      {
+        "rate": 1.0,
+        "stop_tick": 104,
+        "crossfade": {
+          "plant_tick": 113,
+          "plant_point_in_support_m": [
+            1.1242158037921561,
+            -0.0009457466731876973,
+            0.42968590036551657
+          ],
+          "tangent_step_mm": 23.261371709778654,
+          "normal_step_mm": 1.2420859155719775,
+          "peak_sole_step_mm": 52.450836627308284,
+          "supporting_sole_drift_mm": 0.00023814199841173898
+        },
+        "hold_then_crossfade": {
+          "plant_tick": 114,
+          "plant_point_in_support_m": [
+            0.947245794655356,
+            0.022516079561533814,
+            0.4308181649489913
+          ],
+          "tangent_step_mm": 21.103481884321557,
+          "normal_step_mm": 2.1145357645798053,
+          "peak_sole_step_mm": 30.171136744346608,
+          "supporting_sole_drift_mm": 0.00015900110881263485
+        },
+        "landing_shift_mm": 178.52205311174973,
+        "resumed_travel_m": 0.014000000432133675,
+        "resumed_clip_time_s": {
+          "after_idle": 0.016666666666666666,
+          "during_hold": 0.3,
+          "during_idle_fade": 0.016666666666666666,
+          "next_walk_tick": 0.03333333333333333
+        }
+      },
+      {
+        "rate": 0.75,
+        "stop_tick": 138,
+        "crossfade": {
+          "plant_tick": 147,
+          "plant_point_in_support_m": [
+            1.0569693831544429,
+            0.00396274101212335,
+            0.4295101607011525
+          ],
+          "tangent_step_mm": 32.11203351888715,
+          "normal_step_mm": 3.4262189013493263,
+          "peak_sole_step_mm": 37.15184639330529,
+          "supporting_sole_drift_mm": 0.00020408516637916179
+        },
+        "hold_then_crossfade": {
+          "plant_tick": 148,
+          "plant_point_in_support_m": [
+            0.9489916548742683,
+            0.022181901444410734,
+            0.4309273836003071
+          ],
+          "tangent_step_mm": 20.934128112293813,
+          "normal_step_mm": 1.1110282722804135,
+          "peak_sole_step_mm": 32.42005381908811,
+          "supporting_sole_drift_mm": 0.0001589413114415256
+        },
+        "landing_shift_mm": 109.5131778926652,
+        "resumed_travel_m": 0.010499999858438969,
+        "resumed_clip_time_s": {
+          "after_idle": 0.0125,
+          "during_hold": 0.225,
+          "during_idle_fade": 0.0125,
+          "next_walk_tick": 0.025
+        }
+      }
+    ]
+  },
+  "limitations": [
+    "Prescribed body movement and one calibrated rig, support and stop phase at two speeds.",
+    "Native committed samples establish geometry and playback. Normal-speed rendered gait and interactive controller feel are unverified."
+  ]
+}

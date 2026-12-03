@@ -297,6 +297,76 @@ no-replacement move required by [project adoption](../../docs/PROJECT_GAMEPLAY_A
 The engine preserves its journal and staging rather than replacing existing
 files or silently weakening publication.
 
+### Hold the outgoing walk before blending to Idle
+
+The fitted CC0 Knight `Walking_B` stop recipe is available as
+[`knight_stop_writes`](knight_stop.py). Use it explicitly for a calibrated rig
+with calibrated planted feet and separate playback and body movement controls.
+The recipe uses native animation rate and crossfade commands. It needs one committed fixed tick
+between the rate hold and the clip change because both commands write the same
+clock. The Locomotion Yard courier keeps its existing Running_A/Idle policy.
+
+Pass the committed `runtime.entity` animation state and your intended movement
+decision for the upcoming tick. Merge the returned fields into one guarded
+`runtime.step` with at most one write to the base clock.
+
+```python
+from knight_stop import knight_stop_writes
+
+writes = knight_stop_writes(
+    rig_id, rig_entity["animation"],
+    moving=movement_requested, walk=73, idle=36, walk_rate=fitted_rate,
+)
+step = {**current_step_guard, **other_commands, **writes}
+```
+
+- On the first stationary tick, set the walk rate to zero. The clock keeps its
+  phase and the planted-foot policy continues to process the committed pose.
+- If the next tick is still stationary, crossfade to Idle. Its incoming clock
+  advances while the outgoing walk stays at the held phase.
+- If walking resumes before Idle starts, restore the positive rate on the
+  held walk. That preserves its phase. If Idle is already active or blending,
+  crossfade back to walk. This recipe starts the incoming walk at phase zero.
+- When another action takes ownership, skip the recipe and issue that action's
+  base command. Give the recipe the latest committed animation state when it
+  regains ownership.
+
+For a compiled C# game, use `IAnimationRateGame`, observe playback with
+`GetAnimationExtended`, use `SetAnimationSpeed` for the rate hold or restore,
+and use `SetAnimation` with crossfade for the clip change. Choose the positive
+walk rate from your fitted pace. Apply this recipe when body movement has a
+separate owner. A root-motion-driven stop needs coordinated body travel and
+its own calibration.
+
+The [native stop fixture](../../tests/knight_stop_contact_contract.py)
+compares the recipe with an immediate 16-tick crossfade at 1× and 0.75× on the
+original Knight. It also checks walk clock advancement after settled Idle, an
+interrupted one-tick hold, and an interrupted Idle fade. On native Windows
+0.0.523 the matched tests measured these fixed-tick steps on the swinging left
+sole after body travel stopped.
+
+| Walk rate | Tangential step at plant | Peak 3D step after stop |
+| --- | --- | --- |
+| 1× | 23.26 → 21.10 mm | 52.45 → 30.17 mm |
+| 0.75× | 32.11 → 20.93 mm | 37.15 → 32.42 mm |
+
+The supporting right sole stayed within 0.001 mm of the same anchor. The left
+sole landed one tick later and its support-relative landing point moved by
+179 mm at 1× and 110 mm at 0.75×. Its surface-normal step at 1× grew from 1.24
+to 2.11 mm. These are committed geometry measurements. Normal-speed visual
+review of the rate-held take remains open. [Native results](../../docs/evidence/m2-knight-held-stop.json)
+
+```sh
+python tests/knight_stop_contact_contract.py /path/to/poima \
+  --source /path/to/Knight.glb --license /path/to/LICENSE.txt \
+  --output /path/to/fresh-results
+```
+
+From WSL with the Windows CLI, pass `--windows-interop` and use native-visible
+paths for the binary, source, license and output. Results contain the original
+wire logs and a report in millimetres. Use the pinned original inputs in the
+[character library guide](../../docs/CHARACTER_LIBRARY.md#original-source).
+
 ## Verify the Kenney profile headlessly
 
 The existing `locomotion_yard_contract.py` and `locomotion_yard_bundle.py`
