@@ -197,6 +197,12 @@ the revision guard, and rebaking a single zone while retaining its
 neighbor. Add `--gpu` for native comparisons of omitted, room-wide,
 and separate-zone lighting at unchanged exposure.
 
+The stock Windows 0.0.528 deferred comparison held the camera, exposure,
+depth and shading normals fixed. With the near jamb masking the alcove,
+the automatic bake kept its red HDR sample at 0.00899. The room-wide control
+raised it to 0.10852. Both bakes measured 0.10852 at the lit flat receiver.
+Rebaking the lit zone reproduced its bitmap and probe values exactly.
+
 ### Compare a bake in the Courtyard
 
 The comparison adds a hooded warm practical to the covered arcade in the
