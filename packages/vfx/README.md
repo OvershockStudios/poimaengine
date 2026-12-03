@@ -40,9 +40,32 @@ Placed effects use the supplied ID as their root entity. Add `--parent
 <entity-id>` to attach the effect beneath an existing moving object.
 With a parent, the placement position and rotation are local to that
 parent. The root and layers inherit the normal rigid-transform constraints.
-Place additional copies using new effect IDs. If you are editing a placed
-effect, the CLI's returned layer IDs let you address its components through
-ordinary guarded world edits.
+Place additional copies using new effect IDs.
+
+### Revise a placed effect
+
+Edit the emitter values in the recipe, then run `preview` with `--revise`,
+the **existing effect ID**, the current authored revision, a fresh request
+ID, and the texture and port bindings for the revised recipe. Omit
+`--parent`, `--position`, and `--rotation`. Apply with the same arguments
+and `--revise`. Repeat an exact apply request to retrieve its original
+native receipt. A fresh request against a stale revision is rejected.
+
+```sh
+python3 packages/vfx/author.py preview revised-beacon.json --revise \
+  --id "$effect_id" --request-id "$request_id" --base-revision "$project_revision" \
+  --binary "$poima" --project "$project" --texture "soft-disc=$cooked_image"
+```
+
+Revision replaces the recipe-owned `ParticleEmitter` components in one
+native transaction. It keeps the effect root, entity names, parent
+relationships, transforms (including authored layer offsets), and other
+components. The receipt labels this scope as
+`particle_emitter_components_only`. Use ordinary guarded world edits for
+placement and names. Keep the same layer keys and burst or flow driver.
+An added, removed, or reparented layer, a missing emitter, or an extra
+emitter directly beneath the effect root requires a separate structural
+edit. A new flow binding still has to resolve to an authored water port.
 
 Use `--mode template` to store a single [hierarchical spawn template](../../docs/RUNTIME_INSTANCES.md).
 The supplied ID identifies the template. The compiler derives a root node

@@ -44,12 +44,14 @@ def sample(curve, phase):
 
 
 class Beacon(ParticleContract):
-    def author_cli(self, command, revision, serial, *, mode='place', recipe=RECIPE, digest=None, port=None, status=0):
+    def author_cli(self, command, revision, serial, *, mode='place', recipe=RECIPE, digest=None, port=None, status=0, revise=False):
         argv = [sys.executable, str(AUTHOR), command, str(recipe), '--mode', mode,
                 '--id', EFFECT if mode == 'place' else TEMPLATE,
                 '--texture', f'soft-disc={digest or self.texture}', '--binary', str(self.args.binary.resolve()),
                 '--project', str(self.manifest), '--base-revision', str(revision), '--request-id', uid(serial)]
-        if mode == 'place':
+        if revise:
+            argv.append('--revise')
+        elif mode == 'place':
             argv.extend(['--parent', ACTOR])
         if port is not None:
             argv.extend(['--port', port])
@@ -80,6 +82,77 @@ class Beacon(ParticleContract):
             assert emitter['sprite']['texture'] == self.texture
         assert effects['breakup']['water_flow']['max_particles_per_tick'] == 6
         assert effects['mist']['water_flow']['max_particles_per_tick'] == 3
+
+    def revise(self, revision):
+        baseline = json.loads(RECIPE.read_bytes())
+        revised = json.loads(RECIPE.read_bytes())
+        revised['layers'][0]['emitter']['size_m'] = .55
+        candidate = self.root/'revised-beacon.json'
+
+        def write(value):
+            candidate.write_text(json.dumps(value), encoding='utf-8')
+
+        def entity(entity_id, at):
+            return self.world_call('entity.get', id=entity_id, revision=at)['value']
+
+        def birth_sizes(label, at, serial):
+            with self.owner(label) as (client, _):
+                session = uid(serial)
+                client.call('runtime.start', dict(session_id=session, revision=at))
+                self.step(client, session, 0, serial+1, inputs=inputs(ACTION, pressed=True))
+                observed = self.observed(client, session, 1)
+                sources = {row['entity']: row['id'] for row in observed['sources']}
+                return {role: [row['presentation']['size_m'] for row in observed['particles']
+                               if row['emitter'] == sources[item]] for role, item in self.layers.items()}
+
+        neighbor = uid(154)
+        revision = self.world_call('world.transact', request_id=uid(4250), base_revision=revision, ops=[
+            dict(op='entity.create', id=neighbor, name='Beacon mount', parent=EFFECT),
+            component(neighbor, 'Transform', transform([.3, 0, 0])),
+            dict(op='entity.rename', id=EFFECT, name='Field-adjusted beacon'),
+            dict(op='entity.rename', id=self.layers['mist'], name='Field-adjusted mist'),
+        ])['revision']
+        preserved = (ACTOR, CAMERA, EFFECT, neighbor)
+        neighbors = {item: entity(item, revision) for item in preserved}
+        layers = {item: entity(item, revision) for item in self.layers.values()}
+        before_sizes = birth_sizes('before revision', revision, 4260)
+        original = self.world.read_bytes()
+        missing_layer = dict(revised, layers=revised['layers'][:-1])
+        write(missing_layer)
+        structural = self.author_cli('preview', revision, 4251, recipe=candidate, revise=True, status=2)
+        assert 'Unsupported layer structure' in structural and self.layers['mist'] in structural, structural
+        assert self.world.read_bytes() == original
+
+        write(revised)
+        preview = self.author_cli('preview', revision, 4252, recipe=candidate, revise=True)
+        assert preview['layers'] == self.layers and preview['revision_scope'] == 'particle_emitter_components_only'
+        assert all(op['op'] == 'component.set' and op['type'] == 'ParticleEmitter' for op in preview['ops'])
+        assert preview['transaction']['committed'] is False and self.world.read_bytes() == original
+        result = self.author_cli('apply', revision, 4252, recipe=candidate, revise=True)
+        assert result['ops'] == preview['ops'] and result['transaction']['revision'] == revision+1
+        applied = self.world.read_bytes()
+        stale = self.author_cli('apply', revision, 4253, recipe=candidate, revise=True, status=1)
+        assert stale['error']['code'] == -32009 and self.world.read_bytes() == applied, stale
+        retry = self.author_cli('apply', revision, 4252, recipe=candidate, revise=True)
+        assert retry['transaction']['replayed'] and retry['transaction']['revision'] == revision+1
+        assert self.world.read_bytes() == applied
+        changed = self.author_cli('apply', revision, 4252, recipe=RECIPE, revise=True, status=1)
+        assert changed['error']['code'] == -32010 and self.world.read_bytes() == applied, changed
+        assert neighbors == {item: entity(item, revision+1) for item in preserved}
+        for key, item in self.layers.items():
+            observed = entity(item, revision+1)
+            expected = layers[item]
+            if key == 'core':
+                assert expected['components']['ParticleEmitter']['size_m'] == baseline['layers'][0]['emitter']['size_m']
+                expected['components']['ParticleEmitter']['size_m'] = revised['layers'][0]['emitter']['size_m']
+            assert observed == expected, (key, observed)
+        after_sizes = birth_sizes('after revision', revision+1, 4262)
+        near_vector(before_sizes['core'], [.44*.45])
+        near_vector(after_sizes['core'], [.55*.45])
+        assert all(before_sizes[key] == after_sizes[key] for key in ('flares', 'mist'))
+        self.measurements['revision_birth_sizes_m'] = dict(before=before_sizes, after=after_sizes)
+        self.recipe = {layer['key']: layer for layer in revised['layers']}
+        return revision+1
 
     def author(self):
         success(json.loads(self.cli('project', 'create', self.native(self.project), '--name', 'Beacon Pulse')))
@@ -127,11 +200,10 @@ class Beacon(ParticleContract):
         assert template['transaction']['committed'] and template['transaction']['revision'] == revision+2
         assert len(template['ops']) == 1 and template['ops'][0]['op'] == 'template.set'
         self.layers = placed['layers']
-        self.recipe = {layer['key']: layer for layer in json.loads(RECIPE.read_bytes())['layers']}
         dependencies = self.world_call('world.dependencies')
         assert dependencies['needs_particles'] and dependencies['needs_sprite_particles']
         assert [asset['sha256'] for asset in dependencies['assets']] == [self.texture], dependencies
-        return revision+2
+        return self.revise(revision+2)
 
     def check(self, client, session, tick, initial=None):
         observation = self.observed(client, session, tick)

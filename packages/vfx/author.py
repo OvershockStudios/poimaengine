@@ -141,6 +141,34 @@ def plan(recipe, effect_id, bindings, *, mode='place', parent=None, position=(0,
                 ops=operations, **birth_driver)
 
 
+def validate_revision_target(client, result, revision):
+    from poima_client import RpcError
+
+    root = result['root']
+    try:
+        client.call('entity.get', dict(id=root, revision=revision))
+    except RpcError as error:
+        if error.code != -32004:
+            raise
+        raise ValueError(f'Placed effect root {root} does not exist. Use placement for a new effect.') from error
+
+    # An extra direct emitter could be an old recipe layer. Refuse to guess ownership.
+    children = client.call('entity.query', dict(parent=root, revision=revision, component='ParticleEmitter', limit=17))
+    actual = {row['id'] for row in children['entities']}
+    expected = set(result['layers'].values())
+    require(actual == expected and children['next_after'] is None,
+            'Unsupported layer structure. Revision requires the same layer keys and direct emitter children. '
+            f'Missing IDs: {", ".join(sorted(expected - actual)) or "(none)"}. '
+            f'Unexpected IDs: {", ".join(sorted(actual - expected)) or "(none)"}'
+            f'{" (truncated)" if children["next_after"] is not None else ""}.')
+    driver = 'water_flow' if 'port' in result else 'burst'
+    for key, entity in sorted(result['layers'].items()):
+        emitter = client.call('entity.get', dict(id=entity, component='ParticleEmitter', revision=revision))['value']
+        require(driver in emitter and not emitter.keys() & ({'burst', 'water_flow', 'rain', 'ribbon'} - {driver})
+                and not emitter.get('particles_per_second', 0),
+                f'Unsupported driver change on layer {key!r}. Keep the placed layer’s burst or flow driver.')
+
+
 def unique_object(pairs):
     result = {}
     for key, value in pairs:
@@ -344,9 +372,10 @@ def main():
     parser.add_argument('recipe', type=Path)
     parser.add_argument('--id', required=True, help='Stable UUID for the effect or template.')
     parser.add_argument('--mode', choices=('place', 'template'), default='place')
+    parser.add_argument('--revise', action='store_true', help='Preview or apply new emitter parameters on existing placed layers.')
     parser.add_argument('--parent', help='Existing parent entity for a placed effect.')
-    parser.add_argument('--position', type=float, nargs=3, default=(0, 0, 0), metavar=('X', 'Y', 'Z'))
-    parser.add_argument('--rotation', type=float, nargs=4, default=IDENTITY, metavar=('X', 'Y', 'Z', 'W'))
+    parser.add_argument('--position', type=float, nargs=3, metavar=('X', 'Y', 'Z'))
+    parser.add_argument('--rotation', type=float, nargs=4, metavar=('X', 'Y', 'Z', 'W'))
     parser.add_argument('--port', help='Bind a flow recipe to a named water storage port.')
     parser.add_argument('--texture', action='append', default=[], help='Bind a recipe texture slot to a cooked image digest.')
     parser.add_argument('--binary', type=Path)
@@ -359,9 +388,17 @@ def main():
                                    or args.base_revision < 0 or not hex_string(args.request_id, 32)
                                    or int(args.request_id, 16) == 0):
         parser.error('Preview and apply require --binary, --project, --base-revision and a nonzero --request-id.')
+    if args.revise and (args.command == 'plan' or args.mode != 'place'
+                        or any(value is not None for value in (args.parent, args.position, args.rotation))):
+        parser.error('--revise requires placed preview or apply without placement options.')
     try:
         result = plan(load_recipe(args.recipe), args.id, texture_bindings(args.texture), mode=args.mode,
-                      parent=args.parent, position=args.position, rotation=args.rotation, port=args.port)
+                      parent=args.parent, position=args.position or (0, 0, 0), rotation=args.rotation or IDENTITY,
+                      port=args.port)
+        if args.revise:
+            result['ops'] = sorted((op for op in result['ops'] if op.get('type') == 'ParticleEmitter'),
+                                   key=lambda op: op['id'])
+            result['revision_scope'] = 'particle_emitter_components_only'
         if args.command != 'plan':
             sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools/python'))
             from poima_client import RpcError, WorldClient
@@ -371,15 +408,18 @@ def main():
                 project = subprocess.check_output(['wslpath', '-w', project], text=True).strip()
             with WorldClient.open(args.binary.resolve(), project=project) as client:
                 try:
-                    for digest in sorted(set(result['textures'].values())):
-                        image = client.call('asset.image.inspect', dict(asset=digest))
-                        require(image['asset'] == digest, f'Cooked texture identity differs for {digest}.')
-                    if args.port is not None:
-                        world = client.call('world.inspect')
-                        if world['revision'] == args.base_revision:
+                    world = client.call('world.inspect') if args.revise or args.port is not None else None
+                    if world is not None and world['revision'] < args.base_revision:
+                        raise ValueError('The requested base revision is ahead of the authored world.')
+                    # A stale revision can only resolve an exact committed request or fail the native guard.
+                    if not args.revise or world['revision'] == args.base_revision:
+                        if args.revise:
+                            validate_revision_target(client, result, args.base_revision)
+                        for digest in sorted(set(result['textures'].values())):
+                            image = client.call('asset.image.inspect', dict(asset=digest))
+                            require(image['asset'] == digest, f'Cooked texture identity differs for {digest}.')
+                        if args.port is not None and world['revision'] == args.base_revision:
                             result['flow_binding'] = verify_port(client, project_path, world, args.port)
-                        elif world['revision'] < args.base_revision:
-                            raise ValueError('The requested base revision is ahead of the authored world.')
                     result['transaction'] = client.call('world.transact', dict(
                         request_id=args.request_id, base_revision=args.base_revision, ops=result['ops'],
                         preview=args.command == 'preview'))

@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.616
+
+- Agents can [revise an existing layered particle effect](packages/vfx/README.md#revise-a-placed-effect) in one guarded edit. The layers keep their existing scene IDs and placement.
+
 ## 0.0.615
 
 - A Python replay can [profile selected camera captures](docs/PROFILER.md#profile-a-camera-take) while preserving the authored camera and tick. It can save per-pass GPU traces and retain a partial trace when a capture fails.

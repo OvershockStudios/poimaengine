@@ -111,6 +111,10 @@ discharge.
   digest with the intended landing and texture. Check the shot in Play for
   visibility, depth fade and opacity.
 
+## Revise a placed effect
+
+Use `poima-vfx.cmd preview` and then `apply` with `--revise`, the original effect ID, and the edited recipe. The [revision workflow](../packages/vfx/README.md#revise-a-placed-effect) lists the revision guards, bindings and supported layer changes.
+
 ## Use your own recipe
 
 Copy `vfx\examples\vfx\beacon-pulse.json` from the engine folder into your
