@@ -1,0 +1,68 @@
+{
+  "scope": "A tool-installed source package compiled and executed in its original project on a Windows x64 headless simulation host.",
+  "source_install": {
+    "tool_platform": "Linux x86_64",
+    "tool_version": "0.0.572",
+    "tool_sha256": "d78a55e4c7d1f71f765dabe78c86efec94a31112fb29319e8015b4d735f5b726",
+    "package": "poima.weather",
+    "package_sha256": "bcd97fb787fcdd731d20b14bcc704f315cdcd830e6fc1ede12e31af874b9de76",
+    "changed": true,
+    "revision": 1,
+    "catalog_hashes_matched_before_build_and_after_execution": true,
+    "receipt_sha256": "5518ad86f9a9af00fc6423669a3765f89c4a3371b76cf4c61190add84cd865a2"
+  },
+  "native_publication": {
+    "publisher_source": "99dcc78b1afaa02808775b840b39a3efd60eaf22",
+    "target": "win-x64",
+    "engine_version": "0.0.575",
+    "dotnet_sdk": "10.0.404",
+    "compiled_sources": [
+      "ManagedWeatherWindGame.cs",
+      "gameplay-src/weather/SeasonalClimate.cs",
+      "gameplay-src/weather/SolarClock.cs",
+      "gameplay-src/weather/WeatherRainQuanta.cs",
+      "gameplay-src/weather/WeatherSchedule.cs"
+    ],
+    "compile_items_sha256": "c8a6243c936a45b5b78047770ee892f24b94efb6459c3700cf85fa827f476f61",
+    "generated_requirements": {
+      "call_version": 1,
+      "call_bytes": 80,
+      "services_version": 7,
+      "services_bytes": 608,
+      "features": ["baseline_v7", "weather_wind_v1"]
+    },
+    "requirements_sha256": "b0938328f84f1594cdc76f80b66f6986ff2110abe26e9e8ec803b3cfd27b5573",
+    "library_sha256": "75569b077addd3f07500eab46cb8904bfda85c21c5b6df9fa98ee14064ebb5bc",
+    "descriptor_sha256": "caab1b653d7b310e06f15739ad725a1a6e6a17c5229af93c9bb50d293b9e4889",
+    "restore_retry": {
+      "initial_error": "NU1100, Microsoft.WindowsDesktop.App.Runtime.win-x64 10.0.15 absent from the offline cache.",
+      "retry": "Seeded the pinned WindowsDesktop runtime package into the temporary memory-backed cache.",
+      "first_log_sha256": "2f8922833a3ff02193e6b31c98bfeab8fb2c74d3a6dfaa402b12e42e8497611c",
+      "retry_log_sha256": "14e70ac71175601f23cc4e0c6744fb49ac1d15f0b0fd939c12b587bfffcc22e6",
+      "retry_exit": 0
+    }
+  },
+  "windows_execution": {
+    "host_version": "0.0.575",
+    "host_sha256": "c4fa4345f2bb80eacf1456817dc508d26a86a8f51bcd50c7ba4c9e15883d619d",
+    "schema_revision": 279,
+    "backend": "native_aot",
+    "dynamic_code_supported": false,
+    "dynamic_code_compiled": false,
+    "tick_samples": [
+      {"ticks": [1, 2], "velocity_m_s": [-12.798344728394413, -4.22451909563806]},
+      {"ticks": [3, 4], "velocity_m_s": [5.997074488752028, 18.000421578008126]},
+      {"ticks": [5, 6], "velocity_m_s": [15.206172297833017, -0.37712578354751386]}
+    ],
+    "all_six_runtime_samples_equal_gameplay_values_and_previous_checkout_source_run": true,
+    "session_close_confirmed": true,
+    "raw_report_sha256": "b333d7d1102c46dd6f09bd926b811e1e18bf40beee3e3cd22fec25d0a6fb4fdd"
+  },
+  "unc_save_probe": {
+    "method": "save.configure",
+    "error_code": -32070,
+    "error_message": "Save root requires existing ordinary directories without symbolic links.",
+    "raw_report_sha256": "ee419bea1e74e292de78d24d3904435354dc6623d5c23e37e0fca8126f7d0562",
+    "scope": "The optional probe stopped at the WSL UNC save root guard. The separate Windows local-path continuation trial retains its original scope."
+  }
+}

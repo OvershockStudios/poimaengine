@@ -111,6 +111,14 @@ records the x64 DLL and descriptor hashes. A 0.0.523 host rejected the
 descriptor before loading gameplay and continued ticking. Check the named
 feature on the destination host before using this module. A [Windows headless execution trial](evidence/m2-windows-aot-weather-execution.json) loaded the same DLL on a 0.0.575 host, rejected a competing wind update and reproduced the final save after restoring in a fresh process.
 
+A separate trial installed `poima.weather` with the 0.0.572 Linux package
+tool and compiled those installed files into a Windows x64 Native AOT game.
+The 0.0.575 Windows host loaded the game in the same project. All six ticks
+committed the wind values reported by gameplay. The offline publish succeeded
+after the retry added the pinned WindowsDesktop runtime package to the
+memory-backed cache. An optional save probe stopped when the host rejected
+the WSL UNC save root. [Installed-source execution evidence](evidence/m2-installed-weather-windows-aot.json)
+
 ## Author a seasonal climate
 
 Give `SeasonalClimate` the local latitude and four sets of daily mean air and
