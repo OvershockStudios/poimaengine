@@ -31,7 +31,7 @@ Run the workload between start and stop. Profiler control and observation reques
 
 | Operation | Contract |
 | --- | --- |
-| `profiler.start` | New 32-character lowercase hexadecimal ID, observed `expected_capture_id` (null initially), capacity 64–65,536 with default 16,384, and optional `gpu_passes` Boolean with default false. Allocates before replacing a stopped capture. |
+| `profiler.start` | New 32-character lowercase hexadecimal ID, observed `expected_capture_id` (null initially), capacity 64–65,536 with default 16,384, and optional `gpu_passes` and `geometry_uploads` Booleans with defaults false. Allocates before replacing a stopped capture. |
 | `profiler.stop` | Requires current capture ID; repeat is harmless. Stops accepting records while existing scopes finish. |
 | `profiler.status` | Current identity/state, recording flag, capacity, count, open scopes, loss indicator, elapsed ns and recorder-array bytes. Does not advance simulation. |
 | `profiler.events` | Sealed capture only; offset 0–count, limit 1–1,024, default 256. Returns total and nullable next offset. |
@@ -256,6 +256,44 @@ The [typed render schedule](RENDER_SCHEDULE.md) emits `render.pass.*` CPU scopes
 GPU pass observations distinguish skinning, light assignment, shadows, opaque rendering, post/output work and total queue duration. Light-assignment timing includes its upload and statistics-copy commands. Cluster counts and draw diagnostics describe the last retired submission, which may lag the latest submitted frame.
 
 Scopes reserve complete-event slots before executing their bodies and fill durations on exit. The recorder allocates its fixed event array at start; recording does not allocate or throw. It uses the native monotonic clock and one owner thread. Nested bindings keep separate sessions isolated. Capture-array bytes exclude the recorder's lifetime identity, read/export buffers, GUI objects and engine allocations. Relative clock values saturate at the safe JSON integer limit after approximately 104 days, with `clock_saturated` set; such a capture no longer supplies accurate later timings.
+
+
+### Attribute immutable geometry copies
+
+Set `geometry_uploads: true` in `profiler.start` before a cold capture or
+camera reveal. The recorder reserves up to 1,024 detailed rows for that
+capture, bounded by the ordinary event capacity. Enable it independently
+of `gpu_passes`. No cooked package reads or hashing occur in the renderer.
+
+Each completed upload scope named `renderer.asset_upload` identifies a
+batch. Its direct child `renderer.asset_upload_preparation_id` identifies
+the owning `renderer.prepare` event. A named
+`renderer.asset_geometry_upload_bytes` child carries a `geometry_upload`
+object with cooked asset SHA-256, primitive ordinal, selected LOD (zero
+for the base tier), and exact logical vertex, index and color copy bytes.
+The demand reports `camera`, `shadow` or null if the path has not made
+a visibility decision. Use `parent` in event pages and `parent_id` in
+trace exports to join each row to its batch. Shared geometry emits one
+row for its first cache miss; when the first draw needs both camera and
+shadow data it reports camera demand.
+
+For a complete batch, add the detailed rows' byte values,
+`renderer.asset_geometry_unattributed_bytes` for copies without cooked
+identity, and `renderer.asset_geometry_detail_overflow_bytes` for named
+copies whose detail rows did not fit. Their sum is
+`renderer.asset_geometry_copy_bytes`. The ordinary
+`renderer.asset_upload_payload_bytes` also includes image copies.
+If the ordinary event ring is full, capture status reports loss and a
+batch's end counters may be absent. Warm hits do not emit copy rows.
+
+The batch's `renderer.asset_upload_batch_wait_ns` covers the CPU wait for
+all copies in that batch, including any textures. It does not belong to
+an individual asset. A completed batch can precede a rejected drawable
+submission. Only `renderer.asset_upload_preparation` carries the accepted
+renderer/submission identity, using the preparation event ID as its value. The join keeps the preparation
+clock and does not report acceptance latency. Missing acceptance leaves the batch observable without a submission join.
+Copy counters measure the logical transfer payload. Geometry pages, driver
+allocation and hardware residency have separate measures.
 
 ## Native worker events
 

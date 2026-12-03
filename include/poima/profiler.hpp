@@ -12,11 +12,18 @@ namespace poima::jobs { class Executor; struct Attribution; }
 namespace poima::profiling {
 enum class Source { native,request,player,editor_poll,editor_scene,editor_game };
 enum class Kind { cpu,counter,gpu };
+enum class GeometryConsumer { unknown,camera,shadow };
+struct GeometryUpload {
+    std::array<char,64> asset{};
+    std::uint64_t vertex_bytes=0,index_bytes=0,color_bytes=0;
+    std::uint32_t primitive=0,lod=0;
+    GeometryConsumer consumer=GeometryConsumer::unknown;
+};
 struct Event {
     std::uint64_t id=0,parent=0,start_ns=0,duration_ns=0,value=0;
     std::uint64_t thread=0,group=0,queued_ns=0;
     RenderSubmission render_submission;
-    std::uint32_t task=UINT32_MAX;
+    std::uint32_t task=UINT32_MAX,geometry_upload_index=0;
     std::int64_t tick=-1;
     Source source=Source::native;
     Kind kind=Kind::cpu;
@@ -29,7 +36,8 @@ struct Status {
     std::uint32_t capacity=0,count=0,open=0;
     std::uint64_t dropped=0,elapsed_ns=0,storage_bytes=0;
     bool clock_saturated=false;
-    bool gpu_passes=false;
+    bool gpu_passes=false,geometry_uploads=false;
+    std::uint32_t geometry_upload_capacity=0;
 };
 struct DeferredRecording;
 // Submission-time attribution for delayed owner-thread observations. A ticket
@@ -43,6 +51,8 @@ class DeferredContext {
     std::int64_t tick_=-1;
     Source source_=Source::native;
     std::array<char,33> session_{};
+public:
+    void set_render_submission(RenderSubmission submission) noexcept { render_submission_=submission; }
 };
 // Single owner thread. No callbacks, locks or allocation on record paths.
 // The owner must outlive all borrowed bindings/scopes. Events are immutable
@@ -53,16 +63,22 @@ public:
     ~Recorder() noexcept;
     Recorder(const Recorder&)=delete;
     Recorder& operator=(const Recorder&)=delete;
-    void start(std::uint32_t capacity, bool gpu_passes=false);
+    void start(std::uint32_t capacity, bool gpu_passes=false, bool geometry_uploads=false);
     // Stops new records; already-open scopes still finish normally.
     void stop() noexcept;
     Status status() const noexcept;
     std::span<const Event> events() const noexcept { return {events_.get(),count_}; }
+    const GeometryUpload* geometry_upload(const Event& event) const noexcept {
+        return event.geometry_upload_index && event.geometry_upload_index<=geometry_upload_count_ ?
+            &geometry_uploads_[event.geometry_upload_index-1] : nullptr;
+    }
 private:
     friend class Scope;
     friend void counter(std::string_view,std::uint64_t,Kind) noexcept;
     friend bool active() noexcept;
     friend bool gpu_passes_requested() noexcept;
+    friend bool geometry_uploads_requested() noexcept;
+    friend bool record_geometry_upload(const GeometryUpload&) noexcept;
     friend jobs::Attribution job_attribution() noexcept;
     friend void collect_jobs(jobs::Executor&) noexcept;
     friend DeferredContext capture_deferred(RenderSubmission) noexcept;
@@ -70,6 +86,8 @@ private:
     Event* reserve(std::string_view,Kind,std::int64_t) noexcept;
     std::uint64_t now() const noexcept;
     std::unique_ptr<Event[]> events_;
+    std::unique_ptr<GeometryUpload[]> geometry_uploads_;
+    std::uint32_t geometry_upload_capacity_=0, geometry_upload_count_=0;
     std::shared_ptr<DeferredRecording> deferred_recording_;
     std::chrono::steady_clock::time_point epoch_{};
     std::uint32_t capacity_=0,count_=0,open_=0;
@@ -119,6 +137,7 @@ public:
     Scope(const Scope&)=delete;
     Scope& operator=(const Scope&)=delete;
     void set_render_submission(RenderSubmission) noexcept;
+    std::uint64_t id() const noexcept { return event_ ? event_->id : 0; }
 private:
     Recorder* recorder_=nullptr;
     Event* event_=nullptr;
@@ -144,4 +163,8 @@ jobs::Attribution job_attribution() noexcept;
 void collect_jobs(jobs::Executor&) noexcept;
 bool active() noexcept;
 bool gpu_passes_requested() noexcept;
+bool geometry_uploads_requested() noexcept;
+// Records exact logical bytes under the current preparation batch scope.
+// A full detail table leaves aggregate counters available.
+bool record_geometry_upload(const GeometryUpload&) noexcept;
 }

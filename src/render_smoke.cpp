@@ -2092,7 +2092,7 @@ struct Context {
                 draw.normal[0][3]=object.textures ? object.textures->occlusion_strength : object.mesh ? object.mesh->occlusion_strength : 1.0f;
                 draw.normal[1][3]=object.textures ? object.textures->normal_scale : object.mesh ? object.mesh->normal_scale : 1.0f;
                 draw.normal[2][3]=normal_map_mode(object);
-                item.bindings=mesh_bindings(object.mesh.get(),object.textures.get(),true);item.geometry=scene_assets.geometry(asset_upload(), object.mesh, vertices);Bounds bounds;
+                item.bindings=mesh_bindings(object.mesh.get(),object.textures.get(),true);item.geometry=scene_assets.geometry(asset_upload(), object.mesh, vertices, {.consumer=profiling::GeometryConsumer::camera});Bounds bounds;
                 if(object.skin) {
                     require(object.mesh && !object.mesh->influences.empty() && active_skins.insert(object.entity_id).second,
                         "Foreground skin requires unique weighted instance.");
@@ -2324,7 +2324,7 @@ struct Context {
         }
         prepare_reconstruction();game_ui.validate(scene,ui_target());prepare_object_buffer();
         profiling::Scope profile_scope("renderer.prepare");
-        scene_assets.begin_preparation_profile();
+        scene_assets.begin_preparation_profile(profile_scope.id());
         const auto started=SteadyClock::now();draws.clear();object_data.clear();surface_marks.clear();pending_draws={};
         validate_surface_mark_catalog();
         retain_scene_resources();warm_particle_sprites();prepare_shadows();
@@ -2443,6 +2443,7 @@ struct Context {
             require(!object.wetness || (list==0 && object.material && !object.camera_draw && !object.skin && !object.stream_geometry),
                 "Surface wetness requires a world PBR drawable without camera routing, skinning or transient geometry.");
             auto selected_mesh=object.mesh;
+            std::uint32_t tier=0;
             if(object.lods) {
                 require(list==0 && !object.camera_draw && !object.skin && !object.stream_geometry && !object.mutable_geometry,
                     "Mesh LOD requires rigid world geometry without camera routing or streamed deformation.");
@@ -2455,7 +2456,6 @@ struct Context {
                 }
                 const auto distance=std::hypot(anchor[0]-scene->camera_world[12],
                     anchor[1]-scene->camera_world[13],anchor[2]-scene->camera_world[14]);
-                std::uint32_t tier=0;
                 for(const auto& level:object.lods->levels) {
                     if(distance<level.min_distance_m)break;
                     ++tier;
@@ -2556,7 +2556,8 @@ struct Context {
                 item.geometry.count=static_cast<std::uint32_t>(item.mesh->indices.size());
             } else {
                 prepare_material();
-                if(!item.stream_geometry)item.geometry=scene_assets.geometry(asset_upload(),item.mesh,vertices);
+                if(!item.stream_geometry)item.geometry=scene_assets.geometry(asset_upload(),item.mesh,vertices,
+                    {.lod=tier});
             }
             Bounds local_bounds;
             if(object.skin) {
@@ -2638,7 +2639,8 @@ struct Context {
                 // GPU candidates count as camera consumers until the indirect pass runs.
                 // Any selected shadow layer may need refreshing at submission time.
                 if(camera || (item.shadow_mask && draw.alpha[2]>.5f))prepare_material();
-                if(camera || item.shadow_mask)item.geometry=scene_assets.geometry(asset_upload(),item.mesh,vertices);
+                if(camera || item.shadow_mask)item.geometry=scene_assets.geometry(asset_upload(),item.mesh,vertices,
+                    {.lod=tier,.consumer=camera ? profiling::GeometryConsumer::camera : profiling::GeometryConsumer::shadow});
             }
             if(item.skin && (item.camera_visible || item.shadow_mask)) { ++pending_draws.skinned_instances;pending_draws.skinned_vertices+=object.mesh->vertices.size(); }
             if(item.displacement) {
@@ -2735,6 +2737,7 @@ struct Context {
         profiling::counter("renderer.skin_buffer_bytes",skinning.instance_bytes());
         diagnostics.scene_observed=renderer_scene_result(*scene);
     } catch(...) {
+        scene_assets.clear_preparation_link();
         if (scene_assets.has_pending_uploads()) renderer_fault=true;
         throw;
     }
@@ -4143,6 +4146,7 @@ struct Context {
             RenderSubmission{diagnostics.frame_execution.renderer_id,slot.submission} : RenderSubmission{};
         slot.performance=performance;slot.performance_ticket={};
         if(accepted) {
+            if(scene)scene_assets.link_preparation_submission(submission);
             profile_scope.set_render_submission(submission);
             submit_scope.set_render_submission(submission);
             slot.profile=profiling::capture_deferred(submission);

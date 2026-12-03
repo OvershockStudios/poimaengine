@@ -14,9 +14,82 @@ constexpr auto a="00000000000000000000000000000001",b="0000000000000000000000000
 Json start(const char* capture,Json previous=nullptr,unsigned capacity=256) {
     return {{"capture_id",capture},{"expected_capture_id",previous},{"capacity",capacity}};
 }
+void check_geometry_uploads() {
+    Service service;
+    auto request=start(a,nullptr,2048);
+    request["geometry_uploads"]=1;
+    rejects([&]{service.dispatch("profiler.start",request);},-32602,"Non-Boolean geometry opt-in accepted.");
+    request["geometry_uploads"]=true;
+    const auto enabled=service.dispatch("profiler.start",request);
+    check(enabled.at("geometry_upload_capacity")==1024,"Geometry detail capacity differs.");
+    auto changed=request;
+    changed["geometry_uploads"]=false;
+    rejects([&]{service.dispatch("profiler.start",changed);},-32009,"Changed geometry retry accepted.");
+    const std::string asset(64,'a');
+    GeometryUpload upload{.vertex_bytes=192,.index_bytes=12,.color_bytes=64,.primitive=2,.lod=1,
+                          .consumer=GeometryConsumer::shadow};
+    std::copy(asset.begin(),asset.end(),upload.asset.begin());
+    std::uint64_t invalid_prep=0,valid_prep=0,first_batch=0;
+    {
+        Binding binding(&service.recorder(),Source::request);
+        check(geometry_uploads_requested(),"Opted-in recording is unavailable.");
+        try {
+            Scope preparation("renderer.prepare");
+            invalid_prep=preparation.id();
+            {
+                Scope batch("renderer.asset_upload");
+                first_batch=batch.id();
+                check(record_geometry_upload(upload),"Geometry row rejected.");
+                counter("renderer.asset_upload_preparation_id",invalid_prep);
+                counter("renderer.asset_upload_batch_wait_ns",90);
+            }
+            throw std::runtime_error("Rejected later drawable submission.");
+        } catch(const std::runtime_error& error) {
+            check(std::string_view(error.what())=="Rejected later drawable submission.","Unexpected failure path.");
+        }
+        DeferredContext ticket;
+        {
+            Scope preparation("renderer.prepare");
+            valid_prep=preparation.id();
+            ticket=capture_deferred();
+            Scope batch("renderer.asset_upload");
+            for(unsigned i=1;i<1024;++i)check(record_geometry_upload(upload),"Detail overflowed early.");
+            check(!record_geometry_upload(upload) && geometry_uploads_requested(),"Detail cap sealed ordinary profiling.");
+            counter("renderer.asset_geometry_detail_overflow_bytes",268);
+        }
+        ticket.set_render_submission({12,19});
+        check(deferred_counter(ticket,"renderer.asset_upload_preparation",valid_prep),"Accepted preparation join missing.");
+    }
+    service.dispatch("profiler.stop",{{"capture_id",a}});
+    const auto first=service.dispatch("profiler.events",{{"capture_id",a},{"limit",8}}).at("events");
+    check(first[0].at("failed") && !first[0].contains("render_submission"),"Rejected preparation was attributed to a submission.");
+    const auto& row=first[2];
+    const Json expected={{"asset",asset},{"vertex_bytes",192},{"index_bytes",12},{"color_bytes",64},
+                         {"primitive",2},{"lod",1},{"consumer","shadow"}};
+    check(row.at("parent")==first_batch && row.at("value")==268 && row.at("geometry_upload")==expected,
+          "Resource row lost its batch identity or byte breakdown.");
+    const auto tail=service.dispatch("profiler.events",{{"capture_id",a},{"offset",1024},{"limit",16}}).at("events");
+    check(tail.back().at("value")==valid_prep && tail.back().at("render_submission").at("submission_id")==19,
+          "Accepted preparation join lost its native submission.");
+    const auto exported=service.dispatch("profiler.export",{{"capture_id",a}});
+    bool available=false;
+    for(const auto& event:exported.at("trace").at("traceEvents")) {
+        if(event.at("name")=="renderer.asset_geometry_upload_bytes") {
+            check(event.at("args").at("geometry_upload")==expected,"Export lost geometry detail.");
+            available=true;
+        }
+    }
+    check(available,"Trace omitted geometry rows.");
+    const auto disabled=service.dispatch("profiler.start",start(b,a));
+    check(!disabled.contains("geometry_uploads"),"Default capture changed geometry response.");
+    Binding binding(&service.recorder());
+    check(!record_geometry_upload(upload),"Disabled profiling emitted geometry detail.");
+}
+
 }
 int main() {
     try {
+        check_geometry_uploads();
         Service service;
         check(service.dispatch("profiler.status",Json::object()).at("state")=="empty","Fresh service state differs.");
         rejects([&]{service.dispatch("profiler.start",start(a,nullptr,63));},-32602,"Invalid capacity accepted.");

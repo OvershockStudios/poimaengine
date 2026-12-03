@@ -4,6 +4,8 @@
 #include <filesystem>
 #include <memory>
 #include <span>
+#include <string>
+#include <string_view>
 
 namespace poima {
 struct MeshVertex { std::array<float,3> position{}, normal{}; std::array<float,2> uv{}; std::array<float,4> tangent{1,0,0,0}; };
@@ -55,6 +57,9 @@ struct MeshAsset {
     float occlusion_strength=1,normal_scale=1;
     std::vector<VertexColor> colors; // Linear RGBA, aligned with vertices when present.
     VertexColorRole vertex_color_role=VertexColorRole::none;
+    // Immutable decoded package provenance. Empty for generated meshes.
+    std::shared_ptr<const std::string> cooked_model;
+    std::uint32_t cooked_primitive=0;
 };
 struct ModelNode {
     std::string name;
@@ -99,5 +104,5 @@ std::shared_ptr<const TextureImage> decode_image(const std::string& bytes);
 std::string sha256(std::span<const std::byte> bytes);
 std::shared_ptr<const ModelAsset> import_gltf(const std::filesystem::path& source,bool preserve_vertex_colors=false);
 std::string encode_model(const ModelAsset& model);
-std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes);
+std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes, std::string_view verified_id = {});
 }

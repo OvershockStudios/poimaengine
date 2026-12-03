@@ -75,6 +75,7 @@ void Cache::initialize_defaults() {
 }
 
 void Cache::release_gpu() noexcept {
+    clear_preparation_link();
     pending_meshes_.clear();
     pending_images_.clear();
     pending_bytes_ = pending_copies_ = 0;
@@ -101,8 +102,54 @@ void Cache::invalidate_materials() noexcept {
     materials_.clear();
 }
 
-void Cache::begin_preparation_profile() noexcept {
-    preparation_profile_ = {.active = profiling::active()};
+void Cache::begin_preparation_profile(std::uint64_t preparation) noexcept {
+    preparation_profile_ = {};
+    preparation_profile_.active = profiling::active();
+    if (preparation && profiling::geometry_uploads_requested()) {
+        preparation_profile_.preparation = preparation;
+        preparation_profile_.attribution = profiling::capture_deferred();
+    }
+}
+
+void Cache::clear_preparation_link() noexcept {
+    preparation_profile_.preparation=0;
+    preparation_profile_.has_geometry_batch=false;
+    preparation_profile_.attribution={};
+}
+
+void Cache::link_preparation_submission(RenderSubmission submission) noexcept {
+    auto& p=preparation_profile_;
+    if (!submission || !p.has_geometry_batch || !p.preparation) return;
+    p.attribution.set_render_submission(submission);
+    profiling::deferred_counter(p.attribution, "renderer.asset_upload_preparation", p.preparation);
+    clear_preparation_link();
+}
+
+void Cache::profile_geometry_batch(std::uint64_t wait_ns) noexcept {
+    if (pending_meshes_.empty() || !preparation_profile_.preparation ||
+        !profiling::geometry_uploads_requested()) return;
+    preparation_profile_.has_geometry_batch=true;
+    std::uint64_t total=0, unattributed=0, overflow=0;
+    profiling::counter("renderer.asset_upload_preparation_id", preparation_profile_.preparation);
+    profiling::counter("renderer.asset_upload_batch_wait_ns", wait_ns);
+    for (const auto& [mesh, geometry, demand] : pending_meshes_) {
+        const auto vertices=mesh->vertices.size()*sizeof(MeshVertex);
+        const auto indices=mesh->indices.size()*sizeof(std::uint32_t);
+        const auto colors=geometry.colors ? mesh->colors.size()*sizeof(VertexColor) : 0u;
+        const auto bytes=vertices+indices+colors;
+        total+=bytes;
+        if (!mesh->cooked_model || mesh->cooked_model->size()!=64) {
+            unattributed+=bytes;
+            continue;
+        }
+        profiling::GeometryUpload record{.vertex_bytes=vertices,.index_bytes=indices,.color_bytes=colors,
+            .primitive=mesh->cooked_primitive,.lod=demand.lod,.consumer=demand.consumer};
+        std::ranges::copy(*mesh->cooked_model,record.asset.begin());
+        if (!profiling::record_geometry_upload(record)) overflow+=bytes;
+    }
+    profiling::counter("renderer.asset_geometry_copy_bytes", total);
+    profiling::counter("renderer.asset_geometry_unattributed_bytes", unattributed);
+    profiling::counter("renderer.asset_geometry_detail_overflow_bytes", overflow);
 }
 
 void Cache::report_preparation_profile() noexcept {
@@ -132,19 +179,25 @@ void Cache::flush_uploads(const Upload& upload) {
     const auto parameters = nvrhi::CommandListParameters().setEnableImmediateExecution(false);
     const auto commands = upload.device.createCommandList(parameters);
     require(bool(commands), "Scene asset upload command list creation failed.");
+    std::uint64_t wait_ns=0;
     const auto finish_recording = [&] {
         // Close restores recorded resources to their declared read states.
         commands->close();
         const auto submission = upload.device.executeCommandList(commands);
         const auto wait_started = preparation_profile_.active ? Clock::now() : Clock::time_point{};
         upload.await_submission(submission);
-        if (preparation_profile_.active) preparation_profile_.upload_wait +=
-            std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - wait_started);
+        if (preparation_profile_.active) {
+            const auto wait=std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() - wait_started);
+            preparation_profile_.upload_wait+=wait;
+            wait_ns=static_cast<std::uint64_t>(wait.count());
+        }
         upload.device.runGarbageCollection();
     };
     commands->open();
     try {
-        for (const auto& [mesh, geometry] : pending_meshes_) {
+        for (const auto& entry : pending_meshes_) {
+            const auto& mesh=entry.mesh;
+            const auto& geometry=entry.geometry;
             commands->writeBuffer(geometry.vertices, mesh->vertices.data(), mesh->vertices.size() * sizeof(MeshVertex),
                 geometry.vertex_offset());
             commands->writeBuffer(geometry.indices, mesh->indices.data(), mesh->indices.size() * sizeof(std::uint32_t),
@@ -171,6 +224,7 @@ void Cache::flush_uploads(const Upload& upload) {
     profiling::counter("renderer.asset_upload_payload_bytes", pending_bytes_);
     profiling::counter("renderer.asset_upload_meshes", pending_meshes_.size());
     profiling::counter("renderer.asset_upload_textures", pending_images_.size());
+    profile_geometry_batch(wait_ns);
     pending_meshes_.clear();
     pending_images_.clear();
     pending_bytes_ = pending_copies_ = 0;
@@ -252,7 +306,7 @@ void Cache::release_geometry_slice(const render_draw::Geometry& geometry) {
 }
 
 render_draw::Geometry Cache::geometry(const Upload& upload, const std::shared_ptr<const MeshAsset>& mesh,
-                                       const nvrhi::BufferHandle& unit_box) {
+                                       const nvrhi::BufferHandle& unit_box, GeometryDemand demand) {
     if (!mesh) return {unit_box, nullptr, 36};
     if (const auto found = geometry_.find(mesh.get()); found != geometry_.end()) return found->second;
 
@@ -294,7 +348,7 @@ render_draw::Geometry Cache::geometry(const Upload& upload, const std::shared_pt
         if (!geometry_pages_enabled_ || !fits_geometry_page(*mesh) || !place_geometry(upload, result, vertex_desc, index_desc))
             allocate_geometry_buffers(upload, vertex_desc, index_desc, result.vertices, result.indices);
         cached = result;
-        pending = {mesh, result};
+        pending = {mesh, result, demand};
     } catch (...) {
         geometry_.erase(mesh.get());
         pending_meshes_.pop_back();

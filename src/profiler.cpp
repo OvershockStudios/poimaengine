@@ -65,10 +65,12 @@ Recorder::~Recorder() noexcept {
         deferred_recording_->owner=nullptr;
     }
 }
-void Recorder::start(std::uint32_t capacity, bool gpu_passes) {
+void Recorder::start(std::uint32_t capacity, bool gpu_passes, bool geometry_uploads) {
     if(recording_ || open_)throw std::logic_error("Stop profiling and close scopes before starting another capture.");
     if(capacity<64 || capacity>65536)throw std::invalid_argument("Profiler capacity must be 64..65536 records.");
     auto storage=std::make_unique<Event[]>(capacity);
+    const auto detail_capacity=geometry_uploads ? std::min(capacity,1024u) : 0u;
+    auto details=detail_capacity ? std::make_unique<GeometryUpload[]>(detail_capacity) : nullptr;
     auto deferred=std::make_shared<DeferredRecording>(DeferredRecording{this,std::this_thread::get_id(),next_generation()});
     // All allocations precede replacing the previous capture. The registry is
     // owner-local, weak and contains only active recording generations.
@@ -79,6 +81,8 @@ void Recorder::start(std::uint32_t capacity, bool gpu_passes) {
         deferred_recording_->owner=nullptr;
     }
     events_=std::move(storage);deferred_recording_=std::move(deferred);epoch_=epoch;capacity_=capacity;count_=open_=0;
+    geometry_uploads_=std::move(details);
+    geometry_upload_capacity_=detail_capacity;geometry_upload_count_=0;
     dropped_=elapsed_=0;clock_saturated_=false;full_=false;gpu_passes_=gpu_passes;recording_=true;
 }
 std::uint64_t Recorder::now() const noexcept {
@@ -96,7 +100,9 @@ void Recorder::stop() noexcept {
 }
 Status Recorder::status() const noexcept {
     return {recording_,full_,capacity_,count_,open_,dropped_,
-        recording_ ? now() : elapsed_,static_cast<std::uint64_t>(capacity_)*sizeof(Event),clock_saturated_,gpu_passes_};
+        recording_ ? now() : elapsed_,static_cast<std::uint64_t>(capacity_)*sizeof(Event)+
+            static_cast<std::uint64_t>(geometry_upload_capacity_)*sizeof(GeometryUpload),clock_saturated_,gpu_passes_,
+        geometry_upload_capacity_!=0,geometry_upload_capacity_};
 }
 Event* Recorder::reserve(std::string_view name,Kind kind,std::int64_t tick) noexcept {
     if(!recording_)return nullptr;
@@ -194,6 +200,21 @@ bool active() noexcept {
 }
 bool gpu_passes_requested() noexcept {
     return active() && context.recorder->gpu_passes_;
+}
+bool geometry_uploads_requested() noexcept {
+    return active() && context.recorder->geometry_upload_capacity_!=0;
+}
+bool record_geometry_upload(const GeometryUpload& detail) noexcept {
+    if(!geometry_uploads_requested())return false;
+    auto& recorder=*context.recorder;
+    if(recorder.geometry_upload_count_==recorder.geometry_upload_capacity_)return false;
+    auto* event=recorder.reserve("renderer.asset_geometry_upload_bytes",Kind::counter,-1);
+    if(!event)return false;
+    recorder.geometry_uploads_[recorder.geometry_upload_count_++]=detail;
+    event->geometry_upload_index=recorder.geometry_upload_count_;
+    event->value=detail.vertex_bytes+detail.index_bytes+detail.color_bytes;
+    event->complete=true;
+    return true;
 }
 jobs::Attribution job_attribution() noexcept {
     jobs::Attribution value;

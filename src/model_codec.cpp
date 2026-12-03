@@ -216,7 +216,9 @@ std::string encode_model_with_importer(const ModelAsset& model,const std::string
     std::string result=colored ? "POIMAM06" : alpha ? "POIMAM05" : animated ? "POIMAM04" : "POIMAM03";u32(result,static_cast<std::uint32_t>(header.size()));u32(result,static_cast<std::uint32_t>(binary.size()));
     result+=header;result+=binary;return result;
 }
-std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
+std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes, std::string_view verified_id) {
+    require(verified_id.empty() || (verified_id.size()==64 &&
+        verified_id.find_first_not_of("0123456789abcdef")==std::string_view::npos),"Invalid verified model asset ID.");
     require(bytes.size()>=16 && bytes.size()<=64*1024*1024 && (bytes.substr(0,8)=="POIMAM01" || bytes.substr(0,8)=="POIMAM02" || bytes.substr(0,8)=="POIMAM03" || bytes.substr(0,8)=="POIMAM04" || bytes.substr(0,8)=="POIMAM05" || bytes.substr(0,8)=="POIMAM06"),"Invalid model package header/size.");
     Reader reader{bytes,8};const auto json_size=reader.integer(),binary_size=reader.integer();
     require(json_size<=8*1024*1024 && std::size_t(json_size)+binary_size==bytes.size()-16,"Invalid model package lengths.");
@@ -251,6 +253,7 @@ std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
         }
         require(images_reader.offset==bytes.size(),"Trailing model texture bytes.");
     }
+    const auto cooked_model = verified_id.empty() ? nullptr : std::make_shared<const std::string>(verified_id);
     bool found_colors=false;
     for(const auto& p:primitives) {
         const auto nv=count(p.at("vertices"),1000000-vertices),ni=count(p.at("indices"),3000000-indices);vertices+=nv;indices+=ni;
@@ -261,6 +264,8 @@ std::shared_ptr<const ModelAsset> decode_model(const std::string& bytes) {
         require(nv && ni && ni%3==0 && reader.offset<=geometry_end && nv*vertex_bytes+ni*4<=geometry_end-reader.offset,
             "Invalid model geometry lengths.");
         auto mesh=std::make_shared<MeshAsset>();mesh->material=parse_material(p.at("material"),alpha);mesh->vertices.resize(nv);mesh->indices.resize(ni);
+        mesh->cooked_model=cooked_model;
+        mesh->cooked_primitive=static_cast<std::uint32_t>(result->primitives.size());
         if(tangent_format) {
             mesh->has_uv=p.at("has_uv");mesh->normal_scale=p.at("normal_scale");require(std::isfinite(mesh->normal_scale) && mesh->normal_scale>=0 && mesh->normal_scale<=16,"Invalid normal scale.");
         }

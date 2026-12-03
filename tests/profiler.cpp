@@ -204,6 +204,21 @@ int main() {
         const bool replacement_empty=replacement->events().empty();replacement->~Recorder();
         check(!reused && replacement_empty,"Old deferred identity aliased a replacement recorder.");
         check(!deferred_counter(DeferredContext{},"empty ticket",1),"Empty ticket recorded an observation.");
+        Recorder uploads;
+        uploads.start(128,false,true);
+        {
+            Binding binding(&uploads);
+            Scope batch("asset.batch");
+            const auto before=allocations;
+            GeometryUpload row{.vertex_bytes=48,.index_bytes=12,.color_bytes=16};
+            check(geometry_uploads_requested() && record_geometry_upload(row),"Geometry record unavailable.");
+            check(allocations==before,"Geometry attribution allocated while recording.");
+            check(uploads.geometry_upload(uploads.events().back())->vertex_bytes==48,
+                  "Geometry detail sidecar lost its associated record.");
+        }
+        uploads.stop();
+        check(uploads.status().storage_bytes==128*(sizeof(Event)+sizeof(GeometryUpload)),
+              "Opt-in storage reporting omitted the detail table.");
         std::cout<<"profiler: bounded recording, ownership, allocation, overflow, exceptions, timing and deferred attribution passed\n";
         return 0;
     }catch(const std::exception& error) { std::cerr<<error.what()<<'\n';return 1; }

@@ -39,14 +39,14 @@ inline LoadedModel read_model_asset(const std::filesystem::path& directory,const
     if(length>64*1024*1024)throw std::runtime_error("Model asset exceeds 64 MiB.");
     std::string bytes(static_cast<std::size_t>(length),'\0');std::ifstream input(path,std::ios::binary);
     if(!input.read(bytes.data(),static_cast<std::streamsize>(length)) || content_hash(bytes)!=id)throw std::runtime_error("Model asset content hash mismatch or read failure.");
-    return {id,bytes.size(),decode_model(bytes)};
+    return {id,bytes.size(),decode_model(bytes,id)};
 }
 enum class ModelPublication { legacy_import, immutable_generated };
 inline LoadedModel store_cooked_model_bytes(const std::filesystem::path& directory,const std::string& bytes,
     ModelPublication publication=ModelPublication::immutable_generated) {
     namespace fs=std::filesystem;
-    const auto model=decode_model(bytes); // Validate the shipping format before publication.
     const auto id=content_hash(bytes);
+    const auto model=decode_model(bytes,id); // Validate the shipping format before publication.
     const auto store=project_detail::project_io_path(directory);
     fs::create_directories(store);
     std::error_code error;const auto status=fs::symlink_status(store,error);

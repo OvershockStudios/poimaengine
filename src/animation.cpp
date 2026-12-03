@@ -268,6 +268,7 @@ std::array<double,3> posed_mesh_vertex(const SceneObject& drawable,std::uint32_t
 }
 std::shared_ptr<const MeshAsset> deform_mesh(const MeshAsset& mesh,std::span<const Matrix4> palette) {
     check(mesh.influences.size()==mesh.vertices.size() && !mesh.influences.empty(),"CPU deformation requires skin influences.");auto result=std::make_shared<MeshAsset>(mesh);result->influences.clear();
+    result->cooked_model.reset();result->cooked_primitive=0;
     for(std::size_t i=0;i<mesh.vertices.size();++i) {
         Matrix4 blend{};const auto& skin=mesh.influences[i];for(std::size_t k=0;k<4;++k) { check(skin.joints[k]<palette.size(),"Skin palette is missing a joint.");for(std::size_t j=0;j<16;++j)blend[j]+=skin.weights[k]*palette[skin.joints[k]][j]; }
         const auto inverse=inverse_affine(blend);const auto& source=mesh.vertices[i];auto& vertex=result->vertices[i];
