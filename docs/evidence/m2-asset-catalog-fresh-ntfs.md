@@ -74,3 +74,18 @@ through WSL against the same 0.0.519 PE.
 | Corrected WSL interop suite receipt | `6b774ecc14f7eb9180e4bad7ad3825b58baa6e62f55e98f4f4fc1cf35f9e0157` |
 | Native 0.0.512 control receipt | `dedaa524fb1cad2fa08037376043a152c67ca8345707a52142283c38d6dd22c1` |
 | First interop failure receipt | `a1f69b6ce76b4b9a45bbb253ce352f835a3f0301fc1d741e07a36ea6a6fbd3f8` |
+
+## Linux regression on the integrated source
+
+Commit `8f1d19c7de3e85a353b943d6a88a2bb7dd224eca` built and installed as
+0.0.523 on Ubuntu x86-64 with Clang 21.1.8. All 33 selected tests from the
+303 registered CTests passed. The installed CLI then passed all 15 cases in
+`tests/asset_contract.py`, including four catalog cases. A separate installed
+audio test reproduced the foliage continuation after restarting the native
+process. These checks cover the Linux headless workflow. The Windows timing
+measurements above used NTFS.
+
+The installed ELF SHA-256 was
+`c7fd1d9ea7c79b2e28070b76a0c037689b82a98bb428927d4fbf2072002d9a86`.
+The qualification manifest covering the test receipts had SHA-256
+`24dfa849527b201906fa686b36b10c673a29b79189129a26417dd075b1d6ea71`.
