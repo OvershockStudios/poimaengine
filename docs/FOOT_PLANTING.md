@@ -328,3 +328,11 @@ python3 tests/planted_footsteps_audio.py build/linux-game/poima \
 python3 tests/planted_foot_release_audio.py build/linux-game/poima \
   /path/to/original/Knight.glb /tmp/planted-foot-release-observation
 ```
+
+In the Linux headless lift fixture, the two concrete cues started at tick 25.
+The first audible sample arrived 253 frames after that boundary at 48 kHz,
+matching the acoustic path delay. The same lift at the same tick stayed
+silent when the support rose under the sole. The paver route used its own
+cue. Fresh restores of the planted hold and active release produced the
+same release WAV and final save bytes as uninterrupted playback. The
+offline fixture uses probe cues and requires no playback device.
