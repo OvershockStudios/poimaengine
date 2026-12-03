@@ -292,6 +292,20 @@ class ProjectContract(unittest.TestCase):
                       'reply': reply, 'stderr': owner.stderr})
         self.assertEqual([frame['use'] for frame in reply['result']['frames']], [False, True])
 
+        if self.world_rpc('world.describe', view='catalog')['runtime_available']:
+            relocated = self.root/'Relocated game'
+            output.rename(relocated)
+            # The bundle owner resolves this name relative to its relocated world.
+            request['params']['path'] = Path(game['input_profile']).name
+            command = [str(args.binary.resolve()), 'game', 'stdio', native(relocated/'game.json')]
+            owner = subprocess.run(command, input=json.dumps(request)+'\n',
+                                   capture_output=True, text=True, encoding='utf-8', timeout=30)
+            self.assertEqual(owner.returncode, 0, owner.stdout+owner.stderr)
+            reply = json.loads(owner.stdout)
+            CALLS.append({'command': command, 'request': request, 'exit_code': owner.returncode,
+                          'reply': reply, 'stderr': owner.stderr})
+            self.assertEqual([frame['use'] for frame in reply['result']['frames']], [False, True])
+
         # An invalid previous selection can be repaired via a guarded clear.
         profile.write_text('{}', encoding='utf-8')
         self.inspect(False)

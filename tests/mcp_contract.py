@@ -634,6 +634,75 @@ class McpContract(unittest.TestCase):
         self.assertEqual((manifest.parent/'world.json').read_bytes(), original_world)
         client.close()
 
+    def test_guarded_profile_selection_in_configured_owner(self):
+        manifest, world = self.create_project()
+        root = Path(self.temp.name)
+        products = root/'products'
+        products.mkdir()
+        runtime = root/'runtime'
+        runtime.mkdir()
+        (runtime/'runtime.json').write_text('{}')
+        exporter = runtime/'exporter'
+        exporter.write_text('Project configuration must not run this fixture.')
+        entry = dict(name='creator', project_root=native(manifest.parent), output_root=native(products),
+                     exporter=native(exporter), runtime_root=native(runtime), precompiled_only=True,
+                     environment=[], target_rid='win-x64' if args.windows_interop or os.name == 'nt' else 'linux-x64')
+        profiles = root/'profiles.json'
+        profiles.write_text(json.dumps(dict(format='poima.development-profiles', version=1, profiles=[entry])))
+        client = Client(project=manifest, profiles=profiles)
+        self.clients.append(client)
+        client.initialize()
+        schema = client.tool('poima_discover', {'view': 'method', 'name': 'project.configure'})
+        self.assertIn('input_profile', schema['methods']['project.configure']['properties']['patch']['properties'])
+
+        selectors = dict(profile='creator', project=manifest.name)
+        before = client.world('project.inspect', selectors)
+        manifest_bytes = manifest.read_bytes()
+        selection = 'settings/remapped.poima-input.json'
+        remapped = manifest.parent/selection
+        original = manifest.parent/json.loads(manifest_bytes)['input_profile']
+        remapped.write_bytes(original.read_bytes())
+        params = dict(selectors, expected_project_sha256=before['manifest_sha256'], patch=dict(input_profile=selection))
+        client.world('project.configure', dict(params, project='../'+manifest.name), error=-32602)
+        client.world('project.configure', dict(params, patch={'input_profile': selection, 'audio': True}), error=-32602)
+        client.world('project.configure', dict(params, profile='absent'), error=-32004)
+        client.world('project.configure', dict(params, expected_project_sha256='0'*64), error=-32009)
+        self.assertEqual(manifest.read_bytes(), manifest_bytes)
+
+        other_world = world.parent/'other.json'
+        other_world.write_bytes(world.read_bytes())
+        other = Client(path=other_world, profiles=profiles)
+        self.clients.append(other)
+        other.initialize()
+        other.world('project.configure', params, error=-32009)
+        other.close()
+        self.assertEqual(manifest.read_bytes(), manifest_bytes)
+
+        applied = client.world('project.configure', params)
+        self.assertTrue(applied['changed'])
+        self.assertEqual(applied['input_profile'], selection)
+        client.world('project.configure', params, error=-32009)
+        new_params = dict(params, expected_project_sha256=applied['manifest_sha256'])
+        self.assertFalse(client.world('project.configure', new_params)['changed'])
+        client.close()
+
+        # A malformed selected profile blocks project-mode startup. A bound entry
+        # world can still clear it without granting authority over another world.
+        remapped.write_text('{}', encoding='utf-8')
+        repair = Client(path=world, profiles=profiles)
+        self.clients.append(repair)
+        repair.initialize()
+        cleared = repair.world('project.configure', dict(new_params, patch={'input_profile': None}))
+        self.assertIsNone(cleared['input_profile'])
+        self.assertNotIn('input_profile', json.loads(manifest.read_bytes()))
+        self.assertEqual(remapped.read_text(encoding='utf-8'), '{}')
+        self.assertTrue(original.is_file())
+        repair.close()
+        reopened = Client(project=manifest, profiles=profiles)
+        self.clients.append(reopened)
+        reopened.initialize()
+        self.assertIsNone(reopened.world('project.inspect', selectors)['input_profile'])
+
     def test_precompiled_profile_installs_embedded_source_without_build_tools(self):
         manifest, world = self.create_project(gameplay=True)
         root = Path(self.temp.name)

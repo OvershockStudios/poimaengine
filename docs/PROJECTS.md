@@ -155,9 +155,20 @@ in place. Repeating the same selection against the latest digest reports
 `changed: false`. A stale digest requires a fresh inspection. Build again to
 include the newly selected profile in a standalone game.
 
-Selection is available through the native CLI. An MCP-only client can author
-and evaluate input profiles using the input methods. Selecting the project
-default requires the CLI in this checkpoint.
+An MCP authoring client with a configured
+[development profile](DEVELOPMENT_PROFILES.md) can discover `project.configure`
+and call it through `poima_call`. Supply the profile name, the manifest path
+relative to that profile's project root, the manifest digest from
+`project.inspect`, and an input-profile patch.
+
+```json
+{"method":"project.configure","params":{"profile":"creator","project":"MyRoom/project.poimaproject","expected_project_sha256":"SHA256","patch":{"input_profile":"settings/parcel.poima-input.json"}}}
+```
+
+The manifest must refer to the entry world owned by the connection. To repair
+a missing or unreadable selected profile when normal project opening fails,
+open the entry world directly with the same development profile and submit
+the current manifest digest. A successful change applies to the next launch.
 
 Paths resolve relative to the manifest's directory, independently of the process working directory. Relative content paths use `/` separators and ASCII letters, digits, spaces, `_`, `-` and `.`. Absolute paths, backslashes, traversal components, Windows device names, trailing dots/spaces, symlinks and content-path junctions are rejected. Display names and the containing project directory can use UTF-8. Relative paths are bounded to 1,024 bytes and components to 128 bytes; project manifests are bounded to 64 KiB.
 
