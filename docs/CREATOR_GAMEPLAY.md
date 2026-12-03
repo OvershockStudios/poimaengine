@@ -80,13 +80,14 @@ if the editable project retains its cooked asset store.
 
 ## Use the optional AI and weather sources
 
-The authoring-enabled Windows package includes `authoring-sources/ai` and
-`authoring-sources/weather` beside `poima.exe`. To add either package to
-an editable project, copy its top-level `.cs` files into a new subfolder
-under the project's `gameplay-src` directory. Keep the authored project
-portable by copying the files into it. The starter's SDK-style
-`Game.csproj` automatically compiles those sources. Projects that list
-their C# inputs explicitly need to add the copied files to that list.
+Use [the guarded package install](#install-built-in-gameplay-source) to add
+`poima.ai` or `poima.weather` through the project's tools. The
+authoring-enabled Windows package also includes shell-accessible source in
+`authoring-sources/ai` and `authoring-sources/weather` beside `poima.exe`.
+For manual installation, copy the top-level `.cs` files into the
+corresponding `gameplay-src/ai` or `gameplay-src/weather` directory.
+The starter's SDK-style `Game.csproj` automatically compiles those
+files. Projects that list their C# inputs explicitly need to add them.
 Store changing clocks and NPC progress in the game's native-owned state.
 For fixed configuration, declare immutable helpers such as
 `WeatherSchedule` and `DailyRoutine` as `static readonly` fields.
@@ -214,19 +215,23 @@ and source SHA-256. Read the project's manifest hash and revision with
 |---|---|---|
 | `poima.animation` | `gameplay-src/GripWeightMotion.cs` | Drive a static grip layer with [interruptible weight motion](../packages/animation/README.md). |
 | `poima.cinematic_camera` | `gameplay-src/CinematicCameraPath.cs` | Sample a fixed-tick camera path with `Poima.Camera.CinematicCameraPath` and apply it using the [camera pose service](CAMERA_POSES.md). |
+| `poima.ai` | `gameplay-src/ai/` | NPC decisions, daily routines, perception and local steering. |
+| `poima.weather` | `gameplay-src/weather/` | Deterministic weather, solar time and rain integration. |
 
-A project created with gameplay source already has the destination directory
-and a C# project that includes the file. Retain the returned package identity,
-source digest and destination in the job's evidence.
+A project created with gameplay source has a C# project that includes the
+installed files. AI and weather each install in one operation. Their catalog
+entries list each filename, byte count and SHA-256 under `files`. The
+package digest identifies that complete inventory. Keep the returned
+package identity, digest and destination in the job's evidence.
 
-An identical file is already installed. Retrying the same package and
-digest returns `changed: false`, including after the scene revision advances.
-If the destination holds different bytes, the installer returns a conflict
-and leaves the file in place. Read it with `project.source.read` before
-reconciling the changes. A new installation requires current project and
-package guards. Use the normal [publish and attach](#publish-and-attach)
-flow to compile the source, and keep the exact source in the project's next
-checkpoint.
+An exact matching file or directory is already installed, including a
+matching manual copy. Retrying it returns `changed: false`, including
+after the scene revision advances. An incomplete directory, extra file
+or edited source causes a conflict and preserves the destination. Read
+individual files with `project.source.read` before reconciling changes.
+A new installation requires current project and package guards. Use
+[publish and attach](#publish-and-attach) to compile the sources, and
+keep them in the project's next checkpoint.
 
 From a terminal, run `poima project package list` and `poima project inspect`
 first. Supply the same four install fields, excluding the agent's profile and

@@ -1115,11 +1115,17 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
 }
 #include "project_gameplay_adoption.inc"
 
+struct EmbeddedSourceFile {
+    const char* name;
+    const unsigned char* bytes;
+    std::size_t size;
+};
 #include "poima/source_package_data.inc"
 
 struct SourcePackage {
     std::string bytes;
     Json catalog;
+    std::vector<std::pair<std::string,std::string>> files;
 };
 
 template<std::size_t Size>
@@ -1129,7 +1135,25 @@ SourcePackage source_package(const unsigned char (&source)[Size],const char* id,
     Json catalog={{"id",id},{"name",name},{"description",description},{"source",origin},
         {"license","Apache-2.0"},{"path",path},{"engine_version",build_metadata().version},
         {"bytes",bytes.size()},{"sha256",hash(bytes)}};
-    return {std::move(bytes),std::move(catalog)};
+    return {std::move(bytes),std::move(catalog),{}};
+}
+
+template<std::size_t Size>
+SourcePackage source_package(const EmbeddedSourceFile (&sources)[Size],const char* id,const char* name,
+    const char* description,const char* origin,const char* path) {
+    SourcePackage package;
+    auto files=Json::array();
+    std::size_t total=0;
+    for(const auto& source:sources) {
+        auto& [filename,bytes]=package.files.emplace_back(source.name,
+            std::string(reinterpret_cast<const char*>(source.bytes),source.size));
+        files.push_back({{"path",filename},{"bytes",bytes.size()},{"sha256",hash(bytes)}});
+        total+=bytes.size();
+    }
+    package.catalog={{"id",id},{"name",name},{"description",description},{"source",origin},
+        {"license","Apache-2.0"},{"path",path},{"engine_version",build_metadata().version},
+        {"bytes",total},{"sha256",hash(files.dump())},{"files",std::move(files)}};
+    return package;
 }
 
 const auto& source_packages() {
@@ -1139,7 +1163,13 @@ const auto& source_packages() {
             "packages/animation/GripWeightMotion.cs","gameplay-src/GripWeightMotion.cs"),
         source_package(cinematic_camera_path,"poima.cinematic_camera","Poima Cinematic Camera",
             "Seekable fixed-tick keyframes for a native camera pose channel.",
-            "packages/camera/CinematicCameraPath.cs","gameplay-src/CinematicCameraPath.cs")
+            "packages/camera/CinematicCameraPath.cs","gameplay-src/CinematicCameraPath.cs"),
+        source_package(ai_sources,"poima.ai","Poima AI",
+            "Deterministic NPC decisions, routines, perception and local steering.",
+            "packages/ai","gameplay-src/ai"),
+        source_package(weather_sources,"poima.weather","Poima Weather",
+            "Deterministic weather, solar time and rain integration.",
+            "packages/weather","gameplay-src/weather")
     };
     return packages;
 }
@@ -1148,6 +1178,106 @@ struct SourcePackageInstall {
     const Json& guards;
     const Json& package;
 };
+
+fs::path project_source_scope(const Project& current,const std::string& owned_world,bool verification,
+    bool allow_closed) {
+    if(!owned_world.empty() || !allow_closed) {
+        const auto owner=canonical_project_path(path_of(owned_world));
+        adoption_require(within(owner,current.world) && within(current.world,owner),
+                         "Project file access requires this owner's entry world.",-32009);
+    }
+    const auto scope=current.root/(verification ? suite_name : "gameplay-src");
+    adoption_require(!within(current.world,scope) && (current.profile.empty() || !within(current.profile,scope)),
+                     "The authoring scope cannot contain the entry world or input profile.");
+    if(current.gameplay) {
+        const auto artifact=path_of(current.gameplay->root);
+        adoption_require(!within(artifact,scope) && !within(scope,artifact),
+                         "The authoring scope cannot overlap the adopted gameplay artifact.");
+    }
+    return scope;
+}
+
+class SourcePackagePublication {
+    const Project& current_;
+    std::optional<world_detail::WriterLock> world_lock_,manifest_lock_;
+public:
+    SourcePackagePublication(const Project& current,const std::string& owned_world,const Json& guards)
+        :current_(current) {
+        adoption_require(hash(current.manifest_bytes)==guards.at("expected_project_sha256").get_ref<const std::string&>() &&
+            current.content.revision==guards.at("expected_revision").get<std::uint64_t>(),
+            "Project manifest or revision changed. Inspect the project again.",-32009);
+        const auto acquire=[](std::optional<world_detail::WriterLock>& lock,const fs::path& path) {
+            adoption_safe_path(path,true);
+            adoption_case_name(path);
+            try { lock.emplace(project_io_path(path)); }
+            catch(const std::exception&) {
+                throw AdoptionError(-32009,"The project is busy. Install through its open owner or retry after closing it.");
+            }
+        };
+        if(owned_world.empty())acquire(world_lock_,fs::path(current.world).concat(".lock"));
+        acquire(manifest_lock_,current.root/project_manifest_lock_filename);
+        check_project();
+    }
+
+    void check_project() const {
+        adoption_require(read(current_.manifest,65536)==current_.manifest_bytes &&
+            read(current_.world,16*1024*1024)==current_.world_bytes,
+            "Project manifest or world changed during package installation. Inspect the project again.",-32009);
+    }
+};
+
+Json source_package_receipt(const Project& current,const Json& package,bool changed) {
+    return {{"path",package.at("path")},{"sha256",package.at("sha256")},{"changed",changed},{"package",package},
+        {"project_id",current.spec.at("project_id")},{"revision",current.content.revision},
+        {"manifest_sha256",hash(current.manifest_bytes)}};
+}
+
+Json install_source_package_directory(const std::string& manifest,const std::string& owned_world,
+    const Json& guards,const SourcePackage& package) {
+    adoption_safe_path(path_of(manifest));
+    const auto current=project(manifest);
+    const auto scope=project_source_scope(current,owned_world,false,true);
+    adoption_safe_path(scope,true);
+    adoption_require(fs::is_directory(fs::symlink_status(project_io_path(scope))),
+        "The project has no gameplay-src directory. Create a project with gameplay source or add its C# project first.");
+    const auto destination=current.root/package.catalog.at("path").get<std::string>();
+    adoption_safe_path(destination,true);
+    adoption_case_name(destination);
+    if(fs::exists(fs::symlink_status(project_io_path(destination)))) {
+        const auto conflict="The package source destination differs from the selected inventory. Keep your edits and reconcile "+
+            text(destination.filename())+" before retrying.";
+        adoption_require(fs::is_directory(fs::symlink_status(project_io_path(destination))),conflict,-32009);
+        std::size_t matches=0;
+        for(const auto& entry:fs::directory_iterator(project_io_path(destination))) {
+            const auto filename=text(entry.path().filename());
+            const auto selected=std::ranges::find(package.files,filename,&std::pair<std::string,std::string>::first);
+            adoption_require(selected!=package.files.end(),conflict,-32009);
+            const auto path=destination/selected->first;
+            adoption_safe_path(path);
+            adoption_require(fs::is_regular_file(fs::symlink_status(project_io_path(path))) &&
+                fs::file_size(project_io_path(path))==selected->second.size() &&
+                read(path,128*1024)==selected->second,conflict,-32009);
+            ++matches;
+        }
+        adoption_require(matches==package.files.size(),conflict,-32009);
+        return source_package_receipt(current,package.catalog,false);
+    }
+
+    const SourcePackagePublication publication(current,owned_world,guards);
+    const auto stage=current.root/(".poima-source-"+new_id());
+    adoption_require(fs::create_directory(project_io_path(stage)),"Cannot reserve project package staging.");
+    try {
+        for(const auto& [name,bytes]:package.files)exclusive_write(stage/name,bytes);
+        publication.check_project();
+        adoption_publish_new(stage,destination);
+    } catch(...) {
+        std::error_code ignored;
+        for(const auto& [name,bytes]:package.files)fs::remove(project_io_path(stage/name),ignored);
+        fs::remove(project_io_path(stage),ignored);
+        throw;
+    }
+    return source_package_receipt(current,package.catalog,true);
+}
 
 Json project_text_file(const std::string& manifest,const std::string& owned_world,const Json& request,bool verification,
     const SourcePackageInstall* package_install=nullptr) {
@@ -1170,19 +1300,7 @@ Json project_text_file(const std::string& manifest,const std::string& owned_worl
 
     adoption_safe_path(path_of(manifest));
     const auto current=project(manifest);
-    if(!owned_world.empty() || !package_install) {
-        const auto owner=canonical_project_path(path_of(owned_world));
-        adoption_require(within(owner,current.world) && within(current.world,owner),
-                         "Project file access requires this owner's entry world.",-32009);
-    }
-    const auto scope=current.root/(verification ? suite_name : "gameplay-src");
-    adoption_require(!within(current.world,scope) && (current.profile.empty() || !within(current.profile,scope)),
-                     "The authoring scope cannot contain the entry world or input profile.");
-    if(current.gameplay) {
-        const auto artifact=path_of(current.gameplay->root);
-        adoption_require(!within(artifact,scope) && !within(scope,artifact),
-                         "The authoring scope cannot overlap the adopted gameplay artifact.");
-    }
+    const auto scope=project_source_scope(current,owned_world,verification,package_install!=nullptr);
     if(package_install)
         adoption_require(fs::is_directory(project_io_path(scope)),
             "The project has no gameplay-src directory. Create a project with gameplay source or add its C# project first.");
@@ -1216,38 +1334,15 @@ Json project_text_file(const std::string& manifest,const std::string& owned_worl
     }
     const auto result=hash(bytes);
     const auto receipt=[&](bool changed) {
-        Json reply={{"path",relative},{"sha256",result},{"changed",changed}};
-        if(package_install)reply.update({{"package",package_install->package},
-            {"project_id",current.spec.at("project_id")},{"revision",current.content.revision},
-            {"manifest_sha256",hash(current.manifest_bytes)}});
-        return reply;
+        if(package_install)return source_package_receipt(current,package_install->package,changed);
+        return Json{{"path",relative},{"sha256",result},{"changed",changed}};
     };
     if(before && *before==bytes)return receipt(false);
     adoption_require(!package_install || !before,
         "The package source destination contains different bytes. Keep your edits and reconcile " + relative + " before retrying.",-32009);
     adoption_require(previous==request.at("expected_sha256"),"Project file hash conflict. Read the file again.",-32009);
-    std::optional<world_detail::WriterLock> world_lock,manifest_lock;
-    const auto check_project=[&] {
-        adoption_require(read(current.manifest,65536)==current.manifest_bytes &&
-            read(current.world,16*1024*1024)==current.world_bytes,
-            "Project manifest or world changed during package installation. Inspect the project again.",-32009);
-    };
-    if(package_install) {
-        adoption_require(hash(current.manifest_bytes)==package_install->guards.at("expected_project_sha256").get_ref<const std::string&>() &&
-            current.content.revision==package_install->guards.at("expected_revision").get<std::uint64_t>(),
-            "Project manifest or revision changed. Inspect the project again.",-32009);
-        const auto acquire=[](std::optional<world_detail::WriterLock>& lock,const fs::path& path) {
-            adoption_safe_path(path,true);
-            adoption_case_name(path);
-            try { lock.emplace(project_io_path(path)); }
-            catch(const std::exception&) {
-                throw AdoptionError(-32009,"The project is busy. Install through its open owner or retry after closing it.");
-            }
-        };
-        if(owned_world.empty())acquire(world_lock,fs::path(current.world).concat(".lock"));
-        acquire(manifest_lock,current.root/project_manifest_lock_filename);
-        check_project();
-    }
+    std::optional<SourcePackagePublication> publication;
+    if(package_install)publication.emplace(current,owned_world,package_install->guards);
     const auto stage=path.parent_path()/(".poima-source-"+new_id());
     adoption_require(fs::create_directory(project_io_path(stage)),"Cannot reserve project file staging.");
     const auto payload=stage/"source.pending";
@@ -1263,7 +1358,7 @@ Json project_text_file(const std::string& manifest,const std::string& owned_worl
 #endif
         adoption_case_name(path);
         adoption_require(read_text()==before,"Project file changed during publication.",-32009);
-        if(package_install)check_project();
+        if(publication)publication->check_project();
         if(before)adoption_replace_file(payload,path);
         else adoption_publish_new(payload,path);
     } catch(...) {clean_stage();throw;}
@@ -1537,6 +1632,8 @@ Reply install_project_source_package(const std::string& manifest,const std::stri
         const auto& package=selected->catalog;
         adoption_require(request.at("expected_package_sha256")==package.at("sha256"),
             "The built-in source package differs from the selected digest. Read the package catalog again.",-32009);
+        if(!selected->files.empty())
+            return {0,result_reply(method,install_source_package_directory(manifest,owned_world,request,*selected)).dump()};
         const Json source={{"path",package.at("path")},{"expected_sha256",nullptr},{"text",selected->bytes}};
         const SourcePackageInstall install{request,package};
         return {0,result_reply(method,project_text_file(manifest,owned_world,source,false,&install)).dump()};

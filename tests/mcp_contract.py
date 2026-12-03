@@ -563,6 +563,54 @@ class McpContract(unittest.TestCase):
         os.link(checks_path, alias)
         client.world('project.verification.read', selectors, error=-32091)
         alias.unlink()
+        catalog = {row['id']: row for row in client.world('project.package.list')['packages']}
+        inspected = client.world('project.inspect', selectors)
+        project_guards = dict(expected_project_sha256=inspected['manifest_sha256'],
+                              expected_revision=inspected['revision'])
+
+        def install(package, error=None, **overrides):
+            params = dict(selectors, **project_guards, package=package['id'],
+                          expected_package_sha256=package['sha256'])
+            return client.tool('poima_source', {'method': 'project.package.install',
+                                               'params': dict(params, **overrides)}, error)
+
+        for package_id, source_folder in (('poima.ai', 'ai'), ('poima.weather', 'weather')):
+            package = catalog[package_id]
+            self.assertEqual(package['path'], 'gameplay-src/'+source_folder)
+            self.assertEqual(package['source'], 'packages/'+source_folder)
+            expected_files = sorted((Path(__file__).resolve().parents[1]/'packages'/source_folder).glob('*.cs'))
+            files = package['files']
+            self.assertEqual([row['path'] for row in files], [file.name for file in expected_files])
+            self.assertEqual(package['bytes'], sum(row['bytes'] for row in files))
+            self.assertEqual(package['sha256'], hashlib.sha256(json.dumps(files, sort_keys=True,
+                             separators=(',', ':')).encode()).hexdigest())
+            target = manifest.parent/package['path']
+            install(package, -32009, expected_revision=inspected['revision']+1)
+            self.assertFalse(target.exists())
+            target.mkdir()
+            first = target/files[0]['path']
+            first.write_bytes(b'// Existing creator source.\n')
+            install(package, -32009)
+            self.assertEqual(list(target.iterdir()), [first])
+            self.assertEqual(first.read_bytes(), b'// Existing creator source.\n')
+            first.unlink()
+            target.rmdir()
+            receipt = install(package)
+            self.assertTrue(receipt['changed'])
+            self.assertEqual(receipt['package'], package)
+            self.assertEqual(receipt['sha256'], package['sha256'])
+            self.assertEqual(receipt['revision'], inspected['revision'])
+            for entry, expected in zip(files, expected_files, strict=True):
+                stored = target/entry['path']
+                self.assertEqual(stored.read_bytes(), expected.read_bytes())
+                self.assertEqual(hashlib.sha256(stored.read_bytes()).hexdigest(), entry['sha256'])
+                self.assertEqual(stored.stat().st_size, entry['bytes'])
+            self.assertFalse(install(package, expected_revision=0)['changed'])
+            extra = target/'Extra.cs'
+            extra.write_text('// Additional creator source.', encoding='utf-8')
+            install(package, -32009)
+            self.assertTrue(extra.is_file())
+
         self.assertFalse(any(manifest.parent.glob('.poima-source-*')))
         self.assertEqual(manifest.read_bytes(), original_manifest)
         self.assertEqual((manifest.parent/'world.json').read_bytes(), original_world)

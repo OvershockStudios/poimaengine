@@ -43,12 +43,15 @@ add_custom_command(OUTPUT "${POIMA_REFERENCE_DATA}"
         docs/GAME_UI.md docs/GAME_VERIFICATION.md
     VERBATIM)
 add_library(poima_core STATIC src/core.cpp src/host.cpp src/world.cpp src/world_document.cpp src/world_schema.cpp src/scene.cpp src/player.cpp src/player_lens.cpp src/player_pose.cpp src/collision_queries.cpp src/input_profile.cpp src/input_profile_store.cpp src/player_settings_store.cpp src/player_preferences.cpp src/gameplay_player_preferences.cpp src/hash.cpp src/gltf.cpp src/model_codec.cpp src/texture.cpp third_party/bc7enc/bc7enc.cpp src/tangents.cpp src/lighting.cpp src/shadows.cpp src/visibility.cpp src/gameplay.cpp src/audio_clip.cpp src/audio.cpp src/audio_room.cpp src/audio_events.cpp src/audio_stream.cpp src/animation.cpp)
+file(GLOB POIMA_OPTIONAL_GAMEPLAY_SOURCES CONFIGURE_DEPENDS
+    "${CMAKE_CURRENT_SOURCE_DIR}/packages/ai/*.cs"
+    "${CMAKE_CURRENT_SOURCE_DIR}/packages/weather/*.cs")
 set(POIMA_SOURCE_PACKAGE_DATA "${CMAKE_CURRENT_BINARY_DIR}/generated/poima/source_package_data.inc")
 add_custom_command(OUTPUT "${POIMA_SOURCE_PACKAGE_DATA}"
     COMMAND "${CMAKE_COMMAND}" "-DSOURCE_PACKAGE_DIR=${CMAKE_CURRENT_SOURCE_DIR}/packages"
         "-DOUTPUT=${POIMA_SOURCE_PACKAGE_DATA}" -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_authoring_references.cmake"
     DEPENDS cmake/embed_authoring_references.cmake packages/animation/GripWeightMotion.cs
-        packages/camera/CinematicCameraPath.cs
+        packages/camera/CinematicCameraPath.cs ${POIMA_OPTIONAL_GAMEPLAY_SOURCES}
     VERBATIM)
 target_sources(poima_core PRIVATE src/authoring_reference.cpp "${POIMA_REFERENCE_DATA}" "${POIMA_SOURCE_PACKAGE_DATA}")
 target_sources(poima_core PRIVATE src/world_runtime_json.cpp)
