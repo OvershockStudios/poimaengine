@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.520
+
+- Creators and agents can search imported assets by display name and select a matching asset for the chat draft. Search results use the same cooked IDs as placement and verification. [Catalog search](docs/ASSETS.md#browse-cooked-assets)
+- Windows Creator identifies a missing system Vulkan loader when opening a project and offers graphics driver recovery instructions.
+
 ## 0.0.519
 
 - Windows Creator projects opened without gameplay build tools can write playtest checks, verify standalone builds and keep passing versions for Play. Reopening with the tools installed enables compiled C# gameplay for the same project. [Windows Creator workflow](docs/WINDOWS_PREVIEW.md)

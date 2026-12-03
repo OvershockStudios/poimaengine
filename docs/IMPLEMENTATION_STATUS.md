@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.519**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.520**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Asset catalog name searches use the same native query in the world service and the Windows Creator. Native Windows and Linux tests covered imports, pagination and lookup while the project was open. Searching a large Windows library can take seconds, especially on the first read. [Catalog selection and limits](ASSETS.md#browse-cooked-assets)
 
 The Windows Creator can verify and retain games using its precompiled runtime. Installed-preview tests on a development PC masked the compiler tools, exported the starter, and ran it after moving its source away. Reopening with the tools available restored C# authoring and preserved the checks. [Windows first-run evidence](evidence/m2-windows-precompiled-creator.md)
 
