@@ -7,8 +7,10 @@ from contextlib import nullcontext
 import errno
 from hashlib import file_digest
 import json
+import os
 from pathlib import Path
 import shutil
+import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -70,6 +72,12 @@ def build_sample(work, python_embed, dotnet, prebuilt=None):
     python_dir.mkdir()
     for name, data in embedded_python_files(python_embed).items():
         (python_dir / name).write_bytes(data)
+    publisher = python_dir / 'python.exe'
+    if os.name == 'posix':
+        # WSL requires execute permission to start this Windows executable.
+        mode = publisher.stat().st_mode
+        if not mode & stat.S_IXUSR:
+            publisher.chmod(stat.S_IMODE(mode) | stat.S_IXUSR)
     if prebuilt is None:
         runtime = work / 'runtime'
         run(['cmake', '--install', ROOT/'build/windows-runtime', '--strip', '--prefix', runtime], work, 'runtime')
@@ -92,7 +100,7 @@ def build_sample(work, python_embed, dotnet, prebuilt=None):
         'entry': {'world': world.name, 'camera': f'{101:032x}', 'controller': f'{100:032x}'},
         'audio': False, 'gameplay': {'descriptor': 'gameplay/native-gameplay.json', 'values': {}}
     }, indent=2)+'\n', encoding='utf-8')
-    run([python_dir/'python.exe', win(ROOT/'scripts/publish_native_gameplay.py'),
+    run([publisher, win(ROOT/'scripts/publish_native_gameplay.py'),
          '--project', win(COLLECTION/'Poima.CollectionGame.csproj'), '--type', 'Poima.Examples.CollectionGame',
          '--dotnet', win(dotnet), '--rid', 'win-x64', '--output', win(project/'gameplay'),
          '--work', win(work/'collection-aot'), '--distribution'], work, 'collection-native-aot')

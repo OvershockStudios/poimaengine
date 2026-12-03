@@ -4,6 +4,7 @@
 import importlib.util
 import json
 import os
+import stat
 from pathlib import Path
 import sys
 import tempfile
@@ -198,6 +199,7 @@ class InstalledPayloadTests(unittest.TestCase):
         collection.mkdir()
         (collection/'world.jsonl').write_text(json.dumps({'id': 1}))
         requests = []
+        embedded_files = {'python.exe': b'python', 'pythonw.exe': b'pythonw', 'python313.dll': b'dll'}
 
         def run(argv, work_path, label, *, data=None):
             requests.append((label, argv))
@@ -211,12 +213,19 @@ class InstalledPayloadTests(unittest.TestCase):
             prebuilt = desktop.verify_prebuilt_runtime(self.install, self.pins(), VERSION)
         with mock.patch.object(release, 'win', side_effect=str), \
                 mock.patch.object(release, 'COLLECTION', collection), \
-                mock.patch.object(release, 'embedded_python_files', return_value={'python.exe':b'python'}), \
+                mock.patch.object(release, 'embedded_python_files', return_value=embedded_files), \
                 mock.patch.object(release, 'run', side_effect=run):
             release.build_sample(work, self.root/'python.zip', self.root/'dotnet.exe', prebuilt)
         calls = dict(requests)
         self.assertNotIn('runtime', calls)
         self.assertIn('--distribution', calls['collection-native-aot'])
+        publisher = calls['collection-native-aot'][0]
+        self.assertEqual(publisher, work/'python/python.exe')
+        self.assertEqual(publisher.read_bytes(), b'python')
+        if os.name == 'posix':
+            self.assertTrue(publisher.stat().st_mode & stat.S_IXUSR)
+            self.assertFalse((publisher.parent/'pythonw.exe').stat().st_mode & stat.S_IXUSR)
+            self.assertFalse((publisher.parent/'python313.dll').stat().st_mode & stat.S_IXUSR)
         self.assertEqual(calls['collection-world'][0], self.install/'bin/poima.exe')
         export = calls['collection-export']
         self.assertEqual(export[0], self.install/'bin/poima.exe')
