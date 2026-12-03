@@ -1,14 +1,14 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.546**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.547**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
 
-Compiled gameplay can now transfer finite water between named reservoirs. The [Water Carry qualification](evidence/m2-water-carry.md) exercised pickup, filling, walking over dry ground, capacity-limited pouring, and fresh-process continuation on Linux CoreCLR. The moving vessel carries a volume in the native ledger. Its interior surface and slosh remain open.
+Compiled gameplay can now transfer finite water between named reservoirs. The [Water Carry qualification](evidence/m2-water-carry.md) exercised pickup, filling, walking over dry ground, capacity-limited pouring, and fresh-process continuation on Linux CoreCLR. The [Linux Native AOT run](evidence/m2-water-carry-native-aot.md) reproduced the same eleven gameplay observations and exercised rollback and fresh-process continuation. The moving vessel carries a volume in the native ledger. Its interior surface and slosh remain open.
 
 Windows Creator can run a prepared C# preview in a separate headless session. A scripted Codex peer tested the same build with two input sequences. At tick 16 the moving player had advanced 0.93 m and incremented the starter’s Use counter twice; the idle control retained its horizontal position and initial count. Neither run started live playback. The test used the SDK-only fixture configuration with the 0.0.520 native Windows package. [Creator workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 
-The [planar grip tool](../examples/hand-grip/README.md#fit-an-imported-planar-grip) now reads imported pad and handle geometry and authors a masked clip. Two native playback checks measured peak held-out gaps of 0.486 and 0.425 mm. Its recipe requires calibrated two-hinge digits and rigid planar contact patches.
+The [planar grip tool](../examples/hand-grip/README.md#fit-an-imported-planar-grip) now reads imported pad and handle geometry and authors a masked clip. Two native playback checks measured peak held-out gaps of 0.486 and 0.425 mm. Its recipe requires calibrated two-hinge digits and planar handle faces. With the optional shared-weight recipe, all eight held-out pad checks passed on an imported four-digit fixture with skin weights distributed across both hinges.
 
 In a headless stock Windows experiment, fitting four articulated pads to planar handle faces reduced the peak held-out gap from over 11 mm to below 0.5 mm on each of two changed geometries. Camera, wrist and prop motion matched the controls. Connected hand skin, curved handles and player-visible motion remain unqualified. [Grip experiment and reproduction](evidence/hand-contact-fit.md)
 

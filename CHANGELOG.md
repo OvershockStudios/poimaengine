@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.547
+
+- The [grip fitter](examples/hand-grip/README.md#fit-pads-with-shared-hinge-weights) can fit fingertip pads whose vertices move with both finger hinges.
+- The [Water Carry launcher](examples/water-carry/README.md) accepts a published native game. Linux Native AOT qualification covers filling, pouring, save continuation and failed-tick recovery.
+
 ## 0.0.546
 
 - The Native AOT publisher accepts games that declare the reservoir exchange service. The Windows Creator [regression scenario](docs/DESKTOP_EDITOR.md) also exercises headless and visible playback of the same edited game.

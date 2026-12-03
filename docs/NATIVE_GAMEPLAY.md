@@ -20,7 +20,7 @@ service. The callback at byte 576 copies a 72-byte sample during `Update`.
 The accepted sample controls the authored sun and sky and is saved with the
 simulation. See [solar lighting](WEATHER_CYCLE.md#drive-the-sun-and-sky).
 
-The optional 600-byte service prefix exposes reservoir queries and transfers to games declaring `IReservoirExchangeGame`. The [Water Carry example](../examples/water-carry/README.md) exercises this service with CoreCLR.
+The optional 600-byte service prefix exposes reservoir queries and transfers to games declaring `IReservoirExchangeGame`. The [Water Carry example](../examples/water-carry/README.md) exercises this service with CoreCLR and [Linux Native AOT](evidence/m2-water-carry-native-aot.md).
 
 ## Publish
 
