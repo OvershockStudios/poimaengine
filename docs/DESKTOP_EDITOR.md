@@ -201,6 +201,32 @@ powershell -ExecutionPolicy Bypass -File tests\creator_workspace.ps1 `
   -Editor build\desktop-win-x64\Poima.Editor.exe -Output build\creator-check
 ```
 
+### Qualify the SDK-only agent preview
+
+Use an extracted Windows Creator preview with its authoring pack, an installed
+x64 .NET 10 SDK, working Vulkan graphics, and an interactive Windows session.
+Publish the local app-server fixture and give it to the Creator workspace
+runner.
+
+```powershell
+dotnet publish tests\fixtures\agent_rpc\Poima.AgentRpc.Contract.csproj -c Release -r win-x64 --self-contained false -o build\managed-preview-peer
+.\tests\creator_workspace.ps1 -Editor C:\Poima\Poima.Editor.exe -Output build\managed-preview -CodexManagedPreview build\managed-preview-peer\Poima.AgentRpc.Contract.exe
+```
+
+Use `-ManagedPreviewDotnet` to select a specific installed SDK. The runner
+copies the package into its scratch directory and builds a test launcher
+against that copy. The launcher supplies SDK-only capability to the production
+profile configurator, including on machines with MSVC and the Windows SDK
+installed. The local Codex app-server fixture requires no provider account.
+
+The test grants the scoped preview permission, compiles with a deliberately
+invalid import in the authored project, and edits the saved C# after build A.
+A native observation checks that the stale preview stayed stopped with zero
+presented frames. After build B, the runner checks the source and manifest
+hashes and verifies that the native player presented and loaded B's exact
+assembly. The scratch directory retains the wire transcript, build receipts,
+native replies, and `report.json`.
+
 ## C# gameplay iteration
 
 **Window → C# Gameplay** configures a prebuilt game assembly for this editor session. Play loads it before ticking; paused controls inspect and edit typed fields or reload a compatible assembly while retaining state. The same guarded operations are available to agents. See [C# gameplay in the editor](EDITOR_GAMEPLAY.md) for configuration, reload, draft and failure behavior. Compile through your IDE or `dotnet build`; automatic compilation and persistent launch profiles remain unfinished.

@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: Apache-2.0
+# Uses the shared Creator workspace controls and owns one SDK-only test window.
+function Exercise-ManagedPreview {
+    $peer = (Resolve-Path -LiteralPath $CodexManagedPreview).Path
+    $sdk = if ($ManagedPreviewDotnet) { (Resolve-Path -LiteralPath $ManagedPreviewDotnet).Path } else {
+        (Get-Command dotnet.exe -CommandType Application -ErrorAction Stop).Source
+    }
+    $trace = (New-Item -ItemType Directory -Path (Join-Path $run 'managed-preview-trace')).FullName
+    $stage = Join-Path $run 'engine'
+    Copy-Item -LiteralPath $package -Destination $stage -Recurse
+    $cli = Join-Path $stage 'poima.exe'
+    $contextHost = Join-Path $stage 'Poima.CreatorManagedPreview.Host.exe'
+    $fixture = Join-Path $PSScriptRoot 'Poima.CreatorManagedPreview.Host.csproj'
+    $hostOutput = Join-Path $run 'sdk-host'
+    $fixtureSource = (New-Item -ItemType Directory -Path (Join-Path $run 'sdk-host-source')).FullName
+    Copy-Item -LiteralPath $fixture, (Join-Path $PSScriptRoot 'Program.cs') -Destination $fixtureSource
+    $fixture = Join-Path $fixtureSource (Split-Path -Leaf $fixture)
+    $buildArguments = @('build', $fixture, '--output', $hostOutput, '--disable-build-servers', '-p:NuGetAudit=false',
+        "-p:PoimaPackage=$stage", "-p:RestoreSources=$fixtureSource")
+    & $sdk @buildArguments | Set-Content -LiteralPath (Join-Path $run 'sdk-host-build.txt')
+    if ($LASTEXITCODE -ne 0) { throw 'The SDK-only Creator test host did not build.' }
+    Get-ChildItem -LiteralPath $hostOutput -Filter 'Poima.CreatorManagedPreview.Host.*' | Copy-Item -Destination $stage
+    # The native bridge cohosts CoreCLR with the Creator process. Launch with
+    # the package's own runtime and dependency configuration.
+    foreach ($extension in @('runtimeconfig.json', 'deps.json')) {
+        $runtimeFile = Join-Path $stage "Poima.Editor.$extension"
+        Copy-Item -LiteralPath $runtimeFile -Destination (Join-Path $stage "Poima.CreatorManagedPreview.Host.$extension") -Force
+    }
+    $report.checks.managed_preview = [ordered]@{
+        prerequisite_fixture = 'Installed x64 .NET SDK with MSVC and Windows SDK capability omitted in the test host'
+        peer_sha256 = (Get-FileHash -LiteralPath $peer).Hash.ToLowerInvariant()
+        host_sha256 = (Get-FileHash -LiteralPath $contextHost).Hash.ToLowerInvariant()
+    }
+
+    $create = & $cli project create (Split-Path -Parent $manifest) --name $name --gameplay
+    $creationExit = $LASTEXITCODE
+    $create | Set-Content -LiteralPath (Join-Path $run 'managed-create.json') -Encoding UTF8
+    if ($creationExit -ne 0) { throw 'The native starter project did not create.' }
+    $initial = Inspect-Project
+    $endpoint = 'poima-sdk-preview-' + [guid]::NewGuid().ToString('N')
+    $source = Join-Path (Split-Path -Parent $manifest) 'gameplay-src\Game.cs'
+    $projectFile = Join-Path (Split-Path -Parent $manifest) 'gameplay-src\Game.csproj'
+    # An agent preview compiles the selected source with a fixed project. This
+    # deliberately invalid import would fail if it evaluated the authored project.
+    [IO.File]::WriteAllText($projectFile, '<Project><Import Project="unavailable-test-target.props"/></Project>')
+
+    function Send-ManagedPrompt($Text, $Marker) {
+        Set-ControlText 'Agent prompt' $Text
+        Invoke-Control 'Agent Send'
+        $null = Wait-For $Marker {
+            (Find-Control 'Agent Send' -Enabled) -and (Get-ControlText 'Agent transcript').Contains($Marker)
+        } 75
+    }
+    function Read-ManagedNative($Method, $Params, $Label, [switch]$ExpectError) {
+        $request = @{jsonrpc = '2.0'; id = $Label; method = $Method; params = $Params} | ConvertTo-Json -Compress -Depth 10
+        $raw = $request | & $cli connect $endpoint --timeout-ms 3000
+        $code = $LASTEXITCODE
+        $reply = $raw | ConvertFrom-Json
+        [ordered]@{ request = $request; stdout = @($raw); reply = $reply; exit_code = $code } |
+            ConvertTo-Json -Depth 30 | Set-Content -LiteralPath (Join-Path $run "$Label.json") -Encoding UTF8
+        if ($reply.id -cne $Label -or ($ExpectError -and !$reply.error) -or (!$ExpectError -and ($code -ne 0 -or !$reply.result))) {
+            throw "Unexpected native response for $Method."
+        }
+        if ($ExpectError) { return $reply.error }
+        return $reply.result
+    }
+    function Read-Build($Label) {
+        $receipt = Get-Content -LiteralPath (Join-Path $trace "build-$Label.json") -Raw | ConvertFrom-Json
+        $actual = Inspect-Project
+        if ($receipt.state -cne 'built' -or $receipt.playtest -cne 'not_run' -or
+            $receipt.assembly_sha256 -cnotmatch '^[0-9a-f]{64}$' -or $receipt.project_id -cne $actual.project_id -or
+            $receipt.revision -ne $actual.revision -or $receipt.manifest_sha256 -cne $actual.manifest_sha256 -or
+            $receipt.source_sha256 -cne (Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant()) {
+            throw "Build $Label did not bind the on-disk source, project and untested assembly."
+        }
+        return $receipt
+    }
+
+    $owner = $null
+    $window = $null
+    try {
+        $start = [Diagnostics.ProcessStartInfo]::new($contextHost)
+        $start.UseShellExecute = $false
+        $start.WorkingDirectory = $stage
+        $start.Arguments = ('"{0}" "{1}" "{2}"' -f $manifest, $endpoint, $sdk)
+        $start.EnvironmentVariables['POIMA_TEST_CODEX_MANAGED_PREVIEW_TRACE'] = $trace
+        $temp = (New-Item -ItemType Directory -Path (Join-Path $run 'process-temp')).FullName
+        $start.EnvironmentVariables['TEMP'] = $temp
+        $start.EnvironmentVariables['TMP'] = $temp
+        $owner = [Diagnostics.Process]::Start($start)
+        $window = Wait-For 'the SDK-only Creator window' { Find-Window "$name*Poima Creator" } 40
+        $settings = Wait-For 'Connection settings' { Find-Control 'Connection settings' -Enabled }
+        $expander = $settings.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
+        $expander.Expand()
+        Set-ControlText 'Codex executable' $peer
+        $setting = Wait-For 'managed preview permission' { Find-Control 'Agent allow managed preview' -Enabled }
+        $toggle = $setting.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+        if ($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) { throw 'Preview permission must default off.' }
+        $expander.Collapse()
+        Invoke-Control 'Agent Connect'
+        Send-ManagedPrompt 'Check ungranted preview access.' 'SDK_PREVIEW_PERMISSION_OFF'
+        Invoke-Control 'Agent Disconnect'
+        $null = Wait-For 'the disabled peer to retire' { Find-Control 'Agent Connect' -Enabled }
+        $expander.Expand()
+        $setting = Wait-For 'managed preview permission' { Find-Control 'Agent allow managed preview' -Enabled }
+        $setting.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+        $expander.Collapse()
+        Invoke-Control 'New chat'
+
+        Send-ManagedPrompt 'Edit the starter and build the preview.' 'SDK_PREVIEW_BUILT_A'
+        $a = Read-Build 'a'
+        $report.checks.managed_preview.build_a = $a
+        $before = [IO.File]::ReadAllText($source)
+        $edited = $before.Replace('Uses = 37', 'Uses = 43')
+        if ($edited -ceq $before) { throw 'The agent did not write the planned source.' }
+        [IO.File]::WriteAllText($source, $edited)
+        if ((Inspect-Project).revision -ne $initial.revision) { throw 'Editing C# moved the scene revision.' }
+        Invoke-Control 'Play C# preview'
+        $null = Wait-For 'stale C# preview refusal' {
+            $status = Find-ControlId 'preview-status'
+            $status -and $status.Current.Name -like 'The starter C# source changed after the agent built*'
+        }
+        $stale = Read-ManagedNative 'desktop.inspect' @{} 'managed-stale'
+        if ($stale.playback.state -cne 'stopped' -or $stale.views.game.frames_presented -ne 0 -or $stale.gameplay.profile) {
+            throw 'Creator loaded or presented the stale agent build.'
+        }
+
+        Send-ManagedPrompt 'Build my external edit.' 'SDK_PREVIEW_BUILT_B'
+        $b = Read-Build 'b'
+        $report.checks.managed_preview.build_b = $b
+        if ($a.revision -ne $b.revision -or $a.source_sha256 -ceq $b.source_sha256 -or $a.assembly_sha256 -ceq $b.assembly_sha256) {
+            throw 'The rebuilt preview does not reflect the new source at the same scene revision.'
+        }
+        Invoke-Control 'Play C# preview'
+        $null = Wait-For 'a presented managed frame' {
+            $status = Find-ControlId 'preview-status'
+            $status -and $status.Current.Name -like 'C# development preview.*'
+        } 45
+        $presented = Read-ManagedNative 'desktop.inspect' @{} 'managed-presented'
+        if ($presented.views.game.frames_presented -lt 1) { throw 'Native playback reported no presented frames.' }
+        $beforePause = Read-ManagedNative 'desktop.play.inspect' @{} 'managed-before-pause'
+        $null = Read-ManagedNative 'desktop.play.pause' @{session_id = $beforePause.session_id} 'managed-pause'
+        $paused = Read-ManagedNative 'desktop.play.inspect' @{} 'managed-paused'
+        $runtime = Read-ManagedNative 'runtime.gameplay.inspect' @{
+            session_id = $paused.session_id; tick = $paused.tick; include_schema = $true
+        } 'managed-native-b'
+        if ($runtime.module.backend -cne 'coreclr' -or $runtime.module.assembly_sha256 -cne $b.assembly_sha256 -or
+            $runtime.module.values.Uses -ne 43) { throw 'Native playback did not load build B and initialize its state.' }
+        $policy = Read-ManagedNative 'development.profiles' @{} 'managed-profile'
+        $profiles = @($policy.profiles | Where-Object { $_.name -ceq 'creator' -and $_.precompiled_only })
+        $denial = Read-ManagedNative 'development.compile' @{
+            request_id = [guid]::NewGuid().ToString('N'); executable = $sdk
+            project = $projectFile; output = (Join-Path $run 'denied-compile')
+        } 'managed-legacy-compile-refused' -ExpectError
+        if ($profiles.Count -ne 1 -or $denial.code -ne -32004 -or (Test-Path -LiteralPath (Join-Path $run 'denied-compile'))) {
+            throw 'The agent preview changed the native profile authority.'
+        }
+        $report.checks.managed_preview.native = $runtime
+        $report.checks.managed_preview.presented_frames = $presented.views.game.frames_presented
+        Invoke-Control 'Stop preview'
+        Close-Owner
+        $report.checks.managed_preview.editor_exit = $owner.ExitCode
+    }
+    finally {
+        if ($owner -and !$owner.HasExited) {
+            if ($window) { $null = [CreatorTestWindow]::PostMessage([IntPtr]$window.Current.NativeWindowHandle, 0x0010, [IntPtr]::Zero, [IntPtr]::Zero) }
+            if (!$window -or !$owner.WaitForExit(15000)) {
+                $report.forced_cleanup = $true
+                Stop-Process -Id $owner.Id
+            }
+        }
+    }
+}

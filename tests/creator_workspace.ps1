@@ -23,6 +23,7 @@
 # -WithEarlierCombinedHistory switches rounds, restarts and recovers the earlier verified combined game.
 # -WithWorkerCrash terminates the owned test creator during a worker turn and checks recovery after a draft edit.
 # -CodexToolApproval exercises decline and approve once with the installed Codex.
+# -CodexManagedPreview runs the isolated SDK-only preview scenario with a scripted app-server fixture.
 # -WithExport requires a packaged sample runtime and plays a relocated export.
 # -WithPlaytestResults checks passing and failed reports, reopening, recovery and keeping a completed candidate.
 # -WithShareZip also exercises the owned save dialog and plays the unpacked ZIP.
@@ -46,6 +47,8 @@ param(
     [switch]$CodexBrief,
     [string]$CodexQuestions,
     [string]$CodexReviews,
+    [string]$CodexManagedPreview,
+    [string]$ManagedPreviewDotnet,
     [switch]$WithBuildWorkers,
     [switch]$WithLeadWorkers,
     [switch]$WithWorkerQueue,
@@ -71,6 +74,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($ManagedPreviewDotnet -and !$CodexManagedPreview) { throw 'Use -ManagedPreviewDotnet with -CodexManagedPreview.' }
+if ($CodexManagedPreview -and @($PSBoundParameters.Keys | Where-Object {
+    $_ -notin @('Editor', 'Output', 'CodexManagedPreview', 'ManagedPreviewDotnet')
+}).Count -ne 0) { throw 'Run -CodexManagedPreview as a separate scenario.' }
 if ($CodexAssetRead -and !$AssetFixtures) { throw 'Supply -AssetFixtures for the Codex asset handoff check.' }
 if ($InstallClaude -and $Claude) { throw 'Run the signed-out installation and the supplied Claude client checks separately.' }
 if ($InstallAntigravity -and $Antigravity) { throw 'Run the installation and supplied Antigravity client checks separately.' }
@@ -2879,6 +2886,23 @@ function Play-RelocatedExport($Bundle, $Expected = $report.checks.export, $Kind 
         external_save_directory_created = $true
         capture_sha256 = (Get-FileHash -LiteralPath $capture).Hash.ToLowerInvariant()
     }
+}
+
+if ($CodexManagedPreview) {
+    . (Join-Path $PSScriptRoot 'fixtures\creator_managed_preview\workspace.ps1')
+    try {
+        Exercise-ManagedPreview
+        $report.passed = $true
+    }
+    catch {
+        $report.error = $_.ToString()
+        throw
+    }
+    finally {
+        $report | ConvertTo-Json -Depth 16 | Set-Content -LiteralPath (Join-Path $run 'report.json') -Encoding UTF8
+        Write-Output $run
+    }
+    return
 }
 
 $oldDriverFiles, $oldIcdFiles = $env:VK_DRIVER_FILES, $env:VK_ICD_FILENAMES

@@ -20,7 +20,9 @@ if (args is ["--codex-login", var client, var engine, var directory])
 if (args.Length > 0 && args[0] == "app-server")
 {
     var draftFixture = Environment.GetEnvironmentVariable(CodexDraftContract.ModeVariable) == "1";
-    if (draftFixture && CodexDraftContract.IsDraftPeer(args)) await CodexDraftContract.RunPeerAsync(args);
+    if (Environment.GetEnvironmentVariable(CodexManagedPreviewContract.TraceVariable) is { Length: > 0 } managedTrace)
+        await CodexManagedPreviewContract.RunPeerAsync(managedTrace);
+    else if (draftFixture && CodexDraftContract.IsDraftPeer(args)) await CodexDraftContract.RunPeerAsync(args);
     else if (draftFixture || Environment.GetEnvironmentVariable(CodexReviewContract.ModeVariable) == "1")
         await CodexReviewContract.RunPeerAsync(args);
     else await QuestionPeer.RunAsync(args);
