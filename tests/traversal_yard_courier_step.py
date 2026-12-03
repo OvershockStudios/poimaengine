@@ -71,7 +71,9 @@ def replay(args, mode, oracle, manifest, native):
                                                gap_m=y-hit['position'][1])
             if args.gpu is not None and 38 <= sample <= 92:
                 path = native(directory / f'side-{sample:03}.bmp')
+                ui_revision = app.inspect()['ui_revision']
                 result = app.rpc('runtime.capture', guard | dict(camera=uid(CAMERA), gpu=args.gpu,
+                    ui_revision=ui_revision,
                     width=960, height=540, samples=1, capture_frames=1, lighting_path='forward',
                     reconstruction='none', reuse_renderer=True, path=path))
                 assert result['hardware'] and result['capture_written'] and result['frames_presented']==1
