@@ -417,3 +417,64 @@ WSL with a Windows executable. The Windows save archive requires an ordinary
 Windows directory. This is headless contact and ownership evidence. Inspect the
 player view separately for the reach silhouette and clearance.
 [Character motion review](../../docs/playbooks/character-motion.md#first-person)
+
+## Measure a named imported hand pose
+
+Use `measure_pose.py` on a cooked imported model before choosing joints or
+rest-local axes for a first-person grip. Declare each wrist and its
+proximal-to-distal digit chains by exact node name or model node index. Use a
+different reference clip for each side when the imported asset supplies
+separate left and right hand takes. An explicit index can disambiguate
+duplicate names.
+
+```json
+{
+  "asset": "<cooked model hash>",
+  "hands": {
+    "left": {
+      "wrist": "Wrist.L",
+      "digits": {"index": ["Index1.L", "Index2.L", "Index3.L"]},
+      "reference": {"clip": "Idle Left", "time": 0},
+      "comparison": {"time": 0}
+    },
+    "right": {
+      "wrist": "Wrist.R",
+      "digits": {"index": ["Index1.R", "Index2.R", "Index3.R"]},
+      "reference": {"clip": "Idle Right", "time": 0}
+    }
+  }
+}
+```
+
+```text
+python examples/hand-grip/measure_pose.py --binary <poima> --world <world.json> --profile <profile.json> --require-complete
+```
+
+A sample without a clip reads the imported rest pose at time zero. For each
+resolved joint, the report gives its native local translation, XYZW rotation
+and scale, its position in the wrist's affine coordinates, and the span in
+world metres from the preceding resolved entry. With a comparison sample, it
+also gives local angular change and wrist-coordinate displacement. These are
+joint landmarks. Use surface measurements for deformed finger pads.
+
+A wrist must resolve uniquely, and left and right wrist branches must be
+disjoint. The report identifies absent, ambiguous, outside-wrist, repeated,
+and out-of-order nodes and preserves resolved measurements in a partial
+report. A span never bridges an unresolved entry. `--require-complete` emits
+the partial report and exits with code 2, so an agent can stop before using it
+as input to grip authoring. Use `--windows-interop` when running a native
+Windows binary from WSL.
+
+For a native round-trip check, supply your own licensed bilateral model and
+the same profile with the `asset` field omitted:
+
+```text
+python tests/imported_hand_reference.py --binary <poima> --source <hand-model.glb> --profile <profile.json> --output <fresh-results>
+```
+
+The check imports and samples the model, stages separate static rotation
+clips from the measured references, and reads the instantiated joint
+positions at runtime. It also checks a missing joint and a joint belonging to
+the opposite wrist. A rotation clip preserves the chosen local rotations.
+Reproducing an animated reference with keyed finger translations or scales
+also requires those channels on the destination pose.

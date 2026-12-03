@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.608
+
+- Agents can [measure an imported hand pose](examples/hand-grip/README.md#measure-a-named-imported-hand-pose) relative to each wrist, compare two poses and identify missing or misassigned finger joints before authoring a grip.
+
 ## 0.0.607
 
 - Agents can [install built-in gameplay sources](docs/evidence/m2-windows-602-precompiled-source-mcp.md) into an open project through MCP before setting up a C# compiler. The installer verifies the package digest, project digest and world revision before writing.

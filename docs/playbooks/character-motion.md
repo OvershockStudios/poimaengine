@@ -11,6 +11,8 @@ both an isolated action and the transitions into and out of it.
 
 ## First person
 
+For an imported rig, [measure each hand in its wrist frame](../../examples/hand-grip/README.md#measure-a-named-imported-hand-pose) before choosing finger joints for a grip. A partial report identifies joints that need a corrected mapping.
+
 In first person, verify the static rest and equipped poses before adding motion.
 Check the arm roots, wrist and palm transforms, hand-to-prop grip and viewmodel
 clearance from the player camera and from front, side and top. Then replay the
