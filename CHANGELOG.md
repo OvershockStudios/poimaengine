@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.605
+
+- [Room ambience](docs/AUDIO_EVENTS.md) can crossfade between indoor and outdoor loops as the listener crosses a room boundary. Both loops keep their place through the transition.
+
 ## 0.0.604
 
 - [Spillway spray diagnostics](docs/WINDOWS_VFX.md) show how much water passed a port and how many particles each layer emitted, capped or dropped on the sampled tick.

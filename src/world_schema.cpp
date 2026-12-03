@@ -416,6 +416,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     const Json emitter=object_schema({{"asset",asset_id},{"gain",{{"type","number"},{"minimum",0},{"maximum",4}}},{"loop",{{"type","boolean"}}},{"enabled",{{"type","boolean"}}},{"bus",audio_bus_name},{"water_flow",std::move(water_flow)},{"foliage_rustle",rustle},
         {"rain_gain",object_schema({{"full_rain_nm",unsigned_range(1,wetness::max_rain_nm)},
             {"dry_gain",unit},{"wet_gain",unit}}, {"full_rain_nm"})},
+        {"listener_room_gain",object_schema({{"room",id},{"side",{{"enum",{"inside","outside"}}}}},{"room","side"})},
         {"listener_depth_gain",object_schema({{"onset_depth_m",bounded_number(0,10)},
             {"full_depth_m",bounded_number(.01,10)}},{"onset_depth_m","full_depth_m"})},
         {"ducking",object_schema({{"target_bus",audio_bus_name},
@@ -1191,6 +1192,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"runtime","The mix and routes freeze at session start and persist in the saved authored definition."},
         {"observation","Routed sources and voices report bus, bus_gain and effective_gain before acoustic path attenuation and output-sink gain."},
         {"metering","Opt in with runtime.audio.replay meter_buses. Bus and unassigned rows tap the routed stereo sums before shared listener effects. Master measures emitted stereo float PCM before device gain."}};
+    result["audio_listener_room_gain"]={{"available",Runtime::available() && audio_available()},
+        {"component","AudioEmitter.listener_room_gain"},{"runtime_feature","audio_listener_room_gain"},
+        {"observation","runtime.audio.inspect"},{"fade_width","AudioRoom.listener_fade_m"}};
     result["audio_listener_depth_gain"]={{"available",Runtime::available() && audio_available()},
         {"component","AudioEmitter.listener_depth_gain"},{"runtime_feature","audio_listener_depth_gain"},
         {"observation","runtime.audio.inspect"},{"transition_frames_per_tick",audio_rate/60}};

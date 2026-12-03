@@ -388,6 +388,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_audio_foliage_rustle)result["needs_audio_foliage_rustle"]=true;
     if(p.content.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
     if(p.content.needs_audio_listener_depth_gain)result["needs_audio_listener_depth_gain"]=true;
+    if(p.content.needs_audio_listener_room_gain)result["needs_audio_listener_room_gain"]=true;
     if(p.content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
     if(p.content.needs_water_currents)result["needs_water_currents"]=true;
     if(p.content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -656,6 +657,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Project water-driven audio requires a compatible simulation and audio runtime.");
     require(!content.needs_audio_foliage_rustle || runtime.at("features").value("audio_foliage_rustle",false),
         "Project foliage rustle requires a compatible runtime.");
+    require(!content.needs_audio_listener_room_gain || runtime.at("features").value("audio_listener_room_gain",false),
+        "Project listener room gain requires a compatible audio-enabled runtime.");
     require(!content.needs_audio_listener_depth_gain || runtime.at("features").value("audio_listener_depth_gain",false),
         "Project listener depth gain requires a compatible audio-enabled runtime.");
     require(!content.needs_audio_rain_gain || runtime.at("features").value("audio_rain_gain",false),
@@ -723,7 +726,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require((value.at("target_os")=="Windows" || value.at("target_os")=="Linux") && value.at("target_arch")=="x86_64","Only Windows/Linux x86_64 runtime targets are supported.");
     require(value.at("executable")== (value.at("target_os")=="Windows" ? "bin/poima.exe" : "bin/poima"),"Runtime executable path does not match target.");
     const auto& features=value.at("features");
-    fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","footstep_release_audio","audio_foliage_rustle","audio_rain_gain","audio_listener_depth_gain","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
+    fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","footstep_release_audio","audio_foliage_rustle","audio_rain_gain","audio_listener_depth_gain","audio_listener_room_gain","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
         "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
         "particle_velocity_inheritance","particle_emission_toggle","particle_weather_wind","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","cloud_depth_composition","screen_reflections","depth_of_field","foliage_motion","foliage_water_current","foliage_weather_wind",
@@ -782,6 +785,9 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require(!features.value("audio_foliage_rustle",false) ||
         (features.at("audio")==true && features.at("simulation")==true),
         "Runtime foliage rustle requires simulation and audio support.");
+    require(!features.value("audio_listener_room_gain",false) ||
+        (features.at("audio")==true && features.at("simulation")==true),
+        "Runtime listener room gain requires simulation and audio support.");
     require(!features.value("audio_listener_depth_gain",false) ||
         (features.at("audio")==true && features.at("simulation")==true),
         "Runtime listener depth gain requires simulation and audio support.");
@@ -1019,6 +1025,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.definition.needs_audio_foliage_rustle=content.needs_audio_foliage_rustle;
     result.definition.needs_audio_rain_gain=content.needs_audio_rain_gain;
     result.definition.needs_audio_listener_depth_gain=content.needs_audio_listener_depth_gain;
+    result.definition.needs_audio_listener_room_gain=content.needs_audio_listener_room_gain;
     result.definition.needs_water_buoyancy=content.needs_water_buoyancy;
     result.definition.needs_water_currents=content.needs_water_currents;
     result.definition.needs_water_surface_wakes=content.needs_water_surface_wakes;
@@ -1795,6 +1802,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.definition.needs_audio_foliage_rustle)result["needs_audio_foliage_rustle"]=true;
         if(game.definition.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
         if(game.definition.needs_audio_listener_depth_gain)result["needs_audio_listener_depth_gain"]=true;
+        if(game.definition.needs_audio_listener_room_gain)result["needs_audio_listener_room_gain"]=true;
         if(game.definition.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
         if(game.definition.needs_water_currents)result["needs_water_currents"]=true;
         if(game.definition.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;

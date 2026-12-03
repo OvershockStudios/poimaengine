@@ -150,6 +150,7 @@ Reply capabilities() {
         ",\"audio_foliage_rustle\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
         ",\"audio_rain_gain\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
         ",\"audio_listener_depth_gain\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
+        ",\"audio_listener_room_gain\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
         ",\"footstep_release_audio\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
         ",\"audio_portals\":" + boolean(POIMA_AUDIO != 0) +
         ",\"audio_water_flow\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +

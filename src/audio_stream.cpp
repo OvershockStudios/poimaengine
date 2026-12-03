@@ -152,8 +152,9 @@ struct AudioStream::Impl {
         // A rendering block can contain the end of the previous simulation tick.
         std::array<float,3> targets;
         std::uint64_t tick;
+        bool equal_power=false;
 
-        float gain(std::uint64_t sample) const {
+        float interpolate(std::uint64_t sample) const {
             const auto end=tick*audio_tick_frames;
             if (sample>=end) return targets[2];
             const auto distance=end-sample-1;
@@ -162,6 +163,10 @@ struct AudioStream::Impl {
             const float weight=1.f-static_cast<float>(offset)/static_cast<float>(audio_tick_frames);
             return previous ? std::lerp(targets[0],targets[1],weight) :
                               std::lerp(targets[1],targets[2],weight);
+        }
+        float gain(std::uint64_t sample) const {
+            const auto value=interpolate(sample);
+            return equal_power ? std::sqrt(value) : value;
         }
     };
     std::map<std::string,SourceEnvelope> source_envelopes;
@@ -267,11 +272,12 @@ struct AudioStream::Impl {
     void sample_source_envelopes(const AudioSnapshot& next,std::uint64_t tick) {
         for (const auto& source:next.sources) {
             if (!source.emitter.has_gain_modulation()) continue;
-            const auto gain=source.modulation_gain();
-            auto [entry,inserted]=source_envelopes.try_emplace(source.entity,SourceEnvelope{{gain,gain,gain},tick});
+            const bool power=source.listener_room_gain.has_value();
+            const auto target=power ? source.listener_room_gain->power : source.modulation_gain();
+            auto [entry,inserted]=source_envelopes.try_emplace(source.entity,SourceEnvelope{{target,target,target},tick,power});
             if (!inserted) {
                 auto& envelope=entry->second;
-                envelope.targets={envelope.targets[1],envelope.targets[2],gain};
+                envelope.targets={envelope.targets[1],envelope.targets[2],target};
                 envelope.tick=tick;
             }
         }

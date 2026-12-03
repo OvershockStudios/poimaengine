@@ -671,6 +671,7 @@ public:
             if(content.needs_audio_foliage_rustle)result["needs_audio_foliage_rustle"]=true;
             if(content.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
             if(content.needs_audio_listener_depth_gain)result["needs_audio_listener_depth_gain"]=true;
+            if(content.needs_audio_listener_room_gain)result["needs_audio_listener_room_gain"]=true;
             if(content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
             if(content.needs_water_currents)result["needs_water_currents"]=true;
             if(content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -1194,6 +1195,8 @@ public:
                 else throw Error(-32602,"Acoustic material lacks geometry.");
                 geometry.push_back({{"entity",e.id},{"shape",shape},{"world_matrix",g.world},{"absorption",g.material.absorption},{"scattering",g.material.scattering},{"transmission",g.material.transmission}});snapshot.geometry.push_back(std::move(g));
             }
+            for(auto& source:snapshot.sources)
+                source.listener_room_gain=audio_detail::sample_listener_room_gain(source.emitter,snapshot.room_volumes,snapshot.listener);
             snapshot.room=audio_detail::listener_room(snapshot.room_volumes,snapshot.listener);
             auto report=observe_audio(snapshot,static_cast<std::uint32_t>(frame_count));Json paths=Json::array();
             for(const auto& p:report.paths) {
@@ -1222,6 +1225,12 @@ public:
                     paths[i]["rain_gain"]={{"rain_nm",rain->rain_nm},{"full_rain_nm",rule.full_rain_nm},
                         {"dry_gain",rule.dry_gain},{"wet_gain",rule.wet_gain},{"target_gain",rain->gain}};
                     paths[i]["effective_gain"]=source.emitter.gain*source.emitter.bus_gain()*rain->gain;
+                }
+                if(const auto& layer=source.listener_room_gain) {
+                    const auto& rule=*source.emitter.listener_room_gain;
+                    paths[i]["listener_room_gain"]={{"room",rule.room},{"side",rule.inside ? "inside" : "outside"},
+                        {"edge_distance_m",layer->edge_distance_m},{"power",layer->power},{"target_gain",source.modulation_gain()}};
+                    paths[i]["effective_gain"]=source.emitter.gain*source.emitter.bus_gain()*source.modulation_gain();
                 }
                 if(const auto& layer=source.listener_depth_gain) {
                     const auto& rule=*source.emitter.listener_depth_gain;

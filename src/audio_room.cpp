@@ -30,6 +30,18 @@ bool higher_priority(const AudioRoomInstance& a,const AudioRoomInstance& b) {
     return a.settings.priority!=b.settings.priority ? a.settings.priority>b.settings.priority : a.entity<b.entity;
 }
 }
+std::optional<AudioListenerRoomGainSample> sample_listener_room_gain(const AudioEmitter& emitter,
+    std::span<const AudioRoomInstance> rooms,const Matrix4& listener) {
+    if (!emitter.listener_room_gain) return {};
+    const auto& profile=*emitter.listener_room_gain;
+    const auto room=std::ranges::find(rooms,profile.room,&AudioRoomInstance::entity);
+    if (room==rooms.end() || room->settings.listener_fade_m<=0)
+        return AudioListenerRoomGainSample{0,profile.inside ? 0.f : 1.f};
+    const double distance=edge_distance(listener,room->world,room->settings);
+    const double phase=std::clamp(distance/room->settings.listener_fade_m,0.,1.);
+    const auto inside=static_cast<float>(phase*phase*(3-2*phase));
+    return AudioListenerRoomGainSample{distance,profile.inside ? inside : 1.f-inside};
+}
 void select_room(std::optional<AudioRoomSelection>& selected, const Matrix4& listener,
                  std::string_view entity, const Matrix4& world, const AudioRoom& room) {
     if (selected && (room.priority<selected->settings.priority ||

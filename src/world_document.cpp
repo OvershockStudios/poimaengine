@@ -422,7 +422,7 @@ AudioPortal audio_portal_value(const Json& value) {
     return portal;
 }
 AudioEmitter emitter_value(const Json& v) {
-    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain","listener_depth_gain"},{"asset","gain","loop","enabled"});
+    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain","listener_depth_gain","listener_room_gain"},{"asset","gain","loop","enabled"});
     require(v.at("asset").is_string() && valid_asset_id(v.at("asset").get<std::string>()),"AudioEmitter needs a clip content hash.");
     require(v.at("gain").is_number() && std::isfinite(v.at("gain").get<double>()) && v.at("gain")>=0 && v.at("gain")<=4,"Audio gain must be in [0,4].");
     require(v.at("loop").is_boolean() && v.at("enabled").is_boolean(),"Audio loop/enabled must be Boolean.");
@@ -485,6 +485,15 @@ AudioEmitter emitter_value(const Json& v) {
             std::isfinite(full.get<double>()) && onset>=0 && full>=.01 && full<=10 &&
             full.get<double>()>onset.get<double>(),"Listener depths must satisfy 0 <= onset < full <= 10 m, with full >= 0.01 m.");
         emitter.listener_depth_gain=AudioListenerDepthGain{onset.get<double>(),full.get<double>()};
+    }
+    if(v.contains("listener_room_gain")) {
+        require(emitter.loop && !emitter.has_gain_modulation() && !v.contains("water_flow") &&
+            !v.contains("ducking"),"Listener room gain requires a looping emitter without other gain modulation or ducking.");
+        const auto& profile=v.at("listener_room_gain");
+        fields(profile,{"room","side"},{"room","side"});
+        const auto& side=profile.at("side");
+        require(side=="inside" || side=="outside","Listener room gain side must be inside or outside.");
+        emitter.listener_room_gain=AudioListenerRoomGain{identifier(profile.at("room")),side=="inside"};
     }
     if (v.contains("ducking")) {
         const auto& duck=v.at("ducking");
@@ -998,6 +1007,9 @@ static const Json* authored_foliage_motion(const Json& components) {
     return motion==mesh->end() ? nullptr : &*motion;
 }
 static void validate_template_foliage_motion(const Json& components) {
+    if(components.contains("AudioEmitter"))
+        require(!components.at("AudioEmitter").contains("listener_room_gain"),
+            "Listener room gain requires an authored world emitter outside the spawn catalog.");
     if(components.contains("AudioEmitter"))
         require(!components.at("AudioEmitter").contains("rain_gain"),
             "Rain gain is supported only on authored world emitters.");
@@ -1547,6 +1559,14 @@ void validate(const Json& doc) {
             const auto& room=audio_components.at("AudioRoom");
             if(room.contains("portal_send") && room.at("portal_send").is_number() && room.at("portal_send").get<double>()>0)
                 require(++audio_room_sends<=max_audio_room_sends,"World exceeds the audio room send limit.");
+        }
+        const auto audio_emitter=audio_components.find("AudioEmitter");
+        if(audio_emitter!=audio_components.end() && audio_emitter->contains("listener_room_gain")) {
+            const auto room=identifier(audio_emitter->at("listener_room_gain").at("room"));
+            require(entities.contains(room),"Listener room gain references a missing room entity.");
+            const auto& components=entities.at(room).at("components");
+            require(components.contains("AudioRoom") && audio_room_value(components.at("AudioRoom")).listener_fade_m>0,
+                "Listener room gain needs an AudioRoom with positive listener_fade_m.");
         }
         if(audio_components.contains("AudioPortal")) {
             require(audio_portals.size()<max_audio_portals,"World exceeds the audio portal limit.");

@@ -2919,6 +2919,7 @@ AudioSnapshot Runtime::audio_snapshot(const std::string& listener) const {
     for(auto e:impl_->topology->order)if(auto* emitter=impl_->registry.try_get<AudioEmitter>(e);emitter && emitter->enabled) {
         const auto& n=impl_->registry.get<Node>(e);
         AudioSource source{n.id,*emitter,n.world,audio_detail::sample_water_flow(*emitter,water_region())};
+        source.listener_room_gain=audio_detail::sample_listener_room_gain(*emitter,result.room_volumes,result.listener);
         source.rain_gain=audio_detail::sample_rain_gain(*emitter,impl_->wetness_live.get(),impl_->tick);
         if(emitter->listener_depth_gain) {
             if(!depth)depth=region ? region->submersion_at(result.listener[12],result.listener[13],result.listener[14]) : 0.;

@@ -332,6 +332,39 @@ Check `audio_rain_gain` in runtime capabilities and use
 `tests/audio_rain_gain.py` with an audio-enabled simulation build to compare
 the weather mix against independent native stems.
 
+## Crossfade ambience through a room opening
+
+Use the same authored `AudioRoom` ID for two looping `AudioEmitter` cues.
+Set the room's `listener_fade_m` above zero and give one cue the
+`outside` side and the other the `inside` side. For example:
+
+```json
+{"listener_room_gain":{"room":"00000000000000000000000000000040","side":"inside"}}
+```
+
+The listener at or beyond the room face hears the outside cue at its
+authored level. Within the room's local fade width, each sample uses the
+square root of complementary powers. The inside cue reaches its authored
+level after that width. Balance the two full levels in a dry audition.
+Spatial attenuation and the correlation of the recordings still affect the
+measured mix level. Set the room's `wet_gain` separately to choose reverb.
+The gain pair follows the named room when reverb priority selects another
+overlapping room.
+
+Start both logical voices once. They retain their clip cursors during
+silence, pause, re-entry and saves. A fresh stream starts from the restored
+room target and the saved logical phases. The source gain also applies to
+early reflections and portal paths. A shared room's existing reverb can
+decay from previous excitation.
+
+This profile is for authored world emitters with no other gain modulation
+or ducking. Inspect `listener_room_gain` in `runtime.audio.inspect` for the
+room, side, local distance from the nearest face, power and target gain.
+Check `audio_listener_room_gain` for compatible runtimes. Run
+`ctest --test-dir build -R audio_listener_room_gain_contract` on an
+audio-enabled simulation build to compare the stereo crossing against
+its two independent stems.
+
 ## Fade in a submerged ambience layer
 
 Bind an authored water region, then add `listener_depth_gain` to a looping

@@ -9,6 +9,7 @@ For spillway, sluice or pipe audio, see [water-driven sound](water.md#choose-a-d
 | Task | Start with | Check in the game |
 | --- | --- | --- |
 | Audio and mixing | [Audio capture and playback](../AUDIO.md) and [runtime sound events](../AUDIO_EVENTS.md) | Listen to isolated cues and the full mix. Check repetition, spatial transitions, and the actual playback device for a device issue. |
+| Crossfade the ambience across an opening | [Crossfade ambience through a room opening](../AUDIO_EVENTS.md#crossfade-ambience-through-a-room-opening) | Walk in, back out and re-enter with the same two voices. Compare their levels near the face and save in the transition. |
 | Audition a dive and return | [Compare a continuous waterline replay](../SHALLOW_WATER.md#compare-a-continuous-waterline-replay) | Start the spatial cues once in air. Carry their phase through the surface, hold at depth, then return to air and compare with a dry replay. |
 | Bring in submerged ambience | [Fade in a submerged ambience layer](../AUDIO_EVENTS.md#fade-in-a-submerged-ambience-layer) | Carry a single looping voice below onset, down to full gain, and back to air. Compare the dry lead and tail and check the voice phase after restoring. |
 | Blend rain and dry ambience | [Mix continuous ambience with rain](../AUDIO_EVENTS.md#mix-continuous-ambience-with-rain) | Play one voice per layer. Replay dry, light, and heavy rain through one listener route. Check the isolated stems and saved voice phases. |

@@ -2,6 +2,7 @@
 #pragma once
 #include "poima/scene.hpp"
 #include "poima/water_flow.hpp"
+#include <cmath>
 #include <map>
 #include <optional>
 #include <span>
@@ -40,6 +41,7 @@ struct AudioRainGain {
     float dry_gain=0,wet_gain=1;
 };
 struct AudioListenerDepthGain { double onset_depth_m,full_depth_m; };
+struct AudioListenerRoomGain { std::string room;bool inside; };
 struct AudioEmitter {
     std::string asset;
     std::shared_ptr<const AudioClip> clip;
@@ -53,7 +55,8 @@ struct AudioEmitter {
     std::optional<AudioFoliageRustle> foliage_rustle{};
     std::optional<AudioRainGain> rain_gain{};
     std::optional<AudioListenerDepthGain> listener_depth_gain{};
-    bool has_gain_modulation() const { return water_flow || foliage_rustle || rain_gain || listener_depth_gain; }
+    std::optional<AudioListenerRoomGain> listener_room_gain{};
+    bool has_gain_modulation() const { return water_flow || foliage_rustle || rain_gain || listener_depth_gain || listener_room_gain; }
 };
 struct AcousticGeometry {
     std::string entity;
@@ -69,6 +72,7 @@ struct AudioFoliageRustleSample {
 };
 struct AudioRainGainSample { std::uint32_t rain_nm;float gain; };
 struct AudioListenerDepthGainSample { double depth_m;float gain; };
+struct AudioListenerRoomGainSample { double edge_distance_m;float power; };
 struct AudioSource {
     std::string entity;
     AudioEmitter emitter;
@@ -78,7 +82,9 @@ struct AudioSource {
     float flow_gain() const { return water_flow ? water_flow->gain : 1.0f; }
     std::optional<AudioRainGainSample> rain_gain{};
     std::optional<AudioListenerDepthGainSample> listener_depth_gain{};
+    std::optional<AudioListenerRoomGainSample> listener_room_gain{};
     float modulation_gain() const {
+        if (listener_room_gain) return std::sqrt(listener_room_gain->power);
         if (listener_depth_gain) return listener_depth_gain->gain;
         if (rain_gain) return rain_gain->gain;
         return foliage_rustle ? foliage_rustle->gain : flow_gain();

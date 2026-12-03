@@ -9,6 +9,9 @@ void select_room(std::optional<AudioRoomSelection>& selected, const Matrix4& lis
 std::optional<AudioRoomSelection> listener_room(std::span<const AudioRoomInstance> rooms,
                                                const Matrix4& listener);
 
+std::optional<AudioListenerRoomGainSample> sample_listener_room_gain(const AudioEmitter& emitter,
+    std::span<const AudioRoomInstance> rooms,const Matrix4& listener);
+
 class RoomReverb {
 public:
     static constexpr std::uint32_t transition_frames=audio_rate/20;
