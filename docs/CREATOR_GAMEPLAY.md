@@ -98,6 +98,7 @@ Use `poima_reference` to read the API section you need.
 |---|---|---|
 | `ai-gameplay` | Daily routines | `authoring-sources/ai/README.md` |
 | `ai-behavior-tree` | Define and step a tree | `authoring-sources/ai/BEHAVIOR_TREE.md` |
+| `ai-water-crossing` | Full guide for sampling candidate routes | `authoring-sources/ai/WATER_CROSSING.md` |
 | `weather-cycle` | Sample a day and its weather | `reference/WEATHER_CYCLE.md` |
 | `navigation` | Bind a world | `reference/NAVIGATION.md` |
 
@@ -106,7 +107,9 @@ For compiled navigation, read **Query from compiled gameplay** in
 `weather-cycle`. Follow `next_line` with the same guide and section.
 Check the live owner and target runtime before using an engine service.
 Native navigation requires a navigation-enabled runtime and a compatible
-baked binding. C# route queries use `INavigationGame`. C# wind staging
+baked binding. C# route queries use `INavigationGame`. Games assessing water
+along those routes also declare `IWaterSampleGame` and reserve enough of the
+64 water reads shared by gameplay each tick. C# wind staging
 uses `IWeatherWindGame` and a runtime with `weather_wind_v1`. The
 weather schedule and AI decision helpers can run as ordinary C# code.
 
