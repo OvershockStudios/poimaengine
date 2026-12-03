@@ -49,7 +49,15 @@ The exact installed Editor opened a starter on a WSL share in a
 windowed check. Creator reported that C# gameplay source changed during
 the preview build and did not start a CoreCLR preview within 150 seconds.
 The checked source retained its intended contents, and the trigger for
-the guard remains unverified.
+the guard remains unverified. A separate Windows-local NTFS starter
+with matching C# source and project file bytes passed with the same
+installed Editor. The windowed **Build C# and play** action started a
+live CoreCLR session with `Uses` initialized to 43. The native Vulkan
+game view reported five presented frames. Stopping preview preserved
+the saved project revision and world, manifest and C# source hashes.
+The Editor exited normally. This check covered human-initiated preview
+on the tested NTFS volume. Agent-driven preview and frame timing were
+outside its scope.
 
 The feed, installed backend and archive checks ran on an existing
 Windows development machine. Public download, clean-machine installation
