@@ -232,7 +232,8 @@ Exports require `features.solar_irradiance`.
 To bake a solar track with the headless room baker, supply one
 `--solar-id ROOM_ID` per room in placement order and repeat
 `--solar-key MINUTE SUN_X SUN_Y SUN_Z` with the unit direction toward the
-sun at that minute. The selected opaque bake geometry can receive or
+sun at that minute. The baker checks the enabled sky and its linked
+directional light before tracing. The selected opaque bake geometry can receive or
 occlude the unit sun. The transfer excludes point lights, spot lights,
 and emission. The regular bake still supplies those static contributions.
 Rebake if the room geometry, materials or sun path changes. Add keys
@@ -242,6 +243,24 @@ Run `tests/solar_room_irradiance.py` with the same compiled module and
 arguments as `tests/solar_lighting_contract.py` to check resolved lighting,
 off-camera geometry and save continuation. Use the GPU option to read
 receiver pixels on a Windows Vulkan build.
+
+The two-room fixture selects eight keys from 15-minute training samples
+and checks independent traces at 07:00, 11:00 and 17:00. Maximum RGB
+vector error per axis is measured in linear irradiance per lux. The
+third column uses five keys selected from ten training times. The last
+column holds the noon transfer constant.
+
+| Check time | Five fixed keys | Five adaptive keys | Eight adaptive keys | Static noon |
+| --- | ---: | ---: | ---: | ---: |
+| 07:00 | 0.00454 | 0.00105 | 0.00042 | 0.04860 |
+| 11:00 | 0.01081 | 0.01078 | 0.00288 | 0.00085 |
+| 17:00 | 0.00059 | 0.00059 | 0.00078 | 0.04860 |
+
+These offline values are for the exposed room with an off-camera
+donor. The shielded room and below-horizon unit-sun controls returned
+zero. The 11:00 result still varies from the higher-density reference
+around the aperture transition. Each room and sun path needs its own
+reference checks before authoring keys.
 
 Export requires `features.irradiance_volumes` when the profile is present,
 including zero strength. Run [the room witness](../tests/room_irradiance_capture.py)

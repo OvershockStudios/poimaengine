@@ -351,6 +351,14 @@ def main():
         validate_zones(rooms, planned, args.strength, args.fade)
         solar_keys = []
         if args.solar_key or args.solar_id:
+            sky = owner.get('sky')
+            if not isinstance(sky, dict) or sky.get('enabled') is not True:
+                raise ValueError('Solar bake needs an enabled sky linked to a directional Light')
+            sun_id = sky.get('sun')
+            sun_entity = world['entities'].get(sun_id) if isinstance(sun_id, str) else None
+            sun = sun_entity.get('components', {}).get('Light') if sun_entity else None
+            if not isinstance(sun, dict) or sun.get('kind') != 'directional' or sun.get('enabled') is not True:
+                raise ValueError('Solar bake needs an enabled directional Light at the sky sun link')
             if len(args.solar_id) != len(zones) or not 2 <= len(args.solar_key) <= 8:
                 raise ValueError('Solar bake needs one ID per room and two to eight keys')
             for room_id in args.solar_id:

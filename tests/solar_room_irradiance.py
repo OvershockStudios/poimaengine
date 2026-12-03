@@ -5,12 +5,14 @@
 import json
 import math
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 from room_irradiance_capture import BLACK, BASE, box
 from solar_lighting_contract import SolarContract, main, solar_reference
 from world_particles_contract import component, near_vector, transform
-from world_terrain_contract import error, rpc, success, uid
+from world_terrain_contract import error, file_hash, rpc, success, uid
 
 from bake import bake_volume, scene_inputs, validate_probe
 
@@ -22,6 +24,8 @@ ROOMS = [((-4., .01, -6.), (-.125, 2.6, -.3), (-2., 1.05, -2.7)),
 AUTHORED_MINUTES = [360, 540, 720, 900, 1080]
 TRAINING_MINUTES = [360, 480, 540, 600, 720, 780, 840, 900, 960, 1080]
 HOLDOUT_MINUTES = [420, 660, 1020]
+DENSE_TRAINING_MINUTES = [minute for minute in range(360, 1081, 15) if minute not in HOLDOUT_MINUTES]
+BAKER = Path(__file__).resolve().parents[1] / 'examples/room-irradiance/bake.py'
 VISIBLE_GEOMETRY = [
     (DONOR, 'Warm stone apron', (-2.3, .08, -1), (1.85, .16, 1.25), [.75, .18, .065]),
     (DIVIDER, 'Stone return', (0, 1.55, -3.15), (.25, 3.1, 6.3), BLACK),
@@ -68,6 +72,59 @@ def select_training_keys(training, count):
     return selected
 
 
+def check_baker(world, environment, sun, root):
+    lo, hi, probe = ROOMS[0]
+    command = [sys.executable, str(BAKER), str(world), '--environment', environment]
+    for entity in BAKED_GEOMETRY:
+        command.extend(('--box', entity))
+    for flag, vector in (('--probe', probe), ('--minimum', lo), ('--maximum', hi)):
+        command.extend([flag, *map(str, vector)])
+    solar = ['--solar-id', ROOM_IDS[0], '--solar-key', '0', '0', '-1', '0',
+             '--solar-key', '720', '0', '1', '0']
+
+    def run(label, argv):
+        result = subprocess.run(argv, capture_output=True, text=True, timeout=20)
+        return dict(label=label, argv=argv, status=result.returncode,
+                    stdout=result.stdout, stderr=result.stderr)
+
+    before = world.read_bytes()
+    accepted = run('linked solar bake', command + solar)
+    static = run('static-only bake', command)
+    assert accepted['status'] == static['status'] == 0, (accepted, static)
+    accepted_value = json.loads(accepted['stdout'])['params']['ops'][0]['value']
+    static_value = json.loads(static['stdout'])['params']['ops'][0]['value']
+    track = accepted_value['irradiance_volumes'][0].pop('solar')
+    assert accepted_value == static_value and track['id'] == ROOM_IDS[0]
+    dark, noon = track['keys']
+    assert dark['minute_of_day'] == 0 and max(map(max, dark['irradiance_per_lux'])) == 0
+    assert noon['minute_of_day'] == 720 and max(map(max, noon['irradiance_per_lux'])) > .02
+    receipts = [accepted, static]
+    for label in ('missing-sky', 'disabled-sky', 'missing-sun', 'point-sun', 'disabled-sun'):
+        document = json.loads(before)
+        owner = document['entities'][environment]['components']['LightingEnvironment']
+        light = document['entities'][sun]['components']['Light']
+        if label == 'missing-sky':
+            del owner['sky']
+        elif label == 'disabled-sky':
+            owner['sky']['enabled'] = False
+        elif label == 'missing-sun':
+            del document['entities'][sun]
+        elif label == 'point-sun':
+            light['kind'] = 'point'
+        else:
+            light['enabled'] = False
+        path = root / f'baker-{label}.json'
+        code = json.dumps(document)
+        path.write_text(code, encoding='utf-8')
+        rejected = run(label, [*command[:2], str(path), *command[3:], *solar])
+        assert rejected['status'] == 2 and rejected['stdout'] == '', rejected
+        assert 'Solar bake needs an enabled' in rejected['stderr'], rejected
+        assert path.read_text(encoding='utf-8') == code
+        receipts.append(rejected)
+    assert world.read_bytes() == before
+    return receipts
+
+
 class SolarRoom(SolarContract):
     def author(self):
         super().author()
@@ -81,6 +138,7 @@ class SolarRoom(SolarContract):
         transaction = self.world_call('world.transact',request_id=uid(9989),
                                       base_revision=self.revision,ops=operations)
         assert transaction['committed']
+        self.measurements['baker'] = check_baker(self.world, self.environment, self.sun, self.root)
         authored = json.loads(self.world.read_bytes())
         geometry, lights = scene_inputs(authored,BAKED_GEOMETRY,[],[],768)
         assert not lights
@@ -94,13 +152,14 @@ class SolarRoom(SolarContract):
                 sample = bake_volume(geometry,(),probe,lo,hi,1.,.1,768,toward_sun=sun_direction(minute))
                 keys.append(dict(minute_of_day=minute,irradiance_per_lux=sample['irradiance']))
             room['solar'] = dict(id=room_id,keys=keys)
-            self.rooms.append(room)
-            training = []
-            for minute in TRAINING_MINUTES:
+            training = {}
+            for minute in DENSE_TRAINING_MINUTES:
                 sample = bake_volume(geometry,(),probe,lo,hi,1.,.1,768,toward_sun=sun_direction(minute))
-                training.append(dict(minute_of_day=minute,irradiance_per_lux=sample['irradiance']))
-            adaptive = select_training_keys(training,len(keys))
+                training[minute] = dict(minute_of_day=minute,irradiance_per_lux=sample['irradiance'])
+            adaptive = select_training_keys([training[minute] for minute in TRAINING_MINUTES],len(keys))
             adaptive_track = dict(solar=dict(keys=adaptive))
+            limit_track = room | dict(solar=dict(id=room_id,keys=select_training_keys(list(training.values()),8)))
+            self.rooms.append(limit_track)
             checks = []
             for minute in HOLDOUT_MINUTES:
                 reference = [bake_volume(geometry,(),probe,lo,hi,1.,.1,count,
@@ -108,10 +167,14 @@ class SolarRoom(SolarContract):
                 checks.append(dict(minute=minute,numerical_floor=transfer_error(*reference),
                     interpolation_error=transfer_error(interpolate(room,minute),reference[-1]),
                     adaptive_error=transfer_error(interpolate(adaptive_track,minute),reference[-1]),
+                    authored_error=transfer_error(interpolate(limit_track,minute),reference[-1]),
                     static_noon_error=transfer_error(keys[2]['irradiance_per_lux'],reference[-1])))
             convergence.append(dict(fixed_minutes=AUTHORED_MINUTES,training_minutes=TRAINING_MINUTES,
+                dense_training_minutes=DENSE_TRAINING_MINUTES,
+                authored_minutes=[key['minute_of_day'] for key in limit_track['solar']['keys']],
                 adaptive_minutes=[key['minute_of_day'] for key in adaptive],holdout=checks))
-        assert max(f[0] for f in self.rooms[0]['solar']['keys'][2]['irradiance_per_lux'])>.02
+        noon = next(key for key in self.rooms[0]['solar']['keys'] if key['minute_of_day'] == 720)
+        assert max(f[0] for f in noon['irradiance_per_lux'])>.02
         assert all(v==0 for key in self.rooms[1]['solar']['keys'] for face in key['irradiance_per_lux'] for v in face)
         environment = self.authored_environment | dict(irradiance_volumes=self.rooms)
         self.revision = transaction['revision']
@@ -132,6 +195,13 @@ class SolarRoom(SolarContract):
         self.legacy_lighting = self.world_call('world.lighting',revision=self.revision)
         self.measurements.update(authored_lighting=self.legacy_lighting,baked_rooms=self.rooms,
                                  held_out_reference=convergence)
+
+    def legacy(self):
+        initial = super().legacy()
+        for room, authored in zip(initial['irradiance_volumes'], self.rooms, strict=True):
+            assert room['solar_id'] == authored['solar']['id']
+            assert room['irradiance'] == authored['irradiance']
+        self.measurements['absent_module_lighting'] = initial
 
     def state(self, client, session, tick, fail_at=-1):
         result = super().state(client,session,tick,fail_at)
@@ -194,14 +264,14 @@ class SolarRoom(SolarContract):
             row = client.call('runtime.capture',dict(session_id=session,tick=tick,structure_revision=0,camera=camera,
                 path=self.native(path),width=320,height=180,gpu=self.args.gpu,samples=1,capture_frames=2,
                 lighting_path=self.args.lighting_path,reconstruction='none',scene_product_probes=SITES))
-            assert row['hardware'] and row['frames_presented']==2 and row['nvrhi_errors']==0
+            assert row['hardware'] and row['capture_written'] and row['frames_presented']==2 and row['nvrhi_errors']==0
             assert row['lighting']['irradiance_volumes']==state['lighting']['irradiance_volumes']
             probes = row['render_diagnostics']['scene_products']['probes']
             assert all(p['surface_valid'] for p in probes),probes
-            rows.append(dict(camera=camera,tick=tick,probes=probes))
+            rows.append(dict(camera=camera,tick=tick,sha256=file_hash(path),probes=probes))
         self.measurements['captures'][label] = rows
         return rows
 
 
 if __name__=='__main__':
-    main(SolarRoom)
+    main(SolarRoom, ibl_replay_supported=False)
