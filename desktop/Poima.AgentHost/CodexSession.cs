@@ -28,6 +28,7 @@ public sealed class CodexSession : IAgentSession
     public ChannelReader<JsonObject> Events => rpc.Events;
     public string DiagnosticTail => rpc.DiagnosticTail;
     public bool ShellAccessEnabled => !disableShell;
+    public bool ManagedPreviewEnabled { get; private set; }
 
     private CodexSession(AgentRpcProcess rpc, string directory, Interaction interaction, bool disableShell)
     {
@@ -146,7 +147,7 @@ public sealed class CodexSession : IAgentSession
 
     /// <summary>Open a scoped specialist thread or start or resume a regular project conversation.</summary>
     public async Task<string> OpenAsync(string? threadId = null, CancellationToken cancellation = default, string? model = null,
-        bool offerWorkers = false)
+        bool offerWorkers = false, bool offerManagedPreview = false)
     {
         if (threadId is not null) ArgumentException.ThrowIfNullOrWhiteSpace(threadId);
         var ephemeral = interaction is Interaction.Review or Interaction.Draft;
@@ -156,6 +157,8 @@ public sealed class CodexSession : IAgentSession
             throw new ArgumentException("Worker tools can only be added when starting a new project conversation.", nameof(offerWorkers));
         if (offerWorkers && ShellAccessEnabled)
             throw new InvalidOperationException("Scene delegation requires a Codex chat without shell access.");
+        if (offerManagedPreview && (interaction != Interaction.Project || threadId is not null || ShellAccessEnabled))
+            throw new InvalidOperationException("C# preview actions require a new project conversation without shell access.");
         if (model is not null) ArgumentException.ThrowIfNullOrWhiteSpace(model);
         await opening.WaitAsync(cancellation);
         try
@@ -171,7 +174,13 @@ public sealed class CodexSession : IAgentSession
             if (model is not null) parameters["model"] = model;
             if (threadId is null) parameters["ephemeral"] = ephemeral;
             else { parameters["threadId"] = threadId; parameters["excludeTurns"] = true; }
-            if (offerWorkers) parameters["dynamicTools"] = new JsonArray(CodexWorkerTool.Definition());
+            if (offerWorkers || offerManagedPreview)
+            {
+                var tools = new JsonArray();
+                if (offerWorkers) tools.Add(CodexWorkerTool.Definition());
+                if (offerManagedPreview) tools.Add(ManagedPreviewTool.Definition());
+                parameters["dynamicTools"] = tools;
+            }
             var result = await rpc.RequestAsync(threadId is null ? "thread/start" : "thread/resume", parameters, cancellation);
             var returned = result?["thread"]?["id"]?.GetValue<string>();
             if (string.IsNullOrWhiteSpace(returned) || (threadId is not null && returned != threadId))
@@ -195,6 +204,7 @@ public sealed class CodexSession : IAgentSession
                     throw ScopeError();
             }
             ThreadId = returned;
+            ManagedPreviewEnabled = offerManagedPreview;
             return returned;
         }
         catch (AgentRpcException error) when (disableShell && error.Error["code"] is JsonValue code &&

@@ -37,8 +37,24 @@ internal sealed class CreatorWindow : Window
     private readonly Button buildHistory = new() { Content = "Build history", IsVisible = false };
     private readonly Button restore = new() { Content = "Restore verified project as copy", IsVisible = false };
     private readonly Button openRecovered = new() { Content = "Open recovered project", IsVisible = false };
+    private readonly Button playAgentPreview = new() { Content = "Play C# preview", IsVisible = false };
     private readonly Button managedPreview = new() { Content = "Build C# and play", IsVisible = false };
     private WindowsManagedPreview? compiledPreview;
+    private bool agentManagedPreviewReady;
+    private bool SupportsAgentManagedPreview => options is
+        { InstalledManagedPreviewSdk: not null, InstalledGameplayBuildToolsReady: false, DevelopmentProfiles: null } &&
+        File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject)) && CanEditStarterSource(project);
+
+    private static bool CanEditStarterSource(ProjectLocation current)
+    {
+        var source = Path.GetFullPath(ManagedPreviewSource.RelativePath, current.Root);
+        var directory = Path.GetDirectoryName(source)! + Path.DirectorySeparatorChar;
+        return !current.World.StartsWith(directory, StringComparison.OrdinalIgnoreCase) &&
+            (current.InputProfile is null || !current.InputProfile.StartsWith(directory, StringComparison.OrdinalIgnoreCase)) &&
+            (current.Gameplay is not { } gameplay ||
+                !Path.GetFullPath(gameplay.GetProperty("descriptor").GetString()!, current.Root)
+                    .StartsWith(directory, StringComparison.OrdinalIgnoreCase));
+    }
     private readonly Button setupBuilds = new() { Content = "Set up gameplay builds", IsVisible = false };
     private readonly Button projectSettings = new() { Content = EditorIcons.Make("settings") };
     private readonly Button importAssets = new() { Content = "Import assets…" };
@@ -87,6 +103,12 @@ internal sealed class CreatorWindow : Window
     {
         this.project = project;
         this.options = options;
+        if (SupportsAgentManagedPreview)
+        {
+            try { ManagedPreviewSource.Recover(project.Root); }
+            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or InvalidOperationException)
+            { error = failure.Message; }
+        }
         Title = project.Name + " — Poima Creator";
         Width = 1180; Height = 760; MinWidth = 760; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -108,7 +130,8 @@ internal sealed class CreatorWindow : Window
             chat = new AgentChat(project.Root, host.Endpoint, creator: true,
                 gameplayToolStatus: options.GameplayToolStatus, gameplayToolContext: options.GameplayToolContext,
                 conversationStore: conversations, coordinateWorkers: CoordinateWorkersAsync,
-                brief: brief, readPlanningRevision: () => host.Call("world.inspect")["revision"]!.GetValue<long>());
+                brief: brief, readPlanningRevision: () => host.Call("world.inspect")["revision"]!.GetValue<long>(),
+                managedPreview: SupportsAgentManagedPreview ? HandleManagedPreviewAsync : null);
             if (draft is not null) chat.RestoreDraft(draft);
             Content = BuildContent();
         }
@@ -135,6 +158,10 @@ internal sealed class CreatorWindow : Window
             });
         };
         play.Click += async (_, _) => await PlayAsync();
+        playAgentPreview.Click += async (_, _) =>
+        {
+            if (agentManagedPreviewReady && compiledPreview is { } candidate) await PlayAsync(candidate);
+        };
         managedPreview.IsVisible = options.InstalledManagedPreviewSdk is not null &&
             File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject));
         ToolTip.SetTip(managedPreview, "Compile the gameplay source in this project and run it in the local preview. Build targets run as your user.");
@@ -317,7 +344,8 @@ internal sealed class CreatorWindow : Window
         AutomationProperties.SetName(stop, "Stop preview");
         AutomationProperties.SetName(export, "Export Windows build");
         export.IsVisible = File.Exists(Path.Combine(ProjectFiles.PreviewRuntime, "runtime.json"));
-        transport.Children.Add(play); transport.Children.Add(managedPreview); transport.Children.Add(stop);
+        transport.Children.Add(play); transport.Children.Add(playAgentPreview);
+        transport.Children.Add(managedPreview); transport.Children.Add(stop);
         transport.Children.Add(export);
         Grid.SetColumn(transport, 1); bar.Children.Add(transport);
         preview.Children.Add(bar);
@@ -384,6 +412,78 @@ internal sealed class CreatorWindow : Window
         }
     });
 
+    private async Task<JsonObject> HandleManagedPreviewAsync(ManagedPreviewRequest request, CancellationToken cancellation)
+    {
+        if (!SupportsAgentManagedPreview || options.InstalledManagedPreviewSdk is not { } sdk ||
+            closing || closeRequested || starting || exporting || verifiedPlayActive || buildTeam?.IsVerifying == true)
+            throw new InvalidOperationException("The C# preview is unavailable while the workspace has another active operation.");
+        host.RefreshState();
+        if (model.RuntimeId is not null)
+            throw new InvalidOperationException("Stop the current playtest before editing or building the C# preview.");
+        if (request.Action == "read")
+        {
+            var source = ManagedPreviewSource.Read(project.Root);
+            return new() { ["path"] = ManagedPreviewSource.RelativePath, ["source_sha256"] = source.Sha256,
+                ["text"] = source.Text };
+        }
+        cancellation.ThrowIfCancellationRequested();
+        if (request.Action == "write")
+        {
+            var written = ManagedPreviewSource.Replace(project.Root, request.ExpectedSourceSha256!, request.Source!);
+            return new() { ["path"] = ManagedPreviewSource.RelativePath, ["source_sha256"] = written.Sha256 };
+        }
+        var currentSource = ManagedPreviewSource.Read(project.Root);
+        currentSource.Require(request.ExpectedSourceSha256!);
+        using var buildCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+        checking = buildCancellation;
+        exporting = true;
+        workDescription = "Compiling C# gameplay for preview…";
+        error = null;
+        UpdateControls();
+        WindowsManagedPreview? candidate = null;
+        try
+        {
+            var current = await OpenCurrentProject();
+            if (!CanEditStarterSource(current))
+                throw new InvalidOperationException("The starter source directory overlaps saved project content.");
+            var manifestHash = WindowsManagedPreview.Hash(current.Manifest);
+            candidate = await WindowsManagedPreview.CompileAsync(current, sdk, buildCancellation.Token, currentSource);
+            var updated = await OpenCurrentProject();
+            buildCancellation.Token.ThrowIfCancellationRequested();
+            if (updated.ProjectId != current.ProjectId || updated.Revision != current.Revision ||
+                WindowsManagedPreview.Hash(updated.Manifest) != manifestHash)
+                throw new InvalidOperationException("The project changed while building gameplay. Build it again.");
+            ManagedPreviewSource.Read(updated.Root).Require(currentSource.Sha256);
+            host.RefreshState();
+            if (model.RuntimeId is not null)
+                throw new InvalidOperationException("Stop the current playtest before preparing the new preview.");
+            var configured = host.Call("desktop.gameplay.inspect");
+            var previous = compiledPreview;
+            if (previous is not null && configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly)
+                host.Call("desktop.gameplay.configure", new() { ["request_id"] = EditorModel.NewId(),
+                    ["expected_generation"] = configured["generation"]!.DeepClone(), ["profile"] = null });
+            var receipt = new JsonObject
+            {
+                ["state"] = "built", ["source_sha256"] = currentSource.Sha256,
+                ["assembly_sha256"] = candidate.Sha256, ["project_id"] = current.ProjectId,
+                ["revision"] = current.Revision, ["playtest"] = "not_run"
+            };
+            compiledPreview = candidate;
+            candidate = null;
+            agentManagedPreviewReady = true;
+            if (previous is not null) WindowsManagedPreview.Retire(previous.Directory);
+            return receipt;
+        }
+        finally
+        {
+            if (candidate is not null) WindowsManagedPreview.Retire(candidate.Directory);
+            checking = null;
+            exporting = false;
+            UpdateControls();
+            CloseWhenWorkEnds();
+        }
+    }
+
     private async Task BuildAndPlayAsync()
     {
         if (!managedPreview.IsEnabled || options.InstalledManagedPreviewSdk is not { } sdk) return;
@@ -407,6 +507,7 @@ internal sealed class CreatorWindow : Window
             var previous = compiledPreview;
             compiledPreview = candidate;
             candidate = null;
+            agentManagedPreviewReady = false;
             configuredPreview = true;
             if (previous is not null) WindowsManagedPreview.Retire(previous.Directory);
         });
@@ -436,16 +537,26 @@ internal sealed class CreatorWindow : Window
             if (preview is not null)
             {
                 preview.HumanSource?.RequireCurrent();
-                if (configured["profile"]?["assembly"]?.GetValue<string>() != preview.Assembly ||
-                    WindowsManagedPreview.Hash(preview.Assembly) != preview.Sha256)
+                if (WindowsManagedPreview.Hash(preview.Assembly) != preview.Sha256)
                     throw new InvalidOperationException("The compiled preview changed. Build C# and play again.");
+                if (configured["profile"] is null && agentManagedPreviewReady)
+                {
+                    host.Call("desktop.gameplay.configure", preview.ConfigureRequest(configured["generation"]!));
+                    configured = host.Call("desktop.gameplay.inspect");
+                }
+                if (configured["profile"]?["assembly"]?.GetValue<string>() != preview.Assembly)
+                    throw new InvalidOperationException("The selected gameplay profile changed. Build C# and play again.");
             }
             else if (compiledPreview is { } previous &&
-                configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly)
+                (agentManagedPreviewReady || configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly))
             {
-                host.Call("desktop.gameplay.configure", new() { ["request_id"] = EditorModel.NewId(),
-                    ["expected_generation"] = configured["generation"]!.DeepClone(), ["profile"] = null });
-                configured = host.Call("desktop.gameplay.inspect");
+                if (configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly)
+                {
+                    host.Call("desktop.gameplay.configure", new() { ["request_id"] = EditorModel.NewId(),
+                        ["expected_generation"] = configured["generation"]!.DeepClone(), ["profile"] = null });
+                    configured = host.Call("desktop.gameplay.inspect");
+                }
+                agentManagedPreviewReady = false;
                 compiledPreview = null;
                 WindowsManagedPreview.Retire(previous.Directory);
             }
@@ -564,7 +675,7 @@ internal sealed class CreatorWindow : Window
             host.RefreshState();
             if (model.RuntimeId is not null || chat.Busy)
                 throw new InvalidOperationException("Stop the playtest and wait for the agent before exporting.");
-            if (host.Call("desktop.gameplay.inspect")["profile"] is not null)
+            if (agentManagedPreviewReady || host.Call("desktop.gameplay.inspect")["profile"] is not null)
                 throw new InvalidOperationException("Clear the desktop gameplay profile and attach the published Native AOT game before exporting.");
 
             var name = Path.GetFileName(current.Root);
@@ -962,6 +1073,8 @@ internal sealed class CreatorWindow : Window
         projectSettings.IsEnabled = ready;
         var canPreview = ready && !verifiedPlayActive && model.RuntimeId is null;
         play.IsEnabled = canPreview && !chat.Busy;
+        playAgentPreview.IsVisible = agentManagedPreviewReady;
+        playAgentPreview.IsEnabled = play.IsEnabled;
         stop.IsEnabled = ready && !chat.Busy && model.RuntimeId is not null;
         stop.IsVisible = model.RuntimeId is not null;
         emptyPreview.IsVisible = previewSession is null && !starting;

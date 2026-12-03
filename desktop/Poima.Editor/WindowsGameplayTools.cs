@@ -81,7 +81,8 @@ internal static class WindowsGameplayTools
                 Poima configured profile `{{ProfileName}}` for `{{projectFile}}`. Agree on the game brief before editing.
                 You can author scene content and gameplay checks, verify a standalone build, and retain it for Play.
                 Use `poima_reference` with guide `creator-gameplay` and section `Check the playable build`.
-                Send the creator to Build C# and play for local preview when their .NET SDK is available.
+                If the creator granted C# preview access, use poima_managed_preview to read, edit and build the starter C# file. The creator can use Play C# preview when the tool reports that it built successfully.
+                Without that tool, the creator can use Build C# and play when the .NET SDK is available.
                 Publishing for standalone distribution requires Set up gameplay builds.
                 """;
             var canCompile = tools?.Ready == true;

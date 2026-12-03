@@ -13,19 +13,45 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
     internal ManagedPreviewInputs? HumanSource { get; init; }
 
     internal static async Task<WindowsManagedPreview> CompileAsync(ProjectLocation project, string dotnet,
-        CancellationToken cancellation)
+        CancellationToken cancellation, ManagedPreviewSource? isolatedSource = null)
     {
         var projectFile = Path.GetFullPath(StarterProject, project.Root);
-        RequireRegularPath(projectFile);
-        RequireRegularPath(dotnet);
+        if (isolatedSource is null) ManagedPreviewSource.RequireRegularPath(projectFile);
+        ManagedPreviewSource.RequireRegularPath(dotnet);
         var package = AppContext.BaseDirectory;
         var authoring = Path.Combine(package, "authoring");
         var sdk = Path.Combine(authoring, "sdk", "Poima.Gameplay.dll");
-        RequireRegularPath(sdk);
-        using var sourceGuard = new ManagedPreviewInputGuard(project.Root);
+        ManagedPreviewSource.RequireRegularPath(sdk);
+        using var sourceGuard = isolatedSource is null ? new ManagedPreviewInputGuard(project.Root) : null;
         var scratch = System.IO.Directory.CreateTempSubdirectory("poima-managed-preview-").FullName;
         try
         {
+            var buildInput = project.Root;
+            if (isolatedSource is not null)
+            {
+                buildInput = System.IO.Directory.CreateDirectory(Path.Combine(scratch, "source")).FullName;
+                projectFile = Path.Combine(buildInput, "Game.csproj");
+                File.WriteAllText(Path.Combine(buildInput, "Game.cs"), isolatedSource.Text);
+                File.WriteAllText(Path.Combine(buildInput, "NuGet.Config"),
+                    "<configuration><packageSources><clear /></packageSources></configuration>");
+                File.WriteAllText(projectFile, """
+                    <Project>
+                      <PropertyGroup>
+                        <ImportDirectoryBuildProps>false</ImportDirectoryBuildProps>
+                        <ImportDirectoryBuildTargets>false</ImportDirectoryBuildTargets>
+                        <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
+                      </PropertyGroup>
+                      <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+                      <Import Project="$(PoimaAuthoringRoot)/build/Poima.Gameplay.props" />
+                      <PropertyGroup>
+                        <AssemblyName>ProjectGameplay</AssemblyName>
+                        <RestoreConfigFile>$(MSBuildProjectDirectory)/NuGet.Config</RestoreConfigFile>
+                        <NuGetAudit>false</NuGetAudit>
+                      </PropertyGroup>
+                      <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />
+                    </Project>
+                    """);
+            }
             var environment = WindowsGameplayTools.ExportEnvironment();
             environment["PATH"] = $"{Path.GetDirectoryName(dotnet)};{environment["PATH"]}";
             environment["PoimaAuthoringRoot"] = authoring;
@@ -37,7 +63,7 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
             var output = Path.Combine(scratch, "build");
             using var deadline = new CancellationTokenSource(TimeSpan.FromMilliseconds(BuildTimeoutMilliseconds + 30_000));
             await using var owner = new AgentRpcProcess(Path.Combine(package, "poima.exe"),
-                ["world", Path.Combine(scratch, "compiler.json")], project.Root,
+                ["world", Path.Combine(scratch, "compiler.json")], buildInput,
                 requireJsonRpcVersion: true, environment: environment);
             async Task<JsonNode> Call(string method, JsonObject parameters)
             {
@@ -79,7 +105,7 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
                 await Task.Delay(250).ConfigureAwait(false);
             }
             cancellation.ThrowIfCancellationRequested();
-            sourceGuard.RequireCurrent();
+            sourceGuard?.RequireCurrent();
             if (snapshot["state"]?.GetValue<string>() != "succeeded")
             {
                 var feedback = await Call("development.diagnostics", new() { ["job_id"] = job.DeepClone(), ["limit"] = 8 })
@@ -90,11 +116,11 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
 
             var assembly = Path.Combine(output, "managed", "ProjectGameplay.dll");
             var copiedSdk = Path.Combine(output, "managed", "Poima.Gameplay.dll");
-            RequireRegularPath(assembly);
-            RequireRegularPath(copiedSdk);
+            ManagedPreviewSource.RequireRegularPath(assembly);
+            ManagedPreviewSource.RequireRegularPath(copiedSdk);
             if (Hash(copiedSdk) != Hash(sdk))
                 throw new InvalidDataException("The compiled game did not copy the installed Poima gameplay SDK.");
-            return new(scratch, assembly, Hash(assembly)) { HumanSource = sourceGuard.Inputs };
+            return new(scratch, assembly, Hash(assembly)) { HumanSource = sourceGuard?.Inputs };
         }
         catch
         {
@@ -126,12 +152,4 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 
-    private static void RequireRegularPath(string file)
-    {
-        if (!File.Exists(file))
-            throw new FileNotFoundException("The installed SDK or gameplay source is missing.", file);
-        for (string? path = file; path is not null; path = Path.GetDirectoryName(path))
-            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
-                throw new InvalidOperationException("The C# preview build requires ordinary project and tool paths.");
-    }
 }

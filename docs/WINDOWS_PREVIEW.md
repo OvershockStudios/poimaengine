@@ -65,6 +65,19 @@ diagnostic and leaves the last standalone build available. **Play** leaves
 the managed preview and opens the saved project, including any published
 Native AOT gameplay already attached to it.
 
+With the .NET SDK and without the native build tools, finish the game brief
+and enable **Allow Codex to edit and build the C# preview** in **Connection
+settings** before starting a new Codex chat. The tool reads and replaces only
+`gameplay-src/Game.cs` and builds that exact source with the installed SDK.
+The agent can prepare a fresh **Play C# preview** after each edit. Choose
+**Play C# preview** to try its result, or **Play** to open the saved project
+and leave the managed preview. A successful agent build prepares the preview
+for play. Creator reports the native preview separately after you start it.
+If a write is interrupted between moving the original and installing the
+replacement, the tool restores its sole recovery copy on the next read when
+the source path is empty. If both files exist, it keeps both and asks you to
+reconcile their contents before continuing.
+
 Use **Set up gameplay builds** to install MSVC and a Windows SDK when you
 want to publish new C# gameplay for standalone export. The full build tools
 profile also enables agent C# source editing and attachment of published

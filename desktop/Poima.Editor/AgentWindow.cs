@@ -46,6 +46,8 @@ internal sealed class AgentChat : UserControl
         "This interview can only read Poima.";
     private readonly CreatorConversationStore? conversationStore;
     private readonly Func<CodexWorkerRequest, CancellationToken, Task<JsonObject>>? coordinateWorkers;
+    private readonly Func<ManagedPreviewRequest, CancellationToken, Task<JsonObject>>? managedPreview;
+    private CancellationTokenSource? managedPreviewCall;
     private readonly CancellationTokenSource lifetime = new();
     private readonly ComboBox provider = new() { ItemsSource = new[] { "Codex", "Antigravity", "Claude Code" }, SelectedIndex = 0 };
     private readonly TextBox executable = Field("Codex executable", "codex.exe");
@@ -59,6 +61,7 @@ internal sealed class AgentChat : UserControl
     private readonly CheckBox allowBuilds = new() { Content = "Allow gameplay builds in this session" };
     private readonly CheckBox allowChecks = new() { Content = "Allow gameplay check edits in this session" };
     private readonly CheckBox allowWorkers = new() { Content = "Allow Codex to assign scene workers" };
+    private readonly CheckBox allowManagedPreview = new() { Content = "Allow Codex to edit and build the C# preview" };
     private readonly CheckBox allowShell = new() { Content = "Allow Codex shell access" };
     private readonly TextBox prompt = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 85, MaxHeight = 180 };
     private readonly AgentTranscript transcript = new();
@@ -106,13 +109,15 @@ internal sealed class AgentChat : UserControl
     public AgentChat(string projectRoot, string endpoint, bool creator = false,
         string? gameplayToolStatus = null, string? gameplayToolContext = null, CreatorConversationStore? conversationStore = null,
         Func<CodexWorkerRequest, CancellationToken, Task<JsonObject>>? coordinateWorkers = null,
-        CreatorBriefStore? brief = null, Func<long>? readPlanningRevision = null)
+        CreatorBriefStore? brief = null, Func<long>? readPlanningRevision = null,
+        Func<ManagedPreviewRequest, CancellationToken, Task<JsonObject>>? managedPreview = null)
     {
         this.projectRoot = projectRoot; this.endpoint = endpoint; this.creator = creator;
         this.gameplayToolContext = gameplayToolContext;
         replayToolContext = creator ? WindowsGameplayTools.ReplayDiagnosticContext() : null;
         this.conversationStore = conversationStore;
         this.coordinateWorkers = coordinateWorkers;
+        this.managedPreview = managedPreview;
         this.brief = brief;
         this.readPlanningRevision = readPlanningRevision;
         CheckBriefSource(out _);
@@ -143,6 +148,12 @@ internal sealed class AgentChat : UserControl
             {
                 ToolTip.SetTip(allowWorkers, "Authorize up to ten independent Codex workers and let Codex check their combined builds. Set this before starting a new chat.");
                 settings.Children.Add(allowWorkers);
+            }
+            if (managedPreview is not null)
+            {
+                AutomationProperties.SetName(allowManagedPreview, "Agent allow managed preview");
+                ToolTip.SetTip(allowManagedPreview, "Allow this Codex chat to edit the starter C# file and prepare a development preview. Start a new chat to add the tool.");
+                settings.Children.Add(allowManagedPreview);
             }
             if (gameplayToolStatus is not null)
                 settings.Children.Add(new TextBlock { Text = gameplayToolStatus, TextWrapping = TextWrapping.Wrap });
@@ -234,6 +245,11 @@ internal sealed class AgentChat : UserControl
         signIntoAntigravity.Click += async (_, _) => await (connectingTask = OpenAntigravitySignIn());
         provider.SelectionChanged += (_, _) => UpdateProvider();
         thread.TextChanged += (_, _) => UpdateConversationButtons();
+        allowManagedPreview.IsCheckedChanged += (_, _) =>
+        {
+            if (allowManagedPreview.IsChecked == true) allowShell.IsChecked = false;
+            Controls();
+        };
         allowWorkers.IsCheckedChanged += (_, _) =>
         {
             if (allowWorkers.IsChecked == true) allowShell.IsChecked = false;
@@ -246,7 +262,7 @@ internal sealed class AgentChat : UserControl
     {
         executable.IsVisible = model.IsVisible = thread.IsVisible = allowEdits.IsVisible = ProviderName == "Codex";
         allowSourceEdits.IsVisible = allowBuilds.IsVisible = allowChecks.IsVisible = ProviderName == "Codex";
-        allowShell.IsVisible = allowWorkers.IsVisible = ProviderName == "Codex";
+        allowShell.IsVisible = allowWorkers.IsVisible = allowManagedPreview.IsVisible = ProviderName == "Codex";
         agyExecutable.IsVisible = ProviderName == "Antigravity";
         claudeExecutable.IsVisible = ProviderName == "Claude Code";
         UpdateSetupButtons();
@@ -422,7 +438,9 @@ internal sealed class AgentChat : UserControl
         thread.IsReadOnly = !connect.IsEnabled; thread.IsEnabled = !closing;
         allowEdits.IsEnabled = allowSourceEdits.IsEnabled = allowBuilds.IsEnabled = allowChecks.IsEnabled =
             allowWorkers.IsEnabled = connect.IsEnabled && !interviewing;
-        allowShell.IsEnabled = connect.IsEnabled && !interviewing && allowWorkers.IsChecked != true;
+        allowManagedPreview.IsEnabled = connect.IsEnabled && !interviewing;
+        allowShell.IsEnabled = connect.IsEnabled && !interviewing &&
+            allowWorkers.IsChecked != true && allowManagedPreview.IsChecked != true;
         UpdateConversationButtons();
         UpdateBriefControls();
     }
@@ -778,7 +796,8 @@ internal sealed class AgentChat : UserControl
                 throw new InvalidOperationException("The saved Codex chat belongs to a different folder. Choose New chat to continue here.");
         }
         var id = await current.OpenAsync(resume, cancellation, chosen,
-            offerWorkers: brief?.Planning != true && resume is null && allowWorkers.IsChecked == true && coordinateWorkers is not null);
+            offerWorkers: brief?.Planning != true && resume is null && allowWorkers.IsChecked == true && coordinateWorkers is not null,
+            offerManagedPreview: brief?.Planning != true && resume is null && allowManagedPreview.IsChecked == true && managedPreview is not null);
         if (brief?.Planning == true) await current.ConfirmInterviewToolsAsync(cancellation);
         unusedConversation = resume is null ? id : null;
         thread.Text = id;
@@ -1082,7 +1101,7 @@ internal sealed class AgentChat : UserControl
     {
         if (session is not { } current || !stop.IsEnabled) return;
         var id = activeTurn;
-        cancelRequested = true; Controls();
+        cancelRequested = true; managedPreviewCall?.Cancel(); Controls();
         if (questionCard is { } pendingQuestion) pendingQuestion.IsEnabled = false;
         foreach (var card in codexPoimaApprovals.Keys) card.IsEnabled = false;
         try
@@ -1135,6 +1154,7 @@ internal sealed class AgentChat : UserControl
     private async Task Retire(IAgentSession current, string message, bool keepDraftImages = false)
     {
         if (!ReferenceEquals(session, current)) return;
+        managedPreviewCall?.Cancel();
         session = null; ready = false; activeTurn = null; submitting = false; cancelRequested = false;
         submittedCodexTurn = null;
         ClearApprovals();
@@ -1170,7 +1190,11 @@ internal sealed class AgentChat : UserControl
         if (message["id"] is JsonNode requestId)
         {
             if (method == "item/tool/call")
-                _ = HandleWorkerCallAsync(current, requestId, parameters);
+            {
+                if (CodexWorkerTool.Text(parameters?["tool"]) == ManagedPreviewTool.Name)
+                    _ = HandleManagedPreviewCallAsync(current, requestId, parameters!);
+                else _ = HandleWorkerCallAsync(current, requestId, parameters);
+            }
             else if (method == "item/tool/requestUserInput")
             {
                 if (!ShowQuestions(current, requestId, parameters)) _ = RejectUnsupported(current, requestId, method);
@@ -1218,6 +1242,7 @@ internal sealed class AgentChat : UserControl
         else if (method == "turn/completed")
         {
             var id = parameters?["turn"]?["id"]?.GetValue<string>();
+            if (id is not null && activeTurn == id) managedPreviewCall?.Cancel();
             if (id is not null) completed.Add(id);
             if (activeTurn == id) activeTurn = null;
             status.Text = "Turn " + parameters?["turn"]?["status"] + (parameters?["turn"]?["error"] is { } error ? ": " + error.ToJsonString() : "");
@@ -1233,6 +1258,34 @@ internal sealed class AgentChat : UserControl
             ClearApprovals(); Append("\n"); Controls();
         }
         else if (method == "error") status.Text = parameters?.ToJsonString();
+    }
+
+    private async Task HandleManagedPreviewCallAsync(IAgentSession current, JsonNode requestId, JsonObject parameters)
+    {
+        JsonObject response;
+        try
+        {
+            if (parameters["namespace"] is not null || managedPreview is null || allowManagedPreview.IsChecked != true ||
+                brief?.Planning == true || current is not CodexSession { ShellAccessEnabled: false, ManagedPreviewEnabled: true })
+                throw new InvalidOperationException("Enable C# preview actions in Connection settings and start a new Codex chat.");
+            if (cancelRequested || activeTurn is null ||
+                CodexWorkerTool.Text(parameters["threadId"]) != current.ConversationId ||
+                CodexWorkerTool.Text(parameters["turnId"]) != activeTurn ||
+                CodexWorkerTool.Text(parameters["callId"]) is not { Length: > 0 and <= 256 })
+                throw new InvalidOperationException("C# preview actions require the current Codex turn.");
+            if (managedPreviewCall is not null)
+                throw new InvalidOperationException("Wait for the current C# preview action to finish.");
+            var request = ManagedPreviewTool.Read(parameters["arguments"]);
+            using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            managedPreviewCall = cancellation;
+            try { response = CodexWorkerTool.Response(true, await managedPreview(request, cancellation.Token)); }
+            finally { managedPreviewCall = null; }
+        }
+        catch (Exception failure)
+        {
+            response = CodexWorkerTool.Response(false, new JsonObject { ["error"] = failure.Message });
+        }
+        if (!closing && ReferenceEquals(session, current)) await Reply(current, requestId, response);
     }
 
     private async Task HandleWorkerCallAsync(IAgentSession current, JsonNode requestId, JsonObject? parameters)
