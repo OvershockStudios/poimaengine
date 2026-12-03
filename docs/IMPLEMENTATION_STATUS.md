@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.524**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.525**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A Windows Creator trial exported revision 1 from Build History while revision 2 remained current. All 58 ZIP members matched the selected build. Cancelling the picker or changing the selected bundle before export produced no archive. This used updated Creator assemblies with the 0.0.520 native installation. [Project recovery](PROJECT_RECOVERY.md)
 
 On AMD and NVIDIA, five moving-camera views of two terrain tiles and a split rigid mesh kept identical foreground pixels when a separate group requested 40,960 excess patches. Overlapping surfaces still fall back together if the group is too expensive. Against dense reference geometry, the split mesh's silhouette error reached 5 pixels at the 95th percentile. [Displacement captures and bounds](evidence/m2-connected-displacement-budget.md)
 

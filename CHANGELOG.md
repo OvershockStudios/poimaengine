@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.525
+
+- Build History can save any retained, verified game as a ZIP. Selecting an earlier build leaves the current project and latest verified build in place. [Build recovery and sharing](docs/PROJECT_RECOVERY.md)
+
 ## 0.0.524
 
 - Terrain and rigid meshes keep their surface relief when a separate group of geometry exceeds the tessellation budget. The renderer keeps touching surfaces together and uses the same decision for their shadows. [Displacement budget and limits](docs/MATERIAL_DISPLACEMENT.md)
