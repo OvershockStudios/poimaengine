@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "poima/render_batches.hpp"
 #include "../src/render_shadow_batches.hpp"
+#include "../src/render_displacement_budget.hpp"
 #include <array>
 #include <iostream>
 #include <string>
@@ -358,6 +359,33 @@ void shadow_index_range_keys() {
     catch(const std::invalid_argument&) {incomplete=true;}
     check(incomplete,"Shadow range span omitted a requested layer slot.");
 }
+void displacement_groups() {
+    using namespace poima::render_displacement;
+    const auto box=[](double x,double end) { return poima::Bounds{{x,0,0},{end,1,1}}; };
+    const std::array<BudgetDrawable,5> seam{{
+        {box(0,1),"near-a",5,true},
+        {box(1,2),"hidden-connector",0,false},
+        {box(2,3),"near-b",5,false},
+        {box(4,6),"large",16,true},
+        {box(-4,-2),"shadow",2,false}
+    }};
+    const auto selection=select_budget(seam,{0,0,0},12);
+    check(selection.groups==3 && selection.rejected_groups==1,"Unexpected active seam group counts");
+    check(selection.admitted[0] && selection.admitted[1] && selection.admitted[2] &&
+        !selection.admitted[3] && selection.admitted[4],"Culled bridge did not hold connected consumers together");
+    const auto cannot_split=select_budget(seam,{0,0,0},8);
+    check(!cannot_split.admitted[0] && !cannot_split.admitted[2] && cannot_split.admitted[4],
+        "Seam split when joined cost exceeded capacity");
+    const std::array<BudgetDrawable,3> priorities{{
+        {box(-3,-2),"z",6,true},{box(2,3),"a",6,true},{box(-.5,.5),"shade-only",6,false}
+    }};
+    const auto tie=select_budget(priorities,{0,0,0},6);
+    check(tie.admitted[1] && tie.rejected_groups==2,"Priority did not favor camera and stable entity ID");
+    const auto moved=select_budget(priorities,{-4,0,0},6);
+    check(moved.admitted[0] && moved.rejected_groups==2,"Moving eye did not reprioritize separated groups");
+    const std::array<BudgetDrawable,max_group_drawables+1> too_many{};
+    check(!select_budget(too_many,{0,0,0},6).groups,"An over-limit input attempted pairwise grouping");
+}
 } // namespace
 
 int main() {
@@ -366,8 +394,8 @@ int main() {
         wide_batch_and_gaps();many_keys_and_deterministic_cohort();
         shadow_layer_partitions();shadow_exhaustive_masks_and_wide_cohort();
         shadow_count_and_index_boundaries();shadow_invalid_layer_masks();
-        nonadjacent_opaque_shadow_groups();shadow_index_range_keys();
-        std::cout<<"11 portable render batch groups passed, "<<checks<<" checks\n";
+        nonadjacent_opaque_shadow_groups();shadow_index_range_keys();displacement_groups();
+        std::cout<<"12 portable render batch groups passed, "<<checks<<" checks\n";
         return 0;
     } catch(const std::exception& error) {
         std::cerr<<error.what()<<'\n';return 1;

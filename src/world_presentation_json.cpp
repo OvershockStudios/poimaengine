@@ -87,6 +87,10 @@ static Json draw_counts_json(const DrawCounts& c) {
         {"displacement_requested",c.displacement_requested},{"displacement_draws",c.displacement_draws},
         {"displacement_patches",c.displacement_patches},{"displacement_segment_cap",c.displacement_segment_cap},
         {"displacement_budget_fallback",c.displacement_budget_fallback},
+        {"displacement_rejected_patches",c.displacement_rejected_patches},
+        {"displacement_budget_groups",c.displacement_budget_groups},
+        {"displacement_rejected_groups",c.displacement_rejected_groups},
+        {"displacement_group_limit",c.displacement_group_limit},
         {"streamed_draws",c.streamed_draws},{"streamed_vertex_bytes",c.streamed_vertex_bytes},{"streamed_index_bytes",c.streamed_index_bytes},
         {"sprite_instances",c.sprite_instances},{"sprite_batches",c.sprite_batches}};
     if(c.mesh_lod) {

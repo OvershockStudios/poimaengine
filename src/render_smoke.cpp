@@ -72,6 +72,7 @@
 #include "render_sky.hpp"
 #include "render_scene_draw.hpp"
 #include "render_displacement.hpp"
+#include "render_displacement_budget.hpp"
 #include "render_vertex_color.hpp"
 #include "render_shadow_batches.hpp"
 #include "render_shadows.hpp"
@@ -2423,6 +2424,12 @@ struct Context {
         std::size_t mutable_stream_count=0;
         bool found_water_ripples=false;
         std::shared_ptr<MeshLodDiagnostics> mesh_lod;
+        struct DisplacementCandidate {
+            render_displacement::BudgetDrawable budget;
+            std::size_t index;
+            std::uint32_t submissions;
+        };
+        std::vector<DisplacementCandidate> displacement_candidates;
         for(std::size_t list=0;list<world_drawables.size();++list)for(const auto& object:world_drawables[list]) {
             if(water_parameters && object.water_region_surface) {
                 require(list==0 && object.mesh && object.stream_geometry && !object.mutable_geometry && !object.cast_shadows &&
@@ -2637,21 +2644,54 @@ struct Context {
             if(item.displacement) {
                 const auto submissions=std::popcount(item.shadow_mask)+unsigned(scene_visible && item.camera_visible);
                 pending_draws.displacement_draws+=submissions;
-                pending_draws.displacement_patches+=std::uint64_t(submissions)*(item.geometry.count/3);
+                const auto patches=std::uint64_t(submissions)*(item.geometry.count/3);
+                pending_draws.displacement_patches+=patches;
+                // Keep offscreen drawables in the connectivity test so that
+                // clipping cannot separate two pieces of a connected surface.
+                if(displacement_candidates.size()<=render_displacement::max_group_drawables)
+                    displacement_candidates.push_back({{bounds,{},patches,scene_visible && item.camera_visible},
+                        draws.size(),submissions});
             }
             draws.push_back(std::move(item));
         }
         if(pending_draws.displacement_patches>render_schedule::max_height_input_patches) {
-            // Keep the base surface contiguous. Every view and tile drops
-            // height in the same frame, including off-camera casters.
-            for(auto& draw:draws) {
-                draw.displacement.reset();
-                draw.displacement_bindings=nullptr;
+            const auto requested=pending_draws.displacement_patches;
+            if(displacement_candidates.size()<=render_displacement::max_group_drawables) {
+                std::array<render_displacement::BudgetDrawable,render_displacement::max_group_drawables> inputs{};
+                for(std::size_t i=0;i<displacement_candidates.size();++i) {
+                    inputs[i]=displacement_candidates[i].budget;
+                    inputs[i].id=draws[displacement_candidates[i].index].entity_id;
+                }
+                const auto& eye=scene->camera_world;
+                const auto groups=render_displacement::select_budget(
+                    std::span(inputs).first(displacement_candidates.size()),{eye[12],eye[13],eye[14]},
+                    render_schedule::max_height_input_patches);
+                pending_draws.displacement_budget_groups=groups.groups;
+                pending_draws.displacement_rejected_groups=groups.rejected_groups;
+                for(std::size_t i=0;i<displacement_candidates.size();++i) {
+                    if(groups.admitted[i])continue;
+                    const auto& candidate=displacement_candidates[i];
+                    auto& draw=draws[candidate.index];
+                    draw.displacement.reset();
+                    draw.displacement_bindings=nullptr;
+                    pending_draws.displacement_draws-=candidate.submissions;
+                    pending_draws.displacement_patches-=candidate.budget.patches;
+                }
+            } else {
+                // The bounded broad phase cannot establish independent seam
+                // groups in this frame. Keep the legacy whole-frame base path.
+                for(auto& draw:draws) {
+                    draw.displacement.reset();
+                    draw.displacement_bindings=nullptr;
+                }
+                pending_draws.displacement_group_limit=true;
+                pending_draws.displacement_draws=0;
+                pending_draws.displacement_patches=0;
             }
-            pending_draws.displacement_budget_fallback=true;
-            pending_draws.displacement_draws=0;
-            pending_draws.displacement_patches=0;
-        } else if(pending_draws.displacement_patches) {
+            pending_draws.displacement_rejected_patches=requested-pending_draws.displacement_patches;
+            pending_draws.displacement_budget_fallback=pending_draws.displacement_patches==0;
+        }
+        if(pending_draws.displacement_patches) {
             const auto max_segments=render_schedule::max_height_segments;
             constexpr auto work_budget=8192.0 * render_schedule::max_height_segments * render_schedule::max_height_segments;
             const auto estimate=static_cast<std::uint32_t>(std::sqrt(work_budget/
