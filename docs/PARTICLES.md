@@ -95,6 +95,7 @@ to repeat the check from a relocated game with the authoring project
 unavailable. From WSL, add `--windows-interop --output <windows-path>`.
 A Windows Vulkan build can also capture and check the authored scene using
 `--gpu 0 --gpu-lock <path>`.
+See the [Windows qualification](evidence/m2-particle-emission-toggle.md).
 
 ## Carry motion into detached spray
 
