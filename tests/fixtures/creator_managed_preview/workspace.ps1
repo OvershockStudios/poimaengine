@@ -1,33 +1,46 @@
 # SPDX-License-Identifier: Apache-2.0
 # Uses the shared Creator workspace controls and owns one SDK-only test window.
-function Exercise-ManagedPreview {
-    $peer = (Resolve-Path -LiteralPath $CodexManagedPreview).Path
-    $sdk = if ($ManagedPreviewDotnet) { (Resolve-Path -LiteralPath $ManagedPreviewDotnet).Path } else {
-        (Get-Command dotnet.exe -CommandType Application -ErrorAction Stop).Source
-    }
-    $trace = (New-Item -ItemType Directory -Path (Join-Path $run 'managed-preview-trace')).FullName
-    $stage = Join-Path $run 'engine'
-    Copy-Item -LiteralPath $package -Destination $stage -Recurse
-    $cli = Join-Path $stage 'poima.exe'
-    $contextHost = Join-Path $stage 'Poima.CreatorManagedPreview.Host.exe'
+function Install-ManagedPreviewTestHost($Sdk, $Stage) {
     $fixture = Join-Path $PSScriptRoot 'Poima.CreatorManagedPreview.Host.csproj'
     $hostOutput = Join-Path $run 'sdk-host'
     $fixtureSource = (New-Item -ItemType Directory -Path (Join-Path $run 'sdk-host-source')).FullName
     Copy-Item -LiteralPath $fixture, (Join-Path $PSScriptRoot 'Program.cs') -Destination $fixtureSource
     $fixture = Join-Path $fixtureSource (Split-Path -Leaf $fixture)
     $buildArguments = @('build', $fixture, '--output', $hostOutput, '--disable-build-servers', '-p:NuGetAudit=false',
-        "-p:PoimaPackage=$stage", "-p:RestoreSources=$fixtureSource")
-    & $sdk @buildArguments | Set-Content -LiteralPath (Join-Path $run 'sdk-host-build.txt')
+        "-p:PoimaPackage=$Stage", "-p:RestoreSources=$fixtureSource")
+    & $Sdk @buildArguments | Set-Content -LiteralPath (Join-Path $run 'sdk-host-build.txt')
     if ($LASTEXITCODE -ne 0) { throw 'The SDK-only Creator test host did not build.' }
-    Get-ChildItem -LiteralPath $hostOutput -Filter 'Poima.CreatorManagedPreview.Host.*' | Copy-Item -Destination $stage
+    Get-ChildItem -LiteralPath $hostOutput -Filter 'Poima.CreatorManagedPreview.Host.*' | Copy-Item -Destination $Stage
     # The native bridge cohosts CoreCLR with the Creator process. Launch with
     # the package's own runtime and dependency configuration.
     foreach ($extension in @('runtimeconfig.json', 'deps.json')) {
-        $runtimeFile = Join-Path $stage "Poima.Editor.$extension"
-        Copy-Item -LiteralPath $runtimeFile -Destination (Join-Path $stage "Poima.CreatorManagedPreview.Host.$extension") -Force
+        $runtimeFile = Join-Path $Stage "Poima.Editor.$extension"
+        Copy-Item -LiteralPath $runtimeFile -Destination (Join-Path $Stage "Poima.CreatorManagedPreview.Host.$extension") -Force
+    }
+    return (Join-Path $Stage 'Poima.CreatorManagedPreview.Host.exe')
+}
+
+function Exercise-ManagedPreview {
+    $peer = (Resolve-Path -LiteralPath $CodexManagedPreview).Path
+    $sdk = if ($ManagedPreviewDotnet) { (Resolve-Path -LiteralPath $ManagedPreviewDotnet).Path } else {
+        (Get-Command dotnet.exe -CommandType Application -ErrorAction Stop).Source
+    }
+    $trace = (New-Item -ItemType Directory -Path (Join-Path $run 'managed-preview-trace')).FullName
+    $stage = $package
+    if (!$WithInstalledPreviewToolchain -or $WithDevelopmentPreviewExport) {
+        $stage = Join-Path $run 'engine'
+        Copy-Item -LiteralPath $package -Destination $stage -Recurse
+    }
+    $cli = Join-Path $stage 'poima.exe'
+    if ($WithInstalledPreviewToolchain) {
+        $contextHost = Join-Path $stage (Split-Path -Leaf $exe)
+    } else {
+        $contextHost = Install-ManagedPreviewTestHost $sdk $stage
     }
     $report.checks.managed_preview = [ordered]@{
-        prerequisite_fixture = 'Installed x64 .NET SDK with MSVC and Windows SDK capability omitted in the test host'
+        prerequisite_fixture = if ($WithInstalledPreviewToolchain) { 'Normal Creator startup with installed x64 SDK, MSVC and Windows SDK' } else {
+            'Installed x64 .NET SDK with MSVC and Windows SDK capability omitted in the test host'
+        }
         peer_sha256 = (Get-FileHash -LiteralPath $peer).Hash.ToLowerInvariant()
         host_sha256 = (Get-FileHash -LiteralPath $contextHost).Hash.ToLowerInvariant()
     }
@@ -103,17 +116,40 @@ function Exercise-ManagedPreview {
         $start = [Diagnostics.ProcessStartInfo]::new($contextHost)
         $start.UseShellExecute = $false
         $start.WorkingDirectory = $stage
-        $start.Arguments = ('"{0}" "{1}" "{2}"' -f $manifest, $endpoint, $sdk)
+        $start.Arguments = if ($WithInstalledPreviewToolchain) {
+            ('--creator "{0}" --endpoint "{1}" --projects "{2}" --software-ui --samples 1' -f $manifest, $endpoint, $projects)
+        } else {
+            ('"{0}" "{1}" "{2}"' -f $manifest, $endpoint, $sdk)
+        }
         $start.EnvironmentVariables['POIMA_TEST_CODEX_MANAGED_PREVIEW_TRACE'] = $trace
         $temp = (New-Item -ItemType Directory -Path (Join-Path $run 'process-temp')).FullName
         $start.EnvironmentVariables['TEMP'] = $temp
         $start.EnvironmentVariables['TMP'] = $temp
         $owner = [Diagnostics.Process]::Start($start)
         $window = Wait-For 'the SDK-only Creator window' { Find-Window "$name*Poima Creator" } 40
+        if ($WithInstalledPreviewToolchain) {
+            $null = Wait-For 'ordinary C# build action' { Find-Control 'Build C# and play' -Enabled }
+            $null = Wait-For 'standalone build action' { Find-Control 'Export Windows build' -Enabled }
+            $policy = Read-ManagedNative 'development.profiles' @{} 'managed-installed-profile'
+            $full = @($policy.profiles | Where-Object {
+                $_.name -ceq 'creator' -and $_.publish -and $_.gameplay_adopt -and $_.gameplay_source -and !$_.precompiled_only
+            })
+            if ($full.Count -ne 1) { throw 'Normal Creator startup did not discover the installed Native AOT tools.' }
+            $read = Read-ManagedNative 'project.source.read' @{
+                profile = 'creator'; project = 'project.poimaproject'; path = 'gameplay-src/Game.cs'
+            } 'managed-installed-source-read'
+            if ($read.sha256 -cne (Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant()) {
+                throw 'The installed profile did not serve the exact C# source through its existing route.'
+            }
+            $report.checks.managed_preview.installed_profile = $full[0]
+        }
         $settings = Wait-For 'Connection settings' { Find-Control 'Connection settings' -Enabled }
         $expander = $settings.GetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern)
         $expander.Expand()
         Set-ControlText 'Codex executable' $peer
+        if ($WithInstalledPreviewToolchain) {
+            $null = Wait-For 'installed Native AOT status' { Find-Control 'C# gameplay builds are ready.' }
+        }
         $setting = Wait-For 'managed preview permission' { Find-Control 'Agent allow managed preview' -Enabled }
         $toggle = $setting.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
         if ($toggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) { throw 'Preview permission must default off.' }
@@ -130,6 +166,13 @@ function Exercise-ManagedPreview {
         $setting.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
         if ($shell.Current.IsEnabled -or $shellToggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) {
             throw 'Headless gameplay permission did not clear shell access.'
+        }
+        foreach ($approval in @('Agent allow gameplay builds', 'Agent allow source edits', 'Agent allow gameplay checks')) {
+            $control = Wait-For $approval { Find-Control $approval }
+            $separate = $control.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+            if ($separate.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) {
+                throw "Managed preview consent also enabled $approval."
+            }
         }
         $expander.Collapse()
         Invoke-Control 'New chat'
@@ -179,6 +222,29 @@ function Exercise-ManagedPreview {
         }
         $report.checks.managed_preview.headless = @{ idle = $idle; movement = $moving; forward_metres = $forward }
 
+        $policy = Read-ManagedNative 'development.profiles' @{} 'managed-profile'
+        if ($WithInstalledPreviewToolchain) {
+            $current = @($policy.profiles | Where-Object { $_.name -ceq 'creator' })
+            if ($current.Count -ne 1 -or $current[0].fingerprint -cne $full[0].fingerprint -or !$current[0].publish) {
+                throw 'The managed preview changed the installed Native AOT profile.'
+            }
+        } else {
+            $profiles = @($policy.profiles | Where-Object { $_.name -ceq 'creator' -and $_.precompiled_only })
+            $denial = Read-ManagedNative 'development.compile' @{
+                request_id = [guid]::NewGuid().ToString('N'); executable = $sdk
+                project = $projectFile; output = (Join-Path $run 'denied-compile')
+            } 'managed-legacy-compile-refused' -ExpectError
+            if ($profiles.Count -ne 1 -or $denial.code -ne -32004 -or (Test-Path -LiteralPath (Join-Path $run 'denied-compile'))) {
+                throw 'The agent preview changed the native profile authority.'
+            }
+        }
+
+        if ($WithInstalledPreviewToolchain -and !$WithDevelopmentPreviewExport) {
+            Close-Owner
+            $report.checks.managed_preview.editor_exit = $owner.ExitCode
+            return
+        }
+
         Invoke-Control 'Play C# preview'
         $null = Wait-For 'a presented managed frame' {
             $status = Find-ControlId 'preview-status'
@@ -194,15 +260,6 @@ function Exercise-ManagedPreview {
         } 'managed-native-b'
         if ($runtime.module.backend -cne 'coreclr' -or $runtime.module.assembly_sha256 -cne $b.assembly_sha256 -or
             $runtime.module.values.Uses -ne 43) { throw 'Native playback did not load build B and initialize its state.' }
-        $policy = Read-ManagedNative 'development.profiles' @{} 'managed-profile'
-        $profiles = @($policy.profiles | Where-Object { $_.name -ceq 'creator' -and $_.precompiled_only })
-        $denial = Read-ManagedNative 'development.compile' @{
-            request_id = [guid]::NewGuid().ToString('N'); executable = $sdk
-            project = $projectFile; output = (Join-Path $run 'denied-compile')
-        } 'managed-legacy-compile-refused' -ExpectError
-        if ($profiles.Count -ne 1 -or $denial.code -ne -32004 -or (Test-Path -LiteralPath (Join-Path $run 'denied-compile'))) {
-            throw 'The agent preview changed the native profile authority.'
-        }
         $report.checks.managed_preview.native = $runtime
         $report.checks.managed_preview.presented_frames = $presented.views.game.frames_presented
         Invoke-Control 'Stop preview'

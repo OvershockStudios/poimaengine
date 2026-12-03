@@ -50,6 +50,7 @@ param(
     [string]$CodexManagedPreview,
     [string]$ManagedPreviewDotnet,
     [switch]$WithDevelopmentPreviewExport,
+    [switch]$WithInstalledPreviewToolchain,
     [switch]$WithBuildWorkers,
     [switch]$WithLeadWorkers,
     [switch]$WithWorkerQueue,
@@ -75,11 +76,11 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if (($ManagedPreviewDotnet -or $WithDevelopmentPreviewExport) -and !$CodexManagedPreview) {
+if (($ManagedPreviewDotnet -or $WithDevelopmentPreviewExport -or $WithInstalledPreviewToolchain) -and !$CodexManagedPreview) {
     throw 'Use the managed preview options with -CodexManagedPreview.'
 }
 if ($CodexManagedPreview -and @($PSBoundParameters.Keys | Where-Object {
-    $_ -notin @('Editor', 'Output', 'CodexManagedPreview', 'ManagedPreviewDotnet', 'WithDevelopmentPreviewExport')
+    $_ -notin @('Editor', 'Output', 'CodexManagedPreview', 'ManagedPreviewDotnet', 'WithDevelopmentPreviewExport', 'WithInstalledPreviewToolchain')
 }).Count -ne 0) { throw 'Run -CodexManagedPreview as a separate scenario.' }
 if ($CodexAssetRead -and !$AssetFixtures) { throw 'Supply -AssetFixtures for the Codex asset handoff check.' }
 if ($InstallClaude -and $Claude) { throw 'Run the signed-out installation and the supplied Claude client checks separately.' }

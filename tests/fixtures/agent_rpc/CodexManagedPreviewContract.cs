@@ -35,6 +35,16 @@ internal static class CodexManagedPreviewContract
         void Retain(string direction, JsonObject message, string? wire = null) => File.AppendAllText(log,
             new JsonObject { ["direction"] = direction, ["message"] = message.DeepClone(), ["wire"] = wire }.ToJsonString() + "\n");
 
+        var arguments = Environment.GetCommandLineArgs();
+        Check(arguments.Contains("features.shell_tool=false", StringComparer.Ordinal) &&
+            !arguments.Any(argument => argument.Contains(".approval_mode=", StringComparison.Ordinal)),
+            "The preview fixture unexpectedly received shell access or preapproved MCP operations.");
+        Retain("peer", new JsonObject
+        {
+            ["kind"] = "launch",
+            ["arguments"] = new JsonArray(arguments.Select(argument => (JsonNode?)JsonValue.Create(argument)).ToArray())
+        });
+
         while (await ReceiveAsync() is { } request)
         {
             if (request["id"] is not { } id) continue;

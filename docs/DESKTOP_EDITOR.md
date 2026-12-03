@@ -238,6 +238,13 @@ then runs the folder's `Play.cmd` twice from a separate working directory
 with a nonempty replay. The two native reports record the exact assembly,
 presented frames, gameplay values, and fresh startup state.
 
+Add `-WithInstalledPreviewToolchain` on a Windows machine with the x64 .NET 10
+SDK, MSVC and a Windows SDK. The same scenario uses normal Creator startup
+and checks that the restricted starter preview and the Native AOT profile are
+both available. It verifies the prepared gameplay headlessly. Opting into
+preview leaves the separate gameplay build, source-edit and check permissions
+at their defaults.
+
 ## C# gameplay iteration
 
 **Window → C# Gameplay** configures a prebuilt game assembly for this editor session. Play loads it before ticking; paused controls inspect and edit typed fields or reload a compatible assembly while retaining state. The same guarded operations are available to agents. See [C# gameplay in the editor](EDITOR_GAMEPLAY.md) for configuration, reload, draft and failure behavior. Compile through your IDE or `dotnet build`; automatic compilation and persistent launch profiles remain unfinished.
