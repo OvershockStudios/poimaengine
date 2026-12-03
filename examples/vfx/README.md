@@ -40,3 +40,6 @@ Use the [same preview and apply workflow](../../packages/vfx/README.md#bind-spra
 with `--port` and the existing landing source as `--parent`. Bind a cooked
 soft-disc image. In a held view, compare the landing while flowing, after
 the gate is sealed and the mist expires, and after reopening.
+
+See the [flow and matched-camera qualification](../../docs/evidence/m2-spillway-layer-recipe.md)
+for the observed gate stages and the spray refinement.
