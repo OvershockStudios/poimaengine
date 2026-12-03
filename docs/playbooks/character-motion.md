@@ -62,6 +62,16 @@ interval, shift the visibility change to a fully occluded pose or use an
 explicit draw transition. Check the returned empty pose and capture the
 same input sequence at normal speed through both joins.
 
+For an authored grip that already follows the prop, measure pads through the
+use clip before replacing finger animation. A small hinge correction can
+be a held one-key additive clip masked to the joint. Use the rest pose
+as its reference, then ramp the layer weight on once it can improve contact
+and off before opening the hand. Check both the fitted pad and other vertices
+on that digit at the tightest contact and during both ramps. Keep the original
+thumb or finger motion in the base clip.
+[Author a hinge clip](../ANIMATION_ASSETS.md#author-joint-rotation-clips) ·
+[Drive the layer weight](../RUNTIME_ANIMATION.md#layer-commands-and-weight-ramps)
+
 ### Review a grip through an interrupted action
 
 Record `runtime.observe` with `entity_fields: ["world_matrix"]` for the
