@@ -2,6 +2,7 @@
 #include "poima/scene.hpp"
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <numbers>
 #include <stdexcept>
 
@@ -57,8 +58,23 @@ void validate_environment(const LightingEnvironment& e) {
         }
         for(const auto& face:room.irradiance)for(float channel:face)
             require(valid(channel,0,64),"Irradiance coefficients must be finite and in [0,64].");
+        if(const auto& solar=room.solar) {
+            require(e.sky.enabled && !e.sky.sun.empty(),"Solar irradiance needs an enabled sky linked to a sun.");
+            require(!solar->id.empty() && solar->keys.size()>=2 && solar->keys.size()<=max_solar_irradiance_keys,
+                "Solar irradiance requires an ID and two to eight keys.");
+            std::optional<std::uint32_t> prior;
+            for(const auto& key:solar->keys) {
+                require(key.minute_of_day<irradiance_minutes_per_day &&
+                    (!prior || *prior<key.minute_of_day),"Solar irradiance key minutes must be strictly increasing.");
+                prior=key.minute_of_day;
+                for(const auto& face:key.irradiance_per_lux)for(float channel:face)
+                    require(valid(channel,0,64),"Solar irradiance transfer coefficients must be in [0,64].");
+            }
+        }
         for(std::size_t previous=0;previous<index;++previous) {
             const auto& other=e.irradiance_volumes[previous];
+            require(!room.solar || !other.solar || room.solar->id!=other.solar->id,
+                "Solar irradiance room IDs must be unique.");
             bool overlap=true;
             for(std::size_t axis=0;axis<3;++axis)
                 overlap&=room.minimum_m[axis]<other.maximum_m[axis] && other.minimum_m[axis]<room.maximum_m[axis];
@@ -233,6 +249,24 @@ void resolve_solar_lighting(SceneLighting& state) {
         sun->light.color[axis]*=sample.sun_tint[axis];
     }
     sun->light.intensity*=sample.sun_gain;
+    constexpr std::uint64_t milliseconds_per_minute=60'000;
+    constexpr auto milliseconds_per_day=irradiance_minutes_per_day*milliseconds_per_minute;
+    const auto minute=static_cast<double>(sample.world_milliseconds%milliseconds_per_day)/milliseconds_per_minute;
+    for(auto& room:state.environment.irradiance_volumes)if(const auto& solar=room.solar) {
+        const auto& keys=solar->keys;
+        const auto after=std::ranges::upper_bound(keys,minute,{},&SolarIrradianceKey::minute_of_day);
+        const auto& left=after==keys.begin() ? keys.back() : *std::prev(after);
+        const auto& right=after==keys.end() ? keys.front() : *after;
+        const double from=left.minute_of_day-(left.minute_of_day>minute ? irradiance_minutes_per_day : 0.);
+        const double to=right.minute_of_day+(right.minute_of_day<=minute ? irradiance_minutes_per_day : 0.);
+        const auto t=static_cast<float>((minute-from)/(to-from));
+        for(std::size_t face=0;face<room.irradiance.size();++face)for(std::size_t channel=0;channel<3;++channel) {
+            const float transfer=std::lerp(left.irradiance_per_lux[face][channel],
+                right.irradiance_per_lux[face][channel],t);
+            const float incoming=transfer*sun->light.intensity*sun->light.color[channel];
+            room.irradiance[face][channel]=std::min(64.f,room.irradiance[face][channel]+incoming);
+        }
+    }
     state.environment.sky.sun_intensity*=sample.sun_gain;
     state.environment.ambient=sample.ambient;
 }

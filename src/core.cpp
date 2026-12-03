@@ -132,6 +132,7 @@ Reply capabilities() {
         ",\"tone_mapping_aces2_sdr\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"screen_contact_shadows\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"irradiance_volumes\":" + boolean(POIMA_RENDER_SMOKE != 0) +
+        ",\"solar_irradiance\":" + boolean(POIMA_RENDER_SMOKE != 0 && POIMA_SIMULATION != 0) +
         ",\"screen_diffuse_bounce\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"screen_diffuse_bounce_half_resolution\":" + boolean(POIMA_RENDER_SMOKE != 0) +
         ",\"water_atmosphere_reflection\":" + boolean(POIMA_RENDER_SMOKE != 0 && POIMA_SIMULATION != 0) +

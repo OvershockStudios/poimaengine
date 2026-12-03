@@ -159,10 +159,21 @@ struct AtmosphereSettings {
     bool water_reflection=false;
 };
 inline constexpr std::size_t max_irradiance_volumes=4;
+inline constexpr std::size_t max_solar_irradiance_keys=8;
+inline constexpr std::uint32_t irradiance_minutes_per_day=1440;
+struct SolarIrradianceKey {
+    std::uint32_t minute_of_day=0;
+    std::array<std::array<float,3>,6> irradiance_per_lux{};
+};
+struct SolarIrradianceTrack {
+    std::string id;
+    std::vector<SolarIrradianceKey> keys;
+};
 struct IrradianceVolume {
     std::array<float,3> minimum_m{},maximum_m{};
     std::array<std::array<float,3>,6> irradiance{};
     float strength=1,fade_m=0;
+    std::shared_ptr<const SolarIrradianceTrack> solar;
 };
 struct LightingEnvironment {
     std::array<float,3> ambient{};

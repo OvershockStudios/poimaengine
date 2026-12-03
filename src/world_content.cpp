@@ -424,7 +424,11 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
             }
             if(environment.contains("screen_reflections"))result.needs_screen_reflections=true;
             if(environment.contains("screen_contact_shadows"))result.needs_screen_contact_shadows=true;
-            if(environment.contains("irradiance_volumes"))result.needs_irradiance_volumes=true;
+            if(environment.contains("irradiance_volumes")) {
+                result.needs_irradiance_volumes=true;
+                for(const auto& room:environment.at("irradiance_volumes"))
+                    result.needs_solar_irradiance|=room.contains("solar");
+            }
             if(environment.contains("screen_diffuse_bounce")) {
                 const auto& bounce=environment.at("screen_diffuse_bounce");
                 result.needs_screen_diffuse_bounce=true;

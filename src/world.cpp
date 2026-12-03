@@ -736,6 +736,7 @@ public:
             if(content.needs_screen_reflections)result["needs_screen_reflections"]=true;
             if(content.needs_screen_contact_shadows)result["needs_screen_contact_shadows"]=true;
             if(content.needs_irradiance_volumes)result["needs_irradiance_volumes"]=true;
+            if(content.needs_solar_irradiance)result["needs_solar_irradiance"]=true;
             if(content.needs_screen_diffuse_bounce)result["needs_screen_diffuse_bounce"]=true;
             if(content.needs_screen_diffuse_bounce_half_resolution)
                 result["needs_screen_diffuse_bounce_half_resolution"]=true;
