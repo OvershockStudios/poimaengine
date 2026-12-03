@@ -972,6 +972,36 @@ with `runtime.water.inspect` and the selected compositor setting in
 `render_diagnostics.water_optics.screen_space_underwater_tir`. The
 diagnostic indicates profile selection for the rendered view.
 
+Use [the two-pose receiver fixture](../tests/water_underwater_tir_capture.py)
+to reproduce the native checks. Run a stock .512 executable first
+with `--legacy-only`, then pass its `evidence.json` with `--stock` to
+the candidate run. Match adapter index, `--lighting-path deferred`,
+`--frames 32` and `--profile-passes` in both runs. Repeat with
+`--aerial` for the atmospheric compositor. The fixture uses
+640×360, one sample, no reconstruction and a fixed set of 60 HDR
+probes. Each timed pose uses the renderer warmed by its first pose.
+For export checks, supply the candidate distribution with
+`--runtime-root` and the stock .512 distribution with
+`--previous-runtime`.
+
+On the Windows RTX 4070 Laptop GPU check, both water compositors
+matched stock images and selected scene probes with the option omitted
+or disabled. All 36 expected colored receiver probes matched the
+two-leg attenuation oracle within 0.00101 absolute HDR channel error.
+All 12 occluded and 12 offscreen probes retained exact fallback.
+Previous-runtime exports preserved the identical omitted/disabled
+water package. Enabled export succeeded with the feature advertised
+and rejected a missing capability or a descriptor that lacked water
+optics or the renderer.
+
+The median world-media compute pass measured 76.8 µs for stock and
+disabled ordinary water and 140.3 µs when enabled. With aerial
+perspective active, the corresponding medians were 77.8 µs and
+141.3 µs. The enabled ordinary and aerial windows had 95th
+percentiles of 280.7 µs and 143.7 µs respectively. These are
+single 32-frame warmed timestamp windows on the small fixture.
+Both active water SPIR-V modules grew by about 204 kB in this build.
+
 ### Refract the view across the surface
 
 Add `"refraction": true` inside the `optics` profile. This cooks version 7 of
