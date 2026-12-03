@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.572
+
+- Deferred lighting preserves shadow precision on distant ridges. The [room irradiance baker](docs/DIFFUSE_BOUNCE.md) can place probes inside up to four authored zones and bake them in one edit.
+- [Particle emitters](docs/PARTICLES.md) can respond to committed environmental wind. [Footstep audio](docs/FOOT_PLANTING.md) can play a surface-specific cue when an animated foot lifts from its support.
+- [Village Crossing](examples/village-crossing/README.md) remembers completed greetings across saves. [Traversal Yard](examples/traversal-yard/README.md) supports an authored run entry for an imported courier crossing a low step.
+- New project instructions link agents to starter verification through the installed Windows tools.
+
 ## 0.0.571
 
 - After saving a verified game, **Show ZIP in Explorer** selects the archive. Creator explains when a previously saved ZIP has moved.

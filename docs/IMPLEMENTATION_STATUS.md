@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.571**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.572**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The [deferred shadow fix](SHADOWS.md) cleared 319 of 320 false-shadow pixels in a distant ridge crop on NVIDIA. Both deferred attachment layouts passed Vulkan validation on AMD. A separate [room bake](DIFFUSE_BOUNCE.md) kept an alcove at its original luminance while adding indirect light in the neighboring zone. These Windows checks used a retained 0.0.528 renderer and a selective relink for the shadow fix.
+
+On the combined schema 279 Linux headless build, direct wind input and a compiled C# weather schedule reproduced the same final save bytes after fresh-process replay within each trial. Committing wind during animated foot release preserved the sampled cue audio across restores. The qualification covers simulation and offline mixing. Windows and Native AOT wind execution require separate trials.
 
 On a Windows project stored on a WSL share, C# preview reported unsupported source monitoring after the Windows watcher returned error 1. The same source built on local NTFS, and a real edit reverted during compilation still invalidated that build. A separate Windows Creator test resolved the exact shell item for a saved ZIP with a comma and an accented character in its name. The test intercepted the final Explorer display call.
 
