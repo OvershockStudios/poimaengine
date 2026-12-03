@@ -34,8 +34,10 @@ presented-frame totals. See [render diagnostics](RENDER_DIAGNOSTICS.md).
 
 ## Eligibility and ownership
 
-An adjacent batch contains consecutive visible objects and GPU object indices and the exact same vertex, index, previous-vertex and material
-binding resources, element count and selected graphics pipeline. This plan preserves the original object order and stops at culled slots. Different per-object transform, color,
+An adjacent batch contains visible objects with consecutive GPU object indices
+and identical vertex, index, previous-vertex and material binding resources,
+element count and graphics pipeline. The planner preserves object order and
+stops at culled slots. Different per-object transform, color,
 roughness and other scalar material values remain in the existing object buffer.
 Independently authored texture overrides share a material binding when all five
 maps, their samplers and mip views, and the four optional surface layer images
@@ -44,9 +46,8 @@ layer weight remain per object. Use the same cooked texture asset across repeate
 objects, and set the filter and wrap modes to suit the material.
 
 Camera, each shadow view and first-person foreground have separate plans.
-The shadow planner builds all layer plans in one pass over the source objects,
-visiting only the layers in each caster's visibility mask. A missing caster in
-a layer still breaks adjacency in that layer. Casters that share a layer also
+The adjacent shadow planner visits only the layers in each caster's visibility
+mask. A missing caster in a layer breaks adjacency in that layer. Casters that share a layer also
 need the same first index and index count in their submitted ranges.
 Masked shadows share bindings when the base color texture, mip view and sampler
 match. Normal maps, other camera-only textures and per-object alpha cutoffs can

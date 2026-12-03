@@ -61,7 +61,10 @@ std::vector<SceneSnapshot> phases(){auto base=mixed(),move=base;for(unsigned i=0
  auto separator=object("different-shadow-geometry",quad(.12f),{.35,1.25,-2});
  opaque.objects.insert(opaque.objects.begin()+2,separator);
  opaque.material_revision=1;auto mask=opaque;
- for(unsigned i:{1u,3u})mask.objects[i].material->alpha_mode=MaterialAlphaMode::mask;mask.material_revision=2;return {base,move,lit,opaque,mask};}
+ for(unsigned i:{1u,3u})mask.objects[i].material->alpha_mode=MaterialAlphaMode::mask;
+ mask.objects[1].mesh=quad(.3f,true,true);
+ mask.objects[1].skin=std::make_shared<SkinPose>(SkinPose{{identity_matrix()}});
+ mask.material_revision=2;return {base,move,lit,opaque,mask};}
 SceneSnapshot dense(){auto s=empty("instancing-dense1024");auto mesh=quad(.03f);for(unsigned i=0;i<1024;++i){auto o=object("dense-"+std::to_string(i),mesh,{(double(i%32)-15.5)*.08,(double(i/32)-15.5)*.08,-3},i);o.cast_shadows=false;s.objects.push_back(o);}return s;}
 Json counts(const DrawCounts& d){return {{"objects",d.objects},{"camera_draws",d.camera_draws},{"camera_batches",d.camera_batches},{"camera_culled",d.camera_culled},{"camera_triangles",d.camera_triangles},{"skinned_instances",d.skinned_instances},{"skinned_vertices",d.skinned_vertices},{"shadow_views",d.shadow_views},{"shadow_candidates",d.shadow_candidates},{"shadow_draws",d.shadow_draws},{"shadow_batches",d.shadow_batches},{"shadow_culled",d.shadow_culled},{"shadow_triangles",d.shadow_triangles}};}
 Json samples(const RenderReport& r){Json a=Json::array();for(const auto& p:r.diagnostics.scene_products.probes)a.push_back({{"x",p.x},{"y",p.y},{"depth",p.depth},{"normal",p.shading_normal},{"motion",p.motion},{"surface_valid",p.surface_valid},{"motion_valid",p.motion_valid},{"raw_hdr",p.raw_hdr},{"resolved_hdr",p.resolved_hdr},{"raw_visibility",p.raw_ambient_visibility},{"visibility",p.ambient_visibility},{"resolved_x",p.resolved_x},{"resolved_y",p.resolved_y}});return a;}
@@ -89,7 +92,7 @@ int main(int argc,char** argv){began=std::chrono::steady_clock::now();record["sh
   need(grouped.shadow_draws>0&&grouped.shadow_batches>0&&grouped.shadow_batches<grouped.shadow_draws,
        "Nonadjacent opaque casters failed to reduce shadow commands");
   const auto& masked=instanced[4].report.diagnostics.last_draws;
-  need(masked.shadow_draws>0&&masked.shadow_batches==masked.shadow_draws,
+  need(masked.skinned_instances==1&&masked.shadow_draws>0&&masked.shadow_batches==masked.shadow_draws,
        "The separated masked casters must keep their original shadow commands");
   for(const auto* c:{&direct[0],&instanced[0]}){need(c->report.diagnostics.viewmodel.has_value(),"Foreground absent");auto vm=*c->report.diagnostics.viewmodel;need(vm.rendered&&vm.samples==4&&vm.draws.camera_draws==3,"Separate4x foreground not executed");}need(direct[0].report.diagnostics.viewmodel->draws.camera_batches==3&&instanced[0].report.diagnostics.viewmodel->draws.camera_batches==1,"Foreground actual command reduction absent");
   if(count==1){for(const auto* c:{&direct[1],&instanced[1]}){const auto& p=c->report.diagnostics.scene_products.probes;need(c->report.diagnostics.scene_products.history_valid&&p[0].motion_valid&&p[5].motion_valid,"Actual rigid/weighted correspondence missing");close_number(p[0].motion[0],-.06/(6*tangent*aspect),4e-6,"Rigid per-instance motion differs");close_number(p[5].motion[0],-.08/(6*tangent*aspect),4e-6,"Weighted fallback motion differs");}}
