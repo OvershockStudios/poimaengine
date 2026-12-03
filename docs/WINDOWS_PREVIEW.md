@@ -72,11 +72,11 @@ agent. The editable C# template becomes game behavior after you build and
 attach or preview it.
 
 If a check fails after you have kept a passing build, open **View playtest
-results** and choose **Restore revision … as copy** to recover that earlier
-verified project. **Open recovered project** opens the editable copy. Your
-current project keeps the failed change. In the recovered copy, use
-**Export build** to verify the new project and **Save game ZIP** once it
-passes.
+results**. Choose **Play verified revision …** to play the earlier build
+while keeping the failed edits in your project. Choose **Restore revision …
+as copy** and then **Open recovered project** to work from the earlier
+source. In the recovered copy, use **Export build** to verify the new project
+and **Save game ZIP** once it passes.
 
 As your design changes, update the saved suite to reflect its new spawn,
 movement and game rules. Opening an existing project preserves its suite

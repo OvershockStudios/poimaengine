@@ -2305,7 +2305,7 @@ function Write-PlaytestSuite($Controller, $Range) {
     [IO.File]::WriteAllText($path, $suite)
 }
 
-function Inspect-PlaytestDialog($History, [bool]$Passed, [switch]$RestoreEarlier) {
+function Inspect-PlaytestDialog($History, [bool]$Passed, [switch]$RestoreEarlier, [switch]$PlayEarlier) {
     $attempt = $History.latest_check
     $creator = [IntPtr]$window.Current.NativeWindowHandle
     Invoke-Control 'View playtest results'
@@ -2327,11 +2327,16 @@ function Inspect-PlaytestDialog($History, [bool]$Passed, [switch]$RestoreEarlier
             }
         }
         $null = Wait-For 'the named gameplay check' { Find-Control "The player reaches the marker ($status)" }
-        if ($RestoreEarlier) { Invoke-Control "Restore revision $($History.latest.revision) as copy" }
+        if ($PlayEarlier) {
+            $runtime = Join-Path (Split-Path -Parent $working.game_manifest) 'runtime\bin\poima.exe'
+            $previousPlay = Start-TrackedPlayer "Play verified revision $($working.revision)" $working.bundle_sha256 $runtime
+        }
+        elseif ($RestoreEarlier) { Invoke-Control "Restore revision $($History.latest.revision) as copy" }
         else { Invoke-Control 'Done' }
         $null = Wait-For 'results closed' {
             [CreatorTestWindow]::FindDialog($creator, 'Playtest results') -eq [IntPtr]::Zero
         }
+        if ($PlayEarlier) { return $previousPlay }
     }
     finally {
         if ([CreatorTestWindow]::FindDialog($creator, 'Playtest results') -eq $handle) {
@@ -2673,8 +2678,7 @@ function Reopen-PlaytestResults($Project, $FailedHistory) {
         }
     }
     finally { [IO.File]::WriteAllBytes($path, $exact) }
-    $runtime = Join-Path (Split-Path -Parent $current.latest.game_manifest) 'runtime\bin\poima.exe'
-    $beforePlay = Start-TrackedPlayer 'Play verified build' $current.latest.bundle_sha256 $runtime
+    $beforePlay = Inspect-PlaytestDialog $current $false -PlayEarlier
     $null = Wait-For 'native presentation from the retained standalone player' {
         $playback = Read-TrackedPlayback $current.latest.bundle_sha256 $beforePlay
         $playback.observation.frames_presented -ge 1

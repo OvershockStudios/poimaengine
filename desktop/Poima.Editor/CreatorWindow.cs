@@ -973,12 +973,19 @@ internal sealed class CreatorWindow : Window
             if (closing || exporting || latestAttempt != attempt) return;
             var checkpoint = verifiedCheckpoint;
             var bundle = verifiedBundleHash;
-            var canRestoreEarlier = !attempt.Passed && restore.IsEnabled && checkpoint is not null && bundle is not null;
-            var selected = await new PlaytestResultsWindow(attempt, report.RootElement, bundle, exportedRevision,
+            var earlierRevision = exportedRevision;
+            var earlierManifest = !attempt.Passed && exportedFolder is not null && bundle is not null
+                ? Path.Combine(exportedFolder, "game.json") : null;
+            var canRestoreEarlier = earlierManifest is not null && restore.IsEnabled && checkpoint is not null;
+            var canPlayEarlier = earlierManifest is not null && playVerified.IsEnabled;
+            var selected = await new PlaytestResultsWindow(attempt, report.RootElement, bundle, earlierRevision,
                 canKeepBuild: attempt.CanKeep, approvedBriefHash: ApprovedBriefForAttempt(attempt),
-                canRestoreEarlier: canRestoreEarlier).ShowDialog<bool>(this);
-            if (selected && canRestoreEarlier && restore.IsEnabled)
+                canRestoreEarlier: canRestoreEarlier, canPlayEarlier: canPlayEarlier)
+                .ShowDialog<PlaytestResultsWindow.Decision>(this);
+            if (selected == PlaytestResultsWindow.Decision.Restore && canRestoreEarlier && restore.IsEnabled)
                 await RestoreCheckpointAsync(checkpoint!, expectedBundle: bundle);
+            if (selected == PlaytestResultsWindow.Decision.Play && canPlayEarlier && playVerified.IsEnabled)
+                await PlayVerifiedAsync(project.ProjectId, HistoryDirectory(), earlierManifest!, bundle!, earlierRevision);
         }
         catch (Exception failure) { error = failure.Message; UpdateControls(); }
     }
@@ -1031,12 +1038,15 @@ internal sealed class CreatorWindow : Window
                 checkingVerifiedPlay = cancellation;
                 try
                 {
-                    var latest = (await ProjectFiles.Command(cancellation.Token, "history", history,
-                        "--project-id", projectId)).GetProperty("latest");
-                    if (latest.ValueKind != JsonValueKind.Object ||
-                        latest.GetProperty("bundle_sha256").GetString() != bundleHash ||
-                        !string.Equals(Path.GetFullPath(latest.GetProperty("game_manifest").GetString()!), manifest, StringComparison.OrdinalIgnoreCase))
-                        throw new InvalidOperationException("The selected verified build changed or is unavailable. Reopen the project to refresh it.");
+                    var refreshed = await ProjectFiles.Command(cancellation.Token, "history", history, "--project-id", projectId);
+                    var latest = refreshed.GetProperty("latest");
+                    if (!VerifiedPlaySelection.Matches(latest, manifest, bundleHash, revision))
+                    {
+                        if (projectId != project.ProjectId)
+                            throw new InvalidOperationException("The selected verified build changed or is unavailable. Reopen the project to refresh it.");
+                        ApplyVerificationHistory(refreshed);
+                        throw new InvalidOperationException("The selected verified build changed or is unavailable. Check Playtest results for the current history.");
+                    }
                 }
                 finally { checkingVerifiedPlay = null; }
             }
@@ -1450,7 +1460,8 @@ internal sealed class CreatorWindow : Window
             if (closeRequested) return;
             var review = new PlaytestResultsWindow(proposal.Attempt, report.RootElement, verifiedCombined?.Attempt.Build,
                 verifiedCombined?.Attempt.Revision ?? 0, approveBuild: true);
-            if (!await review.ShowDialog<bool>(this) || closeRequested) return;
+            if (await review.ShowDialog<PlaytestResultsWindow.Decision>(this) != PlaytestResultsWindow.Decision.Approve ||
+                closeRequested) return;
             verifiedCombined = await team.AcceptAsync(proposal, cancellation.Token);
             shareNotice = "The approved build is ready to play.";
         });

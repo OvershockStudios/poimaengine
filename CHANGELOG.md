@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.619
+
+- After a failed playtest, Creator offers to play the earlier verified revision directly from the results. It rechecks the selected revision, manifest and build hash before launch. [Recovery workflow](docs/WINDOWS_PREVIEW.md)
+
 ## 0.0.618
 
 - The [Flood Crossing example](examples/filling-habitat/README.md) now guides a courier along navigation paths, samples water depth between corners, and takes a dry detour when the ford floods.

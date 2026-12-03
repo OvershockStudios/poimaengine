@@ -42,8 +42,10 @@ internal sealed record PlaytestAttempt(string Report, string Sha256, string Buil
 
 internal sealed class PlaytestResultsWindow : Window
 {
+    public enum Decision { None, Approve, Restore, Play }
+
     public PlaytestResultsWindow(PlaytestAttempt attempt, JsonElement report, string? workingBuild, long workingRevision,
-        bool approveBuild = false, bool canKeepBuild = false, string? approvedBriefHash = null, bool canRestoreEarlier = false)
+        bool approveBuild = false, bool canKeepBuild = false, string? approvedBriefHash = null, bool canRestoreEarlier = false, bool canPlayEarlier = false)
     {
         Title = "Playtest results";
         Width = 620;
@@ -113,13 +115,19 @@ internal sealed class PlaytestResultsWindow : Window
         if (approveBuild)
         {
             var approve = new Button { Content = "Approve this build" };
-            approve.Click += (_, _) => Close(true);
+            approve.Click += (_, _) => Close(Decision.Approve);
             actions.Children.Add(approve);
+        }
+        if (canPlayEarlier)
+        {
+            var play = new Button { Content = $"Play verified revision {workingRevision}" };
+            play.Click += (_, _) => Close(Decision.Play);
+            actions.Children.Add(play);
         }
         if (canRestoreEarlier)
         {
             var restore = new Button { Content = $"Restore revision {workingRevision} as copy" };
-            restore.Click += (_, _) => Close(true);
+            restore.Click += (_, _) => Close(Decision.Restore);
             actions.Children.Add(restore);
         }
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 16, Margin = new Thickness(20) };
