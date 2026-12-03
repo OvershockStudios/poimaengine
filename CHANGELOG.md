@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.599
+
+- The [GPU comparison report](docs/PROFILER.md#compare-moving-capture-arms) pairs timings at matching camera poses and ticks, separates warmup and dropped samples, and flags unusually slow repeats.
+
 ## 0.0.598
 
 - If the Windows preview cannot start Vulkan, Creator can run the saved gameplay checks and show their results. [First-play recovery](docs/evidence/m2-creator-first-play-headless.md)

@@ -214,6 +214,45 @@ investigating this scene, then check a longer matched flight before changing
 shadow coverage or quality. The composite interval alone cannot identify the
 most expensive water or fog branch.
 
+### Compare moving-capture arms
+
+Use saved native capture receipts to compare a stock, candidate, candidate,
+stock sequence at matching moving camera poses and simulation ticks.
+
+```sh
+python3 tools/performance/render_comparison_costs.py original/report.json retry/report.json
+```
+
+Use `--json` for structured output. Each input remains a separate attempt.
+The report accepts a section-to-arm map with `frames` arrays or the older
+single-section `cases` layout. Use the arm names `0-stock`, `1-candidate`,
+`2-candidate`, and `3-stock`. Each frame carries an explicit `warmup`
+Boolean and the original `runtime.capture` result in `receipt`. Keep
+the PE hash in the arm’s `binary` field and the BMP hash in each
+frame’s `frame_sha256` field when they are available. The older
+layout also supports `runtime` hashes and the per-frame `sha256` field.
+
+The command finds native recorder status under
+`<section>/<arm>/wire/stdout.ndjson` relative to the report, or
+`<arm>/wire/stdout.ndjson` for the single-section layout. Retain the
+wire log through `profiler.stop` to distinguish dropped recorder events
+from missing graphics-queue samples. A cold recorder can fill before the
+timed captures begin. The report shows such an arm even if it never wrote
+a timing receipt. The per-stage sample count excludes warm-up captures,
+unavailable GPU timestamps and stale cumulative timer values. The table
+reports aggregate GPU intervals. The media composite remains inside
+`post`. Use the detailed pass ranking above to attribute a subpass.
+
+Pairing requires matching measured ticks, camera poses and capture
+settings across all four arms. For each stage, it uses ticks with fresh
+timestamps in all four arms and subtracts the average stock time from
+the average candidate time. The report gives the median, range and median
+absolute deviation. It flags a repeat for review when its total and at
+least two broad GPU interval medians exceed twice those of the matching
+same-binary repeat. The flag retains all observations and leaves the
+cause open. Review the per-arm intervals before interpreting the paired
+difference as an optimization result.
+
 ### Vulkan barriers
 
 Start `profiler.start` before capturing or playing a scene. Each retired
