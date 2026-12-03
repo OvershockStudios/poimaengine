@@ -1208,7 +1208,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         methods["runtime.water.inspect"]=water::region_runtime_schema();
         methods["runtime.foliage.inspect"]=object_schema({{"session_id",id},{"tick",rev},{"entity",id},
             {"structure_revision",rev}},{"session_id","tick","entity"});
-        methods["runtime.foliage.inspect"]["description"]="Read the named drawable at a committed tick. Reports session_id, tick, structure_revision, entity, tip_local_xz, tip_world_offset_m and touch_weight. Include structure_revision when runtime membership has changed. Outside runtime-game-session v1.";
+        methods["runtime.foliage.inspect"]["description"]="Read the named drawable at a committed tick. Reports session_id, tick, structure_revision, entity, tip_local_xz, tip_world_offset_m and touch_weight. Reports water_velocity_m_s when a current profile is authored. Include structure_revision when runtime membership has changed. Outside runtime-game-session v1.";
     }
     if(Runtime::available())methods["runtime.particles.inspect"]=particle_observation_schema();
     result["planted_footsteps"]={{"available",Runtime::available()},
