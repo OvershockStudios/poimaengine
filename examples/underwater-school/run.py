@@ -7,6 +7,7 @@ import json
 import math
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import threading
@@ -39,6 +40,7 @@ ACTIONS = {
 }
 RADIUS = .24
 END_TICK = 720
+FISH_YAW = {"+x": math.pi / 2, "-x": -math.pi / 2, "+z": math.pi, "-z": 0}
 
 
 def uid(n):
@@ -54,7 +56,7 @@ def identity(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def world_operations(tile):
+def world_operations(tile, fish=None):
     ops = []
 
     def component(n, component_type, **value):
@@ -82,11 +84,24 @@ def world_operations(tile):
 
     for n, position, color in FISH:
         entity(n, "School marker", position, scale=[.31, .13, .28])
-        component(n, "MeshRenderer", primitive="box", visible=True, albedo=color)
+        if fish is None:
+            component(n, "MeshRenderer", primitive="box", visible=True, albedo=color)
         component(n, "BoxCollider", half_extents=[.5, .5, .5], motion="kinematic", mass=1,
                   friction=.2, restitution=0)
         component(n, "game:" + TRACK, **(dict.fromkeys(TRACK_POSITION, 0) | {HAS_SAMPLE: 0}))
-        box(n + 30, "Heading marker", [0, 0, -.51], [.31, .43, .13], [.93, .80, .49], parent=n)
+        if fish is None:
+            box(n + 30, "Heading marker", [0, 0, -.51], [.31, .43, .13], [.93, .80, .49], parent=n)
+            continue
+        # Cancel the collider root's nonuniform scale before rotating the visual.
+        basis, visual = n + 30, n + 60
+        entity(basis, "Fish visual basis", [0, 0, 0], parent=n, scale=[1/.31, 1/.13, 1/.28])
+        ops.append(dict(op="asset.instantiate", id=uid(visual), asset=fish["asset"],
+                        name="Swimmer visual", parent=uid(basis)))
+        yaw = FISH_YAW[fish["forward"]]
+        component(visual, "Transform", position=[0, 0, 0],
+                  rotation=[0, math.sin(yaw / 2), 0, math.cos(yaw / 2)], scale=[fish["scale"]] * 3)
+        component(visual, "AnimationRig", asset=fish["asset"], clip=fish["clip"],
+                  time=(n - FISH[0][0]) * fish["duration"] / len(FISH), speed=1, loop=True, playing=True)
 
     yaw = -.92
     entity(VISITOR, "Visitor", [-4.42, -3.98, 2.8], rotation=[0, math.sin(yaw / 2), 0, math.cos(yaw / 2)])
@@ -150,7 +165,35 @@ class Habitat:
         return dict(hostfxr=self.native(self.args.hostfxr), bridge=self.native(self.args.bridge),
                     assembly=self.native(self.args.assembly), type=MODULE)
 
+    def import_fish(self):
+        source = self.args.project / "school-fish.glb"
+        with self.args.fish_model.open("rb") as supplied, source.open("xb") as staged:
+            shutil.copyfileobj(supplied, staged)
+        imported = self.call("asset.import", source=source.name)
+        asset = imported["asset"]
+        if not imported["skins"]:
+            raise ValueError("The fish model must contain a skin.")
+        matches = []
+        offset = 0
+        while offset is not None:
+            page = self.call("asset.inspect", asset=asset, section="animations", offset=offset, limit=64)
+            matches.extend(item for item in page["items"] if item["name"] == self.args.fish_clip)
+            offset = page["next_offset"]
+        if len(matches) != 1 or matches[0]["duration"] <= 0 or not matches[0]["channels"]:
+            raise ValueError("The fish clip must uniquely name a positive-duration animation.")
+        clip = matches[0]
+        for index in range(clip["channels"]):
+            track = self.call("asset.animation.channel", asset=asset, clip=clip["index"], channel=index, limit=1)
+            if track["path"] != "rotation":
+                raise ValueError("Use an in-place fish clip containing only rotation tracks.")
+        fish = dict(asset=asset, source_sha256=identity(source), clip=clip["index"],
+                    name=clip["name"], duration=clip["duration"], forward=self.args.fish_forward,
+                    scale=self.args.fish_scale)
+        self.evidence["fish_visual"] = fish
+        return fish
+
     def author(self):
+        fish = self.import_fish() if self.args.fish_model else None
         self.call("component.schema.import", request_id=ticket(), base_revision=0,
                   manifest=json.loads(self.args.manifest.read_text(encoding="utf-8")))
         terrain = json.dumps(dict(format="poima.terrain.heightfield", version=1, samples_x=11,
@@ -159,7 +202,7 @@ class Habitat:
         recipe = self.call("world.terrain.inspect", recipe=terrain)
         assert self.call("world.terrain.cook", recipe=terrain, expected_recipe_sha256=recipe["recipe_sha256"]) == recipe
         tile, = recipe["tiles"]
-        operations = world_operations(tile)
+        operations = world_operations(tile, fish)
         operations.append(dict(op="physics_checkpoint.set", definition=dict(version=1)))
         edit = self.call("world.transact", request_id=ticket(), base_revision=1, ops=operations)
         water = dict(revision=edit["revision"], terrain=dict(recipe=terrain), tile_entities=[uid(TERRAIN)],
@@ -223,8 +266,13 @@ class Habitat:
         for n, *_ in FISH:
             response = self.call("runtime.entity", id=uid(n), **params)
             track = self.call("runtime.component.get", id=uid(n), type=TRACK, **params)
-            members.append(dict(entity=uid(n), pose=response["world_matrix"], velocity=response["velocity"],
-                                track=track["values"]))
+            member = dict(entity=uid(n), pose=response["world_matrix"], velocity=response["velocity"],
+                          track=track["values"])
+            if self.args.fish_model:
+                visual = self.call("runtime.entity", id=uid(n + 60), **params)
+                assert visual["world_matrix"][12:15] == response["world_matrix"][12:15], visual
+                member["visual"] = dict(pose=visual["world_matrix"], animation=visual["animation"])
+            members.append(member)
         water = self.call("runtime.water.inspect", points=[member["pose"][12:15] for member in members], **params)
         ui = self.call("runtime.ui.inspect", **params)
         return dict(tick=self.tick, values=self.module()["module"]["values"], members=members,
@@ -373,7 +421,20 @@ def main():
     parser.add_argument("--trace-directory", type=Path)
     parser.add_argument("--windows-interop", action="store_true")
     parser.add_argument("--gpu", type=int, default=0)
+    parser.add_argument("--fish-model", type=lambda value: Path(value).resolve(), help="Optional skinned GLB")
+    parser.add_argument("--fish-clip", help="Exact name of an in-place rotation-only swim clip")
+    parser.add_argument("--fish-forward", choices=FISH_YAW, help="Model forward axis before mounting")
+    parser.add_argument("--fish-scale", type=float, help="Uniform visual scale after model import")
     args = parser.parse_args()
+    fish_values = (args.fish_model, args.fish_clip, args.fish_forward, args.fish_scale)
+    if any(value is not None for value in fish_values):
+        if not all(value is not None for value in fish_values):
+            parser.error("Pass --fish-model, --fish-clip, --fish-forward and --fish-scale together.")
+        if (args.fish_model.suffix.lower() != ".glb" or not args.fish_model.is_file()
+                or not 0.0001 <= args.fish_scale <= 10):
+            parser.error("Provide an existing GLB and a finite fish scale in [0.0001, 10].")
+        if args.project.exists():
+            parser.error("Use a fresh project to import an optional fish model.")
     if args.verify and (args.project.exists() or not __debug__):
         parser.error("Verification needs a fresh project and Python assertions enabled.")
     args.project.mkdir(parents=True, exist_ok=True)

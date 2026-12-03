@@ -1,6 +1,6 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.591**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.592**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
 
@@ -23,7 +23,7 @@ Direct control and compiled CoreCLR weather each reproduced their own final
 save after a fresh-process restore. Six focused CTests passed. Rendering,
 shadow motion and draw culling under weather wind still need a Vulkan run.
 
-In [Underwater School](evidence/m2-underwater-school.md), five swimmers made four coordinated turns at solid walls in a surveyed basin. A mid-turn checkpoint reproduced 27 sampled observations through tick 720 in a fresh process. The sample uses stock geometry and fixed water bounds.
+In [Underwater School](evidence/m2-underwater-school.md), five swimmers made four coordinated turns at solid walls in a surveyed basin. A mid-turn checkpoint reproduced 27 sampled observations through tick 720 in a fresh process. The habitat uses fixed water bounds. [Optional imported swimmers](../examples/underwater-school/README.md#optional-animated-swimmers) follow the same steered bodies. On Windows Vulkan, a skinned GLB with an in-place swim clip rendered at the same three camera poses as the diagnostic markers. The steering observations matched across 42 sampled ticks.
 
 In [Cart Crossing](evidence/m2-cart-crossing.md), three pedestrians yielded while a cart occupied their crossing. All three resumed their original routes and reached their destinations. Restoring mid-crossing reproduced 21 sampled observations in both the running process and a fresh process. The test uses a single translating cart on one walking level.
 

@@ -66,3 +66,27 @@ The game owns the static habitat survey, boundary probes, heading
 selection and native kinematic moves. It measures velocity from
 successive committed positions and saves the preceding sample for
 each swimmer. The fixture demonstrates behavior with stock geometry.
+
+## Optional animated swimmers
+
+For a fresh project, append the four model options to the normal play or
+verification command. Supply a skinned GLB and the exact name of an
+in-place swim clip with rotation tracks. Choose its model-space forward
+axis (`+x`, `-x`, `+z`, or `-z`) and a uniform scale that fits the
+basin. The fish asset remains caller-supplied.
+
+```powershell
+--fish-model path/to/fish.glb --fish-clip "Armature|Swim" --fish-forward=+z --fish-scale 0.05
+```
+
+Those settings are for Quaternius's CC0 [Fish](https://poly.pizza/m/XWl86YFtpF).
+The supplied clip uses fixed phase offsets for the five swimmers. The
+native collider, steering pose, and tracked positions stay authoritative.
+The runner places each model and its animation below that swimmer's
+transform. It verifies the visual wrapper pose and animation clock in the
+same restore comparison as the diagnostic replay. Keep the model's license
+with any exported project.
+
+For the stock diagnostic markers, launch without model options in a fresh
+project. To reopen either prepared scene, reuse its project directory with
+the ordinary play command.
