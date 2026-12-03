@@ -203,6 +203,24 @@ class SolarRoom(SolarContract):
             assert room['irradiance'] == authored['irradiance']
         self.measurements['absent_module_lighting'] = initial
 
+    def configure_artifact(self):
+        configured = super().configure_artifact()
+        if self.args.runtime_root:
+            without_solar = self.root / 'Runtime without solar room support'
+            without_solar.mkdir()
+            descriptor = json.loads((self.args.runtime_root / 'runtime.json').read_bytes())
+            assert descriptor['features'].pop('solar_irradiance') is True
+            (without_solar / 'runtime.json').write_text(json.dumps(descriptor), encoding='utf-8')
+            output = self.root / 'Refused solar room export'
+            command = [str(self.args.binary.resolve()), 'project', 'build', self.native(self.manifest),
+                       '--output', self.native(output), '--runtime', self.native(without_solar)]
+            refused = subprocess.run(command, capture_output=True, text=True, timeout=60)
+            self.measurements['unsupported_export'] = dict(command=command, status=refused.returncode,
+                                                          stdout=refused.stdout, stderr=refused.stderr)
+            assert refused.returncode == 4 and not output.exists(), refused
+            assert 'Solar irradiance requires' in json.loads(refused.stdout)['diagnostics'][0]['message']
+        return configured
+
     def state(self, client, session, tick, fail_at=-1):
         result = super().state(client,session,tick,fail_at)
         sample = solar_reference(tick)
