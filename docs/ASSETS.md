@@ -49,6 +49,7 @@ filter. Clear it to browse all assets, including entries without a label.
 Creator reads pages in a background native process. You can change or clear
 the search while a page loads. Creator cancels earlier reads and discards
 their results before loading the new page.
+See the [catalog search qualification](evidence/creator-catalog-search.md).
 
 The read-only CLI command `poima asset-catalog <world.json>` accepts one
 `asset.catalog` parameter object on standard input, up to 4,096 bytes, and
