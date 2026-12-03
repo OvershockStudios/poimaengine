@@ -152,7 +152,7 @@ internal sealed class CreatorWindow : Window
                                 compiledPreview = ready.Preview.Build;
                                 testedDevelopmentPreview = ready.Preview;
                                 agentManagedPreviewSource = ready.Identity;
-                                recoveryNotice = $"Recovered C# revision {ready.Identity.Revision}. Choose Play C# preview.";
+                                shareNotice = $"Recovered C# preview ({ready.Preview.Build.Sha256[..12]}). Choose Play C# preview.";
                             }
                         }
                     }
@@ -449,8 +449,8 @@ internal sealed class CreatorWindow : Window
             identity.RequireCurrent(current);
             var observed = await WindowsManagedPreviewPlaytest.RunAsync(project.Manifest, prepared, identity, sdk, request, cancellation);
             if (!closing && ReferenceEquals(compiledPreview, prepared))
-                testedDevelopmentPreview = TestedDevelopmentPreview.From(prepared, current,
-                    observed["input_profile_sha256"]?.GetValue<string>());
+                PublishTestedDevelopmentPreview(TestedDevelopmentPreview.From(prepared, current,
+                    observed["input_profile_sha256"]?.GetValue<string>()));
             observed["creator_export_action"] = "Export C# development build";
             UpdateControls();
             return observed;
@@ -468,6 +468,11 @@ internal sealed class CreatorWindow : Window
         if (request.Action == "write")
         {
             var written = ManagedPreviewSource.Replace(project.Root, request.ExpectedSourceSha256!, request.Source!);
+            if (written.Sha256 != request.ExpectedSourceSha256)
+            {
+                shareNotice = "C# source updated. Build it before testing or exporting the preview.";
+                UpdateControls();
+            }
             return new() { ["path"] = ManagedPreviewSource.RelativePath, ["source_sha256"] = written.Sha256 };
         }
         var currentSource = ManagedPreviewSource.Read(project.Root);
@@ -500,6 +505,7 @@ internal sealed class CreatorWindow : Window
                     ["expected_generation"] = configured["generation"]!.DeepClone(), ["profile"] = null });
             var receipt = identity.BuildReceipt(candidate.Sha256);
             compiledPreview = candidate;
+            shareNotice = $"C# preview ({candidate.Sha256[..12]}) built. Playtest it before exporting.";
             candidate = null;
             agentManagedPreviewSource = identity;
             if (previous is not null) WindowsManagedPreview.Retire(previous.Directory);
@@ -513,6 +519,12 @@ internal sealed class CreatorWindow : Window
             UpdateControls();
             CloseWhenWorkEnds();
         }
+    }
+
+    private void PublishTestedDevelopmentPreview(TestedDevelopmentPreview preview)
+    {
+        testedDevelopmentPreview = preview;
+        shareNotice = $"C# preview ({preview.Build.Sha256[..12]}) tested. Export C# development build is available.";
     }
 
     private async Task BuildAndPlayAsync()
@@ -592,6 +604,7 @@ internal sealed class CreatorWindow : Window
                 }
                 agentManagedPreviewSource = null;
                 compiledPreview = null;
+                shareNotice = null;
                 WindowsManagedPreview.Retire(previous.Directory);
             }
             var session = EditorModel.NewId();
@@ -676,7 +689,7 @@ internal sealed class CreatorWindow : Window
         {
             host.Call("desktop.play.resume", new() { ["session_id"] = session });
             waitingForPreviewFrame = false;
-            if (activeDevelopmentPreview is not null) testedDevelopmentPreview = activeDevelopmentPreview;
+            if (activeDevelopmentPreview is not null) PublishTestedDevelopmentPreview(activeDevelopmentPreview);
             host.RefreshState();
         }
         catch (Exception failure) { AbandonPreview(session, failure.Message); }
