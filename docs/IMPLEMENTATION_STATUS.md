@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.558**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.559**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Windows Home enters Creator directly when SDK detection returns no installation. A Windows UI trial with that detection result supplied by a fixture selected the precompiled profile. A second trial with normal tool detection selected the installed development toolchain. Both closed normally using updated managed components over the 0.0.520 native runtime. [Home workflow](WINDOWS_LAUNCHER.md)
 
 In a Windows Creator recovery trial, a follow-up edit failed compilation and the workspace process was forcibly ended. After restart, Creator restored the previously kept starter to a separate editable project while preserving the failed edit in the original. The recovered project played the kept assembly and reported the expected Use count of 37. A separate cold launch opened ready for Play and closed normally. This used updated managed Creator tools over the 0.0.520 native runtime. [Recovery workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 

@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.559
+
+- Windows Home opens a starter project directly when the .NET SDK is missing. Gameplay tool setup is available from Home or the project when the creator needs it.
+
 ## 0.0.558
 
 - Creator can [keep a tested starter C# preview](docs/WINDOWS_PREVIEW.md#build-c-gameplay) and reopen it as an editable copy, including the gameplay assembly that passed the playtest.
