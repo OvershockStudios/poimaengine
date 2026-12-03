@@ -268,6 +268,14 @@ zero. The 11:00 result still varies from the higher-density reference
 around the aperture transition. Each room and sun path needs its own
 reference checks before authoring keys.
 
+For a substantially different seasonal sun path, bake against that
+path. In the same fixture at latitude 30° and declination −20°, the
+worst sampled error was 0.009858 with the original track and 0.002225
+with a track baked for the new path. Near dawn or dusk interpolation
+can leave a nonzero transfer below the horizon. Have the gameplay
+clock commit a zero sun gain at night to remove that contribution
+while retaining the static room terms.
+
 Export requires `features.irradiance_volumes` when the profile is present,
 including zero strength. Run [the room witness](../tests/room_irradiance_capture.py)
 against a renderer build with `--gpu` and `--lighting-path forward` or
