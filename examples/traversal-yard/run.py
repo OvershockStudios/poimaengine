@@ -86,7 +86,7 @@ def courier_step_ops(source_config, phase_aligned, profile, run_clip):
         transform(ACTOR, (COURIER_HOME[0], 0, COURIER_HOME[1]), rotation=departure),
         component(ACTOR, 'game:' + CONFIG, config),
         create(COURIER_CAMERA, 'Courier side camera'),
-        transform(COURIER_CAMERA, (0, 1.12, -8.7), rotation=(0, 1, 0, 0)),
+        transform(COURIER_CAMERA, (0, .82, -10.0), rotation=(0, 1, 0, 0)),
         component(COURIER_CAMERA, 'Camera', dict(vertical_fov=43, near=.05, far=35)),
     ]
     if phase_aligned:

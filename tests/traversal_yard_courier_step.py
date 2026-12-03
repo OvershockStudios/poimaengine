@@ -10,6 +10,7 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import uuid
 
 from character_library_intake import LibraryOracle, decode_cooked
 
@@ -35,6 +36,16 @@ def probes(world, asset, oracle):
     return pairs
 
 
+def expose_boots(app, asset, oracle, revision):
+    # Leave the original skinned limbs and physics unchanged in this diagnostic view.
+    operations = [dict(op='component.set',
+                      id=hashlib.sha256(f'poima.instance.v1/{uid(RIG)}/node/{node}/primitive/0'.encode()).hexdigest()[:32],
+                      type='StaticMesh', value=dict(asset=asset, primitive=oracle.nodes[node]['mesh'], visible=False))
+                  for node in (0, 1, 2, 3, 4, 10, 11)]
+    return app.rpc('world.transact', dict(request_id=uuid.uuid4().hex, base_revision=revision,
+                                          ops=operations))['revision']
+
+
 def replay(args, mode, oracle, manifest, native):
     args.courier_step = mode
     directory = args.output / mode
@@ -47,6 +58,8 @@ def replay(args, mode, oracle, manifest, native):
     try:
         authored = app.author(args.source_directory)
         pairs = probes(world, authored['asset'], oracle)
+        if args.gpu is not None:
+            app.revision = expose_boots(app, authored['asset'], oracle, authored['revision'])
         app.start()
         for sample in range(1, TICKS + 1):
             app.step()
@@ -73,7 +86,7 @@ def replay(args, mode, oracle, manifest, native):
                 path = native(directory / f'side-{sample:03}.bmp')
                 ui_revision = app.inspect()['ui_revision']
                 result = app.rpc('runtime.capture', guard | dict(camera=uid(CAMERA), gpu=args.gpu,
-                    ui_revision=ui_revision,
+                    ui_revision=ui_revision, ui_scale=.35,
                     width=960, height=540, samples=1, capture_frames=1, lighting_path='forward',
                     reconstruction='none', reuse_renderer=True, path=path))
                 assert result['hardware'] and result['capture_written'] and result['frames_presented']==1

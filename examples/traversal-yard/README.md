@@ -239,5 +239,7 @@ fell from 109.3 mm to 7.0 mm. The phase-aligned trace still has a brief
 near-surface scuff. The replay records each near-support segment's actual
 horizontal travel so a skim is visible in the measurements. The same
 `--courier-step-profile` option measures alternative geometry and phase
-using the existing runtime and DLL. `--gpu 0` adds paired side frames at the original 60 Hz fixed-tick
-cadence. Use `--windows-interop` from WSL.
+using the existing runtime and DLL. `--gpu 0` adds paired side frames at the
+original 60 Hz fixed-tick cadence. The diagnostic side view reduces HUD
+density and hides the rigid carried equipment so both skinned legs are
+visible. Use `--windows-interop` from WSL.
