@@ -497,6 +497,10 @@ struct RuntimeParticleRainWindow {
 struct RuntimeParticleCurveKnot {
     double phase=0,multiplier=1;
 };
+struct RuntimeParticleTintKnot {
+    double phase=0;
+    std::array<double,3> multiplier{1,1,1};
+};
 struct RuntimeParticleFlipbook {
     std::uint32_t columns=1,rows=1,frame_count=1,ticks_per_frame=1,first_frame=0;
     bool loop=true;
@@ -508,6 +512,7 @@ struct RuntimeParticleSprite {
     float spotlight_gain=0;
     std::vector<RuntimeParticleCurveKnot> size_over_life{},opacity_over_life{};
     std::optional<RuntimeParticleFlipbook> flipbook{};
+    std::vector<RuntimeParticleTintKnot> tint_over_life{};
 };
 struct RuntimeParticleImpactBurst {
     std::string emitter;

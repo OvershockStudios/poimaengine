@@ -58,6 +58,7 @@
     "surface_mark_masks": @POIMA_RUNTIME_SURFACE_MARK_MASKS@,
     "scene_particle_sprites": @POIMA_RUNTIME_SCENE_PARTICLE_SPRITES@,
     "scene_particle_spotlights": @POIMA_RUNTIME_SCENE_PARTICLE_SPRITES@,
+    "scene_particle_tint_gradients": @POIMA_RUNTIME_SCENE_PARTICLE_SPRITES@,
     "scene_particle_ribbons": @POIMA_RUNTIME_SCENE_PARTICLE_SPRITES@,
     "particle_collisions": @POIMA_RUNTIME_SIMULATION@,
     "particle_impact_bursts": @POIMA_RUNTIME_SIMULATION@,

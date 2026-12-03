@@ -663,6 +663,7 @@ public:
             if(content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
             if(content.needs_footstep_release_audio)result["needs_footstep_release_audio"]=true;
             if(content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
+            if(content.needs_particle_tint_gradients)result["needs_particle_tint_gradients"]=true;
             if(content.needs_particle_collisions)result["needs_particle_collisions"]=true;
             if(content.needs_particle_impact_bursts)result["needs_particle_impact_bursts"]=true;
             if(content.needs_particle_impact_marks)result["needs_particle_impact_marks"]=true;

@@ -35,7 +35,8 @@ float mesh_coordinate(double value) {
     return static_cast<float>(value);
 }
 
-void validate_sprite_curve(std::span<const RuntimeParticleCurveKnot> curve, double max_multiplier) {
+template<class Knot, class ValidMultiplier>
+void validate_sprite_curve(const std::vector<Knot>& curve, ValidMultiplier valid_multiplier) {
     if (curve.empty()) return;
     require(curve.size() >= 2 && curve.size() <= max_runtime_particle_curve_knots &&
         curve.front().phase == 0 && curve.back().phase == 1,
@@ -43,18 +44,18 @@ void validate_sprite_curve(std::span<const RuntimeParticleCurveKnot> curve, doub
     double previous = -1;
     for (const auto& knot : curve) {
         require(knot.phase > previous && knot.phase <= 1, "Particle sprite phases must strictly increase.");
-        require(knot.multiplier >= 0 && knot.multiplier <= max_multiplier, "Particle sprite curve multiplier is out of bounds.");
+        require(valid_multiplier(knot.multiplier), "Particle sprite curve multiplier is out of bounds.");
         previous = knot.phase;
     }
 }
 
-double sample_curve(std::span<const RuntimeParticleCurveKnot> curve, double phase) {
-    if (curve.empty()) return 1;
+template<class Knot, class Blend>
+auto sample_curve(const std::vector<Knot>& curve, double phase, Blend blend) {
     for (std::size_t i = 1; i < curve.size(); ++i) {
         const auto& right = curve[i];
         if (phase > right.phase) continue;
         const auto& left = curve[i - 1];
-        return std::lerp(left.multiplier, right.multiplier, (phase - left.phase) / (right.phase - left.phase));
+        return blend(left.multiplier, right.multiplier, (phase - left.phase) / (right.phase - left.phase));
     }
     return curve.back().multiplier;
 }
@@ -108,10 +109,22 @@ void validate_sprite_flipbook(const RuntimeParticleFlipbook& flipbook, const Tex
 
 SpriteSample sample_sprite(const Instance& particle, const RuntimeParticleSprite& sprite, const TextureMip& base) {
     SpriteSample result{particle.size_m, particle.linear_rgba[3], {0, 0, base.width, base.height}, {}};
-    if (!sprite.size_over_life.empty() || !sprite.opacity_over_life.empty()) {
+    std::copy_n(particle.linear_rgba.begin(), result.linear_rgb.size(), result.linear_rgb.begin());
+    if (!sprite.size_over_life.empty() || !sprite.opacity_over_life.empty() || !sprite.tint_over_life.empty()) {
         const auto phase = static_cast<double>(particle.age_ticks) / particle.lifetime_ticks;
-        result.size_m = static_cast<float>(result.size_m * sample_curve(sprite.size_over_life, phase));
-        result.opacity = static_cast<float>(result.opacity * sample_curve(sprite.opacity_over_life, phase));
+        const auto scalar = [](double a, double b, double t) { return std::lerp(a, b, t); };
+        if (!sprite.size_over_life.empty())
+            result.size_m = static_cast<float>(result.size_m * sample_curve(sprite.size_over_life, phase, scalar));
+        if (!sprite.opacity_over_life.empty())
+            result.opacity = static_cast<float>(result.opacity * sample_curve(sprite.opacity_over_life, phase, scalar));
+        if (!sprite.tint_over_life.empty()) {
+            const auto tint = sample_curve(sprite.tint_over_life, phase,
+                [](const auto& a, const auto& b, double t) {
+                    return std::array{std::lerp(a[0], b[0], t), std::lerp(a[1], b[1], t), std::lerp(a[2], b[2], t)};
+                });
+            for (std::size_t channel = 0; channel < tint.size(); ++channel)
+                result.linear_rgb[channel] = static_cast<float>(result.linear_rgb[channel] * tint[channel]);
+        }
     }
     if (sprite.flipbook) {
         const auto& book = *sprite.flipbook;
@@ -148,8 +161,12 @@ SpriteCatalog build_sprite_catalog(const RuntimeDefinition& definition) {
             "Particle sprite depth fade must be 0..10 m.");
         require(std::isfinite(sprite.spotlight_gain) && sprite.spotlight_gain >= 0 && sprite.spotlight_gain <= 1,
             "Particle sprite spotlight gain must be 0..1.");
-        validate_sprite_curve(sprite.size_over_life, 8);
-        validate_sprite_curve(sprite.opacity_over_life, 1);
+        const auto unit = [](double value) { return value >= 0 && value <= 1; };
+        validate_sprite_curve(sprite.size_over_life, [](double value) { return value >= 0 && value <= 8; });
+        validate_sprite_curve(sprite.opacity_over_life, unit);
+        validate_sprite_curve(sprite.tint_over_life, [&](const auto& rgb) {
+            return std::all_of(rgb.begin(), rgb.end(), unit);
+        });
         const auto texture = textures.find(sprite.texture_sha256);
         require(texture != textures.end(), "Particle sprite texture is absent from frozen assets.");
         if (sprite.flipbook) validate_sprite_flipbook(*sprite.flipbook, texture->second->mips.front());
