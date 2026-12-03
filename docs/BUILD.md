@@ -154,8 +154,11 @@ the world's serialized sky defaults and numeric limits, and returns fresh JSON
 for owner and scope filtering. `src/world_discovery.cpp` validates discovery
 selectors, identifies stable contracts, and projects selected results.
 `src/world_schema_asset.cpp` contributes asset, animation, material and
-model import discovery. It compiles separately from the rest of world
-discovery.
+model import discovery. `src/world_schema_ui.cpp` contributes authored
+and logical runtime UI schemas, including UI layout and style. These
+translation units compile separately from base discovery. An edit confined
+to the UI schema implementation does not recompile `src/world_schema.cpp`.
+[Matched Linux measurements](evidence/m2-ui-schema-split.md)
 `src/world_document.cpp` validates authored
 documents and decodes typed components for scene and runtime construction.
 `src/world_runtime_json.cpp` decodes runtime command payloads and serializes
