@@ -214,7 +214,7 @@ Use `world.lighting` and `runtime.lighting` to inspect the coefficients.
 
 ### Follow the committed sun through a room
 
-A room can add a `solar` object with a stable 32-digit lowercase hex ID and
+A room in the authored world environment can add a `solar` object with a stable 32-digit lowercase hex ID and
 two to eight `keys` in increasing `minute_of_day` order. Each key contains
 six `irradiance_per_lux` RGB triples, in the same axis order as the static
 coefficients. A project must link an enabled directional sun from its sky

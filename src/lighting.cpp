@@ -60,8 +60,10 @@ void validate_environment(const LightingEnvironment& e) {
             require(valid(channel,0,64),"Irradiance coefficients must be finite and in [0,64].");
         if(const auto& solar=room.solar) {
             require(e.sky.enabled && !e.sky.sun.empty(),"Solar irradiance needs an enabled sky linked to a sun.");
-            require(!solar->id.empty() && solar->keys.size()>=2 && solar->keys.size()<=max_solar_irradiance_keys,
-                "Solar irradiance requires an ID and two to eight keys.");
+            require(solar->id.size()==32 && solar->id.find_first_not_of("0123456789abcdef")==std::string::npos,
+                "Solar irradiance requires a 32-digit lowercase hexadecimal ID.");
+            require(solar->keys.size()>=2 && solar->keys.size()<=max_solar_irradiance_keys,
+                "Solar irradiance requires two to eight keys.");
             std::optional<std::uint32_t> prior;
             for(const auto& key:solar->keys) {
                 require(key.minute_of_day<irradiance_minutes_per_day &&

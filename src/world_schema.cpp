@@ -1462,6 +1462,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     member_components["properties"].erase("SurfaceWetness");
     member_components["properties"]["ParticleEmitter"]["properties"].erase("rain");
     member_components["properties"]["StaticMesh"]["properties"]["foliage_motion"]=template_foliage_motion;
+    member_components["properties"]["LightingEnvironment"]["properties"]["irradiance_volumes"]["items"]["properties"].erase("solar");
     member_components["patternProperties"]={{"^game:[0-9a-f]{32}$",custom_values}};
     const auto template_member=object_schema({{"name",name},{"parent",{{"anyOf",Json::array({stable_type,Json{{"type","null"}}})}}},
         {"components",member_components}},{"name","parent","components"});

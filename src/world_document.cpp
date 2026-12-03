@@ -1428,6 +1428,9 @@ static void validate_template_graph(const Json& document,const Json& recipe,
         }
         if(bag.contains("LightingEnvironment")) {
             const auto& environment=bag.at("LightingEnvironment");
+            if(environment.contains("irradiance_volumes"))
+                for(const auto& volume:environment.at("irradiance_volumes"))
+                    require(!volume.contains("solar"),"Solar irradiance tracks require an authored world environment.");
             if(environment.contains("sky"))local_reference(environment.at("sky").at("sun"),"Light");
             if(environment.contains("screen_contact_shadows"))
                 local_reference(environment.at("screen_contact_shadows").at("light"),"Light");
