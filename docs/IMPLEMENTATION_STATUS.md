@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-02 for **0.0.525**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-02 for **0.0.526**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The joint twist reviewer observed a complete turn over three 120° steps in a native fixture. With only the endpoints, it reported that the same observations could represent −360°, 0° or +360° under the fixture's stated travel bound. Applying a bound requires independent knowledge of how the joint moves between observations. [Joint pose checks](JOINT_POSE_CHECKS.md)
 
 A Windows Creator trial exported revision 1 from Build History while revision 2 remained current. All 58 ZIP members matched the selected build. Cancelling the picker or changing the selected bundle before export produced no archive. This used updated Creator assemblies with the 0.0.520 native installation. [Project recovery](PROJECT_RECOVERY.md)
 

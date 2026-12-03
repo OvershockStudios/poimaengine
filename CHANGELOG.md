@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.526
+
+- Agents can review joint rotation across simulation ticks. The report flags large turns, recognizes angle wraparound, and shows when sparse samples leave multiple possible turns. [Joint pose checks](docs/JOINT_POSE_CHECKS.md)
+
 ## 0.0.525
 
 - Build History can save any retained, verified game as a ZIP. Selecting an earlier build leaves the current project and latest verified build in place. [Build recovery and sharing](docs/PROJECT_RECOVERY.md)
