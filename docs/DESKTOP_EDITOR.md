@@ -101,7 +101,12 @@ Useful arguments are `--gpu N` for both native viewports, `--samples 1|4`, and a
    position. The agent receives bounds normalized to the attached image after
    orientation correction, with the origin at the top-left and the axes
    increasing right and down. **Remove region** restores the full attachment.
-   Escape closes the preview and keeps the previous selection.
+   **Point with arrow** previews a mark on the full attached reference.
+   Drag toward the detail and choose **Use arrow**. The mark replaces any
+   crop in that attachment slot. **Undo arrow** clears the preview, and
+   **Remove arrow** restores the original prepared attachment before sending.
+   The agent receives the marked image and the arrow tip’s normalized
+   coordinates. Canceling either preview keeps the previous attachment edit.
    A Windows UI smoke at 125% scaling seeded two synthetic PNGs through draft
    restore and sent them through the Codex adapter to a local recording peer.
    Pointer drags, **Remove region**, and Escape exercised the ordinary
