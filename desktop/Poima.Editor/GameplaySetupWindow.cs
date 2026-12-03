@@ -29,12 +29,14 @@ internal sealed class GameplaySetupWindow : Window
     private CancellationTokenSource? buildTest;
     private bool busy;
     private readonly bool forProject;
+    private readonly bool allowManagedPreview;
 
-    public GameplaySetupWindow() : this(forProject: false) { }
+    public GameplaySetupWindow(bool allowManagedPreview = false) : this(false, allowManagedPreview) { }
 
-    private GameplaySetupWindow(bool forProject)
+    private GameplaySetupWindow(bool forProject, bool allowManagedPreview)
     {
         this.forProject = forProject;
+        this.allowManagedPreview = allowManagedPreview;
         Title = "Set up gameplay builds";
         Width = 575; MinWidth = 480; SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -47,8 +49,8 @@ internal sealed class GameplaySetupWindow : Window
         var body = new StackPanel { Margin = new Thickness(26), Spacing = 16 };
         body.Children.Add(new TextBlock { Text = "Gameplay build tools", FontSize = 24, FontWeight = FontWeight.SemiBold });
         body.Children.Add(new TextBlock { Text = forProject
-            ? "Install these tools to build new gameplay. You can also create the project and set up the tools later."
-            : "These Microsoft tools compile C# gameplay for Windows.",
+            ? "The .NET SDK builds C# previews. Standalone C# games also need the C++ build tools. You can set up either later."
+            : "The .NET SDK builds C# previews. Standalone C# games also need the C++ build tools.",
             TextWrapping = TextWrapping.Wrap });
         body.Children.Add(ToolRow("x64 .NET 10 SDK", dotnetState, dotnet, dotnetDownload));
         body.Children.Add(ToolRow("C++ build tools", cppState, cpp, cppDownload));
@@ -76,7 +78,7 @@ internal sealed class GameplaySetupWindow : Window
         cppDownload.Click += async (_, _) => await RunAsync(() => OpenGuideAsync(WindowsBuildDependency.Cpp));
         back.Click += (_, _) => Close(false);
         skip.Click += (_, _) => Close(true);
-        done.Click += (_, _) => Close(current?.Ready == true);
+        done.Click += (_, _) => Close(AcceptedTools);
         Closing += (_, args) => args.Cancel = busy;
     }
 
@@ -88,9 +90,9 @@ internal sealed class GameplaySetupWindow : Window
         try { detected = await Task.Run(WindowsBuildToolchain.DetectAsync); }
         catch (Exception error) when (IsSetupError(error)) { detectionError = error.Message; }
         if (!owner.IsVisible) return null;
-        if (detected is { Ready: true }) return detected;
+        if (detected?.Dotnet is not null) return detected;
 
-        var setup = new GameplaySetupWindow(forProject: true);
+        var setup = new GameplaySetupWindow(forProject: true, allowManagedPreview: true);
         if (detected is not null) setup.ShowTools(detected);
         else setup.ShowDetectionError(detectionError!);
         setup.UpdateButtons();
@@ -212,12 +214,14 @@ internal sealed class GameplaySetupWindow : Window
         return Task.CompletedTask;
     }
 
+    private bool AcceptedTools => current?.Ready == true || (allowManagedPreview && current?.Dotnet is not null);
+
     private void UpdateButtons()
     {
         check.IsEnabled = done.IsEnabled = test.IsEnabled = dotnet.IsEnabled = cpp.IsEnabled =
             dotnetDownload.IsEnabled = cppDownload.IsEnabled = skip.IsEnabled = back.IsEnabled = !busy;
-        done.IsVisible = !forProject || current?.Ready == true;
-        skip.IsVisible = forProject && current?.Ready != true;
+        done.IsVisible = !forProject || AcceptedTools;
+        skip.IsVisible = forProject && !AcceptedTools;
         back.IsVisible = forProject;
         test.IsVisible = current?.Ready == true;
         cancelTest.IsVisible = buildTest is not null;

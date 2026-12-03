@@ -14,6 +14,9 @@ Require(actual.Summary == "C# gameplay builds are ready.", "Ready status");
 Require(WindowsBuildToolchain.FindDotnet([Path.Combine(root, "missing-dotnet"), "sdk"]) is null &&
     WindowsBuildToolchain.FindMsvc("[]") is null && WindowsBuildToolchain.FindWindowsSdk(Path.Combine(root, "missing-sdk")) is null,
     "Missing prerequisites are reported");
+var sdkOnly = new WindowsBuildToolchain(actual.Dotnet, null, null);
+Require(!sdkOnly.Ready && sdkOnly.Summary.StartsWith("C# previews are ready.", StringComparison.Ordinal) &&
+    sdkOnly.Summary.Contains("Standalone C# games"), "SDK-only status distinguishes managed preview from publishing");
 var missing = new WindowsBuildToolchain(null, null, null);
 Require(!missing.Ready && missing.Summary.Contains(".NET 10 SDK") && missing.Summary.Contains("C++ build tools"), "Combined missing status");
 
@@ -83,7 +86,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
     passed = true, real_windows_prerequisites_ready = actual.Ready, windows_sdk = actual.Sdk!.Version,
     winget_available = WindowsBuildToolchain.WinGet is not null,
     microsoft_installers_started = 0,
-    cases = new[] { "fully_missing_prerequisites", "invalid_dotnet_pe_and_older_sdk", "complete_msvc_fallback",
+    cases = new[] { "fully_missing_prerequisites", "sdk_only_preview_status", "invalid_dotnet_pe_and_older_sdk", "complete_msvc_fallback",
         "complete_windows_sdk_fallback", "exact_winget_packages", "existing_visual_studio_route", "vendor_download_fallback" }
 }));
 

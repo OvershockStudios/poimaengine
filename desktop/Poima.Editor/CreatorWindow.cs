@@ -37,6 +37,8 @@ internal sealed class CreatorWindow : Window
     private readonly Button buildHistory = new() { Content = "Build history", IsVisible = false };
     private readonly Button restore = new() { Content = "Restore verified project as copy", IsVisible = false };
     private readonly Button openRecovered = new() { Content = "Open recovered project", IsVisible = false };
+    private readonly Button managedPreview = new() { Content = "Build C# and play", IsVisible = false };
+    private WindowsManagedPreview? compiledPreview;
     private readonly Button setupBuilds = new() { Content = "Set up gameplay builds", IsVisible = false };
     private readonly Button projectSettings = new() { Content = EditorIcons.Make("settings") };
     private readonly Button importAssets = new() { Content = "Import assets…" };
@@ -133,6 +135,10 @@ internal sealed class CreatorWindow : Window
             });
         };
         play.Click += async (_, _) => await PlayAsync();
+        managedPreview.IsVisible = options.InstalledManagedPreviewSdk is not null &&
+            File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject));
+        ToolTip.SetTip(managedPreview, "Compile the gameplay source in this project and run it in the local preview. Build targets run as your user.");
+        managedPreview.Click += async (_, _) => await BuildAndPlayAsync();
         stop.Click += (_, _) => ExecuteStop();
         export.Click += async (_, _) => await ExportAsync();
         playVerified.Click += async (_, _) => await PlayVerifiedAsync();
@@ -189,7 +195,8 @@ internal sealed class CreatorWindow : Window
                 {
                     var current = await OpenCurrentProject();
                     var launch = await WindowsGameplayTools.ConfigureAsync(options, current);
-                    if (!launch.InstalledGameplayBuildToolsReady)
+                    if (!launch.InstalledGameplayBuildToolsReady &&
+                        (options.InstalledManagedPreviewSdk is not null || launch.InstalledManagedPreviewSdk is null))
                         throw new InvalidOperationException(launch.GameplayToolStatus ?? "Poima could not set up gameplay builds.");
                     configured = (current, launch);
                 });
@@ -198,11 +205,11 @@ internal sealed class CreatorWindow : Window
                 Close();
                 if (!closing) reopen = null;
             }
-            else if (await new GameplaySetupWindow().ShowDialog<bool>(this))
+            else if (await new GameplaySetupWindow(allowManagedPreview: options.InstalledManagedPreviewSdk is null).ShowDialog<bool>(this))
             {
                 toolsReadyForReopen = true;
                 setupBuilds.Content = "Reopen with build tools";
-                error = "Build tools are ready. Reopen to activate them and keep your draft.";
+                error = "Reopen to activate the installed tools and keep your draft.";
                 UpdateControls();
             }
         };
@@ -242,6 +249,7 @@ internal sealed class CreatorWindow : Window
         timer.Stop();
         model.Dispose();
         host.Dispose();
+        if (compiledPreview is not null) WindowsManagedPreview.Retire(compiledPreview.Directory);
     }
 
     private void OpenWithBuildTools(ProjectLocation current, LaunchOptions configured, AgentChat.Draft draft)
@@ -309,7 +317,7 @@ internal sealed class CreatorWindow : Window
         AutomationProperties.SetName(stop, "Stop preview");
         AutomationProperties.SetName(export, "Export Windows build");
         export.IsVisible = File.Exists(Path.Combine(ProjectFiles.PreviewRuntime, "runtime.json"));
-        transport.Children.Add(play); transport.Children.Add(stop);
+        transport.Children.Add(play); transport.Children.Add(managedPreview); transport.Children.Add(stop);
         transport.Children.Add(export);
         Grid.SetColumn(transport, 1); bar.Children.Add(transport);
         preview.Children.Add(bar);
@@ -376,7 +384,38 @@ internal sealed class CreatorWindow : Window
         }
     });
 
-    private async Task PlayAsync()
+    private async Task BuildAndPlayAsync()
+    {
+        if (!managedPreview.IsEnabled || options.InstalledManagedPreviewSdk is not { } sdk) return;
+        WindowsManagedPreview? candidate = null;
+        var configuredPreview = false;
+        await ProjectWork("Compiling C# gameplay for preview…", async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            checking = cancellation;
+            var current = await OpenCurrentProject();
+            candidate = await WindowsManagedPreview.CompileAsync(current, sdk, cancellation.Token);
+            if (closeRequested || closing) return;
+            var updated = await OpenCurrentProject();
+            if (updated.Revision != current.Revision || updated.ProjectId != current.ProjectId)
+                throw new InvalidOperationException("The project changed while building gameplay. Build it again.");
+            host.RefreshState();
+            if (model.RuntimeId is not null || chat.Busy)
+                throw new InvalidOperationException("Stop the playtest and wait for the agent before configuring the preview.");
+            var configured = host.Call("desktop.gameplay.inspect");
+            host.Call("desktop.gameplay.configure", candidate.ConfigureRequest(configured["generation"]!));
+            var previous = compiledPreview;
+            compiledPreview = candidate;
+            candidate = null;
+            configuredPreview = true;
+            if (previous is not null) WindowsManagedPreview.Retire(previous.Directory);
+        });
+        if (candidate is not null) WindowsManagedPreview.Retire(candidate.Directory);
+        if (configuredPreview && !closing && !closeRequested && compiledPreview is not null)
+            await PlayAsync(compiledPreview);
+    }
+
+    private async Task PlayAsync(WindowsManagedPreview? preview = null)
     {
         if (!play.IsEnabled) return;
         starting = true; error = null; UpdateControls();
@@ -394,10 +433,33 @@ internal sealed class CreatorWindow : Window
             model.SetGameCamera(current.Camera);
             game.SelectProfile(current.InputProfile);
             var configured = host.Call("desktop.gameplay.inspect");
+            if (preview is not null)
+            {
+                if (configured["profile"]?["assembly"]?.GetValue<string>() != preview.Assembly ||
+                    WindowsManagedPreview.Hash(preview.Assembly) != preview.Sha256)
+                    throw new InvalidOperationException("The compiled preview changed. Build C# and play again.");
+            }
+            else if (compiledPreview is { } previous &&
+                configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly)
+            {
+                host.Call("desktop.gameplay.configure", new() { ["request_id"] = EditorModel.NewId(),
+                    ["expected_generation"] = configured["generation"]!.DeepClone(), ["profile"] = null });
+                configured = host.Call("desktop.gameplay.inspect");
+                compiledPreview = null;
+                WindowsManagedPreview.Retire(previous.Directory);
+            }
             var session = EditorModel.NewId();
             host.Call("desktop.play.start", new() { ["session_id"] = session, ["revision"] = current.Revision,
                 ["paused"] = true, ["expected_gameplay_generation"] = configured["generation"]!.DeepClone() });
             started = session;
+            if (preview is not null)
+            {
+                var loaded = host.Call("runtime.gameplay.inspect", new() { ["session_id"] = session,
+                    ["tick"] = 0, ["include_schema"] = true });
+                if (loaded["module"]?["backend"]?.GetValue<string>() != "coreclr" ||
+                    loaded["module"]?["assembly_sha256"]?.GetValue<string>() != preview.Sha256)
+                    throw new InvalidOperationException("The runtime did not load the selected C# preview.");
+            }
             if (current.Gameplay is { } module && configured["profile"] is null)
             {
                 var descriptor = Path.GetFullPath(module.GetProperty("descriptor").GetString()!, project.Root);
@@ -902,6 +964,7 @@ internal sealed class CreatorWindow : Window
         stop.IsEnabled = ready && !chat.Busy && model.RuntimeId is not null;
         stop.IsVisible = model.RuntimeId is not null;
         emptyPreview.IsVisible = previewSession is null && !starting;
+        managedPreview.IsEnabled = play.IsEnabled;
         export.IsEnabled = play.IsEnabled;
         importAssets.IsEnabled = play.IsEnabled;
         reviewSpecialists.IsEnabled = ready && (specialistReviews is not null || chat.ReviewClient is not null);
@@ -952,7 +1015,9 @@ internal sealed class CreatorWindow : Window
             exporting ? workDescription :
             starting ? "Starting preview…" : error ?? host.ViewError("game") ??
             model.PlaybackError ?? (previewSession is not null
-                ? gameView?["presented_tick"] is not null ? "Click the game to take control. Press Esc to release the mouse." : "Waiting for the first game frame…"
+                ? gameView?["presented_tick"] is not null
+                    ? (compiledPreview is null ? "" : "C# development preview. ") + "Click the game to take control. Press Esc to release the mouse."
+                    : "Waiting for the first game frame…"
                 : model.RuntimeId is not null ? "A playtest is running. Stop it to start a preview."
                 : shareNotice is not null ? shareNotice
                 : recoveryNotice is not null ? recoveryNotice

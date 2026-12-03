@@ -49,7 +49,7 @@ public sealed class AgentRpcProcess : IAsyncDisposable
     public string DiagnosticTail { get { lock (diagnostics) return diagnostics.ToString(); } }
 
     public AgentRpcProcess(string executable, IEnumerable<string> arguments, string workingDirectory,
-        bool requireJsonRpcVersion = false)
+        bool requireJsonRpcVersion = false, IReadOnlyDictionary<string, string>? environment = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(executable);
         if (!Directory.Exists(workingDirectory)) throw new DirectoryNotFoundException(workingDirectory);
@@ -63,6 +63,11 @@ public sealed class AgentRpcProcess : IAsyncDisposable
             StandardErrorEncoding = new UTF8Encoding(false, true), CreateNoWindow = true
         };
         foreach (var argument in arguments) info.ArgumentList.Add(argument);
+        if (environment is not null)
+        {
+            info.Environment.Clear();
+            foreach (var (name, value) in environment) info.Environment[name] = value;
+        }
         process = new Process { StartInfo = info };
         try
         {

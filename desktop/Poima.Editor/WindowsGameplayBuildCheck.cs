@@ -64,7 +64,7 @@ internal static class WindowsGameplayBuildCheck
                 var feedback = await Call("development.diagnostics", new() { ["job_id"] = job.DeepClone(), ["limit"] = 8 })
                     .ConfigureAwait(false);
                 var terminal = await Call("development.inspect", new() { ["job_id"] = job.DeepClone() }).ConfigureAwait(false);
-                throw new InvalidOperationException(DescribeFailure(terminal, feedback));
+                throw new InvalidOperationException(DescribeFailure(terminal, feedback, "starter build"));
             }
 
             var artifact = snapshot["result"] ?? throw new InvalidDataException("The build completed without a native gameplay artifact.");
@@ -92,7 +92,7 @@ internal static class WindowsGameplayBuildCheck
         finally { scratch.Delete(recursive: true); }
     }
 
-    private static string DescribeFailure(JsonNode snapshot, JsonNode feedback)
+    internal static string DescribeFailure(JsonNode snapshot, JsonNode feedback, string build)
     {
         var diagnostic = feedback["diagnostics"]!.AsArray().FirstOrDefault(item => item?["severity"]?.GetValue<string>() == "error");
         var cause = diagnostic is null ? snapshot["error"]?.GetValue<string>() :
@@ -102,6 +102,6 @@ internal static class WindowsGameplayBuildCheck
         if (string.IsNullOrWhiteSpace(cause) && snapshot["exit_code"]?.GetValue<int>() is { } exitCode)
             cause = $"The compiler returned exit code {exitCode}.";
         if (string.IsNullOrWhiteSpace(cause)) cause = $"Build state: {snapshot["state"]?.GetValue<string>()}.";
-        return "The starter build could not finish. " + (cause.Length > 450 ? cause[..450] + "…" : cause);
+        return $"The {build} could not finish. " + (cause.Length > 450 ? cause[..450] + "…" : cause);
     }
 }

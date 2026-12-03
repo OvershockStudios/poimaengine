@@ -50,16 +50,25 @@ track initial presentation and subsequent simulation in the same Play session.
 ## Build C# gameplay
 
 The creator package includes Poima's C# authoring SDK and its Python publisher.
-When you create a project, Poima checks for the x64 .NET 10 SDK, MSVC and a
-Windows SDK. If tools are missing, the setup dialog offers Microsoft’s
-installers. **Back** returns to the project form and keeps the name you
-entered. **Create without build tools** opens the project with scene
-editing, standalone export, and gameplay verification. A connected agent
-can write checks and retain a passing build using the project’s
-`creator` profile. The checks run the saved project with its engine
-components and any already attached Native AOT module. To compile or
-publish new C# gameplay, open **Set up gameplay builds**. The build tools
-profile also enables C# source edits and attaching a published module.
+A project created with the package includes `gameplay-src/Game.cs` and
+`gameplay-src/Game.csproj`. Install the x64 .NET 10 SDK, edit the starter C# in
+your editor, and choose **Build C# and play** in Creator. Poima compiles the
+project with the installed SDK and opens a local CoreCLR preview. Stop and
+choose **Build C# and play** again after a source edit. The starter project and
+its build targets execute with your account. Build projects you trust.
+
+The C# preview is local to the open Creator window. A failed compile shows a
+diagnostic and leaves the last standalone build available. **Play** leaves
+the managed preview and opens the saved project, including any published
+Native AOT gameplay already attached to it.
+
+Use **Set up gameplay builds** to install MSVC and a Windows SDK when you
+want to publish new C# gameplay for standalone export. The full build tools
+profile also enables agent C# source editing and attachment of published
+modules. Without an SDK, **Create without build tools** gives you scene
+editing, standalone export, and gameplay verification with engine components
+and any already attached Native AOT module. **Back** returns to the project
+form and keeps the name you entered.
 
 If Visual Studio Installer opens, add **Desktop development
 with C++** with x64 MSVC and a Windows SDK, then return to Poima and select
@@ -74,7 +83,7 @@ window. The test leaves your projects untouched and uses your ordinary .NET
 package cache for future builds.
 
 If you already opened a project, select **Set up gameplay builds** in the
-creator, then **Reopen with build tools** when setup is ready. The reopened
+creator, then **Reopen with build tools** after installing the SDK or full toolchain. The reopened
 workspace keeps your unsent message, attached reference images, and agent
 selection in memory. Reconnect to use the new project build profile. The
 new connection asks for its own tool approvals.

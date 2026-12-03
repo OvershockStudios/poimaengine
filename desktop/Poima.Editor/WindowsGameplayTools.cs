@@ -81,12 +81,14 @@ internal static class WindowsGameplayTools
                 Poima configured profile `{{ProfileName}}` for `{{projectFile}}`. Agree on the game brief before editing.
                 You can author scene content and gameplay checks, verify a standalone build, and retain it for Play.
                 Use `poima_reference` with guide `creator-gameplay` and section `Check the playable build`.
-                If the brief needs compiled C# gameplay, ask the creator to use Set up gameplay builds and reopen before compiling or publishing it.
+                Send the creator to Build C# and play for local preview when their .NET SDK is available.
+                Publishing for standalone distribution requires Set up gameplay builds.
                 """;
             var canCompile = tools?.Ready == true;
             var status = tools?.Summary ?? $"Couldn’t check installed gameplay build tools. {detectionError}";
             if (!canCompile) status += " Scene editing, export, and verification are ready.";
             return options with { InstalledDevelopmentProfiles = profilePath, InstalledGameplayBuildToolsReady = canCompile,
+                InstalledManagedPreviewSdk = tools?.Dotnet,
                 GameplayToolStatus = status, GameplayToolContext = context };
         }
         catch (Exception error) when (IsSetupError(error))
@@ -98,7 +100,7 @@ internal static class WindowsGameplayTools
     private static bool IsSetupError(Exception error) => error is IOException or UnauthorizedAccessException
         or InvalidOperationException or JsonException or System.ComponentModel.Win32Exception or TimeoutException;
 
-    private static SortedDictionary<string, string> ExportEnvironment()
+    internal static SortedDictionary<string, string> ExportEnvironment()
     {
         var env = new SortedDictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var name in new[] { "SystemRoot", "WINDIR", "SystemDrive", "COMSPEC", "OS", "USERPROFILE", "APPDATA",

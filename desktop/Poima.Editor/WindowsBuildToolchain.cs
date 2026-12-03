@@ -14,9 +14,11 @@ internal sealed record WindowsSdk(string Root, string Version);
 internal sealed record WindowsBuildToolchain(string? Dotnet, MsvcTools? Msvc, WindowsSdk? Sdk)
 {
     public bool Ready => Dotnet is not null && Msvc is not null && Sdk is not null;
-    public string Summary => Ready ? "C# gameplay builds are ready." : "Install " + string.Join(" and ",
+    public string Summary => Ready ? "C# gameplay builds are ready." :
+        Dotnet is not null ? "C# previews are ready. Standalone C# games need C++ build tools with a Windows SDK." :
+        "Install " + string.Join(" and ",
         new[] { Dotnet is null ? "the x64 .NET 10 SDK" : null, Msvc is null || Sdk is null ? "C++ build tools with a Windows SDK" : null }
-            .OfType<string>()) + " to build C# gameplay.";
+            .OfType<string>()) + " to publish standalone C# games.";
 
     private static string VsInstallerDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
         "Microsoft Visual Studio", "Installer");
