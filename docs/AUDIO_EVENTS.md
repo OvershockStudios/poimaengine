@@ -286,6 +286,50 @@ Run `ctest --test-dir BUILD -R '^audio_bus_ducking_contract$' --output-on-failur
 on a simulation- and audio-enabled build. The fixture compares native
 replay against independently recorded ambience, dialogue, and UI stems.
 
+## Mix continuous ambience with rain
+
+Add `AudioEmitter.rain_gain` to an authored looping emitter. Give each layer
+its own spatial source and play each loop once. This rain bed stays silent
+during dry samples and reaches full gain at 12,000 nanometres per game
+second, equivalent to 43.2 mm/hour.
+
+```json
+"rain_gain": {"full_rain_nm": 12000, "dry_gain": 0, "wet_gain": 1}
+```
+
+For a complementary dry ambience layer, use `dry_gain: 1` and a lower
+`wet_gain` on its emitter. The response interpolates linearly from dry to wet
+gain, then holds at wet gain above the full rain depth. Both gains are in
+[0,1] and default to 0 and 1 respectively. Full rain depth is an integer
+from 1 to 1,000,000. Rain gain uses one profile per emitter. Use a separate
+source for water-flow or foliage-wind gain.
+
+The target comes from the latest depth in a committed
+[wetness dose](SURFACE_WETNESS.md). One accepted batch supplies that depth
+for a 60-tick window, like the existing finite precipitation window.
+Refresh the dose while a weather cue continues. An explicit zero dose or
+window expiry returns the target to dry gain. The mixer ramps each change
+over a committed tick of 800 output frames and keeps the same voice phase
+through its dry, wet and muted periods. The envelope reaches the direct
+signal, reflections, portal routes and sending-room excitation. The
+emitter, event and bus gains still apply.
+
+Use `runtime.wetness.step`, the gameplay wetness service, or a
+`wetness_dose` on a `runtime.audio.replay` segment to supply rain. The latter
+applies the dose on the segment's first tick and retains the other replay
+commit and retry rules. For example, after starting the loop:
+
+```json
+{"ticks":60,"wetness_dose":{"first_quantum":0,"rain_nm":[6000]}}
+```
+
+`runtime.audio.inspect` reports the current `rain_gain` target, and authored
+captures use dry gain. A save retains the weather sample, its committed tick,
+and the active voice cursor. A fresh stream reconstructs its filter history.
+Check `audio_rain_gain` in runtime capabilities and use
+`tests/audio_rain_gain.py` with an audio-enabled simulation build to compare
+the weather mix against independent native stems.
+
 ## Drive a continuous rustle from local wind
 
 An authored world `AudioEmitter` can use a stable group of one to four

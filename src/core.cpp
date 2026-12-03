@@ -147,6 +147,7 @@ Reply capabilities() {
         ",\"audio_room_return_committed_samples_v1\":" + boolean(POIMA_AUDIO != 0) +
         ",\"audio_bus_ducking\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
         ",\"audio_foliage_rustle\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
+        ",\"audio_rain_gain\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
         ",\"audio_portals\":" + boolean(POIMA_AUDIO != 0) +
         ",\"audio_water_flow\":" + boolean(POIMA_AUDIO != 0 && POIMA_SIMULATION != 0) +
         ",\"audio_device_playback\":" + boolean(POIMA_AUDIO != 0 && POIMA_RENDER_SMOKE != 0 && POIMA_SIMULATION != 0) +

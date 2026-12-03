@@ -418,7 +418,7 @@ AudioPortal audio_portal_value(const Json& value) {
     return portal;
 }
 AudioEmitter emitter_value(const Json& v) {
-    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle"},{"asset","gain","loop","enabled"});
+    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain"},{"asset","gain","loop","enabled"});
     require(v.at("asset").is_string() && valid_asset_id(v.at("asset").get<std::string>()),"AudioEmitter needs a clip content hash.");
     require(v.at("gain").is_number() && std::isfinite(v.at("gain").get<double>()) && v.at("gain")>=0 && v.at("gain")<=4,"Audio gain must be in [0,4].");
     require(v.at("loop").is_boolean() && v.at("enabled").is_boolean(),"Audio loop/enabled must be Boolean.");
@@ -455,6 +455,20 @@ AudioEmitter emitter_value(const Json& v) {
             profile.full_speed_m_s<=120 && floor>=0 && floor<=1,"Invalid foliage rustle speed range or floor gain.");
         profile.floor_gain=static_cast<float>(floor);
         emitter.foliage_rustle=std::move(profile);
+    }
+    if (v.contains("rain_gain")) {
+        require(emitter.loop && !v.contains("water_flow") && !v.contains("foliage_rustle"),
+            "Rain gain needs a looping emitter with no other gain modulation profile.");
+        const auto& rain=v.at("rain_gain");
+        fields(rain,{"full_rain_nm","dry_gain","wet_gain"},{"full_rain_nm"});
+        const auto full_rain=revision(rain.at("full_rain_nm"));
+        require(full_rain>=1 && full_rain<=wetness::max_rain_nm,"Rain gain full depth is outside weather bounds.");
+        const auto gain=[&](const char* field,double fallback) {
+            const auto value=rain.value(field,Json(fallback));
+            require(value.is_number() && value>=0 && value<=1,"Rain gain values must be in [0,1].");
+            return value.get<float>();
+        };
+        emitter.rain_gain=AudioRainGain{static_cast<std::uint32_t>(full_rain),gain("dry_gain",0),gain("wet_gain",1)};
     }
     if (v.contains("ducking")) {
         const auto& duck=v.at("ducking");
@@ -927,6 +941,9 @@ static const Json* authored_foliage_motion(const Json& components) {
     return motion==mesh->end() ? nullptr : &*motion;
 }
 static void validate_template_foliage_motion(const Json& components) {
+    if(components.contains("AudioEmitter"))
+        require(!components.at("AudioEmitter").contains("rain_gain"),
+            "Rain gain is supported only on authored world emitters.");
     if(components.contains("AudioEmitter"))
         require(!components.at("AudioEmitter").contains("foliage_rustle"),
             "Foliage rustle requires an authored world emitter outside the spawn catalog.");

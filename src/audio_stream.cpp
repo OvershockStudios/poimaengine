@@ -238,7 +238,7 @@ struct AudioStream::Impl {
             auto& signal=excitation[static_cast<std::size_t>(room-observation.room_returns.begin())];
             const auto& clip=voice.sound.clip->samples;
             const float gain=voice.sound.bus_gain()*voice.sound.gain*voice.gain;
-            const auto* flow=(voice.sound.water_flow || voice.sound.foliage_rustle) ? &source_envelopes.at(voice.emitter) : nullptr;
+            const auto* flow=voice.sound.has_gain_modulation() ? &source_envelopes.at(voice.emitter) : nullptr;
             const auto* duck=duck_gain(voice.sound);
             for(auto sample=std::max(first_sample,begin);sample<std::min(first_sample+frames,end);++sample) {
                 float input=clip[(sample-begin)%clip.size()]*gain*(flow ? flow->gain(sample) : 1.f);
@@ -266,7 +266,7 @@ struct AudioStream::Impl {
     }
     void sample_source_envelopes(const AudioSnapshot& next,std::uint64_t tick) {
         for (const auto& source:next.sources) {
-            if (!source.water_flow && !source.foliage_rustle) continue;
+            if (!source.emitter.has_gain_modulation()) continue;
             const auto gain=source.modulation_gain();
             auto [entry,inserted]=source_envelopes.try_emplace(source.entity,SourceEnvelope{{gain,gain,gain},tick});
             if (!inserted) {
@@ -460,7 +460,7 @@ struct AudioStream::Impl {
             std::copy(current.air.begin(),current.air.end(),params.airAbsorption);
             std::copy(current.transmission.begin(),current.transmission.end(),params.transmission);
             const SourceEnvelope* flow=nullptr;
-            if (voice.state.sound.water_flow || voice.state.sound.foliage_rustle)
+            if (voice.state.sound.has_gain_modulation())
                 flow=&source_envelopes.at(voice.state.emitter);
             float* meter_mix=meter && voice.state.sound.bus_gain()!=0 ? meter->target(voice.state.sound) : nullptr;
             render_path(mix,voice.state,voice.direct,current.direction,params,flow,meter_mix);

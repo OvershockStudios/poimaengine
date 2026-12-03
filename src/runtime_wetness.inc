@@ -6,11 +6,18 @@
         return definition.water && !definition.water->rain_cells.empty();
     }
 
+    static bool rain_audio_content(const RuntimeDefinition& definition) {
+        return std::ranges::any_of(definition.entities,[](const auto& entity) {
+            return entity.emitter && entity.emitter->rain_gain;
+        });
+    }
+
     void initialize_wetness(const RuntimeDefinition& definition) {
         wetness::State state;
         for(const auto& entity:definition.entities)
             if(entity.surface_wetness)state.receivers.try_emplace(entity.id);
-        if(!state.receivers.empty() || rain_water_content(definition) || definition_has_rain(definition))
+        if(rain_audio_content(definition)) state.rain_audio.emplace();
+        if(!state.receivers.empty() || rain_water_content(definition) || definition_has_rain(definition) || state.rain_audio)
             wetness_live=std::make_shared<wetness::State>(std::move(state));
     }
 
@@ -21,7 +28,7 @@
     }
 
     void validate_wetness_dose(const wetness::Dose& dose) const {
-        require(bool(wetness_live), "Wetness needs an authored SurfaceWetness receiver, rain emitter, or rain-enabled water region.");
+        require(bool(wetness_live), "Wetness needs an authored SurfaceWetness receiver, rain particle emitter, rain audio emitter, or rain-enabled water region.");
         wetness::validate(dose);
         require(!wetness_live->next_quantum || dose.first_quantum==*wetness_live->next_quantum,
             "Wetness dose must begin at the next unapplied game second.");
@@ -73,8 +80,9 @@
                 receiver.film_nm_q16=wetness::advance(profile,receiver.film_nm_q16,rain,!receiver.blocker);
         }
         next->next_quantum=dose->first_quantum+dose->rain_nm.size();
-        wetness_live=std::move(next);
         const auto latest_rain=dose->rain_nm.back();
+        if(next->rain_audio) next->rain_audio=wetness::RainAudioWindow{tick,latest_rain};
+        wetness_live=std::move(next);
         gameplay_wetness_dose.reset();
         return latest_rain;
     }
@@ -95,8 +103,11 @@
         for(const auto& [id,row]:wetness_live->receivers)
             receivers.push_back({{"entity",id},{"film_nm_q16",row.film_nm_q16},
                 {"blocker",row.blocker ? Json(*row.blocker) : Json(nullptr)}});
-        return {{"version",1},{"next_quantum",wetness_live->next_quantum ? Json(*wetness_live->next_quantum) : Json(nullptr)},
+        Json archive={{"version",1},{"next_quantum",wetness_live->next_quantum ? Json(*wetness_live->next_quantum) : Json(nullptr)},
             {"receivers",std::move(receivers)}};
+        if(const auto& rain=wetness_live->rain_audio)
+            archive["rain_audio"]={{"tick",rain->tick},{"rain_nm",rain->rain_nm}};
+        return archive;
     }
 
     void restore_wetness(const nlohmann::json& archive);

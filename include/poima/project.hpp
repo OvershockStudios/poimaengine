@@ -52,6 +52,7 @@ struct GameDefinition {
     bool needs_audio_water_flow=false;
     bool needs_audio_bus_ducking=false;
     bool needs_audio_foliage_rustle=false;
+    bool needs_audio_rain_gain=false;
     StartupRenderOptions startup_render;
     bool needs_sprite_particles=false;
     bool needs_particle_ribbons=false;

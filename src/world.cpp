@@ -22,6 +22,7 @@
 #include "audio_buses.hpp"
 #include "audio_room.hpp"
 #include "audio_water.hpp"
+#include "audio_rain.hpp"
 #include "surface_marks_json.hpp"
 #include "attachment_outcome_json.hpp"
 #include "poima/runtime_ik.hpp"
@@ -662,6 +663,7 @@ public:
             if(content.needs_audio_water_flow)result["needs_audio_water_flow"]=true;
             if(content.needs_audio_bus_ducking)result["needs_audio_bus_ducking"]=true;
             if(content.needs_audio_foliage_rustle)result["needs_audio_foliage_rustle"]=true;
+            if(content.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
             if(content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
             if(content.needs_water_currents)result["needs_water_currents"]=true;
             if(content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -1140,6 +1142,7 @@ public:
             auto pose=[&](const std::string& id) { return live ? runtime_->entity(id).world : matrices.at(id); };
             require(std::any_of(source_definition.entities.begin(),source_definition.entities.end(),[&](const auto& e){return e.id==listener;}),"Audio listener entity does not exist.",-32004);
             snapshot.listener=pose(listener);
+            const auto audio_tick=live ? revision(params.at("tick")) : 0;
             if (live) snapshot.water_medium=audio_detail::listener_water_medium(runtime_->water_region(),snapshot.listener);
             else if (doc_.contains("water")) {
                 const auto asset=resolve_water_binding(doc_,asset_directory()).first;
@@ -1160,6 +1163,8 @@ public:
                 if(e.emitter && e.emitter->enabled) {
                     AudioSource source{e.id,*e.emitter,pose(e.id),
                         audio_detail::sample_water_flow(*e.emitter,live ? runtime_->water_region() : nullptr)};
+                    source.rain_gain=audio_detail::sample_rain_gain(*e.emitter,
+                        live ? runtime_->wetness_state() : nullptr,audio_tick);
                     if(live_rustle && e.emitter->foliage_rustle) {
                         const auto found=std::ranges::find(live_rustle->sources,e.id,&AudioSource::entity);
                         require(found!=live_rustle->sources.end(),"Live audio emitter is missing.");
@@ -1198,6 +1203,12 @@ public:
                 paths[i]["gain"]=snapshot.sources[i].emitter.gain;paths[i]["loop"]=snapshot.sources[i].emitter.loop;paths[i]["clip_frames"]=snapshot.sources[i].emitter.clip->samples.size();
                 const auto& source=snapshot.sources[i];
                 describe_audio_routing(paths[i],source.emitter);
+                if(const auto& rain=source.rain_gain) {
+                    const auto& rule=*source.emitter.rain_gain;
+                    paths[i]["rain_gain"]={{"rain_nm",rain->rain_nm},{"full_rain_nm",rule.full_rain_nm},
+                        {"dry_gain",rule.dry_gain},{"wet_gain",rule.wet_gain},{"target_gain",rain->gain}};
+                    paths[i]["effective_gain"]=source.emitter.gain*source.emitter.bus_gain()*rain->gain;
+                }
                 if(const auto& rustle=source.foliage_rustle) {
                     const auto& rule=*source.emitter.foliage_rustle;
                     auto stems=Json::array();
@@ -1317,13 +1328,22 @@ public:
         const auto meter_buses=params.value("meter_buses",Json(false));
         require(meter_buses.is_boolean(),"Audio replay meter_buses must be Boolean.");
         const auto listener=identifier(params.at("listener"));const auto output=capture_output_path(params.at("path"),path_,asset_directory());
-        struct Segment { std::uint32_t ticks;std::vector<RuntimeInput> inputs;std::vector<KinematicTarget> motions;std::vector<SoundCommand> sounds; };
+        struct Segment {
+            std::uint32_t ticks;
+            std::vector<RuntimeInput> inputs;
+            std::vector<KinematicTarget> motions;
+            std::vector<SoundCommand> sounds;
+            std::optional<wetness::Dose> wetness_dose;
+        };
         const auto& sequence=params.at("sequence");require(sequence.is_array() && !sequence.empty() && sequence.size()<=256,"Audio replay requires 1..256 segments.");
         std::vector<Segment> segments;std::uint64_t total=0;
         for(const auto& value:sequence) {
-            fields(value,{"ticks","inputs","motions","sounds"},{"ticks"});const auto ticks=revision(value.at("ticks"));require(ticks>=1 && ticks<=600,"Audio replay segment must be 1..600 ticks.");total+=ticks;require(total<=3600 && expected+total<=max_revision,"Audio replay exceeds 3600 ticks or runtime tick range.");
+            fields(value,{"ticks","inputs","motions","sounds","wetness_dose"},{"ticks"});const auto ticks=revision(value.at("ticks"));require(ticks>=1 && ticks<=600,"Audio replay segment must be 1..600 ticks.");total+=ticks;require(total<=3600 && expected+total<=max_revision,"Audio replay exceeds 3600 ticks or runtime tick range.");
             Segment segment;segment.ticks=static_cast<std::uint32_t>(ticks);const auto inputs=value.value("inputs",Json::array());require(inputs.is_array() && inputs.size()<=32,"At most 32 replay inputs.");for(const auto& input:inputs)segment.inputs.push_back(parse_input(input));
-            segment.motions=parse_motions(value.value("motions",Json::array()));segment.sounds=parse_sounds(value.value("sounds",Json::array()));segments.push_back(std::move(segment));
+            segment.motions=parse_motions(value.value("motions",Json::array()));
+            segment.sounds=parse_sounds(value.value("sounds",Json::array()));
+            if(value.contains("wetness_dose"))segment.wetness_dose=parse_wetness_dose(value.at("wetness_dose"));
+            segments.push_back(std::move(segment));
         }
         const auto snapshot=[&] {
             auto audio=runtime_->audio_snapshot(listener);
@@ -1359,7 +1379,8 @@ public:
             bool replaced=false;
             for(auto& segment:segments) {
               for(std::uint32_t i=0;i<segment.ticks;++i) {
-                const auto advanced=advance_runtime(1,segment.inputs,i==0 ? segment.motions : std::vector<KinematicTarget>{},i==0 ? segment.sounds : std::vector<SoundCommand>{});
+                const auto advanced=i==0 ? advance_runtime(1,segment.inputs,segment.motions,segment.sounds,
+                    {},{},{},{},{},{},{},{},{},{},{},segment.wetness_dose) : advance_runtime(1,segment.inputs);
                 if(advanced.replaced) { replaced=true;result["stop_reason"]="runtime_replaced";break; }
                 append();
                 for(auto& input:segment.inputs)clear_runtime_input_edges(input);

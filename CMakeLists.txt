@@ -1365,6 +1365,8 @@ if(POIMA_BUILD_TESTS)
             set_tests_properties(audio_foliage_rustle_contract PROPERTIES TIMEOUT 180)
             add_test(NAME audio_foliage_rustle_restore COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/audio_foliage_rustle_restore.py" "$<TARGET_FILE:poima>")
             set_tests_properties(audio_foliage_rustle_restore PROPERTIES TIMEOUT 180)
+            add_test(NAME audio_rain_gain_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/audio_rain_gain.py" "$<TARGET_FILE:poima>")
+            set_tests_properties(audio_rain_gain_contract PROPERTIES TIMEOUT 180)
             add_test(NAME audio_room_listener_fade_contract COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/audio_room_listener_fade.py"
                 "$<TARGET_FILE:poima>" --output "${CMAKE_CURRENT_BINARY_DIR}")
             set_tests_properties(audio_room_listener_fade_contract PROPERTIES TIMEOUT 180)

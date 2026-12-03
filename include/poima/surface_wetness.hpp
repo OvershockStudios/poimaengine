@@ -13,7 +13,7 @@ namespace poima::wetness {
 
 inline constexpr std::uint32_t units_per_nm = 65'536;
 inline constexpr std::uint32_t max_capacity_nm = 20'000'000;
-inline constexpr std::uint32_t max_rain_nm = 1'000'000;
+inline constexpr std::uint32_t max_rain_nm = 1'000'000, rain_audio_ticks = 60;
 inline constexpr std::uint64_t max_quantum = 315'359'999'998;
 inline constexpr std::size_t max_batch = 64, max_receivers = 64;
 inline constexpr double probe_bound_m = 16, shelter_distance_m = 100;
@@ -38,9 +38,15 @@ struct Receiver {
     std::optional<std::string> blocker;
 };
 
+struct RainAudioWindow {
+    std::uint64_t tick=0;
+    std::uint32_t rain_nm=0;
+};
+
 struct State {
     std::optional<std::uint64_t> next_quantum;
     std::map<std::string, Receiver> receivers;
+    std::optional<RainAudioWindow> rain_audio{};
 };
 
 void validate(const Profile& profile);

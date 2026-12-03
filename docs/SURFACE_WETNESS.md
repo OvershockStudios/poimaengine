@@ -44,7 +44,8 @@ final poses. Replay a moving roof or receiver at the intended sampling
 times. Group consecutive seconds when their exposure is held constant.
 An authored [rain particle source](PARTICLES.md#place-a-roof-aware-rain-source)
 uses the same accepted clock. Surface films apply the entire batch while
-the particle window represents its latest depth.
+the particle window represents its latest depth. A looping [rain audio emitter](AUDIO_EVENTS.md#mix-continuous-ambience-with-rain)
+can also use the latest committed depth in an audio-only scene.
 
 ```json
 {"first_quantum":800,"rain_nm":[5000,5000,0]}

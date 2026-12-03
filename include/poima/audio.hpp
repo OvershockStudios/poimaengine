@@ -35,6 +35,10 @@ struct AudioFoliageRustle {
     double onset_speed_m_s=0, full_speed_m_s=1;
     float floor_gain=0;
 };
+struct AudioRainGain {
+    std::uint32_t full_rain_nm;
+    float dry_gain=0,wet_gain=1;
+};
 struct AudioEmitter {
     std::string asset;
     std::shared_ptr<const AudioClip> clip;
@@ -46,6 +50,8 @@ struct AudioEmitter {
     std::optional<AudioWaterFlowProfile> water_flow{};
     std::optional<AudioBusDucking> ducking{};
     std::optional<AudioFoliageRustle> foliage_rustle{};
+    std::optional<AudioRainGain> rain_gain{};
+    bool has_gain_modulation() const { return water_flow || foliage_rustle || rain_gain; }
 };
 struct AcousticGeometry {
     std::string entity;
@@ -59,6 +65,7 @@ struct AudioFoliageRustleSample {
     double rms_speed=0;
     float gain=0;
 };
+struct AudioRainGainSample { std::uint32_t rain_nm;float gain; };
 struct AudioSource {
     std::string entity;
     AudioEmitter emitter;
@@ -66,7 +73,11 @@ struct AudioSource {
     std::optional<AudioWaterFlowSample> water_flow{};
     std::optional<AudioFoliageRustleSample> foliage_rustle{};
     float flow_gain() const { return water_flow ? water_flow->gain : 1.0f; }
-    float modulation_gain() const { return foliage_rustle ? foliage_rustle->gain : flow_gain(); }
+    std::optional<AudioRainGainSample> rain_gain{};
+    float modulation_gain() const {
+        if (rain_gain) return rain_gain->gain;
+        return foliage_rustle ? foliage_rustle->gain : flow_gain();
+    }
 };
 struct AudioWaterMedium {
     double cutoff_hz;

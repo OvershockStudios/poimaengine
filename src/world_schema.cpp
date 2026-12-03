@@ -396,6 +396,8 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"onset_speed_m_s",bounded_number(0,120)},{"full_speed_m_s",bounded_number(0,120)},
         {"floor_gain",bounded_number(0,1)}},{"stems","onset_speed_m_s","full_speed_m_s"});
     const Json emitter=object_schema({{"asset",asset_id},{"gain",{{"type","number"},{"minimum",0},{"maximum",4}}},{"loop",{{"type","boolean"}}},{"enabled",{{"type","boolean"}}},{"bus",audio_bus_name},{"water_flow",std::move(water_flow)},{"foliage_rustle",rustle},
+        {"rain_gain",object_schema({{"full_rain_nm",unsigned_range(1,wetness::max_rain_nm)},
+            {"dry_gain",unit},{"wet_gain",unit}}, {"full_rain_nm"})},
         {"ducking",object_schema({{"target_bus",audio_bus_name},
             {"gain",{{"type","number"},{"minimum",0},{"exclusiveMaximum",1}}}},{"target_bus","gain"})}}, {"asset","gain","loop","enabled"});
     Json hit_variants=Json::array();
@@ -1169,12 +1171,21 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"runtime","The mix and routes freeze at session start and persist in the saved authored definition."},
         {"observation","Routed sources and voices report bus, bus_gain and effective_gain before acoustic path attenuation and output-sink gain."},
         {"metering","Opt in with runtime.audio.replay meter_buses. Bus and unassigned rows tap the routed stereo sums before shared listener effects. Master measures emitted stereo float PCM before device gain."}};
+    result["audio_rain_gain"]={{"available",Runtime::available() && audio_available()},
+        {"component","AudioEmitter.rain_gain"},{"runtime_feature","audio_rain_gain"},
+        {"window_ticks",wetness::rain_audio_ticks},{"observation","runtime.audio.inspect"},
+        {"inputs","runtime.wetness.step, gameplay wetness doses, or runtime.audio.replay wetness_dose segments."}};
     result["audio_bus_ducking"]={{"available",Runtime::available() && audio_available()},
         {"component","AudioEmitter.ducking"},{"runtime_feature","audio_bus_ducking"},
         {"attack_samples",audio_duck_attack_samples},{"release_samples",audio_duck_release_samples},
         {"observation","runtime.audio.voices reports logical targets; runtime.audio.replay reports applied multipliers."}};
+    const auto wetness_dose_schema=object_schema({
+        {"first_quantum",{{"type","integer"},{"minimum",0},{"maximum",wetness::max_quantum}}},
+        {"rain_nm",{{"type","array"},{"minItems",1},{"maxItems",wetness::max_batch},
+            {"items",unsigned_range(0,wetness::max_rain_nm)}}}},
+        {"first_quantum","rain_nm"});
     const auto audio_segment=object_schema({{"ticks",{{"type","integer"},{"minimum",1},{"maximum",600}}},
-        {"inputs",{{"type","array"},{"maxItems",32},{"items",input}}},{"motions",motions},{"sounds",sounds}}, {"ticks"});
+        {"inputs",{{"type","array"},{"maxItems",32},{"items",input}}},{"motions",motions},{"sounds",sounds},{"wetness_dose",wetness_dose_schema}}, {"ticks"});
     methods["runtime.audio.replay"]=object_schema({{"session_id",id},{"request_id",id},{"expected_tick",rev},{"listener",id},
         {"path",{{"type","string"},{"minLength",1}}},{"early_reflections",{{"type","boolean"},{"default",false}}},
         {"meter_buses",{{"type","boolean"},{"default",false},
@@ -1504,11 +1515,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         result["snow"]["stamp_method"]="runtime.snow.step";
 
         auto wetness_step=methods.at("runtime.step");
-        wetness_step["properties"]["wetness_dose"]=object_schema({
-            {"first_quantum",{{"type","integer"},{"minimum",0},{"maximum",wetness::max_quantum}}},
-            {"rain_nm",{{"type","array"},{"minItems",1},{"maxItems",wetness::max_batch},
-                {"items",unsigned_range(0,wetness::max_rain_nm)}}}},
-            {"first_quantum","rain_nm"});
+        wetness_step["properties"]["wetness_dose"]=wetness_dose_schema;
         wetness_step["required"].push_back("wetness_dose");
         wetness_step["description"]="Advance a guarded runtime step with contiguous rain depths in nanometres per game second. The first simulated tick adds the batch depth to authored water rain_cells and supplies the committed poses for film receivers. The latest depth sets the authored precipitation rate. Outside runtime-game-session v1.";
         methods["runtime.wetness.step"]=std::move(wetness_step);

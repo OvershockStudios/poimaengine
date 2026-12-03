@@ -45,6 +45,7 @@
     "planted_footsteps": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_bus_ducking": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "audio_foliage_rustle": @POIMA_RUNTIME_SIMULATION_AUDIO@,
+    "audio_rain_gain": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "scene_particles": @POIMA_RUNTIME_SIMULATION@,
     "particle_velocity_inheritance": @POIMA_RUNTIME_SIMULATION@,
     "particle_emission_toggle": @POIMA_RUNTIME_SIMULATION@,

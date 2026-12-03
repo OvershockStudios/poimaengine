@@ -246,13 +246,23 @@ std::optional<std::string> Runtime::Impl::restore_rain_shelter(const SaveJson& v
 }
 
 void Runtime::Impl::restore_wetness(const SaveJson& archive) {
-    save_fields(archive,{"version","next_quantum","receivers"});
+    if(wetness_live->rain_audio) save_fields(archive,{"version","next_quantum","receivers","rain_audio"});
+    else save_fields(archive,{"version","next_quantum","receivers"});
     require(save_integer(archive.at("version"))==1,"Unsupported wetness snapshot version.");
     auto state=std::make_shared<wetness::State>(*wetness_live);
     if(!archive.at("next_quantum").is_null()) {
         const auto next=save_integer(archive.at("next_quantum"),wetness::max_quantum+1);
         require(tick>0 && next>0,"Saved wetness clock must follow an accepted game second.");
         state->next_quantum=next;
+    }
+    if(state->rain_audio) {
+        const auto& rain=archive.at("rain_audio");
+        save_fields(rain,{"tick","rain_nm"});
+        auto& window=*state->rain_audio;
+        window.tick=save_integer(rain.at("tick"),tick);
+        window.rain_nm=static_cast<std::uint32_t>(save_integer(rain.at("rain_nm"),wetness::max_rain_nm));
+        require(bool(state->next_quantum)==(window.tick!=0) && (window.tick || window.rain_nm==0),
+            "Saved rain audio sample differs from its committed weather clock.");
     }
     const auto& rows=archive.at("receivers");
     require(rows.is_array() && rows.size()==state->receivers.size(),
@@ -709,7 +719,7 @@ std::unique_ptr<Runtime> Runtime::restore_snapshot_data(const RuntimeDefinition&
         data.erase("snow");
     }
     const bool rain_content=Impl::definition_has_rain(definition);
-    const bool wetness_content=rain_content || Impl::rain_water_content(definition) ||
+    const bool wetness_content=rain_content || Impl::rain_water_content(definition) || Impl::rain_audio_content(definition) ||
         std::ranges::any_of(definition.entities,[](const auto& entity) {
             return entity.surface_wetness.has_value();
         });

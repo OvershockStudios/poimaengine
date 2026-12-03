@@ -6,6 +6,7 @@
 #include "poima/jobs.hpp"
 #include "poima/water_region.hpp"
 #include "audio_water.hpp"
+#include "audio_rain.hpp"
 #include "audio_room.hpp"
 #include "poima/snow.hpp"
 #include "poima/snow_releases.hpp"
@@ -2893,6 +2894,7 @@ AudioSnapshot Runtime::audio_snapshot(const std::string& listener) const {
     for(auto e:impl_->topology->order)if(auto* emitter=impl_->registry.try_get<AudioEmitter>(e);emitter && emitter->enabled) {
         const auto& n=impl_->registry.get<Node>(e);
         AudioSource source{n.id,*emitter,n.world,audio_detail::sample_water_flow(*emitter,water_region())};
+        source.rain_gain=audio_detail::sample_rain_gain(*emitter,impl_->wetness_live.get(),impl_->tick);
         if(const auto& rule=emitter->foliage_rustle) {
             AudioFoliageRustleSample sample;
             double squared_speed=0;
