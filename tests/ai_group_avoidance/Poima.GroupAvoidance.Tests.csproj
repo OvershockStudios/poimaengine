@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../managed/Directory.Build.props" />
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../managed/Poima.Gameplay/Poima.Gameplay.csproj" />
+    <Compile Include="../../packages/ai/LocalAvoidance.cs" Link="LocalAvoidance.cs" />
+    <Compile Include="../../packages/ai/GroupAvoidance.cs" Link="GroupAvoidance.cs" />
+  </ItemGroup>
+</Project>

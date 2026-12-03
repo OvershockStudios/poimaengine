@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../managed/Directory.Build.props" />
+  <ItemGroup Condition="'$(PoimaGameplayAssembly)' == ''">
+    <ProjectReference Include="../../managed/Poima.Gameplay/Poima.Gameplay.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(PoimaGameplayAssembly)' != ''">
+    <Reference Include="Poima.Gameplay"><HintPath>$(PoimaGameplayAssembly)</HintPath><Private>true</Private></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../packages/ai/LocalAvoidance.cs" Link="LocalAvoidance.cs" />
+    <Compile Include="../../packages/ai/GroupAvoidance.cs" Link="GroupAvoidance.cs" />
+  </ItemGroup>
+  <Import Project="../../managed/Poima.Components.targets" />
+</Project>

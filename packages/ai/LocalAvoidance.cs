@@ -13,10 +13,10 @@ public readonly record struct AvoidancePair(Vector3d FirstVelocity, Vector3d Sec
 /// <summary>Bounded cooperative velocity selection for one pair on a shared, open walking surface.</summary>
 public static class LocalAvoidance
 {
-    private readonly record struct Choice(double X, double Z, double Cost);
+    internal readonly record struct Choice(double X, double Z, double Cost);
 
     private static readonly (double Cos, double Sin)[] Turns = [Turn(18), Turn(36), Turn(55), Turn(75), Turn(95)];
-    private const int ChoiceCount = 13;
+    internal const int ChoiceCount = 13;
     private const double MaximumSpeed = 20;
 
     /// <summary>Select the least changed pair of candidate velocities with predicted planar clearance.</summary>
@@ -73,7 +73,7 @@ public static class LocalAvoidance
         return swapped ? new(outputB, outputA, clear) : new(outputA, outputB, clear);
     }
 
-    private static int Fill(AvoidanceAgent agent, Span<Choice> choices)
+    internal static int Fill(AvoidanceAgent agent, Span<Choice> choices)
     {
         double x = agent.Velocity.X, z = agent.Velocity.Z;
         choices[0] = new(x, z, 0);
@@ -90,7 +90,7 @@ public static class LocalAvoidance
         return count;
     }
 
-    private static bool Clear(double x, double z, double vx, double vz, double horizon, double clearanceSquared)
+    internal static bool Clear(double x, double z, double vx, double vz, double horizon, double clearanceSquared)
     {
         double speedSquared = vx * vx + vz * vz;
         double time = speedSquared > 0 ? Math.Clamp(-(x * vx + z * vz) / speedSquared, 0, horizon) : 0;
@@ -101,7 +101,7 @@ public static class LocalAvoidance
     private static (double, double) Turn(double degrees) =>
         (Math.Cos(degrees * Math.PI / 180), Math.Sin(degrees * Math.PI / 180));
 
-    private static void Validate(AvoidanceAgent agent)
+    internal static void Validate(AvoidanceAgent agent)
     {
         if (agent.Id == default)
             throw new ArgumentException("Avoidance requires a stable actor ID.", nameof(agent));

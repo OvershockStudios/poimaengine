@@ -330,3 +330,29 @@ happens if no candidate can proceed. Prediction uses constant horizontal
 velocities. Use the physics controller for actual movement and measure the
 committed result. For a full worked example with a retained moving
 checkpoint, see [Avoidance Plaza](../../examples/avoidance-plaza/README.md).
+
+## Bounded group avoidance
+
+Use `GroupAvoidance.Choose` for two to four agents and up to 16 static
+axis-aligned wall bounds on one walking level. Give it one committed
+snapshot, nominal horizontal velocities, and a caller-owned output span.
+Results use the original input order. The search sorts actors by stable
+identity for deterministic ties. It shares the 13-candidate velocity set
+with `LocalAvoidance` and searches at most 28,561 complete assignments.
+Each surviving assignment meets the pairwise separation requirement for
+all actors together.
+
+The helper intersects each candidate sweep with wall boxes expanded by the
+actor radius and wall margin. Expansion is conservative near corners.
+The helper reports the number of wall-filtered candidates. It holds
+controlled actors when no assignment satisfies the supplied constraints
+and reports that outcome to the caller. Games should use appropriate
+recovery when gaps are too narrow, actors already overlap, or one group
+cannot make progress.
+
+Keep the actor's navigation route and progress in gameplay state. The
+helper owns neither persistent state nor a navigation mesh. It handles
+one small, explicitly supplied group on a flat level. The
+[Village Lanes example](../../examples/village-lanes/README.md) takes
+wall bounds from native transforms and checks the selected commands
+against native capsule geometry before publishing them.
