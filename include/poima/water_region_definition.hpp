@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include "poima/water_foam_bed.hpp"
+
+#include <memory>
+
 #include "poima/shallow_water.hpp"
 #include "poima/water_foam_transport.hpp"
 #include "poima/water_storage_definition.hpp"
@@ -72,6 +76,7 @@ struct RegionDefinition {
     std::optional<BodyDisplacement> body_displacement{};
     std::optional<StorageDefinition> storage{};
     std::optional<FoamTransport> foam_transport{};
+    std::shared_ptr<const FoamBed> foam_bed;
 };
 
 }

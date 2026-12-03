@@ -6,15 +6,45 @@ float shore_bed_height(int2 cell, int2 dimensions) {
     return water_columns[at.y * dimensions.x + at.x].floor_m;
 }
 
+#ifdef POIMA_WATER_FOAM_BED
+// Grid-relative metres, matching WaterConstants and the confirmed interface.
+StructuredBuffer<float> water_foam_bed : register(t15);
+
+float foam_bed_height(float2 position, float coarse_height) {
+    const float spacing=water_foam_bed[2];
+    const float2 local=(position-float2(water_foam_bed[0],water_foam_bed[1]))/spacing;
+    const uint2 size=uint2(water_foam_bed[4],water_foam_bed[5]);
+    const float2 to_edge=min(local,float2(size-1)-local);
+    const float edge=min(to_edge.x,to_edge.y);
+    [branch] if (edge<=0) return coarse_height;
+    const uint2 cell=min(uint2(local),size-2);
+    const float2 blend=local-float2(cell);
+    const uint first=8u+cell.y*size.x+cell.x;
+    const float near_bed=lerp(water_foam_bed[first],water_foam_bed[first+1u],blend.x);
+    const float far_bed=lerp(water_foam_bed[first+size.x],water_foam_bed[first+size.x+1u],blend.x);
+    const float weight=smoothstep(0.0,water_foam_bed[3],edge*spacing);
+    return lerp(coarse_height,lerp(near_bed,far_bed,blend.y),weight);
+}
+#endif
+
 // Interpolate across cell centers so a ramp contributes a continuous shallow
 // band. The caller has already intersected an actual wet surface.
-float shore_depth(WaterConstants water, float3 surface) {
+float shore_depth(WaterConstants water, float3 surface
+#ifdef POIMA_WATER_FOAM_BED
+    , bool use_bathymetry
+#endif
+) {
     const float2 local = surface.xz / water.camera_cell_size.w;
     const int2 dimensions = water_grid_dimensions(water);
     const int2 cell = clamp(int2(floor(local)),0,dimensions-1);
     const WaterColumn column = water_columns[cell.y * dimensions.x + cell.x];
-    if (has_water_bed_fan(column))
-        return max(0.0,surface.y-water_column_levels(column,saturate(local-float2(cell))).x);
+    if (has_water_bed_fan(column)) {
+        float bed=water_column_levels(column,saturate(local-float2(cell))).x;
+#ifdef POIMA_WATER_FOAM_BED
+        if (use_bathymetry) bed=foam_bed_height(surface.xz,bed);
+#endif
+        return max(0.0,surface.y-bed);
+    }
 
     const float2 lattice = local - 0.5;
     const int2 base = int2(floor(lattice));
@@ -23,7 +53,11 @@ float shore_depth(WaterConstants water, float3 surface) {
         shore_bed_height(base + int2(1, 0), dimensions), blend.x);
     const float far_bed = lerp(shore_bed_height(base + int2(0, 1), dimensions),
         shore_bed_height(base + int2(1, 1), dimensions), blend.x);
-    return max(0.0, surface.y - lerp(near_bed, far_bed, blend.y));
+    float bed=lerp(near_bed,far_bed,blend.y);
+#ifdef POIMA_WATER_FOAM_BED
+    if (use_bathymetry) bed=foam_bed_height(surface.xz,bed);
+#endif
+    return max(0.0,surface.y-bed);
 }
 
 uint transported_foam_flags(int2 cell, int2 dimensions) {
@@ -108,7 +142,11 @@ float foam_raft_threshold(float density) {
 
 float patterned_transport_foam(WaterConstants water,float3 surface,float concentration,float footprint,float flow_bias) {
     const float scale=water_reflection.z;
-    const float depth_fade=smoothstep(0.0,min(.30*scale,.18),shore_depth(water,surface));
+    const float depth_fade=smoothstep(0.0,min(.30*scale,.18),shore_depth(water,surface
+#ifdef POIMA_WATER_FOAM_BED
+        , false
+#endif
+    ));
     const float density=concentration*water_reflection.w*depth_fade;
     const float footprint_periods=footprint/scale;
     const float average=smoothstep(.64,1.8,footprint_periods);
@@ -135,7 +173,11 @@ float patterned_transport_foam(WaterConstants water,float3 surface,float concent
 }
 
 float shore_foam_coverage(WaterConstants water, float3 entry, float footprint) {
-    const float depth_fraction = shore_depth(water, entry) / water_shore_foam.x;
+    const float depth_fraction = shore_depth(water,entry
+#ifdef POIMA_WATER_FOAM_BED
+        , true
+#endif
+    ) / water_shore_foam.x;
     if (depth_fraction >= 1.0) return 0.0;
 
     const float phase = water_shore_foam.z;

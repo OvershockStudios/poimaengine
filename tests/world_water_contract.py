@@ -7,6 +7,7 @@ import json
 import math
 from pathlib import Path
 import shutil
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -31,6 +32,9 @@ SPARK_ORIGIN = [12, 6.75, -3.5]
 SPARK_VELOCITY = [6, 0, 0]
 VERTEX_BYTES_PER_QUAD = 4 * (3 + 3 + 2 + 4) * 4  # MeshVertex float fields
 INDEX_BYTES_PER_QUAD = 6 * 4  # uint32 indices
+FOAM_BED_FEATURE = 'water_foam_bathymetry'
+FOAM_BED_SEGMENTS = [dict(from_world=[x, 8, -3.5], to_world=[x, 4, -3.5])
+                     for x in (10.5, 10.125, 9.875)]
 
 
 def bed(x, z):
@@ -600,8 +604,120 @@ class WaterContract(TerrainContract):
         idle_waits = [play['render_diagnostics']['frame_execution']['device_idle_waits'] for play in (closed, opened)]
         assert idle_waits[0] == idle_waits[1], idle_waits
 
+    def foam_bed_observation(self, plain, visual, pin):
+        assert plain['plan_sha256'] == visual['plan_sha256'] == pin
+        rows = visual['visual_foam']
+        assert len(rows) == len(FOAM_BED_SEGMENTS)
+        assert plain == {key: value for key, value in visual.items() if key != 'visual_foam'}
+        assert plain['segments'][0]['cell'] == [0, 0] and plain['segments'][1]['cell'] == [0, 0]
+        assert plain['segments'][2] is None and rows[2] == dict(reason='no_entry')
+        # Native millimetre storage rounds positive half millimetres upward.
+        for row, segment, weight, sampled in zip(rows[:2], FOAM_BED_SEGMENTS[:2],
+                                                  (1.0, .15625), (4.938, (5.063+5.0)/2), strict=True):
+            assert row['reason'] == 'depth_eligible', row
+            near(row['bathymetry_weight'], weight)
+            height = bed(segment['from_world'][0], segment['from_world'][2])
+            near(row['coarse_bed_height_m'], height)
+            visual_height = height + (sampled-height)*weight
+            near(row['visual_bed_height_m'], visual_height)
+            near(row['depth_m'], 6.5-visual_height)
+
+    def reject_foam_bed_export(self, output):
+        descriptor = json.loads((self.args.runtime_root/'runtime.json').read_bytes())
+        assert descriptor['features'][FOAM_BED_FEATURE] is True
+        for state in ('missing', 'disabled'):
+            runtime = self.root/f'Runtime foam bed {state}'
+            runtime.mkdir()
+            features = descriptor['features'].copy()
+            if state == 'missing':
+                del features[FOAM_BED_FEATURE]
+            else:
+                features[FOAM_BED_FEATURE] = False
+            # Scene feature checks run before opening any runtime payload file.
+            (runtime/'runtime.json').write_text(encode(dict(descriptor, features=features)), encoding='utf-8')
+            command = [str(self.args.binary.resolve()), 'project', 'build', self.native(self.manifest),
+                       '--output', self.native(output), '--runtime', self.native(runtime)]
+            child = subprocess.run(command, capture_output=True, text=True, encoding='utf-8', timeout=90)
+            self.calls.append(dict(argv=command, exit=child.returncode, stdout=child.stdout, stderr=child.stderr))
+            assert child.returncode == 4 and not output.exists(), child
+            assert json.loads(child.stdout)['diagnostics'] == [dict(code='project.failed',
+                message='Runtime does not support cooked shoreline foam bathymetry.')], child.stdout
+
+    def verify_foam_bed_game(self, bundle, detached, revision):
+        game = bundle/'game.json'
+        executable = bundle/json.loads(game.read_bytes())['engine']['executable']
+        external = self.root/'External Foam Bed Replay'
+        external.mkdir()
+        frozen, authored = tree_hashes(bundle), tree_hashes(detached)
+        assert not self.project.exists() and not (detached/'Water bed.json').exists()
+        source = self.measurements['authored_foam_bed']
+        with WorldClient.open_game(executable, self.native(game), cwd=external,
+                                   trace_directory=external/'wire', trace_limit_bytes=1024*1024) as client:
+            status = client.call('runtime.status')
+            assert status['active'] is True and status['authored_revision'] == revision and status['tick'] == 0, status
+            session = status['session_id']
+            assert isinstance(session, str) and len(session) == 32 and session != source['session_id'], status
+            assert all(char in '0123456789abcdef' for char in session), status
+            params = dict(session_id=session, tick=status['tick'], segments=FOAM_BED_SEGMENTS)
+            plain = client.call('runtime.water.inspect', params)
+            visual = client.call('runtime.water.inspect', dict(params, visual_foam=True))
+            self.foam_bed_observation(plain, visual, self.plan['plan_sha256'])
+            assert plain['session_id'] == visual['session_id'] == session
+            assert visual == dict(source, session_id=session), visual
+            assert client.call('runtime.stop', dict(session_id=session))['stopped']
+            assert client.call('session.close')['closed']
+        assert client.transport.returncode == 0
+        assert tree_hashes(bundle) == frozen and tree_hashes(detached) == authored
+        self.measurements['relocated_foam_bed'] = visual
+        self.measurements['relocated_foam_bed_status'] = status
+
+    def run_foam_bed(self):
+        recipe, _, revision = self.arm_terrain()
+        schema = self.world_call('world.describe', view='method', name='runtime.water.inspect')
+        assert 'visual_foam' in schema['methods']['runtime.water.inspect']['properties']
+        query = dict(revision=revision, terrain={'source': recipe.name},
+            expected_terrain_recipe_sha256=self.terrain['recipe_sha256'], tile_entities=TILES,
+            grid=dict(cells_x=4, cells_z=2, cell_size_m=1, origin_x_m=10, origin_z_m=-4),
+            initial_depths_m=reference()[0]['depths'],
+            optics=dict(extinction_per_m=[.1]*3, scattered_radiance=[.2]*3,
+                        follow_terrain=True, shore_foam=dict(depth_m=2.5, opacity=.8)),
+            foam_bathymetry=dict(origin_x_m=10, origin_z_m=-4, spacing_m=.25,
+                                 fade_m=.5, samples_x=9, samples_z=9))
+        before = self.world.read_bytes()
+        self.plan = self.world_call('world.water.plan', **query)
+        pin = self.plan['plan_sha256']
+        assert self.plan['foam_bathymetry'] == query['foam_bathymetry']
+        assert self.world_call('world.water.cook', **query, expected_plan_sha256=pin) == self.plan
+        asset = self.assets/(pin+'.pwater')
+        assert file_hash(asset) == pin and self.world.read_bytes() == before
+        payload = json.loads(asset.read_bytes())
+        assert payload['version'] == 30
+        assert payload['foam_bathymetry']['heights_mm'] == [
+            math.floor(1000*bed(10+x*.25, -4+z*.25)+.5) for z in range(9) for x in range(9)]
+        result = success(self.world_calls(self.transaction(revision, 2801, dict(op='water.set', asset=pin)))[0])
+        revision += 1
+        assert result['committed'] and result['revision'] == revision
+        self.verify_closure(revision, self.plan)
+        project = success(json.loads(self.cli('project', 'inspect', self.native(self.manifest))))
+        assert project['needs_'+FOAM_BED_FEATURE] is True
+        session = uid(899)
+        params = dict(session_id=session, tick=0, segments=FOAM_BED_SEGMENTS)
+        source = self.cases(('start', self.start(session, revision)), ('status', rpc('runtime.status')),
+            ('plain', rpc('runtime.water.inspect', **params)),
+            ('visual', rpc('runtime.water.inspect', **params, visual_foam=True)), ('close', rpc('session.close')))
+        status = source['status']
+        assert status['active'] is True and status['authored_revision'] == revision and status['tick'] == 0, status
+        assert source['plain']['session_id'] == source['visual']['session_id'] == status['session_id'] == session
+        self.foam_bed_observation(source['plain'], source['visual'], pin)
+        self.measurements['authored_foam_bed'] = source['visual']
+        self.measurements['authored_foam_bed_status'] = status
+        recipe.rename(self.root/'Retained original bed.json')
+        self.export(revision)
+
     def export(self, revision):
         output = self.root/'Initial water export'
+        if getattr(self.args, 'foam_bathymetry', False):
+            self.reject_foam_bed_export(output)
         success(json.loads(self.cli('project', 'build', self.native(self.manifest), '--output', self.native(output),
                                    '--runtime', self.native(self.args.runtime_root))))
         assets = [file for file in output.rglob('*') if file.suffix in ('.pwater', '.pmodel')]
@@ -612,9 +728,15 @@ class WaterContract(TerrainContract):
         output.rename(bundle)
         self.project.rename(detached)
         assert not output.exists() and not self.project.exists()
-        info = success(json.loads(self.cli('game', 'inspect', self.native(bundle/'game.json'))))
+        game = bundle/'game.json'
+        foam_bed = getattr(self.args, 'foam_bathymetry', False)
+        executable = bundle/json.loads(game.read_bytes())['engine']['executable'] if foam_bed else None
+        info = success(json.loads(self.cli('game', 'inspect', self.native(game), executable=executable)))
         assert info['revision'] == revision, info
-        if self.args.runtime:
+        if foam_bed:
+            assert info['needs_'+FOAM_BED_FEATURE] is True
+            self.verify_foam_bed_game(bundle, detached, revision)
+        elif self.args.runtime:
             self.verify_game(bundle, detached, revision)
             self.standalone_save(bundle, detached, revision)
         if self.args.capture_output:
@@ -622,6 +744,9 @@ class WaterContract(TerrainContract):
         self.measurements['exported'] = True
 
     def run(self):
+        if getattr(self.args, 'foam_bathymetry', False):
+            self.run_foam_bed()
+            return
         self.oracle = reference()
         recipe, raw, revision = self.arm_terrain()
         params = dict(revision=revision, terrain={'source': recipe.name},
@@ -674,6 +799,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
     parser.add_argument('--runtime', type=int, choices=[0, 1], default=1)
+    parser.add_argument('--foam-bathymetry', action='store_true', help='Run the opt-in clean-export foam-bed case.')
     parser.add_argument('--runtime-root', type=Path, help='Matching installed standalone runtime.')
     parser.add_argument('--windows-interop', action='store_true')
     parser.add_argument('--capture-output', type=Path, help='Retain closed and opened Windows Vulkan water and particle captures.')
@@ -682,6 +808,8 @@ def main():
     args = parser.parse_args()
     if not 0 <= args.gpu <= 4095:
         parser.error('--gpu requires a device index from 0 through 4095.')
+    if args.foam_bathymetry and (not args.runtime_root or not args.runtime or args.capture_output):
+        parser.error('--foam-bathymetry requires --runtime-root and native simulation without --capture-output.')
     if args.capture_output and not (args.runtime_root and args.runtime):
         parser.error('--capture-output requires --runtime-root and native simulation.')
 
@@ -711,6 +839,9 @@ def main():
         scratch.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=scratch) as directory:
             execute(directory)
+    if args.foam_bathymetry:
+        print('Local shoreline foam bathymetry passed source-hidden standalone replay.')
+        return
     print('Water world contract passed guarded planning and relocated asset closure.' +
           (' The native valve, mass ledger, rollback and save continuations matched.' if args.runtime else ''))
 

@@ -352,6 +352,7 @@ struct WaterOpticsDiagnostics {
     std::optional<WaterFoamSurface> foam_surface{};
     std::optional<WaterContinuousSurfaceDiagnostics> continuous_surface{};
     bool screen_space_underwater_tir=false;
+    std::optional<std::uint64_t> foam_bathymetry_bytes{};
 };
 struct AerialPerspectiveDiagnostics {
     bool active=false;

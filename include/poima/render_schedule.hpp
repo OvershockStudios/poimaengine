@@ -122,6 +122,7 @@ struct FrameResources {
     ResourceId ao_raw=none,ao_filtered=none,ao_constants=none;
     ResourceId diffuse_donor=none,diffuse_gather=none,bounced_hdr=none;
     ResourceId reflection_roughness=none,reflected_hdr=none;
+    ResourceId water_foam_bed=none;
     ResourceId fogged_hdr=none,water_columns=none,focused_hdr=none,water_reservoirs=none,water_sheets=none;
     ResourceId reconstructed=none,dense_motion=none,reactive=none,dilated_depth=none,dilated_motion=none,reconstructed_depth=none;
     ResourceId composition_mask=none;

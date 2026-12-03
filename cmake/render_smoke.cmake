@@ -60,7 +60,7 @@ foreach(shader_target ${poima_water_ray_shader} smoke scene scene_products scene
         deferred_lighting_reflection_donor deferred_lighting_ao_reflection_donor
         deferred_lighting_color_reflection_donor deferred_lighting_color_ao_reflection_donor
         screen_diffuse_bounce screen_diffuse_bounce_half screen_diffuse_bounce_resolve
-        screen_reflections depth_of_field height_fog height_fog_clouds height_fog_aerial height_fog_water height_fog_water_aerial aerial_perspective auto_exposure
+        screen_reflections depth_of_field height_fog height_fog_clouds height_fog_aerial height_fog_water height_fog_water_aerial height_fog_water_bed height_fog_water_bed_aerial aerial_perspective auto_exposure
         ambient_occlusion ambient_occlusion_filter scene_output scene_output_ao scene_output_products scene_output_bloom scene_output_products_bloom scene_output_grade scene_output_grade_bloom
         scene_output_exposure scene_output_bloom_exposure scene_output_grade_exposure scene_output_grade_bloom_exposure
         scene_output_aces2 scene_output_bloom_aces2 scene_output_grade_aces2 scene_output_grade_bloom_aces2
@@ -190,6 +190,9 @@ foreach(stage IN LISTS shader_stages)
         endif()
         if(shader MATCHES "_aerial$")
             list(APPEND shader_defines -DPOIMA_AERIAL_PERSPECTIVE=1)
+        endif()
+        if(shader MATCHES "^height_fog_water_bed")
+            list(APPEND shader_defines -DPOIMA_WATER_FOAM_BED=1)
         endif()
         if(shader MATCHES "^height_fog_water")
             list(APPEND shader_defines -DPOIMA_WATER_OPTICS=1)

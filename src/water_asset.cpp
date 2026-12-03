@@ -16,6 +16,7 @@ using Json = nlohmann::json;
 constexpr auto artifact_format = "poima.water.region";
 
 std::uint32_t artifact_version(const RegionDefinition& definition) noexcept {
+    if (definition.foam_bed) return 30;
     if (definition.optics && definition.optics->screen_space_underwater_tir) return 29;
     if (definition.optics && definition.optics->continuous_surface) return 28;
     if (definition.optics && definition.optics->foam_surface) return 27;
@@ -404,6 +405,10 @@ Json artifact_document(const RegionAsset& asset) {
         document["shore_corner_heights_m"] = definition.shore_corner_heights_m;
     if (definition.optics)
         document["optics"] = optics_json(*definition.optics);
+    if (const auto& bed=definition.foam_bed)
+        document["foam_bathymetry"]={{"origin_x_m",bed->origin_x_m},{"origin_z_m",bed->origin_z_m},
+            {"spacing_m",bed->spacing_m},{"fade_m",bed->fade_m},{"samples_x",bed->samples_x},{"samples_z",bed->samples_z},
+            {"heights_mm",bed->heights_mm}};
     if (definition.currents)
         document["currents"] = currents_json(*definition.currents);
     if (definition.surface_wakes)
@@ -436,6 +441,48 @@ std::vector<double> sample_floor(const GridConfig& grid, const terrain::Heightfi
     }
     return heights;
 }
+std::shared_ptr<const FoamBed> parse_foam_bed(const Json& object,const RegionDefinition& definition,
+    const terrain::Heightfield* terrain) {
+    if (terrain)
+        fields(object,{"origin_x_m","origin_z_m","spacing_m","fade_m","samples_x","samples_z"});
+    else
+        fields(object,{"origin_x_m","origin_z_m","spacing_m","fade_m","samples_x","samples_z","heights_mm"});
+    require(definition.optics && definition.optics->follow_terrain && definition.optics->shore_foam,
+        "Foam bathymetry requires fitted water optics and shoreline foam.");
+    auto bed=std::make_shared<FoamBed>();
+    bed->origin_x_m=number(object.at("origin_x_m"));
+    bed->origin_z_m=number(object.at("origin_z_m"));
+    bed->spacing_m=number(object.at("spacing_m"));
+    bed->fade_m=number(object.at("fade_m"));
+    bed->samples_x=integer(object.at("samples_x"),3,max_foam_bed_samples_per_axis);
+    bed->samples_z=integer(object.at("samples_z"),3,max_foam_bed_samples_per_axis);
+    const double width=(bed->samples_x-1)*bed->spacing_m,depth=(bed->samples_z-1)*bed->spacing_m;
+    const auto& grid=definition.config;
+    require(valid_foam_bed_layout(*bed) && bed->spacing_m<grid.cell_size_m,
+        "Invalid foam bathymetry spacing, extent or fade.");
+    require(bed->origin_x_m>=grid.origin_x_m && bed->origin_z_m>=grid.origin_z_m &&
+        bed->origin_x_m+width<=grid.origin_x_m+grid.cells_x*grid.cell_size_m &&
+        bed->origin_z_m+depth<=grid.origin_z_m+grid.cells_z*grid.cell_size_m,
+        "Foam bathymetry must be inside the water grid.");
+    const auto count=bed->samples_x*bed->samples_z;
+    bed->heights_mm.reserve(count);
+    if (terrain) {
+        for (std::uint32_t z=0;z<bed->samples_z;++z) for (std::uint32_t x=0;x<bed->samples_x;++x) {
+            const auto sample=terrain->sample(bed->origin_x_m+x*bed->spacing_m,bed->origin_z_m+z*bed->spacing_m);
+            require(sample && std::abs(sample->height)<=1e6,"Foam bathymetry sample is outside the supported terrain.");
+            bed->heights_mm.push_back(static_cast<std::int32_t>(std::llround(sample->height*1000)));
+        }
+    } else {
+        const auto& heights=object.at("heights_mm");
+        require(heights.is_array() && heights.size()==count,"Foam bathymetry sample count differs from its lattice.");
+        for (const auto& height:heights) {
+            const auto value=number(height);
+            require(height.is_number_integer() && std::abs(value)<=1e9,"Foam bathymetry elevation must be bounded integer millimetres.");
+            bed->heights_mm.push_back(static_cast<std::int32_t>(value));
+        }
+    }
+    return bed;
+}
 std::vector<double> sample_corners(const GridConfig& grid,const terrain::Heightfield& terrain) {
     std::vector<double> heights;
     heights.reserve(static_cast<std::size_t>(grid.cells_x+1)*(grid.cells_z+1));
@@ -459,6 +506,8 @@ std::string compile_region_asset(const Json& parameters, const terrain::Heightfi
     if (parameters.contains("initial_depths_m"))
         definition.initial_depths_m = samples(parameters.at("initial_depths_m"), definition.floor_heights_m.size());
     parse_rules(parameters, definition);
+    if (parameters.contains("foam_bathymetry"))
+        definition.foam_bed=parse_foam_bed(parameters.at("foam_bathymetry"),definition,&terrain);
     if (definition.optics && definition.optics->follow_terrain)
         definition.shore_corner_heights_m=sample_corners(definition.config,terrain);
     auto bytes = artifact_document(asset).dump();
@@ -477,9 +526,9 @@ RegionAsset decode_region_asset(std::string_view bytes) {
     fields(object, {"format", "version", "terrain_recipe_sha256", "tiles", "grid", "floor_heights_m",
         "initial_depths_m", "faces", "exchanges"}, {"rain_cells", "surface_ripples", "surface_wave_layers", "surface_swell",
         "swell_variation", "listener_audio", "optics", "shore_corner_heights_m", "currents", "surface_wakes", "body_displacement",
-        "storage", "foam_transport"});
+        "storage", "foam_transport", "foam_bathymetry"});
     require(object.at("format") == artifact_format, "Unsupported water asset format.");
-    const auto version=integer(object.at("version"),1,29);
+    const auto version=integer(object.at("version"),1,30);
     RegionAsset asset;
     asset.terrain_recipe_sha256 = hex(object.at("terrain_recipe_sha256"), 64);
     auto& definition = asset.definition;
@@ -489,6 +538,8 @@ RegionAsset decode_region_asset(std::string_view bytes) {
     require(definition.floor_heights_m.size() == count, "Water asset is missing floor samples.");
     definition.initial_depths_m = samples(object.at("initial_depths_m"), count);
     parse_rules(object, definition);
+    if (object.contains("foam_bathymetry"))
+        definition.foam_bed=parse_foam_bed(object.at("foam_bathymetry"),definition,nullptr);
     if (object.contains("shore_corner_heights_m"))
         definition.shore_corner_heights_m=samples(object.at("shore_corner_heights_m"),
             static_cast<std::size_t>(definition.config.cells_x+1)*(definition.config.cells_z+1));
@@ -650,6 +701,12 @@ Json region_authoring_schemas() {
     foam_transport["description"] =
         "Transport passive surface foam with accepted grid flow. Positive source strength requires fitted optics. "
         "Zero source strength and omission cook the same bytes.";
+    auto bathymetry=object({{"origin_x_m",range("number",-1e6,1e6)},{"origin_z_m",range("number",-1e6,1e6)},
+        {"spacing_m",range("number",.25,max_foam_bed_extent_m/2)},{"fade_m",range("number",.25,max_foam_bed_extent_m/2)},
+        {"samples_x",range("integer",3,max_foam_bed_samples_per_axis)},
+        {"samples_z",range("integer",3,max_foam_bed_samples_per_axis)}},
+        {"origin_x_m","origin_z_m","spacing_m","fade_m","samples_x","samples_z"});
+    bathymetry["description"]="One terrain-derived visual shoreline foam bed within fitted water. It does not change storage or water crossings.";
     auto plan = object({{"revision", tick_schema}, {"terrain", std::move(source)}, {"expected_terrain_recipe_sha256", sha_schema},
         {"tile_entities", array(id_schema, 1, terrain::max_cook_tiles)}, {"grid", grid},
         {"initial_depths_m", array(range("number", 0, 1'000'000), 0, max_region_side * max_region_side)},
@@ -658,14 +715,19 @@ Json region_authoring_schemas() {
         {"surface_wave_layers", std::move(layers)}, {"surface_swell",std::move(swell)}, {"swell_variation",std::move(variation)},
         {"listener_audio", std::move(listener_audio)}, {"optics",std::move(optics)},{"currents",currents},
         {"surface_wakes",wakes},{"body_displacement",displacement},{"storage",std::move(storage)},
-        {"foam_transport", std::move(foam_transport)}},
+        {"foam_transport", std::move(foam_transport)},{"foam_bathymetry",std::move(bathymetry)}},
         {"revision", "terrain", "expected_terrain_recipe_sha256", "tile_entities", "grid"});
     plan["not"] = {{"required", {"surface_ripples", "surface_wave_layers"}}};
     const Json positive_foam_strength = {{"properties", {{"source_strength", {{"exclusiveMinimum", 0}}}}}};
     const Json active_foam = {{"required", {"foam_transport"}}, {"properties", {{"foam_transport", positive_foam_strength}}}};
     plan["if"]={{"anyOf",{Json{{"required",{"surface_swell"}}},Json{{"required",{"surface_wakes"}}},active_foam}}};
     plan["then"]={{"required",{"optics"}},{"properties",{{"optics",fitted}}}};
-    plan["dependentRequired"]={{"swell_variation",{"surface_swell"}}};
+    plan["dependentRequired"]={{"swell_variation",{"surface_swell"}},{"foam_bathymetry",{"optics"}}};
+    plan["allOf"]=Json::array({{
+        {"if",{{"required",{"foam_bathymetry"}}}},
+        {"then",{{"properties",{{"optics",{{"required",{"follow_terrain","shore_foam"}},
+            {"properties",{{"follow_terrain",{{"const",true}}}}}}}}}}}
+    }});
     plan["properties"]["rain_cells"]["uniqueItems"] = true;
     plan["properties"]["rain_cells"]["description"] =
         "Cells designated to collect precipitation. Duplicate or out-of-grid cells are invalid. Omit or leave empty for no precipitation.";
@@ -685,10 +747,11 @@ Json region_runtime_schema() {
         {"cells", array(cell, 0, 64)},
         {"current_faces",array(current_face,0,64)},
         {"points", array(array(Json{{"type", "number"}}, 3, 3), 0, 64)},
+        {"visual_foam",{{"type","boolean"},{"default",false}}},
         {"segments", array(object({{"from_world",endpoint},{"to_world",endpoint}},
             {"from_world","to_world"}),0,64)},
         {"bodies",array(id_schema,0,max_buoyant_bodies)},{"structure_revision",tick_schema}}, {"session_id", "tick"});
-    result["dependentRequired"]={{"structure_revision",{"bodies"}}};
+    result["dependentRequired"]={{"structure_revision",{"bodies"}},{"visual_foam",{"segments"}}};
     result["description"] = "Read the region identity, latest volume receipt, authored face controls and up to 64 addressed cells at a committed tick."
         " Rain-enabled regions also report catchment cells and per-step and cumulative rain supply."
         " A selected surface_ripples profile is reported even at slope zero."
@@ -696,6 +759,8 @@ Json region_runtime_schema() {
         " Optional points in world [x,y,z] order report the containing column and the submersion depth."
         " Wet point columns in a swell region include the geometric surface_normal. Cell volumes follow the conserved grid."
         " Optional segments return the first top-surface entry for each world-space sweep, in request order."
+        " Set visual_foam true with segments for parallel CPU references to fitted shoreline foam depth eligibility."
+        " These references describe first entry and depth without estimating pixel coverage or visibility."
         " Optional bodies report current displaced volume, center and lift. Guard changed membership with structure_revision."
         " Current-enabled regions expose velocity at sampled wet points and buoyant bodies. Use current_faces for signed face discharge."
         " Regions with surface_wakes also report each selected cell's height offset and vertical increment."

@@ -425,6 +425,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_water_screen_space_underwater_tir)result["needs_water_screen_space_underwater_tir"]=true;
     if(p.content.needs_water_caustics)result["needs_water_caustics"]=true;
     if(p.content.needs_water_shore_foam)result["needs_water_shore_foam"]=true;
+    if(p.content.needs_water_foam_bathymetry)result["needs_water_foam_bathymetry"]=true;
     if(p.content.needs_water_foam_transport)result["needs_water_foam_transport"]=true;
     if(p.content.needs_water_continuous_surface)result["needs_water_continuous_surface"]=true;
     if(p.content.needs_water_foam_surface)result["needs_water_foam_surface"]=true;
@@ -601,6 +602,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Screen-space underwater total internal reflection requires a compatible Vulkan runtime.");
     require(!content.needs_water_caustics || runtime.at("features").value("water_caustics",false),
         "Water caustics require a compatible Vulkan runtime.");
+    require(!content.needs_water_foam_bathymetry || runtime.at("features").value("water_foam_bathymetry",false),
+        "Runtime does not support cooked shoreline foam bathymetry.");
     require(!content.needs_water_shore_foam || runtime.at("features").value("water_shore_foam",false),
         "Water shore foam requires a compatible Vulkan runtime.");
     require(!content.needs_water_foam_surface || runtime.at("features").value("water_foam_surface",false),
@@ -736,13 +739,16 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     const auto& features=value.at("features");
     fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","footstep_release_audio","audio_foliage_rustle","audio_rain_gain","audio_listener_depth_gain","audio_listener_room_gain","audio_emitter_concurrency","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
-        "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_tint_gradients","scene_particle_ribbons",
+        "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_bathymetry","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_tint_gradients","scene_particle_ribbons",
         "particle_velocity_inheritance","particle_emission_toggle","particle_weather_wind","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","cloud_depth_composition","screen_reflections","depth_of_field","foliage_motion","foliage_water_current","foliage_weather_wind",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
         "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images","model_vertex_colors"},
         {"simulation","renderer","audio","managed","editor"});
     for(const auto& feature:features)require(feature.is_boolean(),"Runtime feature flags must be Boolean.");
+    require(!features.value("water_foam_bathymetry",false) ||
+        (features.at("renderer")==true && features.value("water_shore_foam",false) && features.value("water_terrain_fit",false)),
+        "Runtime foam bathymetry requires Vulkan shoreline foam and fitted water.");
     require(!features.value("water_screen_space_underwater_tir",false) ||
         (features.at("renderer")==true && features.value("water_optics",false)),
         "Runtime screen-space underwater total internal reflection requires Vulkan water optics.");
@@ -943,6 +949,7 @@ struct VerifiedGame {
     bool needs_water_screen_space_underwater_tir=false;
     bool needs_water_caustics=false;
     bool needs_water_shore_foam=false;
+    bool needs_water_foam_bathymetry=false;
     bool needs_water_foam_transport=false;
     bool needs_water_continuous_surface=false;
     bool needs_water_foam_surface=false;
@@ -1071,6 +1078,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     result.needs_water_screen_space_underwater_tir=content.needs_water_screen_space_underwater_tir;
     result.needs_water_caustics=content.needs_water_caustics;
     result.needs_water_shore_foam=content.needs_water_shore_foam;
+    result.needs_water_foam_bathymetry=content.needs_water_foam_bathymetry;
     result.needs_water_foam_transport=content.needs_water_foam_transport;
     result.needs_water_continuous_surface=content.needs_water_continuous_surface;
     result.needs_water_foam_surface=content.needs_water_foam_surface;
@@ -1887,6 +1895,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.needs_water_screen_space_underwater_tir)result["needs_water_screen_space_underwater_tir"]=true;
         if(game.needs_water_caustics)result["needs_water_caustics"]=true;
         if(game.needs_water_shore_foam)result["needs_water_shore_foam"]=true;
+        if(game.needs_water_foam_bathymetry)result["needs_water_foam_bathymetry"]=true;
         if(game.needs_water_foam_transport)result["needs_water_foam_transport"]=true;
         if(game.needs_water_continuous_surface)result["needs_water_continuous_surface"]=true;
         if(game.needs_water_foam_surface)result["needs_water_foam_surface"]=true;
