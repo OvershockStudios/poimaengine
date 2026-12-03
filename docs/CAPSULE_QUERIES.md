@@ -112,3 +112,19 @@ layouts, malformed results and permission/prefix behavior. Their execution and
 platform scopes are recorded with the checkpoint evidence.
 
 See the [0.0.208 results and platform scopes](evidence/m2-viewmodel-clearance.json).
+
+## Dense mesh qualification
+
+Two forward sphere sweeps against a 53,873-triangle boulder previously
+exhausted the 2,048-contact limit. With nearest-contact pruning, Jolt
+reported 15 and 28 candidate contacts. A separate uncapped reference
+examined 2,349 and 3,108 candidates and selected the same triangles,
+points and fractions. The two surfaces were 1.134 m and 0.501 m from the
+respective starting positions. These counts measure narrow-phase callbacks.
+
+A five-fish C# school used the original collider for 62 native simulation
+ticks. It turned once at the boulder and completed 310 movement casts.
+Minimum fish spacing was 0.642 m. The six native regression groups also
+exercise exact ties, reverse sweeps, initial overlap and mesh openings.
+Coplanar triangles can produce different floating-point hit fractions.
+Source identity breaks ties only after the geometric ordering keys match.
