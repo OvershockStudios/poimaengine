@@ -9,7 +9,9 @@ Extract the full ZIP to a writable folder on Windows x64 and open
 `Poima.Editor.exe`. Install an up-to-date GPU driver that provides the
 Windows Vulkan runtime. The native executable and desktop bridge load
 `vulkan-1.dll` at startup, including for headless commands and software
-desktop controls. The driver supplies this runtime. Building the engine
+desktop controls. If Creator cannot load it when opening or creating a
+project, update the Windows graphics driver and try again. The distribution
+launcher can still manage engine installations. The driver supplies this runtime. Building the engine
 from source uses the Vulkan SDK toolchain. If Vulkan UI startup fails
 after the loader is available, the desktop controls can use software.
 [Khronos Vulkan loader documentation](https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderApplicationInterface.md#directly-linking-to-the-loader)

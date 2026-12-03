@@ -141,6 +141,7 @@ internal sealed class LauncherWindow : Window
         if (string.IsNullOrWhiteSpace(name) || name is "." or ".." || name.EndsWith('.') ||
             name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException("Enter a valid project folder name.");
+        WindowsVulkanLoader.RequireSystemLoader();
         WindowsBuildToolchain? tools = null;
         if (CanSetUpBuilds)
         {
@@ -163,6 +164,7 @@ internal sealed class LauncherWindow : Window
 
     private async Task Open(string manifest, WindowsBuildToolchain? tools = null, bool created = false, string? expectedProjectId = null)
     {
+        WindowsVulkanLoader.RequireSystemLoader();
         var selected = await ProjectFiles.Open(manifest);
         if (expectedProjectId is not null && selected.ProjectId != expectedProjectId)
             throw new InvalidOperationException("This location now contains a different project. Use Open project from disk to open it.");
@@ -191,6 +193,7 @@ internal sealed class LauncherWindow : Window
 
     private static async Task PlaySample()
     {
+        WindowsVulkanLoader.RequireSystemLoader();
         var executable = Path.Combine(ProjectFiles.PreviewRuntime, "bin", "poima.exe");
         using var process = ProjectFiles.Start(executable, "game", "run", ProjectFiles.PreviewSample, "--default-save-root", "true");
         var output = process.StandardOutput.ReadToEndAsync();

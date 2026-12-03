@@ -107,13 +107,21 @@ internal static class Program
             }
             else if (args.Length >= 2 && args[0] == "--creator")
             {
+                WindowsVulkanLoader.RequireSystemLoader();
                 CreatorProject = ProjectFiles.Open(args[1]).GetAwaiter().GetResult();
                 Options = LaunchOptions.Parse(args[1..], CreatorProject, creatorStartup: true);
                 if (Options.Script is not null || Options.Report is not null || Options.Frames != 0 || Options.Layout is not null)
                     throw new ArgumentException("Creator startup accepts --endpoint, --gpu, --samples, --software-ui, --projects and --development-profiles.");
                 Options = WindowsGameplayTools.ConfigureAsync(Options, CreatorProject).GetAwaiter().GetResult();
             }
-            else if (args.Length != 0) Options = LaunchOptions.Parse(args);
+            else if (args.Length != 0)
+            {
+                // Manifest parsing inspects the project with the native executable.
+                var opensProject = ProjectFiles.IsManifest(args[0]);
+                if (opensProject) WindowsVulkanLoader.RequireSystemLoader();
+                Options = LaunchOptions.Parse(args);
+                if (!opensProject) WindowsVulkanLoader.RequireSystemLoader();
+            }
             return AppBuilder.Configure<App>().UsePlatformDetect()
                 .With(new Win32PlatformOptions { RenderingMode = (Options?.SoftwareUi ?? LauncherSoftwareUi)
                     ? [Win32RenderingMode.Software] : [Win32RenderingMode.Vulkan, Win32RenderingMode.Software] })
@@ -122,6 +130,9 @@ internal static class Program
         catch (Exception error)
         {
             Console.Error.WriteLine(error);
+            if (error is VulkanLoaderUnavailable loaderFailure &&
+                !args.Any(arg => arg is "--report" or "--frames"))
+                WindowsVulkanLoader.ShowStartupFailure(loaderFailure);
             if (Options?.Report is string path)
                 try { using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                     using var writer = new StreamWriter(stream); writer.Write(new JsonObject { ["success"] = false, ["error"] = error.ToString() }.ToJsonString()); }
