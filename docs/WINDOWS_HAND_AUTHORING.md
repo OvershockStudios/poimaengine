@@ -121,7 +121,10 @@ for a complete example.
 The command reports native limit status and the suggested correction for
 each joint, with degree summaries for inspection. It leaves the authored
 pose unchanged. With `--require-within`, an out-of-limit or indeterminate
-result prints the JSON report and exits with code 2.
+result prints the JSON report and exits with code 2. Use `--ticks N` to
+sample tick zero and then advance up to 240 fixed ticks. For example,
+`--ticks 12` checks 13 committed poses and reports the first violation
+and peak correction for each joint. The report covers sampled ticks.
 
 ## Stage a grip or fit a planar handle
 
@@ -169,11 +172,17 @@ matched the direct writer's JSON, clip 22 and cooked model SHA-256
 Changing a rotation in the supplied review failed before a new asset
 was written. The scene file remained byte-identical.
 
-The installed-layout `review` dispatch was checked with the retained
-Linux native runtime. The three-joint control exited 0 and the sample
-with two violations exited 2. The reports matched the native fixture
-apart from their fresh session IDs, and both world files were unchanged.
-This command has not yet been run with the Windows packaged interpreter.
+The 0.0.623 authoring files were also tested with the same 0.0.602
+Windows engine and bundled Python. At tick zero, `review --require-within`
+accepted all three joints and exited 0. With `--ticks 12` the same pose
+reported a first finger violation at tick 4 and exited 2. Across 13
+samples, it reported 34 within-limit and five outside-limit joint
+observations. Its discrete fields matched the retained Linux report.
+After excluding fresh session IDs, the largest numeric difference was
+`5.33e-15`. The Windows `probe` report matched the retained native
+report exactly, including one touching sample and eight outside-face
+samples with null gaps, and exited 0. The saved world and cooked asset
+hashes stayed unchanged in both fixtures.
 
 The package inventory check covers the wrapper and dependencies through
 `python3 tests/desktop_native_payload.py`.
