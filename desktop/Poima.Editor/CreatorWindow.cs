@@ -46,6 +46,7 @@ internal sealed class CreatorWindow : Window
     private string? developmentFolder;
     private string? keptManagedRecovery;
     private readonly Button keepManaged = new() { Content = "Keep tested C# preview", IsVisible = false };
+    private readonly Button playKeptBuild = new() { Content = "Play kept build", IsVisible = false };
     private readonly Button restoreManaged = new() { Content = "Recover kept C# copy", IsVisible = false };
     private ManagedPreviewIdentity? agentManagedPreviewSource;
     private string? observedStarterSourceSha256;
@@ -73,7 +74,7 @@ internal sealed class CreatorWindow : Window
         Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         IsHitTestVisible = false
     };
-    private bool starting, waitingForPreviewFrame, exporting, closeRequested, verifiedPlayActive, closing, allowClose;
+    private bool starting, waitingForPreviewFrame, playingKept, exporting, closeRequested, verifiedPlayActive, closing, allowClose;
     private bool agentWasBusy, toolsReadyForReopen, ownerDisposed;
     private (ProjectLocation Project, LaunchOptions Options)? reopen;
     private string? exportedFolder, verifiedCheckpoint, verifiedBundleHash, recoveredManifest;
@@ -203,6 +204,7 @@ internal sealed class CreatorWindow : Window
         };
         exportDevelopment.Click += async (_, _) => await ExportDevelopmentAsync();
         keepManaged.Click += async (_, _) => await KeepManagedAsync();
+        playKeptBuild.Click += async (_, _) => await PlayKeptBuildAsync();
         restoreManaged.Click += async (_, _) => await RestoreManagedAsync();
         showDevelopment.Click += (_, _) => OpenExportItem(developmentFolder, Directory.Exists);
         showChecks.Click += async (_, _) => await ShowPlaytestResultsAsync();
@@ -384,7 +386,7 @@ internal sealed class CreatorWindow : Window
         result.Children.Add(exportDevelopment);
         result.Children.Add(showDevelopment);
         result.Children.Add(keepManaged);
-        result.Children.Add(restoreManaged);
+        result.Children.Add(new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { playKeptBuild, restoreManaged } });
         result.Children.Add(verifiedPlayStatus);
         var sharing = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
         sharing.Children.Add(showExport);
@@ -764,6 +766,76 @@ internal sealed class CreatorWindow : Window
             var current = await OpenCurrentProject();
             keptManagedRecovery = await ManagedPreviewRecovery.KeepAsync(current, tested, identity, cancellation.Token);
             recoveryNotice = $"C# revision {tested.Revision} kept ({tested.Build.Sha256[..12]}).";
+        });
+    }
+
+    private Task PlayKeptBuildAsync()
+    {
+        if (!playKeptBuild.IsEnabled || keptManagedRecovery is not { } kept) return Task.CompletedTask;
+        return ProjectWork("Preparing the kept C# build…", async () =>
+        {
+            using var cancellation = new CancellationTokenSource();
+            checking = cancellation;
+            var prepared = await ManagedPreviewRecovery.PreparePlaybackAsync(project, kept, cancellation.Token);
+            try
+            {
+                if (closeRequested) return;
+                var snapshot = prepared.Project;
+                var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Poima.Editor.exe"))
+                {
+                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true
+                };
+                foreach (var argument in new[] { "--kept-playback", snapshot.Manifest, snapshot.ManifestSha256,
+                    snapshot.WorldSha256, prepared.Build.Sha256, ProjectFiles.InputProfileDigest(snapshot) ?? "-", "--samples", options.Samples.ToString(CultureInfo.InvariantCulture) })
+                    start.ArgumentList.Add(argument);
+                if (options.SoftwareUi) start.ArgumentList.Add("--software-ui");
+                if (options.Gpu >= 0)
+                {
+                    start.ArgumentList.Add("--gpu");
+                    start.ArgumentList.Add(options.Gpu.ToString(CultureInfo.InvariantCulture));
+                }
+                using var player = Process.Start(start) ?? throw new InvalidOperationException("Poima could not start the kept C# player.");
+                playingKept = true;
+                checking = null;
+                var diagnostics = player.StandardError.ReadToEndAsync();
+                var exited = player.WaitForExitAsync();
+                try
+                {
+                    var signal = await player.StandardOutput.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(45));
+                    if (signal == KeptManagedPreviewWindow.PresentedSignal)
+                    {
+                        workDescription = "The kept C# build is playing in a separate window.";
+                        UpdateControls();
+                    }
+                    else if (signal is not null)
+                        throw new InvalidDataException("The kept player returned an unexpected startup response.");
+                }
+                catch (Exception failure) when (failure is TimeoutException or InvalidDataException)
+                {
+                    if (!player.HasExited)
+                    {
+                        player.CloseMainWindow();
+                        try { await exited.WaitAsync(TimeSpan.FromSeconds(5)); }
+                        catch (TimeoutException)
+                        {
+                            try { player.Kill(entireProcessTree: true); }
+                            catch (InvalidOperationException) when (player.HasExited) { }
+                            await exited;
+                        }
+                    }
+                    throw new InvalidOperationException(failure is TimeoutException
+                        ? "The kept C# build did not present a first frame in time." : failure.Message, failure);
+                }
+                await exited;
+                var detail = (await diagnostics).Trim();
+                if (player.ExitCode != 0)
+                    throw new InvalidOperationException(detail.Length == 0 ? "The kept C# player did not close cleanly." : detail);
+            }
+            finally
+            {
+                playingKept = false;
+                WindowsManagedPreview.Retire(prepared.Build.Directory);
+            }
         });
     }
 
@@ -1199,8 +1271,8 @@ internal sealed class CreatorWindow : Window
         exportDevelopment.IsEnabled = play.IsEnabled && exportDevelopment.IsVisible;
         keepManaged.IsVisible = exportDevelopment.IsVisible && agentManagedPreviewSource is not null;
         keepManaged.IsEnabled = play.IsEnabled && keepManaged.IsVisible;
-        restoreManaged.IsVisible = keptManagedRecovery is not null;
-        restoreManaged.IsEnabled = play.IsEnabled && restoreManaged.IsVisible;
+        playKeptBuild.IsVisible = restoreManaged.IsVisible = keptManagedRecovery is not null;
+        playKeptBuild.IsEnabled = restoreManaged.IsEnabled = play.IsEnabled && restoreManaged.IsVisible;
         showDevelopment.IsVisible = developmentFolder is not null;
         showDevelopment.IsEnabled = ready;
         importAssets.IsEnabled = play.IsEnabled;
@@ -1248,7 +1320,8 @@ internal sealed class CreatorWindow : Window
         openRecovered.IsEnabled = play.IsEnabled;
         var gameView = host.State["views"]?["game"];
         status.Text = closing ? "Closing project…" : closeRequested
-            ? verifiedPlayActive && checkingVerifiedPlay is null ? "Close the verified game window to finish closing Poima." : "Finishing project work before closing…" :
+            ? playingKept ? "Close the kept game window to finish closing Poima."
+            : verifiedPlayActive && checkingVerifiedPlay is null ? "Close the verified game window to finish closing Poima." : "Finishing project work before closing…" :
             exporting ? workDescription :
             starting ? "Starting preview…" : error ?? host.ViewError("game") ??
             model.PlaybackError ?? (previewSession is not null

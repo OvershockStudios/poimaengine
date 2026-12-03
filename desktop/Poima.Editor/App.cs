@@ -27,7 +27,25 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
-            if (Program.CreatorProject is { } project)
+            if (Program.KeptPlayback is { } playback)
+            {
+                desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                var player = new KeptManagedPreviewWindow(playback.Project, playback.Build, Program.Options!);
+                player.Closed += (_, _) =>
+                {
+                    try { player.Dispose(); }
+                    catch (Exception failure)
+                    {
+                        Console.Error.WriteLine(failure.Message);
+                        desktop.Shutdown(4);
+                        return;
+                    }
+                    if (player.Failure is { } message) Console.Error.WriteLine(message);
+                    desktop.Shutdown(player.Failure is null ? 0 : 4);
+                };
+                desktop.MainWindow = player;
+            }
+            else if (Program.CreatorProject is { } project)
             {
                 var creator = new CreatorWindow(project, Program.Options!);
                 creator.Opened += (_, _) => new CreatorRecentProjects(

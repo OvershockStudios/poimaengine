@@ -92,13 +92,17 @@ your Windows account permissions. Choose **Play C# preview** to see and
 control the game, or **Play** to open the saved project. If the source or
 saved project changes, ask the agent to build a fresh preview.
 After playing or headless-testing an agent-built starter, use **Keep tested
-C# preview** before continuing to edit. The kept copy preserves the tested
-assembly and an exact source, scene and input checkpoint after Creator
-closes. If a later edit fails, choose **Recover kept C# copy** in the original
-workspace and **Open recovered project**. The copy has a new project identity.
-Choose **Play C# preview** in the copy to run the kept assembly with the
-matching installed Poima runtime. The original project and its saved files
-stay available.
+C# preview** before continuing to edit. The kept build preserves the
+tested assembly and the exact source, scene and input checkpoint after
+Creator closes. Choose **Play kept build** in the original workspace to
+continue playing that checkpoint after a failed edit or restart. Creator
+checks the kept assembly, checkpoint and matching installed runtime before
+opening a separate game window. Use **Stop** to return to your project.
+Your current edits stay in place.
+
+To resume editing from the kept checkpoint, choose **Recover kept C# copy**
+and **Open recovered project**. The editable copy has a new project identity.
+Choose **Play C# preview** in the copy to run its kept assembly.
 
 If a write is interrupted between moving the original and installing the
 replacement, the tool restores its sole recovery copy on the next read when

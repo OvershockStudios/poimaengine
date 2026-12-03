@@ -56,14 +56,61 @@ internal static class ManagedPreviewRecovery
         finally { WindowsManagedPreview.Retire(stage); }
     }
 
+    private static async Task<KeptManagedPreview> ReadKeptAsync(ProjectLocation original, string directory,
+        CancellationToken cancellation)
+    {
+        var kept = await ReadAsync<KeptManagedPreview>(Path.Combine(directory, "kept.json"), cancellation)
+            .ConfigureAwait(false);
+        if (kept.Identity?.ProjectId != original.ProjectId || !IsHash(kept.CheckpointSha256) ||
+            !IsHash(kept.AssemblySha256) || !IsHash(kept.RuntimeSha256))
+            throw new InvalidDataException("The kept C# preview metadata is invalid for this project.");
+        return kept;
+    }
+
+    private static async Task<ProjectLocation> MaterializeAsync(ProjectLocation original, string keptDirectory,
+        KeptManagedPreview kept, string stage, CancellationToken cancellation)
+    {
+        var draft = await ProjectFiles.Command(cancellation, "draft",
+            Path.Combine(keptDirectory, "checkpoint", "checkpoint.json"),
+            "--output", Path.Combine(stage, "project"), "--expected-base-sha256", kept.CheckpointSha256)
+            .ConfigureAwait(false);
+        var copy = await ProjectFiles.Open(draft.GetProperty("manifest").GetString()!, cancellation).ConfigureAwait(false);
+        if (copy.ProjectId == original.ProjectId || copy.Revision != kept.Identity.Revision ||
+            copy.WorldSha256 != kept.Identity.WorldSha256 ||
+            ProjectFiles.InputProfileDigest(copy) != kept.InputProfileSha256 ||
+            ManagedPreviewSource.Read(copy.Root, recoverInterrupted: false).Sha256 != kept.Identity.SourceSha256)
+            throw new InvalidDataException("The project checkpoint did not reproduce the kept C# source, scene and input profile.");
+
+        // The native draft operation checks the whole checkpoint inventory.
+        File.Delete(draft.GetProperty("draft").GetString()!);
+        return copy;
+    }
+
+    internal static async Task<(ProjectLocation Project, WindowsManagedPreview Build)> PreparePlaybackAsync(
+        ProjectLocation original, string keptDirectory, CancellationToken cancellation)
+    {
+        var kept = await ReadKeptAsync(original, keptDirectory, cancellation).ConfigureAwait(false);
+        var stage = Directory.CreateTempSubdirectory("poima-kept-preview-").FullName;
+        try
+        {
+            var assembly = AssemblyPath(stage);
+            CopyAssembly(AssemblyPath(keptDirectory), assembly, kept.AssemblySha256);
+            var copy = await MaterializeAsync(original, keptDirectory, kept, stage, cancellation).ConfigureAwait(false);
+            if (RuntimeDigest() != kept.RuntimeSha256)
+                throw new InvalidOperationException("Play kept build needs the matching installed Poima runtime.");
+            return (copy, new WindowsManagedPreview(stage, assembly, kept.AssemblySha256));
+        }
+        catch
+        {
+            WindowsManagedPreview.Retire(stage);
+            throw;
+        }
+    }
+
     internal static async Task<ProjectLocation> RestoreAsync(ProjectLocation original, string keptDirectory,
         CancellationToken cancellation)
     {
-        var kept = await ReadAsync<KeptManagedPreview>(Path.Combine(keptDirectory, "kept.json"), cancellation)
-            .ConfigureAwait(false);
-        if (kept.Identity.ProjectId != original.ProjectId || !IsHash(kept.CheckpointSha256) ||
-            !IsHash(kept.AssemblySha256) || !IsHash(kept.RuntimeSha256))
-            throw new InvalidDataException("The kept C# preview metadata is invalid for this project.");
+        var kept = await ReadKeptAsync(original, keptDirectory, cancellation).ConfigureAwait(false);
         var parent = Path.GetDirectoryName(original.Root)!;
         var id = Guid.NewGuid().ToString("N");
         var stage = Path.Combine(parent, ".poima-managed-recovery-" + id);
@@ -75,21 +122,7 @@ internal static class ManagedPreviewRecovery
         var published = false;
         try
         {
-            var draft = await ProjectFiles.Command(cancellation, "draft",
-                Path.Combine(keptDirectory, "checkpoint", "checkpoint.json"),
-                "--output", Path.Combine(stage, "project"), "--expected-base-sha256", kept.CheckpointSha256)
-                .ConfigureAwait(false);
-            var stagedManifest = draft.GetProperty("manifest").GetString()!;
-            var copy = await ProjectFiles.Open(stagedManifest, cancellation).ConfigureAwait(false);
-            if (copy.ProjectId == original.ProjectId || copy.Revision != kept.Identity.Revision ||
-                copy.WorldSha256 != kept.Identity.WorldSha256 ||
-                ProjectFiles.InputProfileDigest(copy) != kept.InputProfileSha256 ||
-                ManagedPreviewSource.Read(copy.Root, recoverInterrupted: false).Sha256 != kept.Identity.SourceSha256)
-                throw new InvalidDataException("The recovered project did not reproduce the kept C# source, scene and input profile.");
-
-            // The native source-draft operation validates and clones the entire
-            // inventory. This copy opens as its own project, outside draft integration.
-            File.Delete(draft.GetProperty("draft").GetString()!);
+            var copy = await MaterializeAsync(original, keptDirectory, kept, stage, cancellation).ConfigureAwait(false);
             prepared = Path.Combine(History(copy, parent), "prepared");
             Directory.CreateDirectory(prepared);
             CopyAssembly(AssemblyPath(keptDirectory), AssemblyPath(prepared), kept.AssemblySha256);
@@ -100,7 +133,7 @@ internal static class ManagedPreviewRecovery
             cancellation.ThrowIfCancellationRequested();
             Directory.Move(copy.Root, destination);
             published = true;
-            return await ProjectFiles.Open(Path.Combine(destination, Path.GetFileName(stagedManifest)), CancellationToken.None)
+            return await ProjectFiles.Open(Path.Combine(destination, Path.GetFileName(copy.Manifest)), CancellationToken.None)
                 .ConfigureAwait(false);
         }
         finally

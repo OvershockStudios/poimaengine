@@ -74,6 +74,7 @@ internal sealed record LaunchOptions(string World, string Endpoint, int Gpu, uin
 internal static class Program
 {
     public static LaunchOptions? Options { get; private set; }
+    internal static (ProjectLocation Project, WindowsManagedPreview Build)? KeptPlayback { get; private set; }
     internal static ProjectLocation? CreatorProject { get; private set; }
     internal static string? ProjectsDirectory { get; private set; }
     internal static string? LauncherDevelopmentProfiles { get; private set; }
@@ -86,7 +87,19 @@ internal static class Program
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("This desktop prototype currently targets Windows.");
             if (args.Length != 0 && args[0] == "--starter-preview")
                 return StarterPreviewCli.RunAsync(args[1..]).GetAwaiter().GetResult();
-            if (args.Length != 0 && args[0] is "--projects" or "--development-profiles" or "--software-ui")
+            if (args is ["--kept-playback", var manifest, var manifestSha256, var worldSha256, var assemblySha256, var inputSha256, ..])
+            {
+                WindowsVulkanLoader.RequireSystemLoader();
+                var snapshot = ProjectFiles.Open(manifest).GetAwaiter().GetResult();
+                var stage = Path.GetDirectoryName(snapshot.Root)!;
+                var assembly = Path.Combine(stage, "ProjectGameplay.dll");
+                if (snapshot.ManifestSha256 != manifestSha256 || snapshot.WorldSha256 != worldSha256 ||
+                    (ProjectFiles.InputProfileDigest(snapshot) ?? "-") != inputSha256 || WindowsManagedPreview.Hash(assembly) != assemblySha256)
+                    throw new InvalidDataException("The prepared kept C# build changed.");
+                Options = LaunchOptions.Parse([manifest, .. args[6..]], snapshot);
+                KeptPlayback = (snapshot, new WindowsManagedPreview(stage, assembly, assemblySha256));
+            }
+            else if (args.Length != 0 && args[0] is "--projects" or "--development-profiles" or "--software-ui")
             {
                 for (var i = 0; i < args.Length;)
                 {
@@ -132,7 +145,7 @@ internal static class Program
         }
         catch (Exception error)
         {
-            Console.Error.WriteLine(error);
+            Console.Error.WriteLine(args.FirstOrDefault() == "--kept-playback" ? error.Message : error.ToString());
             if (error is VulkanLoaderUnavailable loaderFailure &&
                 !args.Any(arg => arg is "--report" or "--frames"))
                 WindowsVulkanLoader.ShowStartupFailure(loaderFailure);
