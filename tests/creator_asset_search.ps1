@@ -17,6 +17,13 @@ public static class AssetSearchTestWindow {
     [DllImport("user32.dll", SetLastError = true)]
     public static extern bool PostMessage(IntPtr window, uint message, IntPtr wparam, IntPtr lparam);
     private delegate bool WindowCallback(IntPtr window, IntPtr context);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern IntPtr SendMessageTimeout(IntPtr window, uint message, IntPtr wparam, IntPtr lparam,
+        uint flags, uint timeout, out UIntPtr result);
+    public static bool PumpResponds(IntPtr window) {
+        UIntPtr result;
+        return SendMessageTimeout(window, 0, IntPtr.Zero, IntPtr.Zero, 2, 1000, out result) != IntPtr.Zero;
+    }
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, IntPtr context);
     [DllImport("user32.dll")] private static extern IntPtr GetWindow(IntPtr window, uint command);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
@@ -250,6 +257,9 @@ try {
             $report.controlled_query_pid = $child.Id
             $report.controlled_query_held_threads = $held.Count
             $clock = [Diagnostics.Stopwatch]::StartNew()
+            if (![AssetSearchTestWindow]::PumpResponds([IntPtr]$dialog.Current.NativeWindowHandle)) { throw 'The UI stopped pumping messages while a reader ran.' }
+            $report.held_reader_ui_pump_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
+            $clock.Restart()
             $value.SetValue('Other photo')
             $report.controlled_replacement_input_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
             if (!$child.WaitForExit(10000) -or $child.ExitCode -eq 0) { throw 'The held catalog reader was not cancelled.' }
