@@ -9,7 +9,8 @@ from pathlib import Path
 import uuid
 
 FACES = ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1))
-SAMPLES = 96
+DEFAULT_SAMPLES_PER_AXIS = 96
+MAX_SAMPLES_PER_AXIS = 3072
 EPSILON = .0001
 MAX_DISTANCE = 100.
 
@@ -139,7 +140,11 @@ def incoming(origin, direction, geometry, lights):
     return radiance
 
 
-def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., fade=0.):
+def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., fade=0., *,
+         samples_per_axis=DEFAULT_SAMPLES_PER_AXIS):
+    if (not isinstance(samples_per_axis, int) or
+            not DEFAULT_SAMPLES_PER_AXIS <= samples_per_axis <= MAX_SAMPLES_PER_AXIS):
+        raise ValueError(f'Samples per axis must be an integer in [{DEFAULT_SAMPLES_PER_AXIS}, {MAX_SAMPLES_PER_AXIS}]')
     if not (0<len(geometry_ids)<=128 and len(light_ids)<=16 and
             len(set(geometry_ids))==len(geometry_ids) and len(set(light_ids))==len(light_ids)):
         raise ValueError('Choose one to 128 unique boxes and up to 16 unique point lights')
@@ -150,16 +155,17 @@ def bake(world, geometry_ids, light_ids, probe, minimum, maximum, strength=1., f
     if any(box.contains(probe,EPSILON) for box in geometry):
         raise ValueError('The probe must be in free space')
     faces=[]
+    weight = math.pi / samples_per_axis
     for axis in FACES:
         tangent=cross(axis,(0,1,0) if axis[1]==0 else (1,0,0))
         bitangent=cross(axis,tangent)
         total=(0.,0.,0.)
-        for i in range(SAMPLES):
-            u=(i+.5)/SAMPLES
+        for i in range(samples_per_axis):
+            u=(i+.5)/samples_per_axis
             angle=math.tau*i*((math.sqrt(5)-1)/2)
             direction=add(add(tuple(math.sqrt(1-u)*a for a in axis),tangent,math.sqrt(u)*math.cos(angle)),
                           bitangent,math.sqrt(u)*math.sin(angle))
-            total=add(total,incoming(probe,direction,geometry,lights),math.pi/SAMPLES)
+            total=add(total,incoming(probe,direction,geometry,lights),weight)
         if any(c>64 for c in total):
             raise ValueError('Baked irradiance exceeds the supported 64-unit HDR range')
         faces.append(total)
@@ -177,9 +183,15 @@ def main():
     p.add_argument('--maximum',nargs=3,type=float,required=True)
     p.add_argument('--strength',type=float,default=1.)
     p.add_argument('--fade',type=float,default=0.)
+    p.add_argument('--samples-per-axis', type=int, metavar='COUNT', default=DEFAULT_SAMPLES_PER_AXIS,
+                   help=f'offline rays per face ({DEFAULT_SAMPLES_PER_AXIS}–{MAX_SAMPLES_PER_AXIS}, '
+                        f'default {DEFAULT_SAMPLES_PER_AXIS})')
     args=p.parse_args()
+    if not DEFAULT_SAMPLES_PER_AXIS <= args.samples_per_axis <= MAX_SAMPLES_PER_AXIS:
+        p.error(f'--samples-per-axis must be in [{DEFAULT_SAMPLES_PER_AXIS}, {MAX_SAMPLES_PER_AXIS}]')
     world=json.loads(args.world.read_text(encoding='utf-8'))
-    room=bake(world,args.box,args.point,args.probe,args.minimum,args.maximum,args.strength,args.fade)
+    room=bake(world,args.box,args.point,args.probe,args.minimum,args.maximum,args.strength,args.fade,
+              samples_per_axis=args.samples_per_axis)
     owner=world['entities'][args.environment]['components']['LightingEnvironment']
     rooms=owner.get('irradiance_volumes',[])
     for index,previous in enumerate(rooms):

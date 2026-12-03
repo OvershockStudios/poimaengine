@@ -131,6 +131,14 @@ material, doorway or geometry. This baker supports opaque, untextured
 box geometry and point lights. It does not solve dynamic propagation,
 general mesh bakes or portal connectivity.
 
+Pass `--samples-per-axis 768` to increase sampling for small donors or
+narrow openings. The optional count accepts integers from 96 to 3072,
+for 576 to 18,432 initial rays per probe across the six faces. Higher
+counts increase offline CPU work. Compare the baked coefficients across
+counts before relying on a weak signal through an opening. Keep the chosen
+count with the bake command for reproducibility. The guarded transaction
+stores the resulting irradiance coefficients in the existing room format.
+
 Forward and deferred Vulkan color share the lookup in the existing surface
 shader. The design adds 528 bytes to scene frame uniforms and no per-pixel
 textures, ray queries or dispatches. Use room bounds to keep each sealed
@@ -144,6 +152,7 @@ including zero strength. Run [the room witness](../tests/room_irradiance_capture
 against a renderer build with `--gpu` and `--lighting-path forward` or
 `deferred`. It authors the room, rebakes red, blue, and dark donors and
 compares the sealed wall against its open doorway. Without `--gpu` it
-checks native authoring and the deterministic bakes. With `--runtime`, the
-witness also opens the relocated game with its source path hidden and compares
-the frame to the authored capture.
+checks native authoring and deterministic bakes, including a narrow emissive
+donor against an independent irradiance integral and a fully blocked control.
+With `--runtime`, the witness also opens the relocated game with its source path
+hidden and compares the frame to the authored capture.

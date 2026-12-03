@@ -75,6 +75,53 @@ def uniform_radiance_control():
     return dict(coefficients=36,max_absolute_error=max_error)
 
 
+def sampling_quality_control():
+    donor, blocker = uid(9813), uid(9814)
+    radiation = (1., .25, .125)
+    geometry = {}
+    for entity, center, size, emission in (
+            (donor, (2.025, 0., 0.), (.05, .25, .25), radiation),
+            (blocker, (1., 0., 0.), (.07, .20, .20), BLACK)):
+        operations = box(entity, center, size, BLACK)
+        components = {op['type']: op['value'] for op in operations}
+        components['PbrMaterial']['emissive'] = emission
+        geometry[entity] = dict(parent=None, components=components)
+    world = dict(entities=geometry)
+    bounds = ((0., 0., 0.), (-.8, -.8, -.8), (.8, .8, .8))
+    ordinary = bake(world, [donor], [], *bounds)
+    assert ordinary == bake(world, [donor], [], *bounds, samples_per_axis=96)
+    precise = bake(world, [donor], [], *bounds, samples_per_axis=768)
+    assert precise == bake(world, [donor], [], *bounds, samples_per_axis=768)
+
+    # Integrate a square facing the origin. The projected solid angle of
+    # each differential panel element is distance² / radius⁴ times its area.
+    def expected(samples):
+        step = .25 / samples
+        coordinates = [(index + .5) * step - .125 for index in range(samples)]
+        return math.fsum(4 / (4 + y*y + z*z)**2 for y in coordinates for z in coordinates) * step**2
+
+    reference = expected(128)
+    assert abs(reference - expected(64)) < 1e-7
+    control_error = abs(ordinary['irradiance'][0][0] - reference)
+    precise_error = abs(precise['irradiance'][0][0] - reference)
+    assert control_error > .01 and precise_error < .1 * control_error, (control_error, precise_error)
+    assert all(abs(actual - reference * emission) < .001
+               for actual, emission in zip(precise['irradiance'][0], radiation, strict=True))
+
+    masked = bake(world, [donor, blocker], [], *bounds, samples_per_axis=3072)
+    assert all(channel == 0. for face in masked['irradiance'] for channel in face), masked
+    for invalid in (95, 3073, 768., True):
+        try:
+            bake(world, [donor], [], *bounds, samples_per_axis=invalid)
+        except ValueError as error:
+            assert 'Samples per axis must be an integer' in str(error)
+        else:
+            raise AssertionError(f'Out-of-range or noninteger ray count was accepted: {invalid!r}')
+    return dict(reference_red=reference, default_red=ordinary['irradiance'][0][0],
+                high_quality_red=precise['irradiance'][0][0], masked_red=masked['irradiance'][0][0],
+                default_error=control_error, high_quality_error=precise_error)
+
+
 def axis_irradiance(room, normal):
     rows=room['irradiance']
     return [sum(n*n*rows[2*axis+(n<0)][channel] for axis,n in enumerate(normal)) for channel in range(3)]
@@ -113,6 +160,38 @@ class Room(Qualification):
     def rooms(self, geometry=GEO):
         world=json.loads(self.world.read_text())
         return [bake(world,geometry,[POINT],probe,low,high) for low,high,probe in ROOMS]
+
+    def check_sampling_transaction(self, rooms, geometry):
+        low, high, probe = ROOMS[0]
+        baker = Path(__file__).resolve().parents[1] / 'examples/room-irradiance/bake.py'
+        command = [sys.executable, baker, self.world, '--environment', ENV, '--point', POINT]
+        for box_id in geometry:
+            command.extend(['--box', box_id])
+        for field, vector in (('--minimum', low), ('--maximum', high), ('--probe', probe)):
+            command.extend([field, *vector])
+        default = json.loads(self.invoke(command))
+        explicit = json.loads(self.invoke([*command, '--samples-per-axis', 768]))
+        default_value = default['params']['ops'][0]['value']
+        explicit_value = explicit['params']['ops'][0]['value']
+        assert json.dumps(default_value, sort_keys=True) == json.dumps(self.environment(rooms)['value'], sort_keys=True)
+        expected = bake(json.loads(self.world.read_text()), geometry, [POINT], probe, low, high,
+                        samples_per_axis=768)
+        updated = [expected, rooms[1]]
+        assert json.dumps(explicit_value, sort_keys=True) == json.dumps(self.environment(updated)['value'], sort_keys=True)
+        assert explicit_value != default_value
+        reply = self.invoke([self.binary, 'world', self.native(self.world)], stdin=json.dumps(explicit) + '\n')
+        receipt = json.loads(reply)['result']
+        assert receipt['committed'] and receipt['revision'] == self.revision + 1, receipt
+        self.revision = receipt['revision']
+        lighting, dependencies = self.rpc(('world.lighting', {}), ('world.dependencies', {}))
+        observed = lighting['irradiance_volumes'][0]
+        assert observed.keys() == expected.keys()
+        for actual, reference in zip(observed['irradiance'], expected['irradiance'], strict=True):
+            assert all(abs(a - b) < 1e-7 for a, b in zip(actual, reference, strict=True))
+        assert dependencies['needs_irradiance_volumes']
+        self.edit([self.environment(rooms)])
+        self.report['checks']['sampling_transaction'] = dict(revision=receipt['revision'],
+                                                            samples_per_axis=768)
 
     def frame(self,label, camera=CAMERA, probes=None, binary=None):
         if self.options.gpu is None:
@@ -238,6 +317,7 @@ class Room(Qualification):
 
     def qualify(self):
         self.report['checks']['uniform_radiance']=uniform_radiance_control()
+        self.report['checks']['sampling_quality']=sampling_quality_control()
         self.author()
         self.rejects_moving_entities()
         red=self.rooms()
@@ -281,7 +361,8 @@ class Room(Qualification):
         assert self.frame('dark-donor')==clean
         self.edit([component(DONOR,'PbrMaterial',material(RED)),dict(op='component.remove',id=SEALED,type='MeshRenderer'),
             dict(op='component.remove',id=SEALED,type='PbrMaterial'),self.environment()])
-        opened=self.rooms(tuple(identifier for identifier in GEO if identifier!=SEALED))
+        open_geometry = tuple(identifier for identifier in GEO if identifier != SEALED)
+        opened=self.rooms(open_geometry)
         assert sum(map(sum,opened[1]['irradiance']))>.001,opened
         opened_clean=self.frame('doorway-omitted')
         self.edit([self.environment(opened)])
@@ -290,6 +371,7 @@ class Room(Qualification):
         if self.options.runtime is not None:
             assert self.options.gpu is not None
             self.export_hidden(doorway)
+        self.check_sampling_transaction(opened, open_geometry)
         self.report['checks']['bakes']=dict(red=red,blue=blue,dark=dark,doorway=opened)
 
     def run_checks(self):
