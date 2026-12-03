@@ -16,7 +16,10 @@ the launcher checks the selected channel on startup. Checking an installed
 version requires the release list only. Installing a new version verifies
 the archive and every file against the release inventory before switching
 the active version. The previous engine remains available if an update
-fails or is cancelled.
+fails or is cancelled. Only published releases with both matching engine
+assets are eligible for automatic installation. If the selected channel
+has no release package, use **Install from ZIP…** with a supplied engine
+ZIP and its matching inventory.
 
 Engine downloads and extraction use the selected install drive. Before
 downloading, the launcher checks space for the ZIP and the expanded package
@@ -158,8 +161,17 @@ dotnet run --project tests/windows_launcher -c Release -- D:\ReleaseAssets "D:\E
 ```
 
 The Windows test drives the production installer with a controlled HTTP feed
-and starts each installed native engine to read its version. To test the
-local route, pass `--local` followed by two original Windows engine ZIPs
+and starts each installed native engine to read its version. To qualify an
+intended update pair before publication, pass the two original ZIP paths
+in increasing Preview order. The archives may stay in separate directories.
+The test starts from an empty feed and installation, then covers failed
+downloads, activation, rollback and exact-version recovery.
+
+```powershell
+dotnet run --project tests/windows_launcher -c Release -- --feed D:\Previous\Poima-0.0.485-Windows-x64.zip D:\Candidate\Poima-0.0.520-Windows-x64.zip "D:\Empty Feed Test"
+```
+
+To test the local route, pass `--local` followed by two original Windows engine ZIPs
 with their companion inventories, then a new install root. To use the
 actual launcher and create a project from a blank portable installation,
 run the Windows UI Automation check in an interactive session.
@@ -195,4 +207,5 @@ creator remains open.
 [0.0.308 local installation and creator tests](evidence/m2-launcher-local-install-308.json),
 [0.0.309 release build and packaged sample](evidence/m2-windows-release-set-309.json),
 [0.0.310 first gameplay build and cancellation](evidence/m2-windows-first-build-310.json),
-[0.0.331 first play and compact launcher](evidence/m2-launcher-first-run-331.json).
+[0.0.331 first play and compact launcher](evidence/m2-launcher-first-run-331.json),
+[0.0.485 to 0.0.520 controlled-feed update](evidence/m2-launcher-release-pair-520.md).
