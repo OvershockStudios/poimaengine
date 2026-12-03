@@ -734,6 +734,7 @@ public:
             if(content.needs_depth_of_field)result["needs_depth_of_field"]=true;
             if(content.needs_foliage_motion)result["needs_foliage_motion"]=true;
             if(content.needs_foliage_water_current)result["needs_foliage_water_current"]=true;
+            if(content.needs_foliage_weather_wind)result["needs_foliage_weather_wind"]=true;
             if(content.needs_height_fog)result["needs_height_fog"]=true;
             if(!content.provenance_records.empty()) {
                 Json records=Json::array();

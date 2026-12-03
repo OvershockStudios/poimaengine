@@ -325,6 +325,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
             if(type==std::string_view("StaticMesh") && ref.contains("foliage_motion")) {
                 result.needs_foliage_motion=true;
                 result.needs_foliage_water_current|=ref.at("foliage_motion").contains("current");
+                result.needs_foliage_weather_wind|=ref.at("foliage_motion").contains("weather_wind");
             }
             if(type==std::string_view("StaticMesh") && ref.contains("displacement")) {
                 const auto height=image(ref.at("displacement").at("texture").get<std::string>());

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 #pragma once
 
+#include "poima/weather_wind.hpp"
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -23,12 +25,17 @@ struct FoliageCurrentMotion {
     double response_s=0;
     double max_tip_m=0;
 };
+struct FoliageWeatherWindMotion {
+    double response_s=0;
+    double max_tip_m=0;
+};
 struct FoliageMotion {
     double root_y=0;
     double tip_y=1;
     std::optional<FoliageWindMotion> wind;
     std::optional<FoliageTouchMotion> touch;
     std::optional<FoliageCurrentMotion> current;
+    std::optional<FoliageWeatherWindMotion> weather_wind;
 };
 struct FoliageActor {
     std::array<double, 3> feet{};
@@ -40,6 +47,7 @@ struct FoliageMotionSample {
     std::array<double, 3> world_tip_offset_m{};
     double touch_weight=0;
     std::optional<std::array<double, 3>> water_velocity_m_s{};
+    std::optional<HorizontalWind> weather_wind_m_s{};
 };
 
 double foliage_wind_tip_speed(const FoliageMotion& motion, const std::array<double, 16>& world, std::uint64_t tick);
@@ -47,5 +55,6 @@ void validate_foliage_motion(const FoliageMotion& motion);
 FoliageMotionSample sample_foliage_motion(const FoliageMotion& motion,
     const std::array<double, 16>& world, std::uint64_t tick,
     const std::optional<FoliageActor>& actor,
-    const std::array<double, 3>& water_velocity_m_s={});
+    const std::array<double, 3>& water_velocity_m_s={},
+    const HorizontalWind& weather_wind_m_s={});
 }

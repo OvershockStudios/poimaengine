@@ -101,6 +101,7 @@
     "cloud_depth_composition": @POIMA_RUNTIME_CLOUD_SHADOWS@,
     "foliage_motion": @POIMA_RUNTIME_RENDER_SMOKE@,
     "foliage_water_current": @POIMA_RUNTIME_FOLIAGE_WATER_CURRENT@,
+    "foliage_weather_wind": @POIMA_RUNTIME_FOLIAGE_WEATHER_WIND@,
     "height_fog": @POIMA_RUNTIME_RENDER_SMOKE@,
     "audio": @POIMA_RUNTIME_AUDIO@,
     "audio_room_reverb": @POIMA_RUNTIME_SIMULATION_AUDIO@,

@@ -18,7 +18,7 @@ bool between(double value, double low, double high) {
 void validate_foliage_motion(const FoliageMotion& motion) {
     const double height=motion.tip_y-motion.root_y;
     if(!between(motion.root_y,-1024,1024) || !between(motion.tip_y,-1024,1024) ||
-        !between(height,.05,128) || (!motion.wind && !motion.touch && !motion.current))
+        !between(height,.05,128) || (!motion.wind && !motion.touch && !motion.current && !motion.weather_wind))
         throw std::invalid_argument("Invalid foliage bending extent or missing profile.");
     if(const auto& w=motion.wind) {
         if(!between(w->direction[0],-1,1) || !between(w->direction[1],-1,1) ||
@@ -35,11 +35,14 @@ void validate_foliage_motion(const FoliageMotion& motion) {
             !between(c->response_s,0,8) || !between(c->max_tip_m,0,2))
             throw std::invalid_argument("Invalid foliage water current profile.");
     }
+    if(const auto& weather=motion.weather_wind;weather &&
+        (!between(weather->response_s,0,8) || !between(weather->max_tip_m,0,2)))
+        throw std::invalid_argument("Invalid foliage weather wind profile.");
 }
 
 FoliageMotionSample sample_foliage_motion(const FoliageMotion& motion, const Matrix4& world,
     std::uint64_t tick, const std::optional<FoliageActor>& actor,
-    const std::array<double,3>& water_velocity_m_s) {
+    const std::array<double,3>& water_velocity_m_s, const HorizontalWind& weather_wind_m_s) {
     const auto stem=[&](double y) {
         return std::array{world[4]*y+world[12],world[5]*y+world[13],world[6]*y+world[14]};
     };
@@ -69,23 +72,28 @@ FoliageMotionSample sample_foliage_motion(const FoliageMotion& motion, const Mat
         x+=dx*scale;
         z+=dz*scale;
     }
+    const auto add_flow=[&](double vx,double vz,double response,double max_tip) {
+        const double speed=std::hypot(vx,vz);
+        if(speed==0)return;
+        const double scale=std::min(response,max_tip/speed);
+        x+=vx*scale;
+        z+=vz*scale;
+    };
     if(const auto& current=motion.current) {
         result.water_velocity_m_s=water_velocity_m_s;
-        const double vx=water_velocity_m_s[0],vz=water_velocity_m_s[2];
-        const double speed=std::hypot(vx,vz);
-        if(speed>0) {
-            const double scale=std::min(current->response_s,current->max_tip_m/speed);
-            x+=vx*scale;
-            z+=vz*scale;
-            // Preserve the maximum tip displacement accepted by presentation.
-            const double combined=std::hypot(x,z);
-            if(combined>4) {
-                x*=4/combined;
-                z*=4/combined;
-            }
-        }
+        add_flow(water_velocity_m_s[0],water_velocity_m_s[2],current->response_s,current->max_tip_m);
     }
-    const double requested=std::hypot(x,z);
+    if(const auto& weather=motion.weather_wind) {
+        result.weather_wind_m_s=weather_wind_m_s;
+        add_flow(weather_wind_m_s[0],weather_wind_m_s[1],weather->response_s,weather->max_tip_m);
+    }
+    // Keep all additive profiles within the displacement accepted by presentation.
+    const double combined=std::hypot(x,z);
+    if(combined>4) {
+        x*=4/combined;
+        z*=4/combined;
+    }
+    const double requested=std::min(combined,4.);
     if(requested==0)return result;
 
     // Project the world direction onto the plant's local bending plane.
@@ -113,6 +121,7 @@ double foliage_wind_tip_speed(const FoliageMotion& motion, const Matrix4& world,
     auto wind_only=motion;
     wind_only.touch.reset();
     wind_only.current.reset();
+    wind_only.weather_wind.reset();
     const auto period=motion.wind->period_ticks;
     const auto phase=tick%period;
     const auto here=sample_foliage_motion(wind_only,world,phase,{}).world_tip_offset_m;

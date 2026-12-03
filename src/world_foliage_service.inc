@@ -15,6 +15,7 @@
             {"tip_local_xz",{motion.deformation[0],motion.deformation[1]}},
             {"tip_world_offset_m",motion.world_tip_offset_m},{"touch_weight",motion.touch_weight}};
         if(motion.water_velocity_m_s)result["water_velocity_m_s"]=*motion.water_velocity_m_s;
+        if(motion.weather_wind_m_s)result["weather_wind_m_s"]=*motion.weather_wind_m_s;
         return result;
     }
 // Included in World. Plan rows can be applied with normal guarded operations.

@@ -117,14 +117,18 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     const Json foliage_current=object_schema({
         {"sample_y",foliage_height},{"response_s",{{"type","number"},{"minimum",0},{"maximum",8}}},
         {"max_tip_m",foliage_tip}},{"sample_y","response_s","max_tip_m"});
+    const Json foliage_weather_wind=object_schema({
+        {"response_s",{{"type","number"},{"minimum",0},{"maximum",8}}},
+        {"max_tip_m",foliage_tip}},{"response_s","max_tip_m"});
     auto foliage_motion=object_schema({{"root_y",foliage_height},{"tip_y",foliage_height},
-        {"wind",foliage_wind},{"touch",foliage_touch},{"current",foliage_current}},{"root_y","tip_y"});
-    foliage_motion["anyOf"]=Json::array({Json{{"required",{"wind"}}},Json{{"required",{"touch"}}},Json{{"required",{"current"}}}});
-    foliage_motion["description"]="Optional deformation for a rigid world drawable. Local tip_y must exceed root_y by 0.05..128 m. Wind direction uses XZ coefficients with length at least 0.0001. Touch requires a distinct authored CharacterController. Current samples committed water velocity at the submerged local stem sample_y between root_y and tip_y. CameraDraw and snow or water terrain tiles are excluded.";
+        {"wind",foliage_wind},{"touch",foliage_touch},{"current",foliage_current},{"weather_wind",foliage_weather_wind}},{"root_y","tip_y"});
+    foliage_motion["anyOf"]=Json::array({Json{{"required",{"wind"}}},Json{{"required",{"touch"}}},Json{{"required",{"current"}}},Json{{"required",{"weather_wind"}}}});
+    foliage_motion["description"]="Optional deformation for a rigid world drawable. Local tip_y must exceed root_y by 0.05..128 m. Wind direction uses XZ coefficients with length at least 0.0001. Touch requires a distinct authored CharacterController. Current samples committed water velocity at the submerged local stem sample_y between root_y and tip_y. Weather wind uses committed world XZ air velocity. CameraDraw and snow or water terrain tiles are excluded.";
     auto template_foliage_motion=foliage_motion;
     template_foliage_motion.erase("anyOf");
     template_foliage_motion["properties"].erase("touch");
     template_foliage_motion["properties"].erase("current");
+    template_foliage_motion["properties"].erase("weather_wind");
     template_foliage_motion["required"].push_back("wind");
     template_foliage_motion["description"]="Wind-only deformation for a rigid spawned drawable. Local tip_y must exceed root_y by 0.05..128 m. Wind direction uses XZ coefficients with length at least 0.0001.";
     auto displacement=object_schema({{"texture",asset_id},{"height_m",{{"type","number"},{"minimum",0},{"maximum",4}}},
@@ -1217,7 +1221,7 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         methods["runtime.water.inspect"]=water::region_runtime_schema();
         methods["runtime.foliage.inspect"]=object_schema({{"session_id",id},{"tick",rev},{"entity",id},
             {"structure_revision",rev}},{"session_id","tick","entity"});
-        methods["runtime.foliage.inspect"]["description"]="Read the named drawable at a committed tick. Reports session_id, tick, structure_revision, entity, tip_local_xz, tip_world_offset_m and touch_weight. Reports water_velocity_m_s when a current profile is authored. Include structure_revision when runtime membership has changed. Outside runtime-game-session v1.";
+        methods["runtime.foliage.inspect"]["description"]="Read the named drawable at a committed tick. Reports session_id, tick, structure_revision, entity, tip_local_xz, tip_world_offset_m and touch_weight. Reports water_velocity_m_s for water-current profiles and weather_wind_m_s for weather-wind profiles. Include structure_revision when runtime membership has changed. Outside runtime-game-session v1.";
     }
     if(Runtime::available())methods["runtime.particles.inspect"]=particle_observation_schema();
     result["planted_footsteps"]={{"available",Runtime::available()},
@@ -1271,6 +1275,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
         {"runtime_feature","water_currents"},{"observation","runtime.water.inspect"}};
     result["foliage_water_current"]={{"available",Runtime::available()},
         {"profile","StaticMesh.foliage_motion.current"},{"runtime_feature","foliage_water_current"},
+        {"observation","runtime.foliage.inspect"}};
+    result["foliage_weather_wind"]={{"available",Runtime::available()},
+        {"profile","StaticMesh.foliage_motion.weather_wind"},{"runtime_feature","foliage_weather_wind"},
         {"observation","runtime.foliage.inspect"}};
     result["water_surface_wakes"]={{"available",Runtime::available()},{"profile","world.water.plan.surface_wakes"},
         {"runtime_feature","water_surface_wakes"},{"observation","runtime.water.inspect"}};

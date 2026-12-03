@@ -233,6 +233,32 @@ contains a profile. Build and bundle verification check
 profile adds `needs_foliage_water_current` and requires
 `features.foliage_water_current`.
 
+### Bend with committed weather wind
+
+On an authored world `StaticMesh`, add this profile to `foliage_motion`
+alongside its local `root_y` and `tip_y`:
+
+```json
+{"weather_wind": {"response_s": 0.2, "max_tip_m": 0.8}}
+```
+
+The engine scales the committed world XZ air velocity by `response_s`
+(0–8 seconds) and caps the weather contribution at `max_tip_m`
+(0–2 metres). Weather, authored periodic wind, touch and water-current
+displacements add together within a four-metre tip bound. A world
+without a wind sample starts calm. Repeated renders at a paused
+simulation tick use the same foliage pose. Shadows use the current pose.
+Motion vectors use the previous accepted drawable pose when render
+history is valid.
+
+`runtime.foliage.inspect` reports the sampled `weather_wind_m_s` on
+drawables that author the profile. The sample is the same committed
+[weather wind](WEATHER_CYCLE.md#commit-horizontal-wind) used by detached
+particles and restored with the world save. Export with a runtime
+advertising `foliage_weather_wind`. Use
+`python3 tests/foliage_weather_wind.py POIMA --output DIRECTORY` to
+check gust reversal, periodic and calm controls, and cold continuation.
+
 Run `python3 tests/foliage_motion_contract.py POIMA --output DIRECTORY`
 for the headless checks. Run
 `python3 tests/foliage_water_current.py POIMA --output DIRECTORY` for the

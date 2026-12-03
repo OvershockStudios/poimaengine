@@ -2357,7 +2357,8 @@ struct Runtime::Impl {
                 if(column && column->submersion_at(y_world)>0)
                     water_velocity=water_region->current_at(column->cell,x_world,z_world);
             }
-            result.foliage_motion=sample_foliage_motion(*motion,result.world,tick,actor,water_velocity);
+            const auto wind=weather_wind_live ? weather_wind_live->velocity_m_s : HorizontalWind{};
+            result.foliage_motion=sample_foliage_motion(*motion,result.world,tick,actor,water_velocity,wind);
         }
         if(attachment_graph && !attachment_graph->world_draws.empty() && attachment_graph->world_draws.contains(node.id))
             result.camera_draw.reset();
