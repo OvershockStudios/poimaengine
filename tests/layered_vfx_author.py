@@ -10,12 +10,14 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import uuid
 
 from scene_capture import pixels
 from texture_fixture import png
 from world_particles_contract import ParticleContract, component, counters, inputs, near_vector, transform
 from world_terrain_contract import CAPTURE_LENS, CAPTURE_SIZE, file_hash, projection, success, tree_hashes, uid
 from world_water_contract import TILES, WaterContract
+from poima_client import RpcError, WorldClient
 
 REPO = Path(__file__).resolve().parents[1]
 RECIPE = REPO/'examples/vfx/beacon-pulse.json'
@@ -44,11 +46,17 @@ def sample(curve, phase):
 
 
 class Beacon(ParticleContract):
-    def author_cli(self, command, revision, serial, *, mode='place', recipe=RECIPE, digest=None, port=None, status=0, revise=False):
+    def author_cli(self, command, revision, serial, *, mode='place', recipe=RECIPE, digest=None, port=None, status=0, revise=False, endpoint=None, world_id=None, project=None):
         argv = [sys.executable, str(AUTHOR), command, str(recipe), '--mode', mode,
                 '--id', EFFECT if mode == 'place' else TEMPLATE,
                 '--texture', f'soft-disc={digest or self.texture}', '--binary', str(self.args.binary.resolve()),
-                '--project', str(self.manifest), '--base-revision', str(revision), '--request-id', uid(serial)]
+                '--base-revision', str(revision), '--request-id', uid(serial)]
+        if endpoint is None:
+            argv.extend(['--project', str(self.manifest)])
+        else:
+            argv.extend(['--endpoint', endpoint, '--world-id', world_id])
+            if project is not None:
+                argv.extend(['--project', str(project)])
         if revise:
             argv.append('--revise')
         elif mode == 'place':
@@ -284,8 +292,86 @@ class Beacon(ParticleContract):
         self.measurements.setdefault('captures', {})[path.name] = dict(receipt=result, sha256=digest, masks=masks)
         return digest
 
+    def revise_shared(self, revision):
+        revised = json.loads(RECIPE.read_bytes())
+        revised['layers'][0]['emitter']['size_m'] = .575
+        recipe = self.root/'shared-beacon.json'
+        recipe.write_text(json.dumps(revised), encoding='utf-8')
+        endpoint = 'vfx-' + uuid.uuid4().hex
+        binary = self.args.binary.resolve()
+        command = [str(binary), 'serve', '--project', self.native(self.manifest), '--endpoint', endpoint]
+        record = dict(argv=command, observer=[])
+        self.calls.append(record)
+        with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
+            host = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr)
+            try:
+                with WorldClient.connect(binary, endpoint, timeout_ms=10000) as observer:
+                    def observe(method, params=None):
+                        call = dict(method=method, params=params)
+                        record['observer'].append(call)
+                        try:
+                            result = observer.call(method, params)
+                        except RpcError as error:
+                            call['error'] = dict(code=error.code, message=error.message, data=error.data)
+                            raise
+                        call['result'] = result
+                        return result
+
+                    try:
+                        initial = observe('world.inspect')
+                        assert initial['revision'] == revision
+                        world_id = initial['world_id']
+                        before = self.world.read_bytes()
+                        other = self.root/'unrelated-project'
+                        success(json.loads(self.cli('project', 'create', self.native(other), '--name', 'Unrelated')))
+                        options = dict(endpoint=endpoint, world_id=world_id, recipe=recipe, revise=True)
+                        wrong_id = self.author_cli('preview', revision, 4270, status=2,
+                                                   **(options | dict(world_id=uid(159))))
+                        assert 'different world ID' in wrong_id
+                        wrong_path = self.author_cli('preview', revision, 4270, status=2,
+                                                     project=other/'project.poimaproject', **options)
+                        assert 'entry world ID does not match' in wrong_path
+                        preview = self.author_cli('preview', revision, 4270, **options)
+                        assert preview['world_id'] == world_id and not preview['transaction']['committed']
+                        assert observe('world.inspect') == initial and self.world.read_bytes() == before
+                        applied = self.author_cli('apply', revision, 4270, **options)
+                        assert applied['ops'] == preview['ops'] and applied['layers'] == self.layers
+                        assert applied['transaction']['committed'] and applied['transaction']['revision'] == revision+1
+                        assert observe('world.inspect')['revision'] == revision+1
+                        observed = observe('entity.get', dict(id=self.layers['core'], revision=revision+1,
+                                                               component='ParticleEmitter'))
+                        assert observed['value']['size_m'] == .575
+                        human = dict(request_id=uid(4271), base_revision=revision,
+                                     ops=[dict(op='entity.rename', id=EFFECT, name='Stale editor draft')])
+                        try:
+                            observe('world.transact', human)
+                        except RpcError as error:
+                            assert error.code == -32009
+                        else:
+                            raise AssertionError('Stale editor draft committed after the recipe update.')
+                        after = self.world.read_bytes()
+                        retry = self.author_cli('apply', revision, 4270, **options)
+                        assert retry['transaction']['replayed'] and self.world.read_bytes() == after
+                        assert observe('world.inspect')['revision'] == revision+1 and host.poll() is None
+                        self.measurements['shared_revision'] = dict(world_id=world_id, before=revision, after=revision+1)
+                    finally:
+                        observe('host.shutdown')  # The test owns this headless host.
+            finally:
+                try:
+                    host.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    host.kill()
+                    host.wait(timeout=10)
+                    record['forced_cleanup'] = True
+                stdout.seek(0)
+                stderr.seek(0)
+                record.update(exit=host.returncode, stdout=stdout.read().decode(), stderr=stderr.read().decode())
+            assert record['exit'] == 0 and not record.get('forced_cleanup'), record
+        self.recipe = {layer['key']: layer for layer in revised['layers']}
+        return revision+1
+
     def run(self):
-        revision = self.author()
+        revision = self.revise_shared(self.author())
         saves = self.root/'beacon saves'
         saves.mkdir()
         with self.owner('authored warm') as (client, first_owner):

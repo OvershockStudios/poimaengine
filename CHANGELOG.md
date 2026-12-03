@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.617
+
+- Agents can preview and apply [layered VFX recipes](packages/vfx/README.md) in an open authoring session. Other clients can keep editing, and stale changes receive a revision conflict.
+
 ## 0.0.616
 
 - Agents can [revise an existing layered particle effect](packages/vfx/README.md#revise-a-placed-effect) in one guarded edit. The layers keep their existing scene IDs and placement.

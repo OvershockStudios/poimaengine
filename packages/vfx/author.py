@@ -196,6 +196,31 @@ def load_recipe(path):
 
 
 
+def project_world_path(project_path):
+    manifest = load_recipe(project_path)
+    entry = manifest.get('entry', {}).get('world') if isinstance(manifest, dict) else None
+    require(isinstance(entry, str) and '\\' not in entry and ':' not in entry,
+            'The project manifest needs a relative entry world path.')
+    relative_world = PurePosixPath(entry)
+    require(entry and not relative_world.is_absolute() and '..' not in relative_world.parts,
+            'The entry world path must stay inside the project.')
+    world_path = project_path.parent / str(relative_world)
+    require(world_path.resolve().is_relative_to(project_path.parent), 'The entry world path leaves the project.')
+    return world_path
+
+
+def verify_project_world(project_path, expected_world_id):
+    world_path = project_world_path(project_path)
+    limit = 16 * 1024 * 1024  # Native authored-world document limit.
+    with world_path.open('rb') as stream:
+        contents = stream.read(limit + 1)
+    require(len(contents) <= limit, 'The project entry world exceeds 16 MiB.')
+    world = json.loads(contents)
+    require(isinstance(world, dict) and world.get('world_id') == expected_world_id,
+            'The local project entry world ID does not match the shared endpoint.')
+
+
+
 def verify_port(client, project_path, world, port):
     revision = world['revision']
     binding = world.get('water') or {}
@@ -209,14 +234,8 @@ def verify_port(client, project_path, world, port):
     byte_count = assets[0]['bytes']
     require(type(byte_count) is int and 0 < byte_count <= 256 * 1024, 'The water package exceeds its native byte bounds.')
 
-    manifest = load_recipe(project_path)
-    entry = manifest.get('entry', {}).get('world') if isinstance(manifest, dict) else None
-    require(isinstance(entry, str) and '\\' not in entry and ':' not in entry,
-            'The project manifest needs a relative entry world path.')
-    relative_world = PurePosixPath(entry)
-    require(entry and not relative_world.is_absolute() and '..' not in relative_world.parts,
-            'The entry world path must stay inside the project.')
-    package = project_path.parent / (str(relative_world) + '.assets') / filename
+    world_path = project_world_path(project_path)
+    package = world_path.with_name(world_path.name + '.assets') / filename
     require(package.resolve().is_relative_to(project_path.parent), 'The water package path leaves the project.')
     with package.open('rb') as stream:
         contents = stream.read(byte_count + 1)
@@ -379,15 +398,24 @@ def main():
     parser.add_argument('--port', help='Bind a flow recipe to a named water storage port.')
     parser.add_argument('--texture', action='append', default=[], help='Bind a recipe texture slot to a cooked image digest.')
     parser.add_argument('--binary', type=Path)
-    parser.add_argument('--project', type=Path)
+    parser.add_argument('--project', type=Path, help='Project manifest, required for standalone or shared flow authoring.')
+    parser.add_argument('--endpoint', help='Attach to an already open local authoring session.')
+    parser.add_argument('--world-id', help='Expected native world ID when using a shared endpoint.')
     parser.add_argument('--base-revision', type=int)
     parser.add_argument('--request-id')
     parser.add_argument('--windows-interop', action='store_true')
     args = parser.parse_args()
-    if args.command != 'plan' and (args.binary is None or args.project is None or args.base_revision is None
-                                   or args.base_revision < 0 or not hex_string(args.request_id, 32)
-                                   or int(args.request_id, 16) == 0):
-        parser.error('Preview and apply require --binary, --project, --base-revision and a nonzero --request-id.')
+    if args.command == 'plan' and (args.endpoint is not None or args.world_id is not None):
+        parser.error('Use --endpoint and --world-id with preview or apply.')
+    if args.endpoint is not None and (not hex_string(args.world_id, 32) or int(args.world_id, 16) == 0):
+        parser.error('A shared endpoint requires --world-id from the intended project.')
+    if args.endpoint is None and args.world_id is not None:
+        parser.error('--world-id requires --endpoint.')
+    if args.command != 'plan' and (args.binary is None or args.base_revision is None or args.base_revision < 0
+                                   or not hex_string(args.request_id, 32) or int(args.request_id, 16) == 0):
+        parser.error('Preview and apply require --binary, --base-revision and a nonzero --request-id.')
+    if args.command != 'plan' and args.project is None and (args.endpoint is None or args.port is not None):
+        parser.error('Standalone and shared flow authoring require --project.')
     if args.revise and (args.command == 'plan' or args.mode != 'place'
                         or any(value is not None for value in (args.parent, args.position, args.rotation))):
         parser.error('--revise requires placed preview or apply without placement options.')
@@ -395,42 +423,60 @@ def main():
         result = plan(load_recipe(args.recipe), args.id, texture_bindings(args.texture), mode=args.mode,
                       parent=args.parent, position=args.position or (0, 0, 0), rotation=args.rotation or IDENTITY,
                       port=args.port)
+    except (OSError, ValueError) as error:
+        parser.exit(2, f'{error}\n')
+    if args.command == 'plan':
+        print(json.dumps(result, indent=2, allow_nan=False))
+        return 0
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools/python'))
+    from poima_client import OutcomeUnknown, RpcError, TransportError, WorldClient
+
+    try:
         if args.revise:
             result['ops'] = sorted((op for op in result['ops'] if op.get('type') == 'ParticleEmitter'),
                                    key=lambda op: op['id'])
             result['revision_scope'] = 'particle_emitter_components_only'
-        if args.command != 'plan':
-            sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools/python'))
-            from poima_client import RpcError, WorldClient
-            project_path = args.project.resolve()
+        project_path = None if args.project is None else args.project.resolve()
+        if args.endpoint is not None:
+            connection = WorldClient.connect(args.binary.resolve(), args.endpoint)
+        else:
             project = str(project_path)
             if args.windows_interop:
                 project = subprocess.check_output(['wslpath', '-w', project], text=True).strip()
-            with WorldClient.open(args.binary.resolve(), project=project) as client:
-                try:
-                    world = client.call('world.inspect') if args.revise or args.port is not None else None
-                    if world is not None and world['revision'] < args.base_revision:
-                        raise ValueError('The requested base revision is ahead of the authored world.')
-                    # A stale revision can only resolve an exact committed request or fail the native guard.
-                    if not args.revise or world['revision'] == args.base_revision:
-                        if args.revise:
-                            validate_revision_target(client, result, args.base_revision)
-                        for digest in sorted(set(result['textures'].values())):
-                            image = client.call('asset.image.inspect', dict(asset=digest))
-                            require(image['asset'] == digest, f'Cooked texture identity differs for {digest}.')
-                        if args.port is not None and world['revision'] == args.base_revision:
-                            result['flow_binding'] = verify_port(client, project_path, world, args.port)
-                    result['transaction'] = client.call('world.transact', dict(
-                        request_id=args.request_id, base_revision=args.base_revision, ops=result['ops'],
-                        preview=args.command == 'preview'))
-                    if args.port is not None and result['transaction']['replayed']:
-                        result['flow_binding'] = dict(status='replayed', method='original_transaction_receipt')
-                except RpcError as error:
-                    client.call('session.close')
-                    print(json.dumps(dict(error=dict(code=error.code, message=error.message, data=error.data))))
-                    return 1
-                client.call('session.close')
-    except (OSError, ValueError) as error:
+            connection = WorldClient.open(args.binary.resolve(), project=project)
+        with connection as client:
+            shared = args.endpoint is not None
+            world = client.call('world.inspect') if shared or args.revise or args.port is not None else None
+            if shared:
+                require(world['world_id'] == args.world_id, 'The shared endpoint has a different world ID.')
+                require(not world['read_only'], 'The shared endpoint is read-only.')
+                client.discover('method', 'world.transact')
+                if project_path is not None:
+                    verify_project_world(project_path, world['world_id'])
+                result['world_id'] = world['world_id']
+            if world is not None and world['revision'] < args.base_revision:
+                raise ValueError('The requested base revision is ahead of the authored world.')
+            # A stale revision can only resolve an exact committed request or fail the native guard.
+            if world is None or world['revision'] == args.base_revision:
+                if args.revise:
+                    validate_revision_target(client, result, args.base_revision)
+                for digest in sorted(set(result['textures'].values())):
+                    image = client.call('asset.image.inspect', dict(asset=digest))
+                    require(image['asset'] == digest, f'Cooked texture identity differs for {digest}.')
+                if args.port is not None and world['revision'] == args.base_revision:
+                    result['flow_binding'] = verify_port(client, project_path, world, args.port)
+            result['transaction'] = client.call('world.transact', dict(
+                request_id=args.request_id, base_revision=args.base_revision, ops=result['ops'],
+                preview=args.command == 'preview'))
+            if args.port is not None and result['transaction']['replayed']:
+                result['flow_binding'] = dict(status='replayed', method='original_transaction_receipt')
+    except RpcError as error:
+        print(json.dumps(dict(error=dict(code=error.code, message=error.message, data=error.data))))
+        return 1
+    except OutcomeUnknown as error:
+        parser.exit(2, f'{error} Recheck the endpoint and repeat the exact request if its outcome is unknown.\n')
+    except (OSError, ValueError, TransportError, subprocess.CalledProcessError) as error:
         parser.exit(2, f'{error}\n')
     print(json.dumps(result, indent=2, allow_nan=False))
 

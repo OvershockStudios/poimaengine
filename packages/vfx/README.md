@@ -79,6 +79,30 @@ for interactive play. For a verifier or replay, supply the corresponding
 semantic action's pressed edge. Inspect source poses, live particle
 positions and sprite presentation with `runtime.particles.inspect`.
 
+## Attach to an open project
+
+Use `--endpoint` with the [shared local session](../../docs/SHARED_SESSIONS.md)
+name and pass `--world-id` from `world.inspect` for the intended project.
+Use the same inspection's revision as `--base-revision`. The recipe author
+checks the live world identity before it sends a transaction. Both
+`preview` and `apply` work through the shared endpoint, including `--revise`.
+
+```sh
+python3 packages/vfx/author.py preview revised-beacon.json --revise \
+  --endpoint "$endpoint" --world-id "$world_id" --base-revision "$project_revision" \
+  --id "$effect_id" --request-id "$request_id" --binary "$poima" \
+  --texture "soft-disc=$cooked_image"
+```
+
+Pass `--project` for a flow recipe so the CLI can verify the bound water
+package's port table. When supplied, the local manifest must point to an
+entry world with the same ID as the live endpoint. The water asset still
+has to match the native dependency digest. The executable must use the
+same OS transport as the host. The recipe command disconnects its bridge
+when it exits, leaving the editor and other clients running. Inspect
+again after a revision conflict. An exact retry uses the same endpoint,
+world ID, request ID, base revision and recipe arguments.
+
 ## Bind spray layers to water flow
 
 Use the [spillway spray recipe](../../examples/vfx/spillway-spray.json) at

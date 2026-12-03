@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.616**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.617**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Two clients exercised VFX recipe revision against a shared Linux headless host. The second client observed the new layer size, received a conflict for its older draft and remained connected after an exact retry. This run used the native service directly. Desktop interaction remains to be checked.
 
 C# gameplay can query committed water at a world position during a tick. The Linux [Filling Habitat trial](evidence/m2-gameplay-water-sample.md) tracked a rising basin and reproduced eleven sampled states after loading a checkpoint in a fresh process. The installed Windows 0.0.597 host ran the Native AOT module. All 18 sampled gameplay states and marker transforms matched the Linux CoreCLR run, and the Windows host reproduced the continuation after a fresh-process restore.
 
