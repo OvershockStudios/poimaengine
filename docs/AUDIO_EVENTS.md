@@ -30,6 +30,11 @@ epoch-7 baseline services prefix; use the matching
 
 `runtime.audio.voices {session_id,tick,after?,limit?}` lists retained records in handle order. The default limit is 64, maximum 256; `after` is an exclusive handle cursor. The response includes `next_voice`, `emitting`, `retained`, `has_more`, source/asset, gains, loop mode, start tick, stop/end sample and current emitting clip frame. Stop/end sample positions are decimal strings to retain integer precision even at very large runtime ticks; an unbounded loop has a null end. `clip_frame` describes emission time, not the delayed sample at the listener. The oldest finished records are evicted when the 256-record history fills. DSP may still be playing a delayed arrival or filter tail after emission ends.
 
+Use [gameplay verification](GAME_VERIFICATION.md#check-logical-sound-feedback)
+to check the logical voice after an input-driven event. A passing check can
+identify the emitter and clip at a committed tick. Listening and mix checks
+use separate presentation paths.
+
 ### Removing emitters and saving
 
 Removing a runtime instance retires every logical voice belonging to its removed

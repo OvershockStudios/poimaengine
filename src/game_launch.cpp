@@ -220,7 +220,7 @@ Json parse_suite(std::string_view bytes) {
             const auto method=expect.at("method").get<std::string>();
             static const std::set<std::string_view> observers={"runtime.inspect","runtime.entity","runtime.gameplay.inspect",
                 "runtime.ui.inspect","runtime.component.get","runtime.raycast","runtime.water.inspect","runtime.snow.inspect",
-                "runtime.wetness.inspect","runtime.particles.inspect"};
+                "runtime.wetness.inspect","runtime.particles.inspect","runtime.audio.voices"};
             require(observers.contains(method),"Unsupported verification observation: "+method);
             if(expect.contains("params")) {
                 const auto& params=expect.at("params");
