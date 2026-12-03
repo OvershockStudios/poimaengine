@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.528
+
+- The profiler can identify the cooked model, primitive and level of detail responsible for an immutable geometry upload. It reports copied bytes by buffer and records the wait once for the batch. [Geometry upload profiling](docs/PROFILER.md)
+- When an export points at the Windows Creator installation folder, the CLI shows the bundled runtime directory to pass on the next attempt. [Windows export instructions](docs/PROJECTS.md#install-a-runtime-and-export)
+
 ## 0.0.527
 
 - Agents can derive terrain contact points from a rigid prop’s flat base, including meshes with an offset origin. The grounding tool reports how far to raise or lower each selected prop and preserves intentional clearance within the supplied tolerance. [Terrain contact planning](docs/GROUND_PLACEMENTS.md)
