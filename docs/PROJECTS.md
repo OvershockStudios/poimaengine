@@ -135,6 +135,30 @@ FSR3 support. `project inspect` reports the authored choices and sprite
 dependency, including when a later scene change needs a settings repair.
 `game inspect` reports the choices stored in the verified bundle.
 
+### Choose the project's default input profile
+
+Create and validate the profile using [input profile tools](INPUT_PROFILES.md)
+before selecting it. Use the current manifest digest reported by
+`project inspect`.
+
+```sh
+poima project configure MyRoom/project.poimaproject \
+  --expected-manifest-sha256 SHA256 \
+  --patch '{"input_profile":"settings/parcel.poima-input.json"}'
+```
+
+The selector is relative to the project manifest, including when the entry
+world is in a nested directory. The selected file must be a valid persisted
+input profile inside the project. Set `input_profile` to `null` to remove the
+selection and use the engine defaults. Either operation leaves profile files
+in place. Repeating the same selection against the latest digest reports
+`changed: false`. A stale digest requires a fresh inspection. Build again to
+include the newly selected profile in a standalone game.
+
+Selection is available through the native CLI. An MCP-only client can author
+and evaluate input profiles using the input methods. Selecting the project
+default requires the CLI in this checkpoint.
+
 Paths resolve relative to the manifest's directory, independently of the process working directory. Relative content paths use `/` separators and ASCII letters, digits, spaces, `_`, `-` and `.`. Absolute paths, backslashes, traversal components, Windows device names, trailing dots/spaces, symlinks and content-path junctions are rejected. Display names and the containing project directory can use UTF-8. Relative paths are bounded to 1,024 bytes and components to 128 bytes; project manifests are bounded to 64 KiB.
 
 The entry IDs must identify a `CharacterController` and `Camera`. The controller must be an unscaled hierarchy root with only Y-axis rotation. Its configured camera must be the selected camera and a direct child. World validation also checks the existing component and reference rules.

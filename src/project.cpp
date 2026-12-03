@@ -344,7 +344,9 @@ Project project(const std::string& filename,const std::optional<Json>& prospecti
     }
     entry_validate(p.spec.at("entry"),parse(p.content.document));
     if(p.spec.contains("input_profile")) {
-        p.profile=contained(p.root,relative_path(p.spec.at("input_profile")));require(p.profile!=p.world && p.profile!=p.manifest,"Input profile path overlaps project/world.");p.profile_bytes=read(p.profile,16*1024*1024);input_profiles::load_read_only(p.profile);
+        p.profile=contained(p.root,relative_path(p.spec.at("input_profile")));
+        require(p.profile!=p.world && p.profile!=p.manifest,"Input profile path overlaps project/world.");
+        input_profiles::load_read_only(p.profile,p.profile_bytes);
     }
     if(p.spec.contains("gameplay")) {
         const auto& config=p.spec.at("gameplay");fields(config,{"descriptor","values"},{"descriptor"});
@@ -1397,8 +1399,8 @@ Reply project_text_reply(const std::string& manifest,const std::string& owned_wo
 }
 
 Json configure_project_manifest(const std::string& filename,const Json& patch,const std::string& expected_manifest) {
-    fields(patch,{"startup_splash","startup_render","audio","early_reflections"});
-    require(!patch.empty(),"Supply startup_splash, startup_render, audio or early_reflections.");
+    fields(patch,{"startup_splash","startup_render","audio","early_reflections","input_profile"});
+    require(!patch.empty(),"Supply startup_splash, startup_render, audio, early_reflections or input_profile.");
     require(!patch.contains("startup_splash") || patch.at("startup_splash").is_boolean(),"startup_splash must be Boolean.");
     require(hexadecimal(expected_manifest,64),"Expected a lowercase manifest SHA-256.");
     const auto requested=fs::absolute(path_of(filename)).lexically_normal();
@@ -1419,6 +1421,11 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
         if(render.is_null())spec.erase("startup_render");
         else spec["startup_render"]=render;
     }
+    if(patch.contains("input_profile")) {
+        const auto& profile=patch.at("input_profile");
+        if(profile.is_null())spec.erase("input_profile");
+        else spec["input_profile"]=relative_path(profile);
+    }
     for(const auto* key:{"audio","early_reflections"}) {
         const auto value=patch.find(key);
         if(value==patch.end())continue;
@@ -1434,6 +1441,7 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
     Json result={{"startup_splash",spec.value("startup_splash",true)},
         {"manifest_sha256",expected_manifest},{"changed",changed}};
     if(spec.contains("startup_render"))result["startup_render"]=spec.at("startup_render");
+    if(patch.contains("input_profile"))result["input_profile"]=spec.value("input_profile",Json(nullptr));
     if(patch.contains("audio") || patch.contains("early_reflections")) {
         result["audio"]=spec.value("audio",false);
         result["early_reflections"]=project_early_reflections(spec);
@@ -1464,6 +1472,11 @@ Json configure_project_manifest(const std::string& filename,const Json& patch,co
         adoption_safe_path(manifest);
         require(read(manifest,65536)==original,"Project manifest changed during publication.");
         require(read(current.world,16*1024*1024)==current.world_bytes,"Project world changed during configuration; retry.");
+        if(!current.profile.empty()) {
+            const auto selected=contained(root,relative_path(spec.at("input_profile")));
+            require(read(selected,16*1024*1024)==current.profile_bytes,
+                "Project input profile changed during configuration; retry.");
+        }
         adoption_replace_file(payload,manifest);
     }catch(...) {clean();throw;}
     clean();

@@ -228,6 +228,81 @@ class ProjectContract(unittest.TestCase):
         profile.write_text('{"format":"poima.input.v99"}', encoding='utf-8')
         self.inspect(False)
 
+    def test_configure_selects_and_clears_project_input_profile(self):
+        entry = 'levels/first/world.json'
+        nested_world = self.project/entry
+        nested_world.parent.mkdir(parents=True)
+        (self.project/self.document['entry']['world']).rename(nested_world)
+        self.document['entry']['world'] = entry
+        self.write(self.document)
+        relative = 'settings/Parcel Controls.poima-input.json'
+        profile = self.project/relative
+        default_path = self.project/self.document['input_profile']
+        default_bytes = default_path.read_bytes()
+        value = {'bindings': {'forward': ['key.up'], 'backward': ['key.down'], 'left': ['key.left'],
+            'right': ['key.right'], 'jump': ['key.space'], 'use': ['key.f']},
+            'sensitivity_x': .2, 'sensitivity_y': .15, 'invert_x': False, 'invert_y': False}
+        self.world_rpc('input.transact', path=native(profile), request_id=uuid.uuid4().hex,
+                       expected_revision=0, profile=value)
+        broken = self.project/'settings/broken.poima-input.json'
+        broken.write_text('{}', encoding='utf-8')
+        invalid_paths = [True, '../elsewhere.poima-input.json', 'settings/./' + profile.name,
+                         native(profile), 'settings/missing.poima-input.json',
+                         'settings/broken.poima-input.json', entry]
+        if not args.windows_interop and os.name != 'nt':
+            link = self.project/'settings/linked.poima-input.json'
+            link.symlink_to(profile)
+            invalid_paths.append('settings/linked.poima-input.json')
+        initial = self.inspect()['manifest_sha256']
+        before = tree(self.project)
+        for invalid in invalid_paths:
+            with self.subTest(invalid=invalid):
+                self.configure({'input_profile': invalid, 'startup_splash': False}, initial, success=False)
+                self.assertEqual(tree(self.project), before)
+        selected = self.configure({'input_profile': relative}, initial)
+        self.assertTrue(selected['changed'])
+        self.assertEqual(selected['input_profile'], relative)
+        inspected = self.inspect()
+        self.assertEqual(inspected['input_profile'].replace('\\', '/'), native(profile).replace('\\', '/'))
+        self.assertEqual(inspected['entry']['world'], entry)
+        after = tree(self.project)
+        self.configure({'input_profile': None}, initial, success=False)
+        self.assertFalse(self.configure({'input_profile': relative}, selected['manifest_sha256'])['changed'])
+        self.assertEqual(tree(self.project), after)
+
+        runtime, spec = self.metadata_runtime()
+        (runtime/'runtime.json').write_text(json.dumps(spec), encoding='utf-8')
+        output = self.root/'Configured game'
+        self.run_cli('project', 'build', native(self.manifest), '--output', native(output),
+                     '--runtime', native(runtime))
+        game = self.run_cli('game', 'inspect', native(output/'game.json'))
+        packaged = output/game['input_profile']
+        self.assertEqual(packaged.read_bytes(), profile.read_bytes())
+
+        request = {'jsonrpc': '2.0', 'id': 1, 'method': 'input.evaluate', 'params': {
+            'path': inspected['input_profile'], 'events': [
+                {'control': 'key.e', 'down': True}, {'consume': True},
+                {'control': 'key.f', 'down': True}, {'consume': True}]}}
+        command = [str(args.binary.resolve()), 'world', '--project', native(self.manifest)]
+        owner = subprocess.run(command, input=json.dumps(request)+'\n',
+                               capture_output=True, text=True, encoding='utf-8', timeout=30)
+        self.assertEqual(owner.returncode, 0, owner.stdout+owner.stderr)
+        reply = json.loads(owner.stdout)
+        CALLS.append({'command': command, 'request': request, 'exit_code': owner.returncode,
+                      'reply': reply, 'stderr': owner.stderr})
+        self.assertEqual([frame['use'] for frame in reply['result']['frames']], [False, True])
+
+        # An invalid previous selection can be repaired via a guarded clear.
+        profile.write_text('{}', encoding='utf-8')
+        self.inspect(False)
+        cleared = self.configure({'input_profile': None}, selected['manifest_sha256'])
+        self.assertTrue(cleared['changed'])
+        self.assertIsNone(cleared['input_profile'])
+        self.assertIsNone(self.inspect()['input_profile'])
+        self.assertFalse(self.configure({'input_profile': None}, cleared['manifest_sha256'])['changed'])
+        self.assertEqual(default_path.read_bytes(), default_bytes)
+        self.assertEqual(profile.read_text(encoding='utf-8'), '{}')
+
     def test_missing_runtime_descriptor_rejects_export(self):
         runtime = self.root/'not-runtime'
         runtime.mkdir()
