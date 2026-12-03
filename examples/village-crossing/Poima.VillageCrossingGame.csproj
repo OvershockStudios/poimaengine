@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../../packages/ai/DailyRoutine.cs" Link="DailyRoutine.cs" />
     <Compile Include="../../packages/ai/PairedGreeting.cs" Link="PairedGreeting.cs" />
+    <Compile Include="../../packages/ai/SocialMemory.cs" Link="SocialMemory.cs" />
     <Compile Include="../../packages/weather/SolarClock.cs" Link="SolarClock.cs" />
   </ItemGroup>
   <Import Project="../../managed/Poima.Components.targets" />

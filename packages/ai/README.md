@@ -280,3 +280,26 @@ unowned passage. Use the same pair membership after restore.
 [Doorway Crossing](../../examples/doorway-crossing/README.md) demonstrates
 reservation and handoff with native character controllers and a durable
 checkpoint while an actor yields.
+
+## Short-term social memory
+
+Give each actor a caller-owned table of 1–16 `SocialMemoryEntry` values.
+Use a separate table for each interaction kind whose history matters.
+Call `SocialMemory.Record` only when an interaction completes. A record
+refreshes the matching stable actor ID, fills the first empty slot, or
+evicts the oldest completion. An eviction tie picks the lowest slot index.
+`SocialMemory.Remembers` uses both halves of the actor ID and an inclusive
+age window on the supplied monotonic simulation tick. A default entry
+represents an unused slot.
+
+Persist ordered IDs and completion ticks in the actor's bounded gameplay
+state. Keep both columns aligned when restoring and preserve the tick
+clock. Invalid, duplicate, and future entries reject before a record
+changes the caller's table. The helper owns no time, state, or dialogue.
+A game can latch the returned result when a conversation begins so the
+authored response remains stable while the conversation completes.
+
+[Village Crossing](../../examples/village-crossing/README.md) uses a table
+of four participant records per villager and a 120-tick window.
+The [managed checks](../../tests/ai_social_memory/Poima.SocialMemory.Tests.csproj)
+exercise identity, expiry, eviction, and refused writes.

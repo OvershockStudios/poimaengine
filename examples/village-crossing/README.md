@@ -16,7 +16,10 @@ Esc closes the player.
 The clock begins at 08:00 and advances one village minute per real second of
 simulation. The exchange and visitor responses are authored captions. The
 coat colors distinguish the two villagers, and their facing shows who has
-their attention.
+their attention. Stay near a villager for a short greeting, step away,
+and return within two seconds of the last completed greeting. That villager
+recognizes the visitor and has a different line. Leaving before the greeting
+completes leaves its memory unchanged.
 
 ## Build and play
 
@@ -47,7 +50,9 @@ python examples/village-crossing/run.py `
 The runner authors the primitive scene, bakes the static walking surface and
 loads the compiled game when the empty world first opens. Reopen the same
 project to use its existing scene and save. If initial setup stops before
-navigation binds, use a fresh directory.
+navigation binds, use a fresh directory. This version adds a social component
+to each villager. Use a fresh directory for this version alongside any
+projects and checkpoints saved with the earlier sample.
 
 ## Replay the encounter
 
@@ -75,6 +80,13 @@ Use the same early replay with `--early-turn --contact-checkpoint` in a separate
 fresh directory to author the version-1 contact-preserving world profile.
 That profile passed the same strict comparisons on the same executable.
 Use a runtime that advertises this profile. [Contact-preserving checkpoints](../../docs/RUNTIME.md#contact-preserving-checkpoints)
+
+For a saved recognition replay, use `--verify --social-memory --contact-checkpoint`
+on a fresh project. It follows a brief interrupted visit, a completed greeting
+with Ivo, a checkpoint after departure, a recognized return, and the original
+greeting after expiry. The same-process and fresh-process loads must reproduce
+every selected observation, including the ordered participant IDs, completion
+ticks, and captions.
 
 The encounter uses [PairedGreeting](../../packages/ai/README.md#paired-greetings)
 and a single saved state for the authored pair. Routes and proximity state

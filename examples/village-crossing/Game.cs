@@ -21,6 +21,22 @@ public partial struct VillageWalk
     [GameplayField("a57c3f8e139a40fa9d9907a559bd8d89")] public int NoticedVisitor;
 }
 
+[GameplayBuffer(typeof(EntityId), 4)]
+public partial struct VillagePartners { }
+
+[GameplayBuffer(typeof(long), 4)]
+public partial struct VillageGreetingTicks { }
+
+[GameplayComponent("d877e3f507e14011ad7652d7d9586bea")]
+public partial struct VillageSocial
+{
+    public const int Capacity = 4;
+    [GameplayField("91602b5ae14e4203990e398b8b26ee1a")] public VillagePartners Partners;
+    [GameplayField("54f94998bbdf4985a72f0f5d13b6b627")] public VillageGreetingTicks CompletedTicks;
+    [GameplayField("040cb801947545eeac8249850d769ebe")] public int VisitTicks;
+    [GameplayField("e6538d4ab5274fd1ada13f4d0da29481")] public int Familiar;
+}
+
 public struct VillageState
 {
     public long WorldMilliseconds;
@@ -35,6 +51,8 @@ public sealed class VillageCrossingGame : Game<VillageState>, INavigationGame, I
     private enum Place { Orchard = 1, Workshop, Well, Storehouse }
     private const int Minute = 60_000;
     private const int Midmorning = 8 * 60 + 10;
+    private const int GreetingDwellTicks = 12;
+    private const int MemoryTicks = 120;
     private static readonly EntityId Mara = new(0, 300);
     private static readonly EntityId Ivo = new(0, 303);
     private static readonly EntityId Visitor = new(0, 100);
@@ -78,9 +96,13 @@ public sealed class VillageCrossingGame : Game<VillageState>, INavigationGame, I
         UpdateActor(context, Ivo, ivo, ref ivoWalk, IvoSchedule.Resolve(minute).ScheduledActivityId, visitor,
             talking, mara.Position);
 
+        bool completed = previous.TicksRemaining > 0 && !talking;
+        bool maraFamiliar = UpdateSocial(context, Mara, Ivo, maraWalk.NoticedVisitor != 0 && !talking, completed);
+        bool ivoFamiliar = UpdateSocial(context, Ivo, Mara, ivoWalk.NoticedVisitor != 0 && !talking, completed);
+
         string lines = talking
             ? "Mara: Is the well bucket mended?\nIvo: New rope and a sound handle."
-            : $"{Describe("Mara", maraWalk)}\n{Describe("Ivo", ivoWalk)}";
+            : $"{Describe("Mara", maraWalk, maraFamiliar)}\n{Describe("Ivo", ivoWalk, ivoFamiliar)}";
         context.SetUi(Status, string.Create(CultureInfo.InvariantCulture,
             $"Village Crossing   {minute / 60:00}:{minute % 60:00}\n{lines}"));
     }
@@ -143,6 +165,52 @@ public sealed class VillageCrossingGame : Game<VillageState>, INavigationGame, I
             context.Set(id, in walk);
     }
 
+    private static bool UpdateSocial(GameContext context, EntityId actor, EntityId partner, bool visiting,
+        bool completedPairGreeting)
+    {
+        var state = context.Get<VillageSocial>(actor);
+        if (!completedPairGreeting && (visiting ? state.VisitTicks == GreetingDwellTicks : state.VisitTicks == 0))
+            return state.Familiar != 0;
+
+        if (state.Partners.Count != state.CompletedTicks.Count)
+            throw new InvalidOperationException("Village greeting memory columns have different lengths.");
+        Span<SocialMemoryEntry> entries = stackalloc SocialMemoryEntry[VillageSocial.Capacity];
+        entries.Clear();
+        for (int i = 0; i < state.Partners.Count; ++i)
+            entries[i] = new(state.Partners[i], state.CompletedTicks[i]);
+
+        long tick = checked((long)context.Tick);
+        if (completedPairGreeting)
+            SocialMemory.Record(entries, partner, tick);
+        if (visiting)
+        {
+            if (state.VisitTicks == 0)
+                state.Familiar = SocialMemory.Remembers(entries, Visitor, tick, MemoryTicks) ? 1 : 0;
+            if (++state.VisitTicks == GreetingDwellTicks)
+                SocialMemory.Record(entries, Visitor, tick);
+        }
+        else
+        {
+            state.VisitTicks = 0;
+            state.Familiar = 0;
+        }
+
+        if (completedPairGreeting || state.VisitTicks == GreetingDwellTicks)
+        {
+            state.Partners.Clear();
+            state.CompletedTicks.Clear();
+            foreach (var entry in entries)
+            {
+                if (entry.Participant == default)
+                    break;
+                if (!state.Partners.TryAdd(entry.Participant) || !state.CompletedTicks.TryAdd(entry.CompletedTick))
+                    throw new InvalidOperationException("Village greeting memory exceeded its authored capacity.");
+            }
+        }
+        context.Set(actor, in state);
+        return state.Familiar != 0;
+    }
+
     private static void Steer(GameContext context, EntityId id, WorldTransform actor, Vector3d target, float speed)
     {
         double dx = target.X - actor.Position.X;
@@ -163,8 +231,10 @@ public sealed class VillageCrossingGame : Game<VillageState>, INavigationGame, I
         return x * x + y * y + z * z;
     }
 
-    private static string Describe(string name, VillageWalk walk)
+    private static string Describe(string name, VillageWalk walk, bool familiar)
     {
+        if (walk.NoticedVisitor != 0 && familiar)
+            return name == "Mara" ? "Mara: Back for the apples?" : "Ivo: Back for the bucket?";
         if (walk.NoticedVisitor != 0)
             return name == "Mara" ? "Mara: The orchard path is open." : "Ivo: Mind the tools by the shed.";
         string motion = walk.Arrived != 0 ? "at" : walk.Corners.Count == 0 ? "waiting for a path to" : "heading to";

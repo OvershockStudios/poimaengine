@@ -18,6 +18,12 @@ from poima_client import RpcError, WorldClient
 
 MODULE = "Poima.Examples.VillageCrossingGame"
 ROUTE = "f610ca26f03d41758ab2956ed2b49206"
+SOCIAL = "d877e3f507e14011ad7652d7d9586bea"
+PARTNERS = "91602b5ae14e4203990e398b8b26ee1a"
+COMPLETED = "54f94998bbdf4985a72f0f5d13b6b627"
+DWELL = "040cb801947545eeac8249850d769ebe"
+FAMILIAR = "e6538d4ab5274fd1ada13f4d0da29481"
+MEMORY_TICKS = 120
 CORNERS = "ecb450bcb079478f813067eb7bb71e6c"
 CURSOR = "d06bc683ee24417c8b858d5723f75b16"
 MARA, IVO, VISITOR = 300, 303, 100
@@ -80,6 +86,7 @@ def world_operations():
         component(n, "CharacterController", radius=.3, height=1.8, speed=3, jump_speed=5, camera=None)
         component(n, "game:" + ROUTE, **{CORNERS: [], CURSOR: 0, SCHEDULED: 0, DESTINATION: 0,
                                         PLANS: 0, ARRIVED: 0, NOTICED: 0})
+        component(n, "game:" + SOCIAL, **{PARTNERS: [], COMPLETED: [], DWELL: 0, FAMILIAR: 0})
         box(n + 1, name + " coat", [0, .76, 0], [.26, .50, .19], color, parent=n)
         box(n + 2, name + " head", [0, 1.45, 0], [.15, .19, .15], [.83, .61, .45], parent=n)
         box(n + 50, name + " cap brim", [0, 1.55, -.17], [.22, .035, .12], color, parent=n)
@@ -218,6 +225,8 @@ class Village:
             if entity != VISITOR:
                 route = self.call("runtime.component.get", id=uid(entity), type=ROUTE, **params)
                 actors[name]["walk"] = route["values"]
+                social = self.call("runtime.component.get", id=uid(entity), type=SOCIAL, **params)
+                actors[name]["social"] = social["values"]
         ui = self.call("runtime.ui.inspect", **params)
         return dict(tick=self.tick, values=self.module()["module"]["values"], actors=actors, ui=ui["elements"])
 
@@ -270,7 +279,7 @@ def capture(village, name):
     village.evidence["captures"][name] = identity(path)
 
 
-def replay(village, evidence):
+def start_encounter(village, evidence):
     village.step(1)
     first = village.snapshot()
     assert walk(first, "mara")[DESTINATION] == 1 and walk(first, "ivo")[DESTINATION] == 2, first
@@ -299,6 +308,11 @@ def replay(village, evidence):
         pose = checkpoint["actors"][actor]["pose"]
         facing = (-pose[8] * dx - pose[10] * dz) / math.hypot(dx, dz)
         assert facing > .99, checkpoint
+    evidence["observations"].update(initial=first, greeting=greeting, ongoing_greeting=checkpoint)
+    return checkpoint
+
+
+def save_checkpoint(village, evidence, checkpoint):
     written = village.control("save")
     assert written["save_serviced"] and written["save_operation"]["state"] == 3, written
     selected = village.call("save.inspect", slot="village-crossing")["selected"]
@@ -310,8 +324,16 @@ def replay(village, evidence):
     for actor, entity in (("mara", MARA), ("ivo", IVO), ("visitor", VISITOR)):
         row = next(entry for entry in saved["entities"] if entry["id"] == uid(entity))
         assert row["body"]["position"] == position(checkpoint, actor), row
-    evidence["observations"].update(initial=first, greeting=greeting, checkpoint=checkpoint)
-    continue_replay(village, evidence)
+    evidence["observations"]["checkpoint"] = checkpoint
+
+
+def replay(village, evidence):
+    greeting = start_encounter(village, evidence)
+    if not village.args.social_memory:
+        save_checkpoint(village, evidence, greeting)
+        continue_replay(village, evidence)
+    else:
+        replay_social_memory(village, evidence)
 
 
 def continue_replay(village, evidence):
@@ -354,6 +376,68 @@ def continue_replay(village, evidence):
                                     still_noticed=still_noticed, left=left, late=late)
 
 
+def social(snapshot, actor):
+    return snapshot["actors"][actor]["social"]
+
+
+def replay_social_memory(village, evidence):
+    village.step(330)
+    arrived = village.snapshot()
+    check_station(arrived, "mara", 3)
+    check_station(arrived, "ivo", 2)
+    assert social(arrived, "mara")[PARTNERS] == [uid(IVO)], arrived
+    assert social(arrived, "ivo")[PARTNERS] == [uid(MARA)], arrived
+    observations = evidence["observations"]
+    observations["arrived"] = arrived
+
+    village.step(56, [-1, 0])
+    village.step(26, [0, 1])
+    entered = village.snapshot()
+    assert "Mind the tools" in label(entered) and social(entered, "ivo")[DWELL] == 1, entered
+    village.step(10, [0, -1])
+    interrupted = village.snapshot()
+    assert social(interrupted, "ivo")[PARTNERS] == [uid(MARA)] and social(interrupted, "ivo")[DWELL] == 0, interrupted
+    assert not walk(interrupted, "ivo")[NOTICED], interrupted
+
+    village.step(11, [0, 1])
+    new_visit = village.snapshot()
+    assert "Mind the tools" in label(new_visit) and social(new_visit, "ivo")[FAMILIAR] == 0, new_visit
+    village.step(18)
+    completed = village.snapshot()
+    memory = social(completed, "ivo")
+    assert memory[PARTNERS] == [uid(MARA), uid(VISITOR)] and memory[DWELL] == 12, completed
+    assert "Mind the tools" in label(completed), completed
+    assert social(completed, "mara")[PARTNERS] == [uid(IVO)], completed
+    village.step(12, [0, -1])
+    checkpoint = village.snapshot()
+    assert not walk(checkpoint, "ivo")[NOTICED] and social(checkpoint, "ivo")[DWELL] == 0, checkpoint
+    assert social(checkpoint, "ivo")[COMPLETED] == memory[COMPLETED], checkpoint
+    observations.update(first_visit=entered, interrupted=interrupted, new_visit=new_visit, completed=completed)
+    save_checkpoint(village, evidence, checkpoint)
+    continue_social_memory(village, observations)
+
+
+def continue_social_memory(village, observations):
+    checkpoint = observations["checkpoint"]
+    remembered_tick = int(social(checkpoint, "ivo")[COMPLETED][-1])
+    village.step(11, [0, 1])
+    returned = village.snapshot()
+    memory = social(returned, "ivo")
+    assert "Back for the bucket?" in label(returned) and memory[FAMILIAR] == 1, returned
+    assert memory[PARTNERS] == [uid(MARA), uid(VISITOR)] and memory[DWELL] < 12, returned
+    village.step(12, [0, -1])
+    departed = village.snapshot()
+    assert not walk(departed, "ivo")[NOTICED], departed
+    assert social(departed, "ivo")[COMPLETED] == social(checkpoint, "ivo")[COMPLETED], departed
+
+    village.step(remembered_tick + MEMORY_TICKS + 1 - village.tick)
+    village.step(13, [0, 1])
+    expired = village.snapshot()
+    assert "Mind the tools" in label(expired) and social(expired, "ivo")[FAMILIAR] == 0, expired
+    assert social(expired, "ivo")[COMPLETED] == social(checkpoint, "ivo")[COMPLETED], expired
+    observations.update(returned=returned, departed=departed, expired=expired)
+
+
 def differences(expected, observed, path=""):
     if type(expected) is not type(observed):
         return [dict(path=path, expected=expected, observed=observed)]
@@ -371,7 +455,10 @@ def differences(expected, observed, path=""):
 def observe_restored(village, evidence, reference, phase):
     observations = {"checkpoint": village.snapshot()}
     evidence["restored_observations"][phase] = observations
-    continue_replay(village, dict(observations=observations))
+    if village.args.social_memory:
+        continue_social_memory(village, observations)
+    else:
+        continue_replay(village, dict(observations=observations))
     evidence["differences"][phase] = differences(reference, observations)
 
 
@@ -380,6 +467,7 @@ def main():
     for n in ("binary", "hostfxr", "bridge", "assembly", "manifest", "project"):
         parser.add_argument("--" + n, required=True, type=lambda s: Path(s).resolve())
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--social-memory", action="store_true", help="Verify a completed visitor greeting across saves.")
     parser.add_argument("--early-turn", action="store_true", help="Check strict restoration during the turn.")
     parser.add_argument("--contact-checkpoint", action="store_true",
                         help="Author the version-1 contact-preserving checkpoint profile.")
@@ -387,15 +475,19 @@ def main():
     parser.add_argument("--windows-interop", action="store_true")
     parser.add_argument("--gpu", type=int, default=0)
     args = parser.parse_args()
-    if not args.verify and (args.capture or args.early_turn or args.contact_checkpoint):
-        parser.error("--capture, --early-turn and --contact-checkpoint require --verify.")
+    if not args.verify and (args.capture or args.early_turn or args.contact_checkpoint or args.social_memory):
+        parser.error("Replay options require --verify.")
+    if args.social_memory and args.early_turn:
+        parser.error("--social-memory and --early-turn select different checkpoint phases.")
     if args.verify and (args.project.exists() or not __debug__):
         parser.error("Verification needs a fresh project and Python assertions enabled.")
     args.project.mkdir(parents=True, exist_ok=True)
     args.trace = args.project / ("replay" if args.verify else f"play-{ticket()}")
     args.trace.mkdir()
     evidence = dict(passed=False, calls=[], owners=[], observations={}, restored_observations={}, differences={},
-                    contact_checkpoint=args.contact_checkpoint, checkpoint_phase="early-turn" if args.early_turn else "settled", captures={}, runner_sha256=identity(Path(__file__)),
+                    contact_checkpoint=args.contact_checkpoint,
+                    checkpoint_phase="social-memory" if args.social_memory else ("early-turn" if args.early_turn else "settled"),
+                    captures={}, runner_sha256=identity(Path(__file__)),
                     sha256={n: identity(getattr(args, n)) for n in ("binary", "hostfxr", "bridge", "assembly", "manifest")})
     try:
         yard = Village(args, "first", evidence)
@@ -404,8 +496,9 @@ def main():
             yard.start()
             if args.verify:
                 replay(yard, evidence)
+                checkpoint_tick = evidence["observations"]["checkpoint"]["tick"]
                 reference = {name: obs for name, obs in evidence["observations"].items()
-                             if name not in ("initial", "greeting")}
+                             if obs["tick"] >= checkpoint_tick and name != "ongoing_greeting"}
                 loaded = yard.control("load")
                 assert loaded["save_serviced"] and loaded["runtime_replaced"], loaded
                 observe_restored(yard, evidence, reference, "warm")

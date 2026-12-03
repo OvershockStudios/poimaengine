@@ -77,3 +77,43 @@ require separate qualification.
 | Logical settled checkpoint | `d5cb959cae2f26b32931d70cf4870299e4b4faa67fc5694d9ec76abeb65070a1` |
 | Logical early checkpoint | `1eeca0695631fda72b8b2dd6d2eb78c0caeddedc1938a3fcf529df12b44573c0` |
 | Contact-preserving early checkpoint | `c04741c6a98ff5ded8a49dd951eae8d1c9eb795d64ded3eeb222c41b2e74c3d5` |
+
+## Completed greetings and recognition
+
+The later `--verify --social-memory --contact-checkpoint` replay used
+the same retained Windows 0.0.523 native executable and hostfxr with the
+current managed SDK and Windows .NET 10.0.404. Both native processes
+exited zero after 226 requests. The fixture moved the visitor with native
+semantic character input.
+
+| Committed tick | Observation |
+|---:|---|
+| 454 | Ivo's greeting history held Mara's stable entity ID. Mara had Ivo's ID in her own table. |
+| 536–546 | The visitor entered and backed away before completing a greeting. Ivo used his ordinary line and kept only Mara's entry. |
+| 557–575 | A full visit added the visitor ID beside Mara's. Ivo's line stayed the same throughout the first completed visit. |
+| 587 | After the visitor left, the durable checkpoint held Ivo's ordered partner IDs and completion ticks `255` and `566`. |
+| 598 | The visitor returned and Ivo displayed “Back for the bucket?” |
+| 610 | The visitor left before completing another greeting. The recorded ticks stayed identical. |
+| 700 | The visitor returned after expiry. Ivo displayed his ordinary line again. |
+
+Same-process and cold loads reproduced the checkpoint, recognition, departure
+and expiry observations exactly. Comparisons include both bounded social
+components, routes, the three observed actor transforms, gameplay fields
+and logical UI. The managed package checks separately cover capacity,
+identity match, exact expiry boundary, deterministic eviction and refused
+writes. The prior settled logical route passed with the new fields over
+280 requests. Early contact-preserving continuation passed over 760 requests.
+The early logical comparison still found the original 22 Ivo Y differences
+in each restored continuation, with all social fields matching.
+
+This replay covers a new social component in a freshly authored example.
+It does not qualify migration of an earlier project or save. Interactive
+presentation and physical input remain separate.
+
+| Social-memory replay artifact | SHA-256 |
+|---|---|
+| Managed bridge | `86b9aaf68d936482e8f7c095f1fc8000875aecde596a6a45cf0c36982d309539` |
+| Village Crossing assembly | `b44872cae8a65b1775a340d8d2717449e789cc0a15118c1d36ed085b495854bc` |
+| Component manifest | `0a01d337c153ed5472fc1f4241e94b122f972afc62fc96d667658d1c5c4a7b28` |
+| Replay runner | `9635f7f6c9a867e4e8fe7b3b5da6196bde8905b4d6a559160350a22fa6929aa0` |
+| Saved checkpoint | `b955a89b3c3739ffa4befe710b7db58cee1b372cce2f8681a48659c359f8f254` |
