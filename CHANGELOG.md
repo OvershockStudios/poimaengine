@@ -2,6 +2,13 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.638
+
+- A [goal label](docs/GAME_UI.md) can reveal an objective when the player aims at its collider within reach and presses Use. A nearer collider blocks the interaction.
+- [Project configuration](docs/PROJECTS.md) accepts a saved input profile through the CLI or a configured agent connection. Clearing the selection restores the default bindings on the next launch.
+- An [audio emitter](docs/AUDIO_EVENTS.md) can limit how many of its sounds play over one another. Excess repeats keep their gameplay handles, and admitted sounds can finish.
+- [Particle sprites](docs/PARTICLES.md) can change tint over their lifetime. The [cooling embers example](examples/vfx/README.md) uses this to fade from hot highlights to a red glow.
+
 ## 0.0.637
 
 - Agents can [inspect a live HUD control by its stable ID](docs/GAME_UI.md#authoritative-controls). Checks for an objective label or interaction prompt keep targeting the same control when other HUD elements are added.
