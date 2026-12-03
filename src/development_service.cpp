@@ -318,14 +318,14 @@ Json Service::dispatch(const std::string& method,const Json& p,const fs::path& o
         return Json::parse(list_project_source_packages().json).at("result");
     }
     if(method=="project.package.install") {
-        require_gameplay_tools();
         fields(p,{"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"},
             {"profile","project","package","expected_package_sha256","expected_project_sha256","expected_revision"});
         const auto selected=profiles_.find(text(p.at("profile"),64));
-        need(selected!=profiles_.end() && !owned_world.empty() && bool(selected->second.gameplay_source),
+        need(selected!=profiles_.end() && !owned_world.empty() &&
+            (selected->second.precompiled_only || bool(selected->second.gameplay_source)),
             "Source package installation requires a configured project owner.",-32004);
         const auto manifest=contained(selected->second.project_root,relative(p.at("project")),true);
-        require_gameplay_tools(manifest);
+        if(!selected->second.precompiled_only)require_gameplay_tools(manifest);
         need(project_manifest_extension(lower_extension(manifest)),"Package installation expects a project manifest.");
         if(jobs_)for(const auto& job:jobs_->list())
             need(terminal(job.state),"Wait for the current development jobs before installing project source.",-32009);

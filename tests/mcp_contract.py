@@ -632,6 +632,76 @@ class McpContract(unittest.TestCase):
         self.assertEqual((manifest.parent/'world.json').read_bytes(), original_world)
         client.close()
 
+    def test_precompiled_profile_installs_embedded_source_without_build_tools(self):
+        manifest, world = self.create_project(gameplay=True)
+        root = Path(self.temp.name)
+        products = root/'products'
+        products.mkdir()
+        runtime = root/'runtime'
+        runtime.mkdir()
+        (runtime/'runtime.json').write_text('{}')
+        exporter = runtime/'exporter'
+        exporter.write_text('The source install must not run this fixture.')
+        entry = dict(name='creator', project_root=native(manifest.parent), output_root=native(products),
+                     exporter=native(exporter), runtime_root=native(runtime), precompiled_only=True,
+                     environment=[], target_rid='win-x64' if args.windows_interop or os.name == 'nt' else 'linux-x64')
+        profiles = root/'profiles.json'
+        profiles.write_text(json.dumps(dict(format='poima.development-profiles', version=1, profiles=[entry])))
+        client = Client(project=manifest, profiles=profiles)
+        self.clients.append(client)
+        client.initialize()
+        original_manifest, original_world = manifest.read_bytes(), world.read_bytes()
+        profile, = client.world('development.profiles')['profiles']
+        self.assertTrue(profile['precompiled_only'])
+        self.assertFalse(profile['publish'])
+        self.assertNotIn('gameplay_source', profile)
+
+        selectors = dict(profile='creator', project=manifest.name)
+        before = client.world('project.inspect', selectors)
+        catalog = {item['id']: item for item in client.world('project.package.list')['packages']}
+        for package_id in ('poima.ai', 'poima.weather'):
+            package = catalog[package_id]
+            guards = dict(selectors, package=package_id, expected_package_sha256=package['sha256'],
+                          expected_project_sha256=before['manifest_sha256'], expected_revision=before['revision'])
+
+            def install(params, error=None):
+                return client.tool('poima_source', {'method': 'project.package.install', 'params': params}, error)
+
+            destination = manifest.parent/package['path']
+            install(dict(guards, expected_package_sha256='0'*64), error=-32009)
+            self.assertFalse(destination.exists())
+            destination.mkdir()
+            conflict = destination/package['files'][0]['path']
+            conflict.write_bytes(b'// Creator-owned C#.')
+            install(guards, error=-32009)
+            self.assertEqual(conflict.read_bytes(), b'// Creator-owned C#.')
+            conflict.unlink()
+            destination.rmdir()
+            self.assertTrue(install(guards)['changed'])
+            stamps = {path.name: path.stat().st_mtime_ns for path in destination.iterdir()}
+            self.assertEqual(stamps.keys(), {entry['path'] for entry in package['files']})
+            for entry in package['files']:
+                self.assertEqual(hashlib.sha256((destination/entry['path']).read_bytes()).hexdigest(),
+                                 entry['sha256'])
+            self.assertFalse(install(guards)['changed'])
+            self.assertEqual(stamps, {path.name: path.stat().st_mtime_ns for path in destination.iterdir()})
+
+        client.world('project.source.read', dict(selectors, path='Game.cs'), error=-32004)
+        client.tool('poima_source', {'method': 'project.source.write',
+                    'params': dict(selectors, path='Game.cs', expected_sha256=None, text='// C#')}, error=-32004)
+        client.tool('poima_build', {'method': 'development.publish',
+                    'params': dict(selectors, request_id=uuid.uuid4().hex, output='published', type='Poima.Game')},
+                    error=-32004)
+        client.tool('poima_build', {'method': 'development.compile',
+                    'params': dict(request_id=uuid.uuid4().hex, executable=native(exporter),
+                                   project=native(manifest.parent/'gameplay-src/Game.csproj'),
+                                   output=native(products/'compiled'))}, error=-32004)
+        self.assertEqual(client.world('project.inspect', selectors), before)
+        self.assertEqual(list(products.iterdir()), [])
+        self.assertEqual(manifest.read_bytes(), original_manifest)
+        self.assertEqual(world.read_bytes(), original_world)
+        client.close()
+
     def test_project_mcp_rejects_bad_targets_without_protocol_output(self):
         manifest, world = self.create_project()
         source = manifest.read_bytes()
