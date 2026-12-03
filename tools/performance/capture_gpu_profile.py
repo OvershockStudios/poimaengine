@@ -52,8 +52,10 @@ class CaptureGpuProfile:
             with temporary as output:
                 json.dump(result['trace'], output, allow_nan=False)
                 output.write('\n')
+                output.flush()
+                os.fsync(output.fileno())
             # Publish only complete JSON. link fails if a concurrent writer
             # has already created the destination, without replacing it.
             os.link(temporary.name, path)
         finally:
-            Path(temporary.name).unlink()
+            Path(temporary.name).unlink(missing_ok=True)

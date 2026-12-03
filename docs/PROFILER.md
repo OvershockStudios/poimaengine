@@ -232,8 +232,10 @@ detail = profiler.capture(other_capture_parameters, trace_path="held-tick.json")
 The helper preserves the camera, tick, output path, sample count, renderer
 reuse and capture frame count supplied by the caller. It starts and stops a
 detailed recorder around one capture call. Start with a profiler it owns in
-that native session. Use a new trace destination for each capture. The
-export retains recorder status, including dropped events. Start the trace
+that native session. Use a new trace destination in an existing directory
+on a filesystem that supports hard links. The complete export is published
+without replacing another writer’s file. It retains recorder status,
+including dropped events. Start the trace
 after stepping the simulation to avoid spending its event budget on the
 preceding replay steps.
 
