@@ -238,6 +238,12 @@ occlude the unit sun. The transfer excludes point lights, spot lights,
 and emission. The regular bake still supplies those static contributions.
 Rebake if the room geometry, materials or sun path changes. Add keys
 around observed occlusion changes and check other times independently.
+Use the same time and sun direction convention as the
+[gameplay solar clock](WEATHER_CYCLE.md#drive-the-sun-and-sky). For
+example, append `--solar-id 6e4cf960df0d41dea4632f9b25e8fd55
+--solar-key 0 0 -1 0 --solar-key 720 0 1 0` to an existing one-room bake
+when that clock puts the sun directly below at midnight and overhead at
+noon. The emitted transaction uses the normal world authoring path.
 
 Run `tests/solar_room_irradiance.py` with the same compiled module and
 arguments as `tests/solar_lighting_contract.py` to check resolved lighting,
