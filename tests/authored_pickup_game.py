@@ -6,6 +6,7 @@ import argparse
 from contextlib import closing
 import hashlib
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -14,7 +15,7 @@ import time
 
 from animated_grip_handoff import ROOT as SHOULDER, arm_markers, authored
 from authored_socket_pickup import CONTACT, LIFT, REST, configure
-from hand_contact_fit import CAMERA, DRAW, ITEM, RIG, WRIST
+from hand_contact_fit import CAMERA, DRAW, HOLDOUT, ITEM, RIG, WRIST, probes
 from runtime_attachment import close_matrix
 from runtime_pose_frames import id_request, transform, uid
 import world_physical_contract as native
@@ -22,7 +23,9 @@ import world_physical_contract as native
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'tools'/'python'))
 sys.path.insert(0, str(ROOT/'examples'/'authored-pickup'))
+from display import pad_box
 from easing import eased_hinge_track
+from fit_planar import CookedGeometry
 from poima_client import RpcError, WorldClient
 
 PLAYER, FLOOR = uid(221), uid(222)
@@ -30,6 +33,31 @@ PLAYER, FLOOR = uid(221), uid(222)
 
 def write(path, value):
     path.write_text(json.dumps(value, indent=2)+'\n', encoding='utf-8')
+
+
+HANDLE_COLOR = [.82,.33,.06]
+HANDLE_DISPLAY = tuple(uid(n) for n in range(224,228))
+
+
+def solid_handle(owner, prop):
+    geometry = CookedGeometry(owner.rpc,prop,dict(node=0,primitive=0))
+    ops = [native.component(ITEM,'PbrMaterial',dict(base_color=HANDLE_COLOR,
+           metallic=0,roughness=.75,emissive=[0,0,0],double_sided=True))]
+    summary = []
+    for i,id_ in enumerate(HANDLE_DISPLAY):
+        faces = [[v['world_position'] for v in geometry.triangle(2*i+j)] for j in (0,1)]
+        pose,normal = pad_box(faces)
+        ops.extend([
+            dict(op='entity.create',id=id_,parent=ITEM,name=f'Solid handle pad {i+1}'),
+            native.component(id_,'Transform',pose),
+            native.component(id_,'MeshRenderer',dict(primitive='box',albedo=HANDLE_COLOR,visible=True)),
+        ])
+        a = faces[0][0]
+        signed_center = sum(n*(x-y) for n,x,y in zip(normal,pose['position'],a,strict=True))
+        top_offset = signed_center + pose['scale'][1]*.5
+        assert abs(top_offset + .0005)<1e-7
+        summary.append(dict(entity=id_,triangles=[2*i,2*i+1],display_top_normal_offset_m=top_offset,pose=pose))
+    return ops,summary
 
 
 def author_station(args):
@@ -57,6 +85,10 @@ def author_station(args):
             native.component(FLOOR, 'BoxCollider',
                              dict(half_extents=[5,.25,5], motion='static',mass=1,friction=.7,restitution=0)),
         ]
+        if not args.face_only:
+            display, summary = solid_handle(owner,prop)
+            ops.extend(display)
+            write(args.output/'handle-geometry.json',summary)
         native.transact(owner,[*ops,*arm_markers()],revision)
         owner.rpc('input.transact', dict(path=native.native(profile), request_id=id_request(),
                   expected_revision=0, profile=dict(
@@ -132,6 +164,27 @@ class Game:
                     rest=item[REST]['world_matrix'],
                     animation=item[RIG]['animation'],bindings=binding,outcomes=outcome)
 
+    def display_offsets(self):
+        guard = dict(tick=self.status['tick'], structure_revision=self.status['structure_revision'])
+        rows = self.call('runtime.observe',**guard,ids=list(HANDLE_DISPLAY),
+                         entity_fields=['world_matrix'])['entities']
+        matrices = {row['id']:row['state']['world_matrix'] for row in rows}
+        probe_pairs = probes(HOLDOUT)
+        pads = self.call('runtime.surface.measure',**guard,pairs=probe_pairs)['pairs']
+        assert len(pads) == len(probe_pairs)
+        errors = []
+        for i,pad in enumerate(pads):
+            matrix = matrices[HANDLE_DISPLAY[i//2]]
+            face_axis = matrix[4:7]
+            face_center = [matrix[k+12]+.5*face_axis[k] for k in range(3)]
+            target = pad['target']
+            projected_depth = sum(n*a for n,a in zip(target['normal'],face_axis,strict=True))
+            assert abs(math.hypot(*face_axis) - projected_depth) < 1e-7
+            offset = sum(n*(a-b) for n,a,b in zip(target['normal'],face_center,target['point_m'],strict=True))
+            assert abs(offset + .0005)<1e-7
+            errors.append(offset)
+        return errors
+
     def step(self, *, use=False, cancel=False, save=False, load=False):
         buttons = {'cancel_pickup': cancel, 'save_station': save, 'load_station': load}
         actions = [dict(name=name,held=False,pressed=True,released=True)
@@ -187,6 +240,10 @@ def verify(args, bundle):
     saves.mkdir()
     before = inventory(bundle)
     executable = args.binary if args.verify_bundle else bundle/configuration['engine']['executable']
+    document = json.loads((bundle/configuration['entry']['world']).read_bytes())
+    display_count = sum(id_ in document['entities'] for id_ in HANDLE_DISPLAY)
+    assert display_count in (0,len(HANDLE_DISPLAY)), 'Incomplete solid handle display'
+    offsets = {}
 
     def open_game(label):
         return WorldClient.open_game(executable,native.native(bundle/'game.json'),
@@ -201,6 +258,8 @@ def verify(args, bundle):
         for entry in commands:
             row=game.step(**entry)
             observations.append(row)
+            if display_count and row['tick'] in (pick_tick,held_tick,place_tick):
+                offsets[row['tick']] = game.display_offsets()
             for name,tick in (('reach',4),('grip',pick_tick),('placement',place_tick)):
                 if row['tick']==tick:
                     checkpoints[name]=(row,game.save(name))
@@ -240,7 +299,7 @@ def verify(args, bundle):
         game.step()
         assert game.step(load=True) == saved
     assert inventory(bundle)==before
-    return dict(observations=observations,save_tick_checkpoints=list(checkpoints),bundle_files=len(before))
+    return dict(observations=observations,save_tick_checkpoints=list(checkpoints),bundle_files=len(before),display_offsets_m=offsets)
 
 
 def check_author_configuration(args, project):
@@ -299,13 +358,14 @@ def main():
     parser.add_argument('--save-root',type=Path,help='New external directory for saves during verification.')
     parser.add_argument('--arm-timing',choices=['eased','linear','eased-original-duration'],
                         help='Timing for a newly authored station (default: eased).')
+    parser.add_argument('--face-only',action='store_true',help='Render the original contact faces without solid display pads')
     args=parser.parse_args()
     if not __debug__:
         parser.error('Verification requires Python assertions.')
     args.output=args.output.resolve()
     if args.verify_bundle:
-        if args.runtime or args.descriptor or args.build_only or args.arm_timing:
-            parser.error('--verify-bundle cannot be combined with build inputs, --build-only or --arm-timing.')
+        if args.runtime or args.descriptor or args.build_only or args.arm_timing or args.face_only:
+            parser.error('--verify-bundle cannot be combined with build inputs, --build-only, --face-only or --arm-timing.')
         manifest=args.verify_bundle.resolve()
         if manifest.name!='game.json' or not manifest.is_file():
             parser.error('--verify-bundle requires an existing game.json.')

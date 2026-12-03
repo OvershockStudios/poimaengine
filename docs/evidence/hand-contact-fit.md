@@ -281,3 +281,29 @@ All three runs use the same compiled module. The longer ramps preserve
 the pickup and place marker matrices and pass the complete Use, Cancel,
 F5/F9, cold-restore, and immutable bundle checks. The comparison represents
 committed motion on the procedural one-axis arm.
+
+### Solid display pads for the pickup station
+
+The Windows 0.0.523 Native AOT replay compared the original face display
+and four 18 mm amber pads with the same 15+15 tick arm configuration.
+All 77 committed observations matched, including pickup at tick 24 and
+placement at tick 61. Cold restore at the reach, pickup, and placement
+boundaries and in-game F5/F9 passed with the solid pads. The verifier
+projected the rendered boxes' outward faces along the eight native patch
+normals at pickup, hold, and placement. Each of the 24 offsets measured
+−0.500 mm relative to the original sampled surface. These are display
+transforms and sparse surface probes.
+
+The AMD Vulkan replay captured 20 pairs at 480×270 with matching
+committed camera matrices. Both output variants kept all 28,400 pixels
+in the 20-pixel viewport border exactly equal per frame. A maximum
+channel delta threshold of 12 identified 666 changed pixels at pickup
+and place within a 66×39 px rectangle, and 622 during hold within a
+70×18 px rectangle. On those changed pixels, median distance from the
+border background increased from 0 to 56.6 luma code values at transfer
+and from 0 to 58.7 at hold. This measures matched image differences.
+In the selected player-view stills, the amber pads are distinguishable
+from the blue hand in both held and placed poses.
+The hand and handle still overlap at the release tick. Separation becomes
+visible later in the return, so these stills alone cannot identify when
+the ownership transfer happened.

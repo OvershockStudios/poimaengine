@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.606
+
+- The [Pickup Station](examples/authored-pickup/README.md) handle has four solid amber pads so its position is visible during approach and carry. The verifier checks that each pad follows its authored contact surface.
+
 ## 0.0.605
 
 - [Room ambience](docs/AUDIO_EVENTS.md) can crossfade between indoor and outdoor loops as the listener crosses a room boundary. Both loops keep their place through the transition.

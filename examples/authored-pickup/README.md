@@ -107,3 +107,12 @@ python tests/authored_pickup_easing.py \
 The witness measures the transfer and cancel reversals in the original
 single-axis arm and compares peak wrist rotation and travel. Review the
 actual player camera separately to judge the pacing and silhouette.
+
+## Display the handle
+
+The default station draws four amber contact pads with 18 mm of depth.
+Each box follows the dimensions and slope of an original cooked contact
+patch, with its outward face recessed 0.5 mm behind the sampled surface.
+The original faces still drive the grip probes. The pads are display
+geometry and add no collider. Use `--face-only` with a separate output
+directory to reproduce the thin contact-patch display.
