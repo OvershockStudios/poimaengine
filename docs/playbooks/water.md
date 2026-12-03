@@ -16,6 +16,7 @@
 | Put liquid inside a tank | [Placed reservoirs](../SHALLOW_WATER.md#place-a-reservoir-in-the-world) | Probe the tank waterline, listener and buoyancy together, then compare phases in a saved Vulkan replay. |
 | Spill water from a cistern into a lower basin | [Overflow weirs](../SHALLOW_WATER.md#spill-over-a-reservoir-crest) | Observe discharge above the crest, the rising receiver, and the combined ledger after restoring a save. |
 | Create spray that follows a sluice or overflow | [Flow-driven particles](../PARTICLES.md#drive-spray-from-committed-water-flow) | Compare committed port volume, queued births, live droplets and the saved fractional phase. |
+| Layer breakup and mist at a landing | [Spillway spray recipe](../../examples/vfx/README.md#spillway-landing-spray) | Bind the layers to the existing port, then compare a held view at open, drained, and reopened stages. |
 | Render a continuous spillway or tank overflow | [Falling water sheets](../SHALLOW_WATER.md#render-a-falling-water-sheet) | Compare a same-tick control, the port discharge, the visible depth and the restored sheet. |
 | Show entrained bubbles within a falling sheet | [Sheet aeration](../SHALLOW_WATER.md#aerate-a-falling-water-sheet) | Compare clear and aerated captures at the same tick, with unchanged opaque depth, spray and water volume. |
 | Leave a foam patch where a spillway lands | [Impact foam](../SHALLOW_WATER.md#leave-foam-in-the-receiving-pool) | Observe the center and fringe while the water is flowing, after closure and after decay. Restore a closed-gate save. |

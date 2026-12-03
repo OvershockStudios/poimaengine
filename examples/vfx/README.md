@@ -28,3 +28,15 @@ colored layers at their projected positions and compares the resumed image.
 
 See the [native qualification evidence](../../docs/evidence/m2-layered-vfx-author.md)
 for the captured layer counts and warm/cold comparisons.
+
+## Spillway landing spray
+
+The [flow recipe](spillway-spray.json) adds a short layer of water breakup
+and a softer layer of mist below the sheet. Both layers spawn in the
+landing source's local frame and continue moving in world space after
+birth. Each uses its own rate, velocity range, and size and opacity curves.
+
+Use the [same preview and apply workflow](../../packages/vfx/README.md#bind-spray-layers-to-water-flow)
+with `--port` and the existing landing source as `--parent`. Bind a cooked
+soft-disc image. In a held view, compare the landing while flowing, after
+the gate is sealed and the mist expires, and after reopening.

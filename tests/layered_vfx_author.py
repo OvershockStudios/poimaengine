@@ -42,19 +42,37 @@ def sample(curve, phase):
 
 
 class Beacon(ParticleContract):
-    def author_cli(self, command, revision, serial, *, mode='place', recipe=RECIPE, digest=None, status=0):
+    def author_cli(self, command, revision, serial, *, mode='place', recipe=RECIPE, digest=None, port=None, status=0):
         argv = [sys.executable, str(AUTHOR), command, str(recipe), '--mode', mode,
                 '--id', EFFECT if mode == 'place' else TEMPLATE,
                 '--texture', f'soft-disc={digest or self.texture}', '--binary', str(self.args.binary.resolve()),
                 '--project', str(self.manifest), '--base-revision', str(revision), '--request-id', uid(serial)]
         if mode == 'place':
             argv.extend(['--parent', ACTOR])
+        if port is not None:
+            argv.extend(['--port', port])
         if self.args.windows_interop:
             argv.append('--windows-interop')
         child = subprocess.run(argv, capture_output=True, encoding='utf-8', timeout=45)
         self.calls.append(dict(argv=argv, exit=child.returncode, stdout=child.stdout, stderr=child.stderr))
         assert child.returncode == status, (argv, child.stdout, child.stderr)
         return json.loads(child.stdout) if child.stdout else child.stderr
+
+    def check_flow_plan(self, revision):
+        flow = RECIPE.with_name('spillway-spray.json')
+        assert 'named storage port' in self.author_cli('plan', revision, 4207, recipe=flow, status=2)
+        compiled = self.author_cli('plan', revision, 4208, recipe=flow, port='cistern.spill', mode='template')
+        assert compiled['max_requested_births_per_tick'] == 9 and compiled['port'] == 'cistern.spill', compiled
+        template, = compiled['ops']
+        assert template['op'] == 'template.set'
+        nodes = template['entities']
+        effects = {key: nodes[node]['components']['ParticleEmitter'] for key, node in compiled['layers'].items()}
+        for emitter in effects.values():
+            assert emitter['water_flow']['port'] == 'cistern.spill' and 'burst' not in emitter
+            assert emitter['spawn_space'] == 'local' and emitter['simulation_space'] == 'world'
+            assert emitter['sprite']['texture'] == self.texture
+        assert effects['breakup']['water_flow']['max_particles_per_tick'] == 6
+        assert effects['mist']['water_flow']['max_particles_per_tick'] == 3
 
     def author(self):
         success(json.loads(self.cli('project', 'create', self.native(self.project), '--name', 'Beacon Pulse')))
@@ -78,6 +96,7 @@ class Beacon(ParticleContract):
         revision = self.world_call('world.transact', request_id=uid(4210), base_revision=revision,
                                    ops=operations)['revision']
         before = self.world.read_bytes()
+        self.check_flow_plan(revision)
         assert 'SHA-256' in self.author_cli('preview', revision, 4211, digest='bad', status=2)
         missing = self.author_cli('preview', revision, 4209, digest='1'.zfill(64), status=1)
         assert missing['error']['code'] == -32050 and self.world.read_bytes() == before, missing

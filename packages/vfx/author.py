@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Plan, preview and publish layered named-burst effects through Poima authoring."""
+"""Plan, preview and publish layered particle effects through Poima authoring."""
 import argparse
 from copy import deepcopy
 import json
@@ -48,18 +48,35 @@ def transform(position, rotation=IDENTITY):
     return dict(position=list(position), rotation=list(rotation), scale=[1, 1, 1])
 
 
-def plan(recipe, effect_id, bindings, *, mode='place', parent=None, position=(0, 0, 0), rotation=IDENTITY):
+def flow_profile(value, port):
+    fields(value, ('microlitres_per_particle', 'max_particles_per_tick'), ('direction',))
+    volume, limit = value['microlitres_per_particle'], value['max_particles_per_tick']
+    require(type(volume) is int and 1 <= volume <= 1_000_000_000,
+            'Flow layers need 1 to 1,000,000,000 microlitres per particle.')
+    require(type(limit) is int and 1 <= limit <= 64, 'Flow layers need 1 to 64 particles per tick.')
+    require(value.get('direction', 'forward') in ('forward', 'reverse', 'both'),
+            'Flow layer direction must be forward, reverse or both.')
+    return dict(value, port=port)
+
+def plan(recipe, effect_id, bindings, *, mode='place', parent=None, position=(0, 0, 0), rotation=IDENTITY, port=None):
     """Compile a recipe into native operations without changing a world."""
     require(hex_string(effect_id, 32) and int(effect_id, 16) != 0, 'Effect ID must be a nonzero lowercase UUID.')
     require(mode in ('place', 'template'), 'Choose place or template.')
     require(parent is None or (mode == 'place' and hex_string(parent, 32) and parent != effect_id
                                and int(parent, 16) != 0), 'Only placed effects may have an existing parent.')
-    fields(recipe, ('format', 'version', 'name', 'action', 'layers'))
-    require(recipe['format'] == 'poima.vfx-burst' and type(recipe['version']) is int and recipe['version'] == 1,
-            'Expected poima.vfx-burst version 1.')
-    title, action, layers = recipe['name'], recipe['action'], recipe['layers']
+    require(isinstance(recipe, dict), 'Expected a JSON recipe object.')
+    driver = recipe.get('format')
+    require(driver in ('poima.vfx-burst', 'poima.vfx-flow'), 'Expected a poima.vfx-burst or poima.vfx-flow recipe.')
+    burst = driver == 'poima.vfx-burst'
+    required = ('format', 'version', 'name', 'layers') + (('action',) if burst else ())
+    fields(recipe, required)
+    require(type(recipe['version']) is int and recipe['version'] == 1, 'Expected recipe version 1.')
+    title, layers = recipe['name'], recipe['layers']
     require(isinstance(title, str) and title.strip() and len(title) <= 96, 'An effect needs a name up to 96 characters.')
-    require(name(action), 'The trigger must be a valid named input action.')
+    if burst:
+        require(port is None and name(recipe['action']), 'Burst recipes need a named input action and no port binding.')
+    else:
+        require(name(port), 'Flow recipes need a named storage port binding.')
     require(isinstance(layers, list) and 1 <= len(layers) <= 16, 'An effect needs 1 to 16 emitter layers.')
     require(isinstance(bindings, dict) and all(name(key) and hex_string(digest, 64) for key, digest in bindings.items()),
             'Each texture binding needs a slot name and lowercase cooked image SHA-256.')
@@ -71,10 +88,9 @@ def plan(recipe, effect_id, bindings, *, mode='place', parent=None, position=(0,
     slots = set()
     requested = 0
     for layer in layers:
-        fields(layer, ('key', 'count', 'emitter'), ('position_m', 'rotation'))
-        key, count, emitter = layer['key'], layer['count'], deepcopy(layer['emitter'])
+        fields(layer, ('key', 'emitter', 'count' if burst else 'flow'), ('position_m', 'rotation'))
+        key, emitter = layer['key'], deepcopy(layer['emitter'])
         require(name(key) and key not in roles, 'Each layer needs a unique stable key.')
-        require(type(count) is int and 1 <= count <= 1024, f'Layer {key} needs 1 to 1024 particles per press.')
         require(isinstance(emitter, dict), f'Layer {key} needs a ParticleEmitter object.')
         require(emitter.get('spawn_space') in ('local', 'world') and emitter.get('simulation_space') in ('local', 'world'),
                 f'Layer {key} must specify both particle spaces.')
@@ -89,7 +105,13 @@ def plan(recipe, effect_id, bindings, *, mode='place', parent=None, position=(0,
             require(slot in bindings, f'No cooked texture bound to slot {slot!r}.')
             slots.add(slot)
             sprite['texture'] = bindings[slot]
-        emitter['burst'] = dict(action=action, count=count)
+        if burst:
+            count = layer['count']
+            require(type(count) is int and 1 <= count <= 1024, f'Layer {key} needs 1 to 1024 particles per press.')
+            emitter['burst'] = dict(action=recipe['action'], count=count)
+        else:
+            emitter['water_flow'] = flow_profile(layer['flow'], port)
+            count = emitter['water_flow']['max_particles_per_tick']
         node = uuid.uuid5(namespace, 'layer/' + key).hex
         roles[key] = node
         nodes[node] = dict(name=key, parent=root, components={
@@ -107,8 +129,10 @@ def plan(recipe, effect_id, bindings, *, mode='place', parent=None, position=(0,
             operations.append(dict(op='entity.create', id=node, name=definition['name'], parent=definition['parent']))
             operations.extend(dict(op='component.set', id=node, type=kind, value=value)
                               for kind, value in definition['components'].items())
-    return dict(mode=mode, id=effect_id, root=root, layers=roles, action=action,
-                requested_births_per_press=requested, textures=dict(sorted(bindings.items())), ops=operations)
+    birth_driver = (dict(action=recipe['action'], requested_births_per_press=requested) if burst
+                    else dict(port=port, max_requested_births_per_tick=requested))
+    return dict(mode=mode, id=effect_id, root=root, layers=roles, textures=dict(sorted(bindings.items())),
+                ops=operations, **birth_driver)
 
 
 def unique_object(pairs):
@@ -155,6 +179,7 @@ def main():
     parser.add_argument('--parent', help='Existing parent entity for a placed effect.')
     parser.add_argument('--position', type=float, nargs=3, default=(0, 0, 0), metavar=('X', 'Y', 'Z'))
     parser.add_argument('--rotation', type=float, nargs=4, default=IDENTITY, metavar=('X', 'Y', 'Z', 'W'))
+    parser.add_argument('--port', help='Bind a flow recipe to a named water storage port.')
     parser.add_argument('--texture', action='append', default=[], help='Bind a recipe texture slot to a cooked image digest.')
     parser.add_argument('--binary', type=Path)
     parser.add_argument('--project', type=Path)
@@ -168,7 +193,7 @@ def main():
         parser.error('Preview and apply require --binary, --project, --base-revision and a nonzero --request-id.')
     try:
         result = plan(load_recipe(args.recipe), args.id, texture_bindings(args.texture), mode=args.mode,
-                      parent=args.parent, position=args.position, rotation=args.rotation)
+                      parent=args.parent, position=args.position, rotation=args.rotation, port=args.port)
         if args.command != 'plan':
             sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools/python'))
             from poima_client import RpcError, WorldClient
