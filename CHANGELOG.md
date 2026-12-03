@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.581
+
+- [Traversal Yard](examples/traversal-yard/README.md#enable-live-swing-clearance) can adjust the courier’s swinging foot during play using collision rays and a guide pose. Saving mid-step preserves the active correction.
+
 ## 0.0.580
 
 - Creator opens connection settings and offers setup when the selected Codex, Claude Code or Antigravity executable is missing.
