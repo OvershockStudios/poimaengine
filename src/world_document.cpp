@@ -422,12 +422,19 @@ AudioPortal audio_portal_value(const Json& value) {
     return portal;
 }
 AudioEmitter emitter_value(const Json& v) {
-    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain","listener_depth_gain","listener_room_gain"},{"asset","gain","loop","enabled"});
+    fields(v,{"asset","gain","loop","enabled","bus","water_flow","ducking","foliage_rustle","rain_gain","listener_depth_gain","listener_room_gain","max_presented_voices"},{"asset","gain","loop","enabled"});
     require(v.at("asset").is_string() && valid_asset_id(v.at("asset").get<std::string>()),"AudioEmitter needs a clip content hash.");
     require(v.at("gain").is_number() && std::isfinite(v.at("gain").get<double>()) && v.at("gain")>=0 && v.at("gain")<=4,"Audio gain must be in [0,4].");
     require(v.at("loop").is_boolean() && v.at("enabled").is_boolean(),"Audio loop/enabled must be Boolean.");
     AudioEmitter emitter{v.at("asset").get<std::string>(),{},v.at("gain").get<float>(),
         v.at("loop").get<bool>(),v.at("enabled").get<bool>(),{}};
+    if (v.contains("max_presented_voices")) {
+        const auto& value=v.at("max_presented_voices");
+        require(value.is_number_integer() && value>=1 && value<=max_audio_emitter_concurrency,
+            "AudioEmitter max_presented_voices must be an integer in 1..8.");
+        require(!v.contains("ducking"),"AudioEmitter concurrency and bus ducking cannot share an emitter.");
+        emitter.max_presented_voices=value.get<std::uint8_t>();
+    }
     if (v.contains("bus")) {
         const auto& bus=v.at("bus");
         require(bus.is_string() && audio_buses::valid_name(bus.get_ref<const std::string&>()),

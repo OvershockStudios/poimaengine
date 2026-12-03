@@ -124,6 +124,8 @@ Json read_asset_catalog(const fs::path& directory,const Json& params) {
 }
 
 void describe_audio_routing(Json& observation, const AudioEmitter& emitter, float event_gain = 1) {
+    if (emitter.max_presented_voices)
+        observation["max_presented_voices"]=emitter.max_presented_voices;
     if (emitter.ducking)
         observation["ducking"]={{"target_bus",emitter.ducking->target_bus},{"gain",emitter.ducking->gain}};
     if (!emitter.bus) return;
@@ -672,6 +674,7 @@ public:
             if(content.needs_audio_rain_gain)result["needs_audio_rain_gain"]=true;
             if(content.needs_audio_listener_depth_gain)result["needs_audio_listener_depth_gain"]=true;
             if(content.needs_audio_listener_room_gain)result["needs_audio_listener_room_gain"]=true;
+            if(content.needs_audio_emitter_concurrency)result["needs_audio_emitter_concurrency"]=true;
             if(content.needs_water_buoyancy)result["needs_water_buoyancy"]=true;
             if(content.needs_water_currents)result["needs_water_currents"]=true;
             if(content.needs_water_surface_wakes)result["needs_water_surface_wakes"]=true;
@@ -1340,6 +1343,8 @@ public:
                 {"gain",voice.gain},{"emitter_gain",voice.sound.gain},{"loop",voice.sound.loop},{"emitting",active},
                 {"clip_frame",active ? Json((tick*audio_tick_frames-voice.start_tick*audio_tick_frames)%voice.sound.clip->samples.size()) : Json(nullptr)}});
             describe_audio_routing(voices.back(),voice.sound,voice.gain);
+            if(voice.sound.max_presented_voices)
+                voices.back()["presentation_admission"]=voice.presentation_suppressed ? "emitter_limit" : "admitted";
         }
         return {{"session_id",runtime_id_},{"tick",tick},{"next_voice",state.next_id()},{"emitting",emitting},{"retained",state.voices().size()},{"has_more",more},{"voices",voices}};
     }
@@ -1423,6 +1428,8 @@ public:
             result["capture"]={{"path",output},{"sha256",content_hash(bytes)},{"frames",pcm.size()/2},{"channels",2},{"sample_rate",audio_rate},{"format","WAV IEEE float32"}};result["success"]=true;result["detail"]="Committed simulation recorded with persistent direct/HRTF voices; no audio device.";
         }catch(const std::exception& e) { result["detail"]=e.what(); }
         result["current_session_id"]=runtime_id_;const auto stats=stream->stats();result["tick"]=runtime_->inspect().tick;result["stream"]={{"frames",stats.frames},{"blocks",stats.blocks},{"voices_started",stats.voices_started},{"path_updates",stats.path_updates},{"peak",stats.peak},{"over_range_samples",stats.over_range_samples},{"dsp_ms",stats.dsp_ms}};
+        if(stats.voices_suppressed_by_emitter_limit)
+            result["stream"]["voices_suppressed_by_emitter_limit"]=stats.voices_suppressed_by_emitter_limit;
         if(!stats.ducking.empty()) {
             auto ducking=Json::object();
             for(const auto& [name,row]:stats.ducking)
