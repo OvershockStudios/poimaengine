@@ -10,9 +10,9 @@ namespace Poima.Editor;
 
 internal sealed class ReferenceImageRegionWindow : Window
 {
-    public ReferenceImageRegionWindow(ReferenceImageAttachment attachment)
+    public ReferenceImageRegionWindow(ReferenceImageAttachment attachment, bool pointWithArrow = false)
     {
-        Title = "Select image region";
+        Title = pointWithArrow ? "Point with arrow" : "Select image region";
         Width = 780;
         Height = 500;
         MinWidth = 520;
@@ -27,6 +27,12 @@ internal sealed class ReferenceImageRegionWindow : Window
         var bitmap = new Bitmap(bytes);
         Closed += (_, _) => bitmap.Dispose();
 
+        if (pointWithArrow)
+        {
+            Content = ArrowEditor(attachment, bitmap);
+            return;
+        }
+
         var selector = new ImageSurface(bitmap, attachment.Selection?.Region, select: true) { ClipToBounds = true };
         var preview = new ImageSurface(bitmap, selector.Region, select: false);
         AutomationProperties.SetName(selector, "Original image. Drag to select a region.");
@@ -34,7 +40,9 @@ internal sealed class ReferenceImageRegionWindow : Window
 
         var instruction = new TextBlock
         {
-            Text = "Drag over the original image. Review the crop before applying it.",
+            Text = attachment.Mark is null
+                ? "Drag over the original image. Review the crop before applying it."
+                : "Drag over the original image. Using the crop replaces the arrow.",
             TextWrapping = TextWrapping.Wrap
         };
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -56,7 +64,7 @@ internal sealed class ReferenceImageRegionWindow : Window
             try
             {
                 var selection = await Task.Run(() => ReferenceImageSelection.Create(attachment.Original, region));
-                if (IsVisible) Close(selection);
+                if (IsVisible) Close(attachment with { Selection = selection, Mark = null });
             }
             catch (InvalidDataException error)
             {
@@ -83,6 +91,76 @@ internal sealed class ReferenceImageRegionWindow : Window
         Content = layout;
     }
 
+    private Control ArrowEditor(ReferenceImageAttachment attachment, Bitmap bitmap)
+    {
+        var surface = new ImageSurface(bitmap, null, select: true, pointWithArrow: true)
+            { ClipToBounds = true, Arrow = attachment.Mark?.Arrow };
+        AutomationProperties.SetName(surface, "Full reference preview. Drag toward the detail to point to it.");
+        var instruction = new TextBlock
+        {
+            Text = attachment.Selection is null
+                ? "Drag toward the detail to point to it. Review the arrow on the full image."
+                : "Drag toward the detail to point to it. Using the arrow sends the full image instead of the crop.",
+            TextWrapping = TextWrapping.Wrap
+        };
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
+        var apply = new Button { Content = "Use arrow", IsEnabled = surface.Arrow is not null };
+        var undo = new Button { Content = "Undo arrow", IsEnabled = surface.Arrow is not null };
+        var cancel = new Button { Content = "Cancel", IsCancel = true };
+        void Refresh()
+        {
+            var hasArrow = surface.Arrow is not null;
+            apply.IsEnabled = !surface.IsDragging && (hasArrow || attachment.Mark is not null);
+            apply.Content = !hasArrow && attachment.Mark is not null ? "Use original" : "Use arrow";
+            undo.IsEnabled = !surface.IsDragging && hasArrow;
+        }
+        surface.SelectionChanged += _ =>
+        {
+            Refresh();
+            status.Text = "";
+        };
+        undo.Click += (_, _) =>
+        {
+            surface.Arrow = null;
+            Refresh();
+            status.Text = "Arrow removed from the preview.";
+        };
+        cancel.Click += (_, _) => Close();
+        apply.Click += async (_, _) =>
+        {
+            if (!apply.IsEnabled) return;
+            if (surface.Arrow is not { } arrow)
+            {
+                Close(attachment with { Selection = null, Mark = null });
+                return;
+            }
+            surface.IsEnabled = apply.IsEnabled = undo.IsEnabled = false;
+            status.Text = "Preparing the marked image…";
+            try
+            {
+                var mark = attachment.Mark is { } current && current.Arrow == arrow
+                    ? current : await Task.Run(() => ReferenceImageMark.Create(attachment.Original, arrow));
+                if (IsVisible) Close(attachment with { Selection = null, Mark = mark });
+            }
+            catch (InvalidDataException error)
+            {
+                status.Text = error.Message;
+                surface.IsEnabled = apply.IsEnabled = undo.IsEnabled = true;
+            }
+        };
+
+        var buttons = new WrapPanel { ItemSpacing = 8, LineSpacing = 6, Children = { apply, undo, cancel } };
+        var actions = new StackPanel { Spacing = 4, Children = { status, buttons } };
+        var layout = new Grid { Margin = new Thickness(16), RowDefinitions = new RowDefinitions("Auto,*,Auto"), RowSpacing = 8 };
+        Grid.SetRow(surface, 1);
+        Grid.SetRow(actions, 2);
+        layout.Children.Add(instruction);
+        layout.Children.Add(surface);
+        layout.Children.Add(actions);
+        return layout;
+    }
+
     private static DockPanel Panel(string title, Control surface)
     {
         var heading = new TextBlock { Text = title, Margin = new Thickness(0, 0, 0, 4) };
@@ -90,7 +168,7 @@ internal sealed class ReferenceImageRegionWindow : Window
         return new DockPanel { LastChildFill = true, Children = { heading, surface } };
     }
 
-    private sealed class ImageSurface(Bitmap image, ReferenceImageRegion? region, bool select) : Control
+    private sealed class ImageSurface(Bitmap image, ReferenceImageRegion? region, bool select, bool pointWithArrow = false) : Control
     {
         private static readonly Pen SelectionBorder = new(Brushes.White, 2);
         private static readonly Pen SelectionShadow = new(Brushes.Black, 4);
@@ -98,6 +176,15 @@ internal sealed class ReferenceImageRegionWindow : Window
         private IPointer? pointer;
         private Point start;
         private ReferenceImageRegion? drag;
+        private ReferenceImageArrow? arrow;
+        private ReferenceImageArrow? arrowDrag;
+
+        public ReferenceImageArrow? Arrow
+        {
+            get => arrow;
+            set { arrow = value; InvalidateVisual(); }
+        }
+
 
         public event Action<ReferenceImageRegion?>? SelectionChanged;
         public bool IsDragging => pointer is not null;
@@ -108,13 +195,7 @@ internal sealed class ReferenceImageRegionWindow : Window
         }
 
         private Rect FullSource => new(0, 0, image.PixelSize.Width, image.PixelSize.Height);
-        private Rect Fit(Rect source)
-        {
-            var scale = Math.Min(Bounds.Width / source.Width, Bounds.Height / source.Height);
-            var width = source.Width * scale;
-            var height = source.Height * scale;
-            return new Rect((Bounds.Width - width) / 2, (Bounds.Height - height) / 2, width, height);
-        }
+        private Rect Fit(Rect source) => ReferenceImageLayout.Fit(Bounds.Size, source.Size);
 
         private Rect Pixels(ReferenceImageRegion selection)
         {
@@ -136,6 +217,13 @@ internal sealed class ReferenceImageRegionWindow : Window
             context.DrawImage(image, new Rect(source.X * scaleX, source.Y * scaleY,
                 source.Width * scaleX, source.Height * scaleY), destination);
 
+            if (pointWithArrow)
+            {
+                var preview = pointer is null ? Arrow : arrowDrag ?? Arrow;
+                if (preview is { } mark) DrawArrow(context, destination, mark);
+                return;
+            }
+
             if (!select || selected is not { } selection) return;
             var selectedPixels = Pixels(selection);
             var scale = destination.Width / FullSource.Width;
@@ -143,6 +231,23 @@ internal sealed class ReferenceImageRegionWindow : Window
                 selectedPixels.Width * scale, selectedPixels.Height * scale);
             context.DrawRectangle(null, SelectionShadow, box);
             context.DrawRectangle(null, SelectionBorder, box);
+        }
+
+        private void DrawArrow(DrawingContext context, Rect destination, ReferenceImageArrow mark)
+        {
+            var (tail, tip, left, right, width) = mark.Geometry(FullSource.Size);
+            var scale = destination.Width / FullSource.Width;
+            Point Position(Point p) => new(destination.X + p.X * scale, destination.Y + p.Y * scale);
+            void Stroke(IBrush brush, double thickness)
+            {
+                var pen = new Pen(brush, thickness * scale, lineCap: PenLineCap.Round);
+                context.DrawLine(pen, Position(tail), Position(tip));
+                context.DrawLine(pen, Position(left), Position(tip));
+                context.DrawLine(pen, Position(right), Position(tip));
+            }
+            using var clip = context.PushClip(destination);
+            Stroke(Brushes.Black, width * 2);
+            Stroke(new SolidColorBrush(Color.FromUInt32(ReferenceImageMark.Highlight)), width);
         }
 
         protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -170,7 +275,8 @@ internal sealed class ReferenceImageRegionWindow : Window
             base.OnPointerReleased(e);
             if (pointer != e.Pointer || e.InitialPressMouseButton != MouseButton.Left) return;
             UpdateDrag(e.GetPosition(this));
-            Region = drag ?? Region;
+            if (pointWithArrow) Arrow = arrowDrag ?? Arrow;
+            else Region = drag ?? Region;
             pointer = null;
             e.Pointer.Capture(null);
             SelectionChanged?.Invoke(Region);
@@ -183,20 +289,18 @@ internal sealed class ReferenceImageRegionWindow : Window
             if (pointer != e.Pointer) return;
             pointer = null;
             drag = null;
+            arrowDrag = null;
             InvalidateVisual();
             SelectionChanged?.Invoke(Region);
         }
 
-        private Point Relative(Point p)
-        {
-            var imageBounds = Fit(FullSource);
-            return new Point((p.X - imageBounds.X) / imageBounds.Width, (p.Y - imageBounds.Y) / imageBounds.Height);
-        }
+        private Point Relative(Point p) => ReferenceImageLayout.Relative(Fit(FullSource), p);
 
         private void UpdateDrag(Point p)
         {
             var end = Relative(p);
-            drag = ReferenceImageRegion.FromDrag(start.X, start.Y, end.X, end.Y);
+            if (pointWithArrow) arrowDrag = ReferenceImageArrow.FromDrag(start, end, FullSource.Size);
+            else drag = ReferenceImageRegion.FromDrag(start.X, start.Y, end.X, end.Y);
             InvalidateVisual();
             SelectionChanged?.Invoke(drag);
         }

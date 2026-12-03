@@ -904,11 +904,12 @@ internal sealed class AgentChat : UserControl
         ToolTip.SetTip(label, attachment.Name);
         var select = new Button { Content = "Select region" };
         AutomationProperties.SetName(select, "Select region in " + attachment.Name);
+        var mark = new Button { Content = "Point with arrow" };
+        AutomationProperties.SetName(mark, "Point with arrow in " + attachment.Name);
         var clear = new Button { Content = "Remove region" };
-        AutomationProperties.SetName(clear, "Remove region from " + attachment.Name);
         var remove = new Button { Content = "×" };
         AutomationProperties.SetName(remove, "Remove image " + attachment.Name);
-        var imageActions = new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { select, clear, remove } };
+        var imageActions = new WrapPanel { ItemSpacing = 6, LineSpacing = 4, Children = { select, mark, clear, remove } };
         chip.Children.Add(label);
         chip.Children.Add(selectionStatus);
         chip.Children.Add(imageActions);
@@ -916,9 +917,13 @@ internal sealed class AgentChat : UserControl
         void RefreshChip()
         {
             var selected = entry.Attachment.Selection is not null;
-            selectionStatus.IsVisible = selected;
-            AutomationProperties.SetHelpText(select, selected ? "Region only. Open the preview to adjust it." : "The whole image will be sent.");
-            clear.IsVisible = selected;
+            var marked = entry.Attachment.Mark is not null;
+            selectionStatus.Text = marked ? "Full image with arrow" : "Region only";
+            selectionStatus.IsVisible = selected || marked;
+            AutomationProperties.SetHelpText(select, selected ? "Region only. Open the preview to adjust it." : "Send a cropped region.");
+            clear.Content = marked ? "Remove arrow" : "Remove region";
+            AutomationProperties.SetName(clear, $"{clear.Content} from {attachment.Name}");
+            clear.IsVisible = selected || marked;
         }
 
         select.Click += async (_, _) =>
@@ -926,9 +931,14 @@ internal sealed class AgentChat : UserControl
             await EditImageRegion(entry);
             RefreshChip();
         };
+        mark.Click += async (_, _) =>
+        {
+            await EditImageRegion(entry, pointWithArrow: true);
+            RefreshChip();
+        };
         clear.Click += (_, _) =>
         {
-            entry.Attachment = entry.Attachment with { Selection = null };
+            entry.Attachment = entry.Attachment with { Selection = null, Mark = null };
             status.Text = "Whole image ready to send.";
             RefreshChip();
         };
@@ -946,19 +956,20 @@ internal sealed class AgentChat : UserControl
         imageChips.IsVisible = true;
     }
 
-    private async Task EditImageRegion(DraftImage image)
+    private async Task EditImageRegion(DraftImage image, bool pointWithArrow = false)
     {
         if (!send.IsEnabled || TopLevel.GetTopLevel(this) is not Window owner) return;
         try
         {
-            var dialog = new ReferenceImageRegionWindow(image.Attachment);
+            var dialog = new ReferenceImageRegionWindow(image.Attachment, pointWithArrow);
             imageRegionWindow = dialog;
             Controls();
-            var selection = await dialog.ShowDialog<ReferenceImageSelection?>(owner);
-            if (!closing && selection is not null && images.Contains(image))
+            var edited = await dialog.ShowDialog<ReferenceImageAttachment?>(owner);
+            if (!closing && edited is not null && images.Contains(image))
             {
-                image.Attachment = image.Attachment with { Selection = selection };
-                status.Text = "Image region ready to send.";
+                image.Attachment = edited;
+                status.Text = edited.Mark is not null ? "Image with arrow ready to send." :
+                    edited.Selection is not null ? "Image region ready to send." : "Whole image ready to send.";
             }
         }
         catch (Exception error) when (error is ArgumentException or IOException or InvalidOperationException)
@@ -998,8 +1009,8 @@ internal sealed class AgentChat : UserControl
             ? brief.Revising ? RevisionContext : InterviewContext :
             string.Join("\n\n", new[] { gameplayToolContext, replayToolContext, acceptedBrief }.OfType<string>());
         var payload = string.IsNullOrEmpty(context) ? text : text + "\n\n" + context;
-        var regions = string.Join('\n', images.Select((entry, index) => entry.Attachment.RegionNote(index)).OfType<string>());
-        if (regions.Length != 0) payload += "\n\n" + regions;
+        var imageNotes = string.Join('\n', images.Select((entry, index) => entry.Attachment.EditNote(index)).OfType<string>());
+        if (imageNotes.Length != 0) payload += "\n\n" + imageNotes;
         Append("\nYou: " + text + names + "\n\n" + ProviderName + ": "); status.Text = "Working…";
         try
         {

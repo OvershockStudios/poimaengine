@@ -49,12 +49,15 @@ internal sealed record ReferenceImageSelection(ReferenceImageRegion Region, Agen
     }
 }
 
-internal sealed record ReferenceImageAttachment(string Name, AgentImage Original, ReferenceImageSelection? Selection = null)
+internal sealed record ReferenceImageAttachment(string Name, AgentImage Original, ReferenceImageSelection? Selection = null, ReferenceImageMark? Mark = null)
 {
-    public AgentImage OutgoingImage => Selection?.Crop ?? Original;
+    public AgentImage OutgoingImage => Mark?.Image ?? Selection?.Crop ?? Original;
 
-    public string? RegionNote(int index)
+    public string? EditNote(int index)
     {
+        if (Mark is { Arrow: var arrow })
+            return FormattableString.Invariant(
+                $"Image attachment {index + 1} shows the full reference {JsonSerializer.Serialize(Name)} with an arrow pointing to ({arrow.Tip.X:0.######}, {arrow.Tip.Y:0.######}) in normalized coordinates from its top-left. The arrow is the creator’s annotation.");
         if (Selection is not { Region: var region }) return null;
         return FormattableString.Invariant(
             $"Image attachment {index + 1} is a cropped region of {JsonSerializer.Serialize(Name)}. Its normalized bounds from the original image’s top-left (left, top, width, height) are ({region.Left:0.######}, {region.Top:0.######}, {region.Width:0.######}, {region.Height:0.######}).");

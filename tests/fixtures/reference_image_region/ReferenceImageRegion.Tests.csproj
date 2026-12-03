@@ -12,6 +12,7 @@
     <None Include="../../../third_party/inter/Inter-Regular.ttf" Link="Inter-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../../desktop/Poima.AgentHost/AgentImage.cs" Link="AgentImage.cs" />
     <Compile Include="../../../desktop/Poima.Editor/ReferenceImage.cs" Link="ReferenceImage.cs" />
+    <Compile Include="../../../desktop/Poima.Editor/ReferenceImageArrow.cs" Link="ReferenceImageArrow.cs" />
     <Compile Include="../../../desktop/Poima.Editor/ReferenceImageRegion.cs" Link="ReferenceImageRegion.cs" />
   </ItemGroup>
 </Project>
