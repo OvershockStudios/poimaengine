@@ -33,7 +33,7 @@ internal static class WindowsGameplayTools
         {
             var tools = detected;
             string? detectionError = null;
-            try { tools ??= await WindowsBuildToolchain.DetectAsync().ConfigureAwait(false); }
+            try { tools ??= await WindowsBuildToolchain.DetectAsync(probeCppWithoutDotnet: false).ConfigureAwait(false); }
             catch (Exception error) when (IsSetupError(error)) { detectionError = error.Message; }
             var python = Path.Combine(PackageDirectory, "publisher-python", "python.exe");
             var parent = Path.GetDirectoryName(project.Root)
@@ -87,7 +87,12 @@ internal static class WindowsGameplayTools
                 Publishing for standalone distribution requires Set up gameplay builds.
                 """;
             var canCompile = tools?.Ready == true;
-            var status = tools?.Summary ?? $"Couldn’t check installed gameplay build tools. {detectionError}";
+            var status = tools switch
+            {
+                { Dotnet: null } => "Install the x64 .NET 10 SDK to compile C# gameplay.",
+                not null => tools.Summary,
+                _ => $"Couldn’t check installed gameplay build tools. {detectionError}"
+            };
             if (!canCompile) status += " Scene editing, export, and verification are ready.";
             return options with { InstalledDevelopmentProfiles = profilePath, InstalledGameplayBuildToolsReady = canCompile,
                 InstalledManagedPreviewSdk = tools?.Dotnet,

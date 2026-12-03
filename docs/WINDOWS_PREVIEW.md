@@ -113,10 +113,12 @@ Use **Set up gameplay builds** to install MSVC and a Windows SDK when you
 want to publish new C# gameplay for standalone export. The full build tools
 profile also enables agent C# source editing and attachment of published
 modules. The managed starter preview and Native AOT publishing have separate
-permissions when both workflows are available. Without an SDK, **Create without build tools** gives you scene
-editing, standalone export, and gameplay verification with engine components
-and any already attached Native AOT module. **Back** returns to the project
-form and keeps the name you entered.
+permissions when both workflows are available. **Create project** opens the
+starter directly, including on a machine without the .NET SDK or C++ build
+tools. You can play, edit scenes, verify gameplay and export a standalone game
+using the engine components and any already attached Native AOT module. Open
+**Set up gameplay builds** from Home or from your project when you want to
+compile C# changes.
 
 If Visual Studio Installer opens, add **Desktop development
 with C++** with x64 MSVC and a Windows SDK, then return to Poima and select

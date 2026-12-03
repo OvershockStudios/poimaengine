@@ -43,7 +43,10 @@ internal sealed record WindowsBuildToolchain(string? Dotnet, MsvcTools? Msvc, Wi
     }
 
     [SupportedOSPlatform("windows")]
-    public static async Task<WindowsBuildToolchain> DetectAsync()
+    public static Task<WindowsBuildToolchain> DetectAsync() => DetectAsync(probeCppWithoutDotnet: true);
+
+    [SupportedOSPlatform("windows")]
+    internal static async Task<WindowsBuildToolchain> DetectAsync(bool probeCppWithoutDotnet)
     {
         var user = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -51,6 +54,7 @@ internal sealed record WindowsBuildToolchain(string? Dotnet, MsvcTools? Msvc, Wi
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "dotnet"),
             Path.Combine(local, "Microsoft", "dotnet"), Path.Combine(user, ".dotnet") };
         var dotnet = FindDotnet(roots);
+        if (dotnet is null && !probeCppWithoutDotnet) return new(null, null, null);
         var kits = Registry.GetValue(@"HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows Kits\Installed Roots", "KitsRoot10", null) as string;
         var sdk = FindWindowsSdk(kits);
         var vswhere = Path.Combine(VsInstallerDirectory, "vswhere.exe");

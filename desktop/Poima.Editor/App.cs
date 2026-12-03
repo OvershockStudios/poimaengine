@@ -39,7 +39,7 @@ public sealed class App : Application
             {
                 var projectsDirectory = Program.ProjectsDirectory ?? LauncherWindow.DefaultProjectsDirectory;
                 var recentProjects = new CreatorRecentProjects(projectsDirectory);
-                var launcher = new LauncherWindow(async (selected, advanced, tools, created) =>
+                var launcher = new LauncherWindow(async (selected, advanced, created) =>
                 {
                     var previous = desktop.MainWindow!;
                     var launch = LaunchOptions.Parse([selected.World], selected) with
@@ -48,7 +48,7 @@ public sealed class App : Application
                         HomeProjectsDirectory = Program.ProjectsDirectory,
                         SoftwareUi = Program.LauncherSoftwareUi
                     };
-                    launch = await WindowsGameplayTools.ConfigureAsync(launch, selected, tools);
+                    launch = await WindowsGameplayTools.ConfigureAsync(launch, selected);
                     if (!previous.IsVisible) return;
                     if (advanced) OpenEditor(desktop, launch);
                     else desktop.MainWindow = new CreatorWindow(selected, launch, beginInterview: created);

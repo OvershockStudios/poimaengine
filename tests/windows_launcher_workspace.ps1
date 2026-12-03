@@ -10,6 +10,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Output,
     [Parameter(ParameterSetName = 'Launcher')][switch]$WithBuildCheck,
     [Parameter(ParameterSetName = 'Launcher')][switch]$ExpectBuildSetup,
+    [switch]$ExpectToolsOptional,
     [Parameter(ParameterSetName = 'Launcher')][switch]$ExpectCompactStart,
     [Parameter(ParameterSetName = 'Launcher')][switch]$WithFirstPlay,
     [Parameter(ParameterSetName = 'Launcher')][switch]$WithProjectRecovery,
@@ -18,7 +19,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-if ($WithBuildCheck -and $ExpectBuildSetup) { throw 'Choose the installed or unavailable build-tools path.' }
+if (($WithBuildCheck -and ($ExpectBuildSetup -or $ExpectToolsOptional)) -or
+    ($ExpectBuildSetup -and $ExpectToolsOptional)) { throw 'Choose the installed or unavailable build-tools path.' }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type @'
 using System;
@@ -445,8 +447,96 @@ function Check-SplashSettings($Workspace, $ProjectPath, [switch]$StartupRender) 
     }
 }
 
+function New-WorkspaceFromHome {
+    $creatorHomeWindow = Wait-For 'installed creator home' { Window $creator 'Poima' }
+    if ($WithBuildCheck) { Check-GameplayBuild $creatorHomeWindow }
+    if ($ExpectToolsOptional) {
+        Invoke-Button $creatorHomeWindow 'Set up gameplay builds'
+        $setup = Wait-For 'explicit gameplay setup' { Window $creator 'Set up gameplay builds' }
+        $null = Wait-For 'missing SDK in explicit setup' {
+            (Element $setup 'Done') -and (
+                (Visible-Element $setup 'Install .NET 10 SDK') -or (Visible-Element $setup 'Open .NET downloads'))
+        }
+        Invoke-Button $setup 'Done'
+        $null = Wait-For 'closed explicit setup' { !(Window $creator 'Set up gameplay builds') }
+        $report.checks.setup_opened_and_closed_explicitly = $true
+    }
+    $field = Wait-For 'new project name' { Element $creatorHomeWindow 'Project name' }
+    Set-Field $field 'Portable Starter'
+    $projectPath = Join-Path $projects 'Portable Starter\project.poimaproject'
+    Invoke-Button $creatorHomeWindow 'Create project'
+    if ($ExpectBuildSetup) {
+        $setup = Wait-For 'setup before project creation' { Window $creator 'Set up gameplay builds' }
+        $statusId = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,
+            'gameplay-build-status')
+        $message = Wait-For 'build setup result' { $setup.FindFirst([Windows.Automation.TreeScope]::Descendants, $statusId) }
+        $report.checks.build_probe_reported_error = $message.Current.Name -like '*check the installed build tools*'
+        if (Test-Path -LiteralPath (Split-Path -Parent $projectPath)) { throw 'Setup began after the project was created.' }
+        Invoke-Button $setup 'Back'
+        $null = Wait-For 'return to project form' { Element $creatorHomeWindow 'Create project' }
+        if ($field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -cne 'Portable Starter' -or
+            (Test-Path -LiteralPath (Split-Path -Parent $projectPath))) {
+            throw 'Returning from setup changed the draft or created its folder.'
+        }
+        $report.checks.setup_back_preserved_draft = $true
+        Invoke-Button $creatorHomeWindow 'Create project'
+        $setup = Wait-For 'reopen setup from project form' { Window $creator 'Set up gameplay builds' }
+        Invoke-Button $setup 'Create without build tools'
+    }
+    $null = Wait-For 'new portable project' {
+        if ($ExpectToolsOptional -and (Window $creator 'Set up gameplay builds')) {
+            throw 'Project creation opened the setup dialog.'
+        }
+        Test-Path -LiteralPath $projectPath -PathType Leaf
+    }
+    $workspace = Wait-For 'installed workspace' {
+        $creator.Refresh()
+        $hwnd = $creator.MainWindowHandle
+        if ($hwnd -eq [IntPtr]::Zero) { return }
+        $candidate = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
+        if ($candidate.Current.Name -like 'Portable Starter*Poima Creator') { $candidate }
+    }
+    $null = Wait-For 'installed workspace play control' { Element $workspace 'Play project' }
+    if ($WithBuildCheck -or $ExpectBuildSetup -or $ExpectToolsOptional) {
+        $project = Get-Content -Raw -LiteralPath $projectPath | ConvertFrom-Json
+        $profiles = Join-Path $projects ".poima-build\$($project.project_id)\profiles.json"
+        if ($WithBuildCheck) {
+            $profile = (Get-Content -Raw -LiteralPath $profiles | ConvertFrom-Json).profiles[0]
+            if ($profile.name -cne 'creator' -or $profile.project_root -cne (Split-Path -Parent $projectPath)) {
+                throw 'The new project received the wrong build profile.'
+            }
+            $report.checks.project_build_profile_configured = $true
+        }
+        else {
+            $profile = (Get-Content -Raw -LiteralPath $profiles | ConvertFrom-Json).profiles[0]
+            if ($profile.precompiled_only -ne $true -or $profile.name -cne 'creator' -or
+                $profile.project_root -cne (Split-Path -Parent $projectPath) -or
+                $profile.PSObject.Properties.Name -contains 'dotnet') {
+                throw 'Continuing without tools did not configure the compiler-free project profile.'
+            }
+            $report.checks.project_precompiled_verification_configured = $true
+            $null = Wait-For 'setup available in the created project' { Element $workspace 'Set up gameplay builds' }
+            $report.checks.project_created_without_tools = $true
+        }
+    }
+    $report.checks.portable_project_created = $true
+    $report.checks.creator_editor_sha256 = Hash $editorPath
+    return $projectPath, $workspace
+}
+
 $before = SettingsHash
 try {
+    if ($directCreator -and $ExpectToolsOptional) {
+        $creator = Start-Process -FilePath $editorPath -ArgumentList @('--projects', ('"' + $projects + '"'), '--software-ui') `
+            -WorkingDirectory $installed -PassThru
+        $null = $creator.Handle
+        $null = New-WorkspaceFromHome
+        $report.checks.creator_cli_sha256 = Hash $cli
+        Close-ProcessWindow $creator
+        $report.checks.creator_exit = $creator.ExitCode
+        $report.passed = $true
+        return
+    }
     if ($directCreator) {
         $projectName = 'Export Settings Check'
         $projectRoot = Join-Path $run $projectName
@@ -515,63 +605,7 @@ try {
             Where-Object { $_.Path -ieq $editorPath } | Select-Object -First 1
     }
     $null = $creator.Handle
-    $creatorHomeWindow = Wait-For 'installed creator home' { Window $creator 'Poima' }
-    if ($WithBuildCheck) { Check-GameplayBuild $creatorHomeWindow }
-    $field = Wait-For 'new project name' { Element $creatorHomeWindow 'Project name' }
-    Set-Field $field 'Portable Starter'
-    $projectPath = Join-Path $projects 'Portable Starter\project.poimaproject'
-    Invoke-Button $creatorHomeWindow 'Create project'
-    if ($ExpectBuildSetup) {
-        $setup = Wait-For 'setup before project creation' { Window $creator 'Set up gameplay builds' }
-        $statusId = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,
-            'gameplay-build-status')
-        $message = Wait-For 'build setup result' { $setup.FindFirst([Windows.Automation.TreeScope]::Descendants, $statusId) }
-        $report.checks.build_probe_reported_error = $message.Current.Name -like '*check the installed build tools*'
-        if (Test-Path -LiteralPath (Split-Path -Parent $projectPath)) { throw 'Setup began after the project was created.' }
-        Invoke-Button $setup 'Back'
-        $null = Wait-For 'return to project form' { Element $creatorHomeWindow 'Create project' }
-        if ($field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).Current.Value -cne 'Portable Starter' -or
-            (Test-Path -LiteralPath (Split-Path -Parent $projectPath))) {
-            throw 'Returning from setup changed the draft or created its folder.'
-        }
-        $report.checks.setup_back_preserved_draft = $true
-        Invoke-Button $creatorHomeWindow 'Create project'
-        $setup = Wait-For 'reopen setup from project form' { Window $creator 'Set up gameplay builds' }
-        Invoke-Button $setup 'Create without build tools'
-    }
-    $null = Wait-For 'new portable project' { Test-Path -LiteralPath $projectPath -PathType Leaf }
-    $workspace = Wait-For 'installed workspace' {
-        $creator.Refresh()
-        $hwnd = $creator.MainWindowHandle
-        if ($hwnd -eq [IntPtr]::Zero) { return }
-        $candidate = [Windows.Automation.AutomationElement]::FromHandle($hwnd)
-        if ($candidate.Current.Name -like 'Portable Starter*Poima Creator') { $candidate }
-    }
-    $null = Wait-For 'installed workspace play control' { Element $workspace 'Play project' }
-    if ($WithBuildCheck -or $ExpectBuildSetup) {
-        $project = Get-Content -Raw -LiteralPath $projectPath | ConvertFrom-Json
-        $profiles = Join-Path $projects ".poima-build\$($project.project_id)\profiles.json"
-        if ($WithBuildCheck) {
-            $profile = (Get-Content -Raw -LiteralPath $profiles | ConvertFrom-Json).profiles[0]
-            if ($profile.name -cne 'creator' -or $profile.project_root -cne (Split-Path -Parent $projectPath)) {
-                throw 'The new project received the wrong build profile.'
-            }
-            $report.checks.project_build_profile_configured = $true
-        }
-        else {
-            $profile = (Get-Content -Raw -LiteralPath $profiles | ConvertFrom-Json).profiles[0]
-            if ($profile.precompiled_only -ne $true -or $profile.name -cne 'creator' -or
-                $profile.project_root -cne (Split-Path -Parent $projectPath) -or
-                $profile.PSObject.Properties.Name -contains 'dotnet') {
-                throw 'Continuing without tools did not configure the compiler-free project profile.'
-            }
-            $report.checks.project_precompiled_verification_configured = $true
-            $null = Wait-For 'setup available in the created project' { Element $workspace 'Set up gameplay builds' }
-            $report.checks.project_created_without_tools = $true
-        }
-    }
-    $report.checks.portable_project_created = $true
-    $report.checks.creator_editor_sha256 = Hash $editorPath
+    $projectPath, $workspace = New-WorkspaceFromHome
     if ($WithFirstPlay) { Check-FirstPlay $workspace $projectPath }
     if ($WithSplashSettings -or $WithStartupRenderSettings) {
         Check-SplashSettings $workspace $projectPath -StartupRender:$WithStartupRenderSettings

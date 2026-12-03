@@ -11,7 +11,7 @@ namespace Poima.Editor;
 
 internal sealed class LauncherWindow : Window
 {
-    private readonly Func<ProjectLocation, bool, WindowsBuildToolchain?, bool, Task> openProject;
+    private readonly Func<ProjectLocation, bool, bool, Task> openProject;
     private readonly string projectsDirectory;
     internal static string DefaultProjectsDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Poima Projects");
@@ -20,7 +20,7 @@ internal sealed class LauncherWindow : Window
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
     private readonly CheckBox advanced = new() { Content = "Open in the full editor" };
 
-    public LauncherWindow(Func<ProjectLocation, bool, WindowsBuildToolchain?, bool, Task> openProject, string projectsDirectory, CreatorRecentProjects recentProjects)
+    public LauncherWindow(Func<ProjectLocation, bool, bool, Task> openProject, string projectsDirectory, CreatorRecentProjects recentProjects)
     {
         this.openProject = openProject;
         this.projectsDirectory = projectsDirectory;
@@ -142,33 +142,26 @@ internal sealed class LauncherWindow : Window
             name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException("Enter a valid project folder name.");
         WindowsVulkanLoader.RequireSystemLoader();
-        WindowsBuildToolchain? tools = null;
-        if (CanSetUpBuilds)
-        {
-            status.Text = "Checking gameplay build tools…";
-            status.Foreground = EditorTheme.Brush("#B4ACB2");
-            status.IsVisible = true;
-            try { tools = await GameplaySetupWindow.BeforeCreateAsync(this); }
-            finally { status.IsVisible = false; }
-            if (tools is null) return;
-        }
+        status.Text = "Creating the starter project…";
+        status.Foreground = EditorTheme.Brush("#B4ACB2");
+        status.IsVisible = true;
         Directory.CreateDirectory(parent);
         string[] arguments = ["create", Path.Combine(parent, name), "--name", name];
         if (WindowsGameplayTools.HasAuthoringPack) arguments = [.. arguments, "--gameplay"];
         var created = await ProjectFiles.Command(arguments);
-        await Open(created.GetProperty("manifest").GetString()!, tools, created: true);
+        await Open(created.GetProperty("manifest").GetString()!, created: true);
     }
 
     private static bool CanSetUpBuilds => OperatingSystem.IsWindows() && WindowsGameplayTools.HasAuthoringPack &&
         Program.LauncherDevelopmentProfiles is null;
 
-    private async Task Open(string manifest, WindowsBuildToolchain? tools = null, bool created = false, string? expectedProjectId = null)
+    private async Task Open(string manifest, bool created = false, string? expectedProjectId = null)
     {
         WindowsVulkanLoader.RequireSystemLoader();
         var selected = await ProjectFiles.Open(manifest);
         if (expectedProjectId is not null && selected.ProjectId != expectedProjectId)
             throw new InvalidOperationException("This location now contains a different project. Use Open project from disk to open it.");
-        if (IsVisible) await openProject(selected, advanced.IsChecked == true, tools, created);
+        if (IsVisible) await openProject(selected, advanced.IsChecked == true, created);
     }
 
     private async Task ChooseFolder()

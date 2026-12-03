@@ -185,10 +185,15 @@ For 0.0.310 or later, add `-WithBuildCheck` to exercise **Test gameplay
 build** before creating the project. This check uses the installed Microsoft
 toolchain with an empty .NET package directory and the system PATH. It runs
 the starter, cancels an active second build, retries through the dialog, and
-checks the project received its own build profile. On a machine with missing
-tools, use `-ExpectBuildSetup` with 0.0.313 or later to check that **Back**
+checks the project received its own build profile. For earlier packages with a
+setup dialog during project creation, use `-ExpectBuildSetup` on a machine with
+missing tools to check that **Back**
 keeps the draft project name and that **Create without build tools** opens
-the project with setup still available.
+the project with setup still available. With current packages, use
+`-ExpectToolsOptional` on a Windows machine without the x64 .NET 10 SDK.
+It checks that the explicit setup dialog can be opened and dismissed, then
+creates a project directly from Home and checks the compiler-free profile.
+The switch also supports `-Editor` with a prepared desktop candidate.
 
 For 0.0.331 or later, add `-ExpectCompactStart -WithFirstPlay` to check the
 first-run actions, local package install, accessible icon names and first

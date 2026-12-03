@@ -21,21 +21,15 @@ internal sealed class GameplaySetupWindow : Window
     private readonly Button test = new() { Content = "Test gameplay build", IsVisible = false };
     private readonly Button cancelTest = new() { Content = "Cancel test", IsVisible = false };
     private readonly Button done = new() { Content = "Done" };
-    private readonly Button skip = new() { Content = "Create without build tools", IsVisible = false };
-    private readonly Button back = new() { Content = "Back", IsCancel = true, IsVisible = false };
     private readonly Button dotnetDownload = new() { Content = "Open .NET downloads", IsVisible = false };
     private readonly Button cppDownload = new() { Content = "Open C++ setup guide", IsVisible = false };
     private WindowsBuildToolchain? current;
     private CancellationTokenSource? buildTest;
     private bool busy;
-    private readonly bool forProject;
     private readonly bool allowManagedPreview;
 
-    public GameplaySetupWindow(bool allowManagedPreview = false) : this(false, allowManagedPreview) { }
-
-    private GameplaySetupWindow(bool forProject, bool allowManagedPreview)
+    public GameplaySetupWindow(bool allowManagedPreview = false)
     {
-        this.forProject = forProject;
         this.allowManagedPreview = allowManagedPreview;
         Title = "Set up gameplay builds";
         Width = 575; MinWidth = 480; SizeToContent = SizeToContent.Height;
@@ -48,22 +42,19 @@ internal sealed class GameplaySetupWindow : Window
         done.Foreground = EditorTheme.Brush("#F7E8EB");
         var body = new StackPanel { Margin = new Thickness(26), Spacing = 16 };
         body.Children.Add(new TextBlock { Text = "Gameplay build tools", FontSize = 24, FontWeight = FontWeight.SemiBold });
-        body.Children.Add(new TextBlock { Text = forProject
-            ? "The .NET SDK builds C# previews. Standalone C# games also need the C++ build tools. You can set up either later."
-            : "The .NET SDK builds C# previews. Standalone C# games also need the C++ build tools.",
+        body.Children.Add(new TextBlock { Text = "The .NET SDK builds C# previews. Standalone C# games also need the C++ build tools.",
             TextWrapping = TextWrapping.Wrap });
         body.Children.Add(ToolRow("x64 .NET 10 SDK", dotnetState, dotnet, dotnetDownload));
         body.Children.Add(ToolRow("C++ build tools", cppState, cpp, cppDownload));
         body.Children.Add(message);
         body.Children.Add(new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right,
-            ItemSpacing = 8, LineSpacing = 8, Children = { check, test, cancelTest, back, skip, done } });
+            ItemSpacing = 8, LineSpacing = 8, Children = { check, test, cancelTest, done } });
         Content = body;
 
         AutomationProperties.SetName(dotnetState, ".NET setup status");
         AutomationProperties.SetName(cppState, "C++ setup status");
         AutomationProperties.SetAutomationId(message, "gameplay-build-status");
-        if (!forProject) Opened += async (_, _) => await RunAsync(ProbeAsync);
-        else done.Content = "Create project";
+        Opened += async (_, _) => await RunAsync(ProbeAsync);
         check.Click += async (_, _) => await RunAsync(ProbeAsync);
         test.Click += async (_, _) => await RunAsync(TestBuildAsync);
         cancelTest.Click += (_, _) =>
@@ -76,27 +67,8 @@ internal sealed class GameplaySetupWindow : Window
         cpp.Click += async (_, _) => await RunAsync(() => InstallAsync(WindowsBuildDependency.Cpp));
         dotnetDownload.Click += async (_, _) => await RunAsync(() => OpenGuideAsync(WindowsBuildDependency.Dotnet));
         cppDownload.Click += async (_, _) => await RunAsync(() => OpenGuideAsync(WindowsBuildDependency.Cpp));
-        back.Click += (_, _) => Close(false);
-        skip.Click += (_, _) => Close(true);
         done.Click += (_, _) => Close(AcceptedTools);
         Closing += (_, args) => args.Cancel = busy;
-    }
-
-    public static async Task<WindowsBuildToolchain?> BeforeCreateAsync(Window owner)
-    {
-        if (!OperatingSystem.IsWindows()) return null;
-        WindowsBuildToolchain? detected = null;
-        string? detectionError = null;
-        try { detected = await Task.Run(WindowsBuildToolchain.DetectAsync); }
-        catch (Exception error) when (IsSetupError(error)) { detectionError = error.Message; }
-        if (!owner.IsVisible) return null;
-        if (detected?.Dotnet is not null) return detected;
-
-        var setup = new GameplaySetupWindow(forProject: true, allowManagedPreview: true);
-        if (detected is not null) setup.ShowTools(detected);
-        else setup.ShowDetectionError(detectionError!);
-        setup.UpdateButtons();
-        return await setup.ShowDialog<bool>(owner) ? setup.current ?? new(null, null, null) : null;
     }
 
     private static TextBlock RowStatus() => new()
@@ -219,10 +191,7 @@ internal sealed class GameplaySetupWindow : Window
     private void UpdateButtons()
     {
         check.IsEnabled = done.IsEnabled = test.IsEnabled = dotnet.IsEnabled = cpp.IsEnabled =
-            dotnetDownload.IsEnabled = cppDownload.IsEnabled = skip.IsEnabled = back.IsEnabled = !busy;
-        done.IsVisible = !forProject || AcceptedTools;
-        skip.IsVisible = forProject && !AcceptedTools;
-        back.IsVisible = forProject;
+            dotnetDownload.IsEnabled = cppDownload.IsEnabled = !busy;
         test.IsVisible = current?.Ready == true;
         cancelTest.IsVisible = buildTest is not null;
         cancelTest.IsEnabled = buildTest is { IsCancellationRequested: false };
