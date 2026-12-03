@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.562
+
+- Creators can [approve their own game brief](docs/GAME_BRIEF.md) before connecting Codex, Claude Code or Antigravity. Approval saves the brief for the first build request.
+- Authoring-enabled Windows packages include the [VFX recipe tool and Beacon pulse sample](docs/WINDOWS_VFX.md). Agents can preview and apply a layered effect with the bundled Python interpreter.
+
 ## 0.0.561
 
 - A cloud layer can [obscure opaque terrain](docs/VOLUMETRIC_CLOUDS.md#reproduce-cloud-overlap-with-an-opaque-ridge) when it sits between the camera and the ground. Authors can opt into depth composition for single-sample views.
