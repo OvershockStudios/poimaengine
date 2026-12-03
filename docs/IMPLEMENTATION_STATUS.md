@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.548**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.549**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+An authored [audio room edge fade](AUDIO.md#give-a-room-a-reverberant-tail) blends the listener’s reverb toward a lower-priority room or dry air. On a moving archway crossing, a 1 m fade reduced the isolated reverb RMS from 0.000390 to 0.000106 at the measured threshold. A separate active-voice restore reproduced 49,600 audio frames. The measurements used offline native output.
 
 The [sole placement fitter](../examples/locomotion-yard/README.md#fit-a-manual-sole-placement) checks heel, center and toe contacts together with reach and joint limits before issuing a manual IK plan. Native Linux and Windows checks agreed on two supported poses and rejected a boot straddling a 120 mm step. Continuous stride planning remains open.
 

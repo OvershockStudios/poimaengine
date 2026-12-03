@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.549
+
+- Room authors can set a [listener fade distance](docs/AUDIO.md#give-a-room-a-reverberant-tail) so reverb changes gradually as a player crosses a doorway. Overlapping rooms blend in priority order.
+
 ## 0.0.548
 
 - Animation authors can [check a proposed foot placement](examples/locomotion-yard/README.md#fit-a-manual-sole-placement) against the support surface and the leg’s range of motion. When none of the proposed placements fits, the tool reports why each failed.
