@@ -6,9 +6,13 @@ installs tagged engine packages, or installs a local engine ZIP and matching
 manifest through **Install from ZIP…**.
 
 Extract the full ZIP to a writable folder on Windows x64 and open
-`Poima.Editor.exe`. Use an up-to-date Vulkan graphics driver to view and play
-games. Desktop controls can use software if Vulkan UI startup fails, so you
-can still open projects and run gameplay build setup.
+`Poima.Editor.exe`. Install an up-to-date GPU driver that provides the
+Windows Vulkan runtime. The native executable and desktop bridge load
+`vulkan-1.dll` at startup, including for headless commands and software
+desktop controls. The driver supplies this runtime. Building the engine
+from source uses the Vulkan SDK toolchain. If Vulkan UI startup fails
+after the loader is available, the desktop controls can use software.
+[Khronos Vulkan loader documentation](https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderApplicationInterface.md#directly-linking-to-the-loader)
 
 - **Play Collection Room** opens the bundled game. Use WASD and the mouse
   to move and aim, E to collect the three green cells, and Esc to exit.

@@ -25,7 +25,10 @@ contained Windows and System32 only, and did not resolve .NET, MSVC,
 DXC, glslangValidator, CMake or Ninja. The isolated desktop cohort used
 a fixture-owned .NET executable copy held open without sharing to
 exercise discovery recovery. System installations and the graphics
-driver remained in place. The earlier
+driver remained in place. Import table inspection found `vulkan-1.dll`
+in the native CLI and desktop bridge. Masking the Vulkan SDK kept the
+system loader available. Windows hosts with the loader absent are
+outside this witness. [Khronos Vulkan loader documentation](https://github.com/KhronosGroup/Vulkan-Loader/blob/main/docs/LoaderApplicationInterface.md#directly-linking-to-the-loader) The earlier
 [0.0.505 release test](m2-windows-creator-preview-505.md) provides the
 unmodified launcher install evidence separately.
 
