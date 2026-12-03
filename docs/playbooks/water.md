@@ -6,6 +6,7 @@
 
 | Task | Start with | Check in the game |
 | --- | --- | --- |
+| Steer wildlife through a surveyed basin | [Underwater School](../../examples/underwater-school/README.md) | Check separation, coordinated turns at walls, depth clearance and restoration during a turn. |
 | Splash where rain hits water | [Water contacts](../PARTICLES.md#splash-on-the-water-surface) | Match the impact to the committed water crossing. Verify cover and a rendered splash after save restoration. |
 | Float an authored prop | [Water buoyancy](../SHALLOW_WATER.md#float-a-dynamic-box) | Compare mass, displaced volume and lift, then verify float height, shoreline torque and save continuation. |
 | Carry a prop through a current | [Water currents](../SHALLOW_WATER.md#carry-floating-objects-with-a-current) | Compare signed face discharge with the prop's observed drift. Close a gate, check the water ledger, and reopen a save. |

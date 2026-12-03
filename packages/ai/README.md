@@ -377,3 +377,25 @@ interval intersection for stopped and moving inputs. The caller owns traffic
 timing, blocked-crossing recovery, and physical motion. The
 [Cart Crossing example](../../examples/cart-crossing/README.md) uses native
 kinematic motion and verifies progress after the cart clears.
+
+## School steering
+
+Use `SchoolSteering.Choose` for two to eight members with stable IDs,
+committed positions and measured velocities. Supply a shared heading,
+surveyed floor and surface heights, depth clearance and a `SchoolProfile`
+with cruise speed, spacing, target speed limit and acceleration. The
+helper combines heading, alignment, cohesion and separation. It uses
+stable ID order for aggregation and writes velocities in caller input
+order. The caller supplies the output span.
+
+Call once per fixed tick. Keep the water envelope in current game state.
+Measure movement from authoritative poses and preserve whatever observed
+history is needed after restore. The helper uses the depth envelope to
+limit the next vertical sample. It validates every supplied member before
+writing output. The game owns solid collision queries, horizontal bounds,
+shared turn policy and movement publication.
+
+[Underwater School](../../examples/underwater-school/README.md) demonstrates
+a surveyed still-water basin and native wall-triggered heading changes.
+The [managed checks](../../tests/ai_school_steering/Poima.SchoolSteering.Tests.csproj)
+exercise stable input ordering, separation, depth clearance and validation.

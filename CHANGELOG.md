@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.590
+
+- The optional AI package provides school steering for two to eight swimmers. In [Underwater School](examples/underwater-school/README.md), five swimmers turn together at basin walls and maintain separation through a saved turn.
+
 ## 0.0.589
 
 - The [authored pickup example](examples/hand-grip/README.md#pick-up-a-placed-prop-with-an-authored-clip) transfers a placed prop to an animated hand at contact and returns it to its rest anchor. The example includes a cancelled reach and checkpoint recovery.
