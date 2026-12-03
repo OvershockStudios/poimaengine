@@ -22,10 +22,10 @@ BOOT_VERTICES = {54: (88, 357, 116, 361), 55: (88, 357)}
 TICKS = 145
 
 
-def probes(world, asset, oracle):
+def probes(world, asset, oracle, vertices_by_node=BOOT_VERTICES):
     _, meshes, _ = decode_cooked((Path(str(world) + '.assets') / (asset + '.pmodel')).read_bytes(), oracle)
     pairs = {}
-    for node, vertices in BOOT_VERTICES.items():
+    for node, vertices in vertices_by_node.items():
         draw = hashlib.sha256(f'poima.instance.v1/{uid(RIG)}/node/{node}/primitive/0'.encode()).hexdigest()[:32]
         mesh = oracle.nodes[node]['mesh']
         cooked = {source: vertex for vertex, source in meshes[mesh]['mapping'].items()}
@@ -68,13 +68,13 @@ def holdout_departure(app, authored, mode):
         ops=[dict(op='navigation.set', asset=asset)]))['revision']
 
 
-def replay(args, mode, oracle, manifest, native):
+def replay(args, mode, oracle, manifest, native, owner=OwnedGame):
     args.courier_step = mode
     directory = args.output / mode
     directory.mkdir()
     world = directory / 'world.json'
     evidence = dict(calls=[], transport=[], owners=[])
-    app = OwnedGame(args, world, mode, evidence, time.monotonic() + 240, native, manifest)
+    app = owner(args, world, mode, evidence, time.monotonic() + 240, native, manifest)
     rows = []
     profile = courier_profile(args.courier_step_profile)
     try:

@@ -278,3 +278,35 @@ whole-tick samples from two to five. In the slower holdout, its worst
 reconstructed depth changed from 35.5 mm to 34.4 mm. The 0.610 s reference
 entry remains the default. Both phases still need swing clearance work
 before treating their sampled contact as a reliable foothold.
+
+### Fit a sampled swing-clearance correction
+
+The optional replay fixture first measures a stock phase-aligned run through
+its authored tread. Pass that run's `phase-aligned` directory to
+`tests/traversal_yard_swing_clearance.py --control`, with the same binary,
+assembly, manifest, hostfxr, bridge and Knight inputs as the courier test.
+Pass the same `--courier-step-profile` or `--holdout` flags if applicable,
+and select a fresh `--output` directory.
+
+The authoring experiment detects swept hazards while a boot's heel is
+well above the tread. It searches a bounded vertical lift along the
+original swing path, retaining the original ankle orientation and
+using the original knee position as the bend pole. The heel must stay
+elevated across the pulse. The other foot remains sourced from the
+original clip, and overlapping proposed pulses are declined. The
+replay uses guarded native IK commands for the sampled trajectory and
+disables the manual slot after the pulse. The planner records unsupported
+and unreachable cases. It requires a retained take of the pinned Knight
+with a fixed heading and this axis-aligned tread.
+
+Windows CoreCLR replays kept the same actor path and clip clock for each
+paired comparison. On the 100 mm reference tread, all six native sole
+witnesses cleared the tread after a 35 mm swing lift. The same planner,
+with its limits held constant, selected 40 mm for the slower departure
+holdout and 35 mm on the 110 mm tread. The worst of the six fixed-tick
+samples changed from −7.0 to +7.2 mm, −34.0 to +6.0 mm and −27.6 to +4.9 mm
+respectively. The reconstructed affected boot also cleared the tread
+between ticks. Its opposite boot can still skim the tread at sub-tick
+resolution. The largest planned joint step near the pulse rose by
+approximately 6–8°. These bounded authoring replays use sampled
+kinematics and leave the live game and authored phase defaults unchanged.
