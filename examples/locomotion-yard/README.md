@@ -370,6 +370,62 @@ paths for the binary, source, license and output. Results contain the original
 wire logs and a report in millimetres. Use the pinned original inputs in the
 [character library guide](../../docs/CHARACTER_LIBRARY.md#original-source).
 
+### Fit a manual sole placement
+
+Use [`fit_sole_contact.py`](fit_sole_contact.py) to choose a placement for one
+manual [two-bone IK](../../docs/TWO_BONE_IK.md) slot. Give it an explicitly
+sampled leg pose, calibrated boot markers, support triangles, and a finite
+list of placements in preference order. It tests the ankle target against
+the leg's reach, checks the predicted local joint rotations against the
+configured swing and twist limits, and measures the heel, center and toe
+against the supplied support. It returns one native `runtime.step.ik` entry
+or a `no_solution` result with the rejected candidates and their readings.
+
+```sh
+python3 examples/locomotion-yard/fit_sole_contact.py sole-profile.json > plan.json
+```
+
+Supply input positions in metres in the same rigid rig frame. Use logical
+XYZW joint rotations and angles in radians.
+
+| Field | Input |
+| --- | --- |
+| `entity`, `slot` | Live rig ID and its configured manual IK slot |
+| `root_parent_rotation`, `joints` | Sampled rig-frame parent rotation and three bones ordered root, middle and end |
+| `joints[]` | Rig-frame `position` and `rotation`, authored parent-local `reference_rotation`, local `limit_frame`, and `limits` with `twist_min`, `twist_max`, `swing_y`, `swing_z` |
+| `sole_up`, `markers` | Unit end-local sole normal and `heel`, `center`, and `toe` samples |
+| Marker | `bindings` with sampled `joint` (`root`, `middle` or `end`), local `offset` and `weight`, a `clearance_m` interval, and `max_normal_angle_rad` or null |
+| `supports` | 1–64 measured support triangles with upward winding |
+| `candidates` | 1–256 placements, each with sole `center`, desired rig-frame end `rotation`, and knee `pole` point |
+
+Keep the center rigidly bound to the end joint. For a skinned marker, keep
+the original normalized weights and bind-space contributions. An animated
+descendant such as a toe contributes in its nearest active chain bone's
+frame using the sampled descendant pose. A later action that changes the toe's
+local pose needs a fresh profile. The solver checks vertical clearance at the
+three projected points against the highest supplied triangle at each point.
+The orientation limit compares the end-local sole normal with the sampled
+support normal. A marker outside the triangle coverage rejects the candidate.
+
+Apply a returned entry only to the corresponding prepared pose, manual slot,
+and support geometry. Recheck the committed skinned markers and joint angles
+before using the placement in a take. The sampled checks cover the requested
+pose. Swept volumes, body balance, and contact handoff need their own motion
+observations. The tool searches the supplied candidates, so a `no_solution`
+result describes that finite set. A different placement, pole, or authored
+pelvis pose can change the feasible set.
+
+The original CC0 Knight fixture retains the exact input profile, planner
+output, and native requests and replies for feasible and rejected placements.
+
+```sh
+python3 tests/sole_contact_fit.py --binary /path/to/poima \
+  --source /path/to/Knight.glb --license /path/to/LICENSE.txt \
+  --output /path/to/fresh-results
+```
+
+Use the pinned [original inputs](../../docs/CHARACTER_LIBRARY.md#original-source).
+
 ## Verify the Kenney profile headlessly
 
 The existing `locomotion_yard_contract.py` and `locomotion_yard_bundle.py`
