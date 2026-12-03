@@ -20,6 +20,10 @@ Read the file again if a concurrent edit changes its hash. In the creator,
 Codex's **Allow gameplay check edits in this session** authorizes these
 writes. Run **Export build** to execute the saved suite.
 
+Fresh projects created by Creator Home or `poima project create` include
+a starter suite for native landing, idle position, movement and jump.
+Update the suite when changing the spawn, controller or game rules.
+
 Use `poima.game-verification` version 1. A group starts in its own fresh game
 session with the bundle's normal initial gameplay values. Groups may share the
 same conditions or exercise different paths from the start. Each group needs

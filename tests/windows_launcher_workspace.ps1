@@ -11,6 +11,7 @@ param(
     [Parameter(ParameterSetName = 'Launcher')][switch]$WithBuildCheck,
     [Parameter(ParameterSetName = 'Launcher')][switch]$ExpectBuildSetup,
     [switch]$ExpectToolsOptional,
+    [switch]$WithStarterVerification,
     [Parameter(ParameterSetName = 'Launcher')][switch]$ExpectCompactStart,
     [Parameter(ParameterSetName = 'Launcher')][switch]$WithFirstPlay,
     [Parameter(ParameterSetName = 'Launcher')][switch]$WithProjectRecovery,
@@ -447,6 +448,27 @@ function Check-SplashSettings($Workspace, $ProjectPath, [switch]$StartupRender) 
     }
 }
 
+function Check-StarterVerification($Workspace, $ProjectPath) {
+    $suite = Join-Path (Split-Path -Parent $ProjectPath) 'game.verify.json'
+    if (!(Test-Path -LiteralPath $suite -PathType Leaf)) {
+        throw 'Creator did not author the starter verification suite.'
+    }
+    $project = Get-Content -Raw -LiteralPath $ProjectPath | ConvertFrom-Json
+    $history = Join-Path $projects ".poima-history\$($project.project_id)"
+    $cli = Join-Path $installed 'poima.exe'
+    Invoke-Button $Workspace 'Export Windows build'
+    $null = Wait-For 'completed starter checks' { Element $Workspace 'View playtest results' } 120
+    $result = & $cli project history $history --project-id $project.project_id | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0 -or !$result.result.latest_check.passed) {
+        throw 'The installed starter checks did not pass.'
+    }
+    $verification = Get-Content -Raw -LiteralPath $result.result.latest_check.report | ConvertFrom-Json
+    if (!$verification.passed -or $verification.groups_passed -ne 3 -or $verification.suite_sha256 -cne (Hash $suite)) {
+        throw 'The verification did not run all three groups of the authored starter suite.'
+    }
+    $report.checks.starter_verified = $verification
+}
+
 function New-WorkspaceFromHome {
     $creatorHomeWindow = Wait-For 'installed creator home' { Window $creator 'Poima' }
     if ($WithBuildCheck) { Check-GameplayBuild $creatorHomeWindow }
@@ -519,6 +541,7 @@ function New-WorkspaceFromHome {
             $report.checks.project_created_without_tools = $true
         }
     }
+    if ($WithStarterVerification) { Check-StarterVerification $workspace $projectPath }
     $report.checks.portable_project_created = $true
     $report.checks.creator_editor_sha256 = Hash $editorPath
     return $projectPath, $workspace
@@ -526,7 +549,7 @@ function New-WorkspaceFromHome {
 
 $before = SettingsHash
 try {
-    if ($directCreator -and $ExpectToolsOptional) {
+    if ($directCreator -and ($ExpectToolsOptional -or $WithStarterVerification)) {
         $creator = Start-Process -FilePath $editorPath -ArgumentList @('--projects', ('"' + $projects + '"'), '--software-ui') `
             -WorkingDirectory $installed -PassThru
         $null = $creator.Handle

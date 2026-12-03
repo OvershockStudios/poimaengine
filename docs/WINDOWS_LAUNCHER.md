@@ -196,6 +196,8 @@ the project with setup still available. With current packages, use
 It checks that the explicit setup dialog can be opened and dismissed, then
 creates a project directly from Home and checks the compiler-free profile.
 The switch also supports `-Editor` with a prepared desktop candidate.
+Add `-WithStarterVerification` to export the new project and check the three
+authored starter groups using its bundled native verifier.
 
 For a Windows package with `poima-vfx.cmd`, run
 `tests/windows_installed_vfx.ps1 -Engine <installed-engine-folder> -Output <new-folder>`

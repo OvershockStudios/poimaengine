@@ -20,7 +20,7 @@ after the loader is available, the desktop controls can use software.
   to move and aim, E to collect the three green cells, and Esc to exit.
 - **Create project** starts with a name in **Documents → Poima Projects**.
   Previews with the authoring pack include editable C# gameplay source in
-  new projects.
+  new projects. Each new Home project also has a starter playtest suite.
 - **Open selected project** reopens a project from that folder.
   **Open project from disk…** accepts a `.poimaproject` or an existing `project.json`.
 - The creator workspace puts game chat beside Play and Stop. On Creator Home,
@@ -28,8 +28,12 @@ after the loader is available, the desktop controls can use software.
   project to use Scene and Inspector without connecting an agent.
   [Creator guide](https://github.com/OvershockStudios/poimaengine/blob/main/docs/DESKTOP_EDITOR.md#creator-workspace)
 - **Export build** in the creator workspace makes a standalone copy of the
-  saved project in a new folder beside it. Stop Play and finish the agent turn
-  first. Open the build folder and run `launch.cmd`.
+  saved project. Stop Play and finish the agent turn first. Creator runs the
+  project's saved playtest suite against the export. Use **View playtest
+  results** to inspect the checks, **Keep tested build** to keep a pass, then
+  **Save game ZIP** to share it. Extract the ZIP and run `launch.cmd`.
+  Existing projects without a suite still export and can be opened with
+  **Open build folder**.
 
 You can also open a project directly from PowerShell.
 
@@ -47,6 +51,21 @@ driver error. `Poima.Editor.exe --software-ui` opens the home screen with
 software controls. Scene, Game and standalone play require Vulkan.
 The [embedded preview regression checks](evidence/m2-windows-creator-embedded-preview.md)
 track initial presentation and subsequent simulation in the same Play session.
+
+## Verify the starter
+
+New projects made from Creator Home or `poima project create` include
+`game.verify.json`. The checks
+run the native game headlessly and exercise landing, idle position, forward
+movement, and jumping. You can export and verify an unmodified starter
+without installing the .NET SDK, compiling C# gameplay, or connecting an
+agent. The editable C# template becomes game behavior after you build and
+attach or preview it.
+
+As your design changes, update the saved suite to reflect its new spawn,
+movement and game rules. Opening an existing project preserves its suite
+and leaves projects without a suite as they are.
+[Write game checks](https://github.com/OvershockStudios/poimaengine/blob/main/docs/GAME_VERIFICATION.md#write-a-suite)
 
 ## Build C# gameplay
 

@@ -527,6 +527,10 @@ class McpContract(unittest.TestCase):
 
         selectors = dict(profile='local', project='Main/project.poimaproject')
         checks_path = manifest.parent/'game.verify.json'
+        starter_checks = client.world('project.verification.read', selectors)
+        self.assertTrue(starter_checks['exists'])
+        self.assertEqual(starter_checks['sha256'], hashlib.sha256(checks_path.read_bytes()).hexdigest())
+        checks_path.unlink()  # Exercise guarded creation for an existing project with no suite.
         self.assertEqual(client.world('project.verification.read', selectors),
                          dict(path=checks_path.name, exists=False, sha256=None, text=None))
         checks = dict(format='poima.game-verification', version=1, groups=[dict(name='Prenez le courant ⚡', sequence=[

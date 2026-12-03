@@ -1436,6 +1436,29 @@ type is ProjectGameplay.Game. The starter counts the Use action in native-owned
 state. Movement and aim already work through the starter controller.
 )";
         }
+        // The starter spawns above its floor at [0, 1, 2], facing negative Z.
+        // Each group runs independently in the exported native game.
+        const auto pose_check=[&](const char* label,const char* axis,double minimum,double maximum) {
+            return Json{{"expect",{{"label",label},{"method","runtime.entity"},{"params",{{"id",controller}}},
+                {"path",axis},{"between",{minimum,maximum}}}}};
+        };
+        const auto ticks=[](int count,Json inputs=Json::array()) {
+            return Json{{"step",{{"ticks",count},{"inputs",std::move(inputs)}}}};
+        };
+        const Json suite={{"format","poima.game-verification"},{"version",1},{"groups",{
+            {{"name","Stand on the starter floor"},{"sequence",{
+                ticks(56),pose_check("The player lands on the floor","/world_matrix/13",-.1,.15),
+                pose_check("The player stays at the starting depth with no input","/world_matrix/14",1.99,2.01)}}},
+            {{"name","Walk forward"},{"sequence",{
+                ticks(40),pose_check("The player starts at the expected depth","/world_matrix/14",1.99,2.01),
+                ticks(16,Json::array({{{"entity",controller},{"move",{0,1}}}})),
+                pose_check("Forward input moves the player","/world_matrix/14",.5,1.7)}}},
+            {{"name","Jump from the floor"},{"sequence",{
+                ticks(40),pose_check("The player is on the floor before jumping","/world_matrix/13",-.1,.15),
+                ticks(8,Json::array({{{"entity",controller},{"jump",true}}})),
+                pose_check("Jump lifts the player above the floor","/world_matrix/13",.4,.9)}}}
+        }}};
+        exclusive_write(stage.path/suite_name,suite.dump(2)+"\n");
         exclusive_write(stage.path/"AGENTS.md",agent_guide);
         exclusive_write(stage.path/"CLAUDE.md","@AGENTS.md\n");
         exclusive_write(stage.path/project_manifest_filename,spec.dump(2)+"\n");

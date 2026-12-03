@@ -83,7 +83,9 @@ def main():
             reject('development.publish', {**params, 'request_id': uuid.uuid4().hex,
                 'output': 'publish', 'type': 'Fixture.Game'}, -32004)
             assert client.call('development.jobs')['jobs'] == []
-        original_suite = set_suite(2)
+        starter_suite = client.call('project.verification.read', params)
+        assert starter_suite['exists'] and starter_suite['sha256']
+        original_suite = set_suite(2, starter_suite['sha256'])
         exported = client.call('development.export', {**params, 'request_id': uuid.uuid4().hex, 'output': 'candidate'})
         export_result = terminal(exported)
         assert export_result['state'] == 'succeeded', export_result
