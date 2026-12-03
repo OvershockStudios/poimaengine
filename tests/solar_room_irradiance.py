@@ -4,6 +4,7 @@
 
 import json
 import math
+import shutil
 from pathlib import Path
 
 from room_irradiance_capture import BLACK, BASE, box
@@ -149,6 +150,41 @@ class SolarRoom(SolarContract):
             for face, reference in zip(volume['irradiance'],expected,strict=True):
                 near_vector(face,reference,tolerance=1e-6)
         return result
+
+    def run(self):
+        super().run()
+        if self.args.gpu is None or self.args.runtime_root:
+            return
+        source = self.project, self.manifest, self.world, self.assets, self.revision
+        copied = self.root/'Direct light control'
+        shutil.copytree(self.project,copied)
+        self.project, self.manifest, self.world, self.assets = (
+            copied,copied/self.manifest.name,copied/self.world.name,copied/self.assets.name)
+        try:
+            environment = self.authored_environment | dict(
+                irradiance_volumes=[room | dict(strength=0) for room in self.rooms])
+            self.revision = self.world_call('world.transact',request_id=uid(9995),base_revision=self.revision,
+                ops=[component(self.environment,'LightingEnvironment',environment)])['revision']
+            saves = self.root/'Direct light saves'
+            saves.mkdir()
+            with self.owner('matched direct-only receivers',saves=saves) as (client, _):
+                session = self.start(client,saves,9996)
+                self.advance(client,session,0,9998,ticks=2)
+                control = self.capture(client,session,self.state(client,session,2),'direct-2')
+        finally:
+            self.project, self.manifest, self.world, self.assets, self.revision = source
+        dynamic = self.measurements['captures']['warm-2']
+        delta = []
+        for room, matched in zip(dynamic,control,strict=True):
+            assert (room['camera'],room['tick'])==(matched['camera'],matched['tick'])
+            changes = []
+            for lit, dark in zip(room['probes'],matched['probes'],strict=True):
+                assert lit['depth']==dark['depth'] and lit['shading_normal']==dark['shading_normal']
+                changes.append([a-b for a,b in zip(lit['raw_hdr'],dark['raw_hdr'],strict=True)])
+            delta.append(changes)
+        assert all(red>.005 and red>green>blue>=0 for red,green,blue in delta[0]),delta
+        assert all(row==[0,0,0] for row in delta[1]),delta
+        self.measurements['matched_receiver_hdr_delta'] = delta
 
     def capture(self, client, session, state, label):
         tick = state['lighting']['tick']
