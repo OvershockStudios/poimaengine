@@ -370,7 +370,10 @@ if (hit is RayHit surface && surface.Entity == valve)
 
 This example uses `System` for `ReadOnlySpan`. Use actual authored IDs for
 the player, camera, valve and HUD. A game with a proximity interaction can
-compare the player's world position with the interactive prop instead.
+compare the player's world position with the interactive prop instead. A
+[focused pickup and handoff recipe](../packages/interaction/README.md#build-a-pickup-and-handoff)
+uses the same aim ray for prompts, saved carry state and a physical parcel
+at the receiving counter.
 
 ## Install built-in gameplay source
 
