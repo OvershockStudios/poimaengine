@@ -172,6 +172,10 @@
                     "Particle water contact requires surface collision.");
                 require(definition.config.inherit_velocity==0 || (!definition.rain && !definition.water_flow && !definition.ribbon),
                     "Particle velocity inheritance needs ordinary billboard births.");
+                require(definition.emission_toggle_action.empty() ||
+                    (valid_input_action_name(definition.emission_toggle_action) && definition.config.particles_per_second > 0 &&
+                    !definition.rain && !definition.water_flow && !definition.ribbon),
+                    "Particle emission toggle requires a valid named input action and a positive continuous billboard rate.");
                 validate_water_flow_emitter(definition);
                 validate_ribbon_emitter(definition);
                 require(definition.burst_count<=particles::max_burst && (definition.burst_count ? valid_input_action_name(definition.burst_action) : definition.burst_action.empty()),
@@ -371,9 +375,16 @@
         profiling::Scope profile("runtime.particles",static_cast<std::int64_t>(tick));
         synchronize_particles(true);
         auto& state=*particle_runtime;
-        for(const auto& [id,source]:state.sources)if(!source.draining && source.definition.burst_count &&
-            std::binary_search(pressed.begin(),pressed.end(),source.definition.burst_action))
-            state.system.burst(id,source.definition.burst_count);
+        for (const auto& [id, source] : state.sources) {
+            if (source.draining) continue;
+            const auto& definition = source.definition;
+            if (!definition.emission_toggle_action.empty() &&
+                std::binary_search(pressed.begin(), pressed.end(), definition.emission_toggle_action)) {
+                state.system.set_emitting(id, !state.system.emitter_status(id).emitting);
+            }
+            if (definition.burst_count && std::binary_search(pressed.begin(), pressed.end(), definition.burst_action))
+                state.system.burst(id, definition.burst_count);
+        }
         // Synchronization above includes gameplay spawns and the finalized pose.
         // Both request paths feed the same native per-emitter budget.
         for(const auto& command:game_particle_bursts) {

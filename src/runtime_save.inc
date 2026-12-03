@@ -400,7 +400,9 @@ void Runtime::Impl::restore_particles(const RuntimeDefinition& definition,const 
                 "Saved particle source pose differs from its reconstructed entity.");
             ++active_count;
         }
-        require(emitter.config==frozen->config && emitter.status.emitting==(!draining && frozen->config.emitting) &&
+        const bool can_toggle = !draining && tick > 0 && !frozen->emission_toggle_action.empty();
+        const bool emission_matches = can_toggle || emitter.status.emitting == (!draining && frozen->config.emitting);
+        require(emitter.config==frozen->config && emission_matches &&
             emitter.status.pending_burst==0 && emitter.next_pose==emitter.status.pose,
             "Saved particle source configuration, rate state or pose differs from its committed definition.");
         auto& source=sources.emplace(id,ParticleBinding{entity,template_id,template_node,*frozen,draining}).first->second;

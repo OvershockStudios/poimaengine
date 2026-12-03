@@ -47,6 +47,7 @@
     "audio_foliage_rustle": @POIMA_RUNTIME_SIMULATION_AUDIO@,
     "scene_particles": @POIMA_RUNTIME_SIMULATION@,
     "particle_velocity_inheritance": @POIMA_RUNTIME_SIMULATION@,
+    "particle_emission_toggle": @POIMA_RUNTIME_SIMULATION@,
     "surface_marks": @POIMA_RUNTIME_SIMULATION@,
     "surface_mark_masks": @POIMA_RUNTIME_SURFACE_MARK_MASKS@,
     "scene_particle_sprites": @POIMA_RUNTIME_SCENE_PARTICLE_SPRITES@,

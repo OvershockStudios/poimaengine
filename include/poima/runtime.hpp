@@ -564,6 +564,7 @@ struct RuntimeParticleEmitter {
     std::optional<RuntimeParticleWaterFlowProfile> water_flow{};
     std::optional<RuntimeParticleRibbon> ribbon{};
     std::optional<RuntimeParticleImpactMarkProfile> impact_mark{};
+    std::string emission_toggle_action;
 };
 struct RuntimeParticleContact {
     std::uint64_t particle;

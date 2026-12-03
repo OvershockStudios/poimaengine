@@ -130,7 +130,7 @@ Json curve_schema(double max_multiplier) {
 RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     fields(value, {"spawn_space", "simulation_space", "lifetime_ticks", "size_m", "linear_rgb"},
         {"seed", "particles_per_second", "live_limit", "emitting", "offset_m", "velocity_m_s", "acceleration_m_s2",
-            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow", "ribbon", "inherit_velocity"});
+            "burst", "sprite", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow", "ribbon", "inherit_velocity", "emission_toggle_action"});
     RuntimeParticleEmitter result;
     auto& config = result.config;
     config.spawn_space = space(value.at("spawn_space"));
@@ -156,6 +156,14 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     }
     if (value.contains("particles_per_second"))
         config.particles_per_second = integer(value.at("particles_per_second"), 0, particles::max_rate);
+    if (value.contains("emission_toggle_action")) {
+        const auto& action = value.at("emission_toggle_action");
+        require(action.is_string() && valid_input_action_name(action.get_ref<const std::string&>()),
+            "Particle emission toggle requires a valid named input action.");
+        require(config.particles_per_second > 0 && !value.contains("rain") && !value.contains("water_flow") &&
+            !value.contains("ribbon"), "Particle emission toggle requires a positive continuous billboard rate.");
+        result.emission_toggle_action = action.get<std::string>();
+    }
     if (value.contains("live_limit")) config.live_limit = integer(value.at("live_limit"), 0, live_capacity);
     if (value.contains("surface_collision")) {
         require(value.at("surface_collision") == "expire" && config.simulation_space == particles::Space::World &&
@@ -304,7 +312,8 @@ Json particle_emitter_schema() {
     const Json spaces = {{"enum", {"local", "world"}}};
     const auto v = vec_schema(-vector_limit, vector_limit);
     const auto limits = object({{"minimum", v}, {"maximum", v}}, {"minimum", "maximum"});
-    const auto burst = object({{"action", {{"type", "string"}, {"pattern", "^[a-z][a-z0-9_.-]{0,63}$"}}},
+    const Json action = {{"type", "string"}, {"pattern", "^[a-z][a-z0-9_.-]{0,63}$"}};
+    const auto burst = object({{"action", action},
         {"count", range("integer", 1, particles::max_burst)}}, {"action", "count"});
     constexpr auto max_cells = max_runtime_particle_flipbook_side * max_runtime_particle_flipbook_side;
     auto flipbook = object({{"columns", range("integer", 1, max_runtime_particle_flipbook_side)},
@@ -361,7 +370,7 @@ Json particle_emitter_schema() {
         {"size_m", range("number", min_size, max_size)}, {"linear_rgb", vec_schema(0, 1)},
         {"seed", {{"type", "string"}, {"pattern", "^[0-9a-f]{16}$"}, {"default", "0000000000000000"}}},
         {"particles_per_second", range("integer", 0, particles::max_rate)}, {"live_limit", range("integer", 0, live_capacity)},
-        {"emitting", {{"type", "boolean"}, {"default", true}}}, {"offset_m", limits},
+        {"emitting", {{"type", "boolean"}, {"default", true}}}, {"emission_toggle_action", action}, {"offset_m", limits},
         {"velocity_m_s", limits}, {"inherit_velocity", range("number", 0, 1)}, {"acceleration_m_s2", v}, {"burst", burst}, {"sprite", std::move(sprite)},
         {"rain", std::move(rain)}, {"surface_collision", {{"const", "expire"},
             {"description", "Retire world particles on a swept centre contact with a static or kinematic collider."}}},
@@ -388,6 +397,17 @@ Json particle_emitter_schema() {
         {"not", {{"anyOf", {Json{{"required", {"rain"}}}, Json{{"required", {"water_flow"}}},
             Json{{"required", {"ribbon"}}}}}}}};
     result["allOf"].push_back({{"if", inheritance_enabled}, {"then", inheritance_constraints}});
+    auto toggle_exclusions = Json::array();
+    for (const auto* field : {"rain", "water_flow", "ribbon"})
+        toggle_exclusions.push_back({{"required", {field}}});
+    const Json toggle_constraints = {
+        {"required", {"particles_per_second"}},
+        {"properties", {{"particles_per_second", range("integer", 1, particles::max_rate)}}},
+        {"not", {{"anyOf", std::move(toggle_exclusions)}}},
+    };
+    result["allOf"].push_back({{"if", {{"required", {"emission_toggle_action"}}}}, {"then", toggle_constraints}});
+    result["properties"]["emission_toggle_action"]["description"] =
+        "Invert the continuous rate on a named pressed edge. Paused rates keep their phase and existing particles keep aging.";
     auto ribbon_exclusions = Json::array();
     for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
         "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow"})

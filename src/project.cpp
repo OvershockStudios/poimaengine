@@ -361,6 +361,7 @@ Json project_summary(const Project& p) {
     if(p.content.needs_particles)result["needs_particles"]=true;
     if(p.content.needs_sprite_particles)result["needs_sprite_particles"]=true;
     if(p.content.needs_particle_velocity_inheritance)result["needs_particle_velocity_inheritance"]=true;
+    if(p.content.needs_particle_emission_toggle)result["needs_particle_emission_toggle"]=true;
     if(p.content.needs_particle_ribbons)result["needs_particle_ribbons"]=true;
     if(p.content.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
     if(p.content.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
@@ -602,6 +603,8 @@ void require_scene_feature_support(const WorldPackageContent& content, const Jso
         "Project particle sprites require a compatible Vulkan runtime.");
     require(!content.needs_particle_velocity_inheritance || runtime.at("features").value("particle_velocity_inheritance",false),
         "Project particle velocity inheritance requires a compatible simulation runtime.");
+    require(!content.needs_particle_emission_toggle || runtime.at("features").value("particle_emission_toggle",false),
+        "Project particle emission toggle requires a compatible simulation runtime.");
     require(!content.needs_particle_ribbons || runtime.at("features").value("scene_particle_ribbons",false),
         "Project particle ribbons require a compatible Vulkan runtime.");
     require(!content.needs_planted_footsteps || runtime.at("features").value("planted_footsteps",false),
@@ -694,7 +697,7 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     fields(features,{"simulation","renderer","audio","audio_room_reverb","audio_room_listener_fade","audio_portals","player_early_reflections","planted_footsteps","audio_foliage_rustle","audio_bus_ducking","managed","editor","native_gameplay","game_ui",
         "navigation","navigation_obstacles","asset_provenance","project_post_effects","water_regions","water_rain","audio_water_flow","water_sheet_aeration","water_impact_foam",
         "water_ripples","water_wave_layers","water_listener_audio","water_optics","water_refraction","water_screen_space_underwater_tir","water_caustics","water_shore_foam","water_foam_transport","water_continuous_surface","water_foam_surface","water_terrain_fit","water_surface_swell","water_swell_variation","water_rough_reflection","water_solar_scattering","water_offshore","water_sprite_optics","snow_water_regions","snow_material_displacement","scene_particles","scene_particle_sprites","scene_particle_spotlights","scene_particle_ribbons",
-        "particle_velocity_inheritance","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
+        "particle_velocity_inheritance","particle_emission_toggle","particle_collisions","particle_impact_bursts","particle_impact_marks","particle_water_contact","particle_water_flow","water_buoyancy","water_currents","water_surface_wakes","water_body_displacement","water_storage","water_reservoirs","water_overflow","water_sheets","water_sun_shafts","collision_surfaces","surface_marks","surface_mark_masks","mesh_lod","material_displacement","output_grade","auto_exposure","atmosphere_sky","orbital_atmosphere","aerial_perspective","water_atmosphere_reflection","volumetric_clouds","cloud_shadows","screen_reflections","depth_of_field","foliage_motion",
         "height_fog","physics_checkpoint","fsr3_upscaler","tone_mapping","tone_mapping_aces2_sdr","screen_contact_shadows","screen_diffuse_bounce","irradiance_volumes",
         "screen_diffuse_bounce_half_resolution","mesh_lod_anchor","surface_layer","surface_layer_triplanar","diffuse_transmission",
         "alpha_coverage_images","geometric_specular_aa","normal_variance_images","bc7_material_images","model_vertex_colors"},
@@ -737,6 +740,9 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
     require(!features.value("particle_velocity_inheritance",false) ||
         (features.at("simulation")==true && features.value("scene_particles",false)),
         "Particle velocity inheritance runtime feature requires simulation and scene particles.");
+    require(!features.value("particle_emission_toggle",false) ||
+        (features.at("simulation")==true && features.value("scene_particles",false)),
+        "Particle emission toggle runtime feature requires simulation and scene particles.");
     require(!features.value("particle_collisions",false) || features.at("simulation")==true,
         "Runtime particle collisions require simulation support.");
     require(!features.value("scene_particle_spotlights",false) || features.value("scene_particle_sprites",false),
@@ -943,6 +949,7 @@ VerifiedGame verify_game(const std::string& filename,std::string_view expected_v
     require_startup_render_content(result.definition.startup_render,content);
     result.definition.needs_sprite_particles=content.needs_sprite_particles;
     result.definition.needs_particle_velocity_inheritance=content.needs_particle_velocity_inheritance;
+    result.definition.needs_particle_emission_toggle=content.needs_particle_emission_toggle;
     result.definition.needs_particle_ribbons=content.needs_particle_ribbons;
     result.definition.needs_planted_footsteps=content.needs_planted_footsteps;
     result.definition.needs_particle_spotlights=content.needs_particle_spotlights;
@@ -1578,6 +1585,7 @@ Reply inspect_game(const std::string& manifest,const std::string& expected_bundl
         if(game.definition.early_reflections)result["early_reflections"]=true;
         if(game.definition.needs_sprite_particles)result["needs_sprite_particles"]=true;
         if(game.definition.needs_particle_velocity_inheritance)result["needs_particle_velocity_inheritance"]=true;
+        if(game.definition.needs_particle_emission_toggle)result["needs_particle_emission_toggle"]=true;
         if(game.definition.needs_particle_ribbons)result["needs_particle_ribbons"]=true;
         if(game.definition.needs_planted_footsteps)result["needs_planted_footsteps"]=true;
         if(game.definition.needs_particle_spotlights)result["needs_particle_spotlights"]=true;
