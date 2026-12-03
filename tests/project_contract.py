@@ -298,13 +298,16 @@ class ProjectContract(unittest.TestCase):
             # The bundle owner resolves this name relative to its relocated world.
             request['params']['path'] = Path(game['input_profile']).name
             command = [str(args.binary.resolve()), 'game', 'stdio', native(relocated/'game.json')]
-            owner = subprocess.run(command, input=json.dumps(request)+'\n',
+            configure = {'jsonrpc': '2.0', 'id': 2, 'method': 'project.configure', 'params': {}}
+            requests = [request, configure]
+            owner = subprocess.run(command, input=''.join(json.dumps(item)+'\n' for item in requests),
                                    capture_output=True, text=True, encoding='utf-8', timeout=30)
             self.assertEqual(owner.returncode, 0, owner.stdout+owner.stderr)
-            reply = json.loads(owner.stdout)
-            CALLS.append({'command': command, 'request': request, 'exit_code': owner.returncode,
-                          'reply': reply, 'stderr': owner.stderr})
+            reply, denied = map(json.loads, owner.stdout.splitlines())
+            CALLS.append({'command': command, 'requests': requests, 'exit_code': owner.returncode,
+                          'replies': [reply, denied], 'stderr': owner.stderr})
             self.assertEqual([frame['use'] for frame in reply['result']['frames']], [False, True])
+            self.assertEqual(denied['error']['code'], -32081)
 
         # An invalid previous selection can be repaired via a guarded clear.
         profile.write_text('{}', encoding='utf-8')
