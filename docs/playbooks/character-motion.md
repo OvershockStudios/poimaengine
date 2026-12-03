@@ -37,6 +37,31 @@ keep the local camera clear of the head and overlapping foreground meshes.
 Use [camera poses](../CAMERA_POSES.md) and [viewmodel clearance](../VIEWMODEL_CLEARANCE.md)
 to inspect their separate engine controls.
 
+### Join an imported idle and tool action
+
+Read the authored take list and sample both sides of each join. Compare the
+wrist, palm, and digit landmarks in the player camera's frame. A foreground
+point on a camera that looks along local negative Z has signed near clearance
+`-z - near`. Use the active world or viewmodel lens for the draw path, and
+check the deformed triangles when a wrist or fingertip approaches the plane.
+The shoulder can sit behind the eye while the visible forearm still enters
+from the intended edge of the image. Use front, top, and side captures to
+check that relationship.
+
+Author the action sequence with explicit clip times and use the stock
+`runtime.step` animation crossfade at an abrupt join. Supply the incoming
+clip, its time, loop and play state, and the chosen `blend_ticks`. Leave
+the later joins at their own measured settings. For a moving destination,
+a crossfade advances the destination clock during the blend. Schedule the
+next authored event from that clock. [Playback and crossfades](../RUNTIME_ANIMATION.md#timed-crossfades)
+
+Some imported rigs hide a tool by scaling its controlling bone down. A pose
+blend interpolates that scale too. Compare every tool triangle against the
+player frustum while the scale is changing. If the tool appears during that
+interval, shift the visibility change to a fully occluded pose or use an
+explicit draw transition. Check the returned empty pose and capture the
+same input sequence at normal speed through both joins.
+
 ### Review a grip through an interrupted action
 
 Record `runtime.observe` with `entity_fields: ["world_matrix"]` for the
