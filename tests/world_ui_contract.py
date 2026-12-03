@@ -145,6 +145,44 @@ class Contract(unittest.TestCase):
         self.tx(1,[put(uid(i)) for i in range(33,257)]);before=self.world.read_bytes()
         self.error('world.transact',request_id=uuid.uuid4().hex,base_revision=2,ops=[put(uid(257))]);self.assertEqual(self.world.read_bytes(),before)
 
+    @unittest.skipUnless(args.runtime, 'Runtime unavailable')
+    def test_runtime_ui_selects_stable_id(self):
+        method = 'runtime.ui.inspect'
+        row = put(C, kind='label', parent=B, name='Instructions', text='Ready')
+        row['element']['layout'] = dict(width=dict(unit='percent', value=100),
+                                        height=dict(unit='dp', value=40))
+        self.tx(0, [put(B), row])
+        sid = uuid.uuid4().hex
+        self.ok('runtime.start', session_id=sid, revision=1)
+        before = dict(session_id=sid, tick=0, ui_revision=0)
+        selected = self.ok(method, **before, id=C)
+        self.assertEqual(selected['elements'], [self.ok(method, **before)['elements'][1]])
+        self.assertEqual(selected['elements'][0]['layout'], row['element']['layout'])
+        self.ok('runtime.stop', session_id=sid)
+
+        self.tx(1, [put(A, kind='label', name='Extra HUD', text='Other')])
+        sid = uuid.uuid4().hex
+        self.ok('runtime.start', session_id=sid, revision=2)
+        initial = dict(session_id=sid, tick=0, ui_revision=0)
+        first = self.ok(method, **initial, limit=1)
+        self.assertEqual([item['id'] for item in first['elements']], [A])
+        self.assertEqual(first['next_after'], A)
+        tail = self.ok(method, **initial, after=A)
+        self.assertEqual([item['id'] for item in tail['elements']], [B, C])
+        actual = self.ok(method, **initial, id=C)
+        self.assertIsNone(actual['next_after'])
+        self.assertEqual(actual['elements'], selected['elements'])
+        self.error(method, -32004, **initial, id=uid(99))
+        for selector in (dict(id=None), dict(id=uid(0)), dict(id=C, limit=1), dict(id=C, after=A)):
+            with self.subTest(selector=selector):
+                self.error(method, -32602, **initial, **selector)
+        self.error(method, -32009, **dict(initial, tick=1), id=C)
+        self.ok('runtime.ui.edit', session_id=sid, request_id=uuid.uuid4().hex,
+                expected_tick=0, expected_ui_revision=0, edits=[dict(id=C, text='Go')])
+        self.error(method, -32009, **initial, id=C)
+        edited = self.ok(method, **dict(initial, ui_revision=1), id=C)
+        self.assertEqual(edited['elements'], [dict(actual['elements'][0], text='Go')])
+
     @unittest.skipUnless(args.runtime,'Runtime unavailable')
     def test_frozen_source_reports_authored_ui_edits(self):
         self.tx(0,[put(),put(B,kind='label',parent=A,text='Old')]);sid=uuid.uuid4().hex

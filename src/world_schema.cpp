@@ -1485,8 +1485,12 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     methods["world.ui.layout"]=object_schema({{"revision",rev},{"width",{{"type","integer"},{"minimum",1},{"maximum",8192}}},
         {"height",{{"type","integer"},{"minimum",1},{"maximum",8192}}},{"scale",{{"type","number"},{"minimum",.25},{"maximum",8},{"default",1}}}},
         {"revision","width","height"});
-    methods["runtime.ui.inspect"]=object_schema({{"session_id",id},{"tick",rev},{"ui_revision",rev},{"after",stable_type},{"limit",template_page_limit}},
-        {"session_id","tick"});
+    methods["runtime.ui.inspect"]={{"anyOf",Json::array({
+        object_schema({{"session_id",id},{"tick",rev},{"ui_revision",rev},{"after",stable_type},{"limit",template_page_limit}},
+            {"session_id","tick"}),
+        object_schema({{"session_id",id},{"tick",rev},{"ui_revision",rev},{"id",stable_type}},
+            {"session_id","tick","id"})})},
+        {"description","Read committed logical UI at the exact tick and optional UI revision. Select one stable element id or page in id order. The id selector returns exactly one element and a null next_after. Missing id returns -32004. Combining id with after or limit returns -32602."}};
     const auto ui_edit=object_schema({{"id",stable_type},{"text",{{"type","string"},{"maxLength",16384}}},
         {"visible",{{"type","boolean"}}},{"enabled",{{"type","boolean"}}}},{"id"});
     methods["runtime.ui.edit"]=object_schema({{"session_id",id},{"request_id",id},{"expected_tick",rev},{"expected_ui_revision",rev},

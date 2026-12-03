@@ -86,7 +86,17 @@ complete layout and style constraints. For all kinds, use the individual
 mutation view with `operation: "ui.element.set"` and omit `variant`.
 [Focused discovery](WORLD_SERVICE.md#select-multiple-schemas)
 
-`world.ui.get` and `world.ui.list` inspect authored definitions. Pagination uses `revision`, `after` and `limit`. `runtime.ui.inspect` accepts `session_id`, `tick`, optional `ui_revision`, `after` and `limit`. Continuation pages require `ui_revision`. It returns frozen metadata alongside live text, local and inherited visibility/enabled state, modal membership eligibility and the next cursor. Inspection does not search for pixels or require a window.
+`world.ui.get` and `world.ui.list` inspect authored definitions. Pagination uses `revision`, `after` and `limit`. `runtime.ui.inspect` requires `session_id` and the exact committed `tick`. Supply `ui_revision` when you need to match a UI revision, or when continuing a page with `after`. Paged reads use `limit` (default 64).
+
+To observe one element, pass its stable `id` with the same session, tick
+and optional UI revision guards. The reply contains that element as the
+only row in `elements`, with `next_after: null`. A valid but missing ID
+returns `-32004`. An invalid ID or an ID combined with `after` or `limit`
+returns `-32602`. A stale tick or UI revision returns `-32009`.
+
+Both read forms return frozen metadata alongside live text, local and
+inherited visibility and enabled state, and modal eligibility. These
+observations use the logical UI model and work headlessly.
 
 `runtime.ui.edit` commits all supplied patches at the current simulation tick:
 

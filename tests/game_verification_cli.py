@@ -64,6 +64,14 @@ def main():
              'value': {'half_extents': [.2, .2, .2], 'motion': 'static',
                        'mass': 1, 'friction': .5, 'restitution': 0}},
         ])
+    instruction = f'{903:032x}'
+    for identity, title, text in (
+            (f'{901:032x}', 'Title', 'Verification Starter'),
+            (f'{902:032x}', 'Destination', 'Far end'),
+            (instruction, 'Instruction', 'Walk toward the far end')):
+        operations.append(dict(op='ui.element.set', id=identity,
+                               element=dict(parent=None, name=title, kind='label', text=text,
+                                            action=None, visible=True, enabled=True)))
     request = {'jsonrpc': '2.0', 'id': 1, 'method': 'world.transact',
                'params': {'request_id': uuid.uuid4().hex, 'base_revision': source['revision'], 'ops': operations}}
     ray_fixture_request = json.dumps(request) + '\n'
@@ -110,6 +118,9 @@ def main():
                         encoding='utf-8')
 
     first = {'name': 'Walk forward', 'sequence': [
+        {'expect': {'label': 'Read the instruction by its stable ID', 'method': 'runtime.ui.inspect',
+                    'params': {'id': instruction}, 'path': '/elements/0/text',
+                    'equals': 'Walk toward the far end'}},
         {'step': {'ticks': 15, 'inputs': [{'entity': controller, 'move': [0, 1]}]}},
         expect('Walk advances the controller', '/world_matrix/14', 'between', [0.5, 1.8]),
     ]}
@@ -123,6 +134,8 @@ def main():
             'Report identity differs from the verified inputs')
     require(passed['groups_passed'] == passed['groups_total'] == 2 and passed['groups'][0]['ticks'] == 15,
             'Passed response lacks completed native steps')
+    require(passed['groups'][0]['checks'][0]['actual'] == 'Walk toward the far end',
+            'Read-only verification did not observe the ID-selected instruction')
     require(run('passed-repeat', packaged, *params)['result'] == passed, 'Same suite reported different observations')
     report_sha = sha(report)
     require(run('report-exists', packaged, *params, '--report', report, code=4)['result'] is None and sha(report) == report_sha,

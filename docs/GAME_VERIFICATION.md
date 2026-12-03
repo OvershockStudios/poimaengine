@@ -65,8 +65,24 @@ is a JSON Pointer into the result. Use `equals` for JSON value equality or
 Try interactions with `"use": true` in the controller input. Leave at
 least one tick without Use between separate presses. To check compiled
 state, read `runtime.gameplay.inspect` and make assertions on
-`/module/values/<field>`. For a visible instruction, inspect
-`runtime.ui.inspect` and check the observed label's text.
+`/module/values/<field>`. To check an instruction, pass its authored UI
+element ID. The focused reply puts that label in `elements[0]` even when
+other labels appear earlier in the HUD.
+
+```json
+{
+  "expect": {
+    "label": "The HUD shows the next instruction",
+    "method": "runtime.ui.inspect",
+    "params": {"id": "00000000000000000000000000000386"},
+    "path": "/elements/0/text",
+    "equals": "Walk toward the finish pad"
+  }
+}
+```
+
+Use the ID and expected text from your own project's UI. For older
+runtimes, discover `runtime.ui.inspect` to check whether it accepts `id`.
 
 The suite is limited to 1 MiB, 32 named groups, 512 operations, 36,000 total
 ticks and a nesting depth of 32. Each `step` accepts up to 32 input records.

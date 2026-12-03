@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.637
+
+- Agents can [inspect a live HUD control by its stable ID](docs/GAME_UI.md#authoritative-controls). Checks for an objective label or interaction prompt keep targeting the same control when other HUD elements are added.
+
 ## 0.0.636
 
 - Agents can install `poima.interaction` in a gameplay project and retrieve the [pickup and handoff recipe](packages/interaction/README.md#build-a-pickup-and-handoff) through `poima_reference`. The Windows authoring package carries both the C# source and guide.

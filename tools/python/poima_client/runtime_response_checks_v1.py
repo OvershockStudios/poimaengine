@@ -494,9 +494,15 @@ class ResultChecksV1:
         if method == 'runtime.observe':
             self._observe(result, params, schemas)
         if method == 'runtime.ui.inspect':
-            self._page([e['id'] for e in result['elements']], result['next_after'], request if params is not None else {'limit': 256}, 256, 64)
-            if 'after' in request:
-                self._need('ui_revision' in request, 'UI continuation lacks ui_revision')
+            ids = [element['id'] for element in result['elements']]
+            if 'id' in request:
+                self._need('after' not in request and 'limit' not in request, 'Ambiguous UI element selector')
+                self._need(ids == [request['id']] and result['next_after'] is None,
+                           'UI observation did not return exactly the requested element')
+            else:
+                self._page(ids, result['next_after'], request if params is not None else {'limit': 256}, 256, 64)
+                if 'after' in request:
+                    self._need('ui_revision' in request, 'UI continuation lacks ui_revision')
             for element in result['elements']:
                 button = element['kind'] == 'button'
                 self._need((element['action'] is not None) == button, 'UI action/kind mismatch')

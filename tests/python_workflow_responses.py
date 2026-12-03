@@ -385,6 +385,21 @@ class WorkflowResponses(unittest.TestCase):
         result['next_after'] = ENTITY
         self.reject('runtime.ui.inspect', result, dict(session_id=SESSION, tick=9, after=ZERO, limit=1))
 
+    def test_ui_element_selector_joins_exactly_one_row(self):
+        method = 'runtime.ui.inspect'
+        result = copy.deepcopy(samples()[method])
+        label = dict(id=ENTITY, parent=None, name='Status', kind='label', action=None, text='Saved', visible=True,
+                     enabled=True, effective_visible=True, effective_enabled=True, eligible=False)
+        result['elements'] = [label]
+        request = dict(session_id=SESSION, tick=9, id=ENTITY)
+        validate(method, result, request)
+        self.reject(method, result, dict(request, id=OTHER))
+        self.reject(method, result, dict(request, after=OTHER))
+        self.reject(method, result, dict(request, limit=1))
+        self.reject(method, dict(result, next_after=ENTITY), request)
+        self.reject(method, dict(result, elements=[]), request)
+        self.reject(method, dict(result, elements=[label, dict(label, id=OTHER)]), request)
+
     def test_uncommitted_existing_slot_and_retained_record_diagnostics(self):
         result = dict(SLOT, exists=True)
         validate('save.inspect', result, dict(slot='slot'))

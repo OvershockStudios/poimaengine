@@ -9,9 +9,13 @@
         runtime_guard(params);
         const auto& model=runtime_->ui_model();
         if(method=="runtime.ui.inspect") {
-            fields(params,{"session_id","tick","ui_revision","after","limit"},{"session_id","tick"});
+            fields(params,{"session_id","tick","ui_revision","after","limit","id"},{"session_id","tick"});
             require(revision(params.at("tick"))==runtime_->inspect().tick,"Runtime tick conflict.",-32009);
             if(params.contains("ui_revision"))require(revision(params.at("ui_revision"))==model.revision(),"UI revision conflict.",-32009);
+            if(params.contains("id"))require(!params.contains("after") && !params.contains("limit"),
+                "UI inspection by id cannot be combined with after or limit.");
+            const auto selected=params.contains("id") ? identifier(params.at("id")) : std::string{};
+            require(selected.empty() || selected.find_first_not_of('0')!=std::string::npos,"Invalid UI stable ID.");
             require(!params.contains("after") || params.contains("ui_revision"),"UI pagination requires ui_revision.");
             const auto after=params.contains("after") ? identifier(params.at("after")) : std::string{};
             const auto limit=params.contains("limit") ? revision(params.at("limit")) : 64;
@@ -21,7 +25,8 @@
             const auto state=model.inspect();const auto& definitions=model.definition();
             const auto authored=Json::parse(ui::definition_json(definitions));
             for(std::size_t i=0;i<state.size();++i) {
-                const auto& value=state[i];if(value.id<=after)continue;
+                const auto& value=state[i];
+                if(selected.empty() ? value.id<=after : value.id!=selected)continue;
                 if(result["elements"].size()==limit) {result["next_after"]=result["elements"].back().at("id");break;}
                 const auto& definition=definitions[i];
                 result["elements"].push_back({{"id",value.id},{"parent",definition.parent.empty() ? Json(nullptr) : Json(definition.parent)},
@@ -31,7 +36,9 @@
                     {"effective_enabled",value.effective_enabled},{"eligible",value.eligible}});
                 for(const auto* key:{"layout","style","goal"})if(authored.at(value.id).contains(key))
                     result["elements"].back()[key]=authored.at(value.id).at(key);
+                if(!selected.empty())break;
             }
+            require(selected.empty() || !result["elements"].empty(),"UI element does not exist.",-32004);
             return result;
         }
         require(method=="runtime.ui.edit","Unknown runtime UI operation.",-32601);
