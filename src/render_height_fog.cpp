@@ -53,7 +53,8 @@ static_assert(sizeof(FogWaterConstants)==112 && sizeof(FogAerialWaterConstants)=
 static_assert(sizeof(AerialParameters) == 48 && offsetof(AerialParameters, sunlight_rgb) == 16 &&
               offsetof(AerialParameters, optics) == 32);
 
-constexpr std::size_t variant(bool aerial, bool water, bool clouds) {
+constexpr std::size_t variant(bool aerial, bool water, bool clouds, bool bed) {
+    if (bed) return aerial ? 6u : 5u;
     return clouds ? 4u : (aerial ? 1u : 0u) + (water ? 2u : 0u);
 }
 constexpr std::uint32_t push_size(bool aerial, bool water, bool clouds) {
@@ -335,7 +336,7 @@ nvrhi::BufferHandle allocate_water_sheets(nvrhi::IDevice& device) {
 }
 
 const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water, bool clouds, bool bed) {
-    auto& selected=compositors_[bed ? (aerial ? 6u : 5u) : variant(aerial,water,clouds)];
+    auto& selected=compositors_[variant(aerial,water,clouds,bed)];
     if (selected.handle) return selected;
     nvrhi::BindingLayoutDesc desc;
     desc.setVisibility(nvrhi::ShaderType::Compute)
@@ -571,7 +572,11 @@ void Pass::dispatch(nvrhi::ICommandList& commands, const HeightFog& profile,
         constants.scattering[i] = profile.spot_lights[i].scattering;
     }
     nvrhi::ComputeState state;
-    state.pipeline=compositors_[variant(aerial,water!=nullptr,cloud_layer!=nullptr)].handle;
+    const auto& compositor=compositors_[variant(aerial,inputs_.water_columns!=nullptr,
+        inputs_.cloud_prefix!=nullptr,inputs_.water_foam_bed!=nullptr)];
+    if (!bindings_ || !compositor.handle)
+        throw std::runtime_error("Atmospheric media dispatch requires a prepared compositor and bindings.");
+    state.pipeline = compositor.handle;
     state.bindings.push_back(bindings_);
     commands.setComputeState(state);
     if (cloud_layer) {
