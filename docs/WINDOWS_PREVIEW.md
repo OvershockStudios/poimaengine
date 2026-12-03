@@ -57,6 +57,9 @@ project with the installed SDK and opens a local CoreCLR preview. Stop and
 choose **Build C# and play** again after a source edit. The starter project and
 its build targets execute with your account. Build projects you trust.
 
+Poima checks the files under `gameplay-src` before compiling and again before
+Play. If you save a change during the build, run **Build C# and play** again.
+
 The C# preview is local to the open Creator window. A failed compile shows a
 diagnostic and leaves the last standalone build available. **Play** leaves
 the managed preview and opens the saved project, including any published

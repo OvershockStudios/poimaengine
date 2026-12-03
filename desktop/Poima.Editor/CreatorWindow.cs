@@ -435,6 +435,7 @@ internal sealed class CreatorWindow : Window
             var configured = host.Call("desktop.gameplay.inspect");
             if (preview is not null)
             {
+                preview.HumanSource?.RequireCurrent();
                 if (configured["profile"]?["assembly"]?.GetValue<string>() != preview.Assembly ||
                     WindowsManagedPreview.Hash(preview.Assembly) != preview.Sha256)
                     throw new InvalidOperationException("The compiled preview changed. Build C# and play again.");

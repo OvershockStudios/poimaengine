@@ -10,6 +10,7 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
     internal const string GameType = "ProjectGameplay.Game";
     internal const string StarterProject = "gameplay-src/Game.csproj";
     private const int BuildTimeoutMilliseconds = 120_000;
+    internal ManagedPreviewInputs? HumanSource { get; init; }
 
     internal static async Task<WindowsManagedPreview> CompileAsync(ProjectLocation project, string dotnet,
         CancellationToken cancellation)
@@ -21,6 +22,7 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
         var authoring = Path.Combine(package, "authoring");
         var sdk = Path.Combine(authoring, "sdk", "Poima.Gameplay.dll");
         RequireRegularPath(sdk);
+        using var sourceGuard = new ManagedPreviewInputGuard(project.Root);
         var scratch = System.IO.Directory.CreateTempSubdirectory("poima-managed-preview-").FullName;
         try
         {
@@ -77,6 +79,7 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
                 await Task.Delay(250).ConfigureAwait(false);
             }
             cancellation.ThrowIfCancellationRequested();
+            sourceGuard.RequireCurrent();
             if (snapshot["state"]?.GetValue<string>() != "succeeded")
             {
                 var feedback = await Call("development.diagnostics", new() { ["job_id"] = job.DeepClone(), ["limit"] = 8 })
@@ -91,7 +94,7 @@ internal sealed record WindowsManagedPreview(string Directory, string Assembly, 
             RequireRegularPath(copiedSdk);
             if (Hash(copiedSdk) != Hash(sdk))
                 throw new InvalidDataException("The compiled game did not copy the installed Poima gameplay SDK.");
-            return new(scratch, assembly, Hash(assembly));
+            return new(scratch, assembly, Hash(assembly)) { HumanSource = sourceGuard.Inputs };
         }
         catch
         {

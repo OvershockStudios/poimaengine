@@ -6,6 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../desktop/Poima.Editor/ManagedPreviewInputGuard.cs" Link="ManagedPreviewInputGuard.cs" />
     <Compile Include="../../desktop/Poima.Editor/WindowsBuildToolchain.cs" Link="WindowsBuildToolchain.cs" />
     <Compile Include="../../desktop/Poima.Editor/WindowsBuildInstallation.cs" Link="WindowsBuildInstallation.cs" />
   </ItemGroup>

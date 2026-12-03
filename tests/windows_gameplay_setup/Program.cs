@@ -20,6 +20,24 @@ Require(!sdkOnly.Ready && sdkOnly.Summary.StartsWith("C# previews are ready.", S
 var missing = new WindowsBuildToolchain(null, null, null);
 Require(!missing.Ready && missing.Summary.Contains(".NET 10 SDK") && missing.Summary.Contains("C++ build tools"), "Combined missing status");
 
+var project = Path.Combine(root, "managed project");
+Write(project, "gameplay-src/Game.cs", "original source");
+var source = Path.Combine(project, "gameplay-src", "Game.cs");
+using (var guard = new ManagedPreviewInputGuard(project))
+{
+    guard.RequireCurrent();
+    await Task.Run(() => File.WriteAllText(source, "changed source"));
+    RejectChangedSource(guard.RequireCurrent);
+}
+using (var guard = new ManagedPreviewInputGuard(project))
+{
+    Write(project, "gameplay-src/obj/generated.cs", "compiler output");
+    guard.RequireCurrent();
+    var inputs = guard.Inputs;
+    await Task.Run(() => Write(project, "gameplay-src/New.cs", "added source"));
+    RejectChangedSource(inputs.RequireCurrent);
+}
+
 var invalidDotnet = Path.Combine(root, "not a compiler");
 Write(invalidDotnet, "dotnet.exe", "Not a PE executable");
 Write(invalidDotnet, "sdk/10.0.400/dotnet.dll", "Fixture");
@@ -86,7 +104,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
     passed = true, real_windows_prerequisites_ready = actual.Ready, windows_sdk = actual.Sdk!.Version,
     winget_available = WindowsBuildToolchain.WinGet is not null,
     microsoft_installers_started = 0,
-    cases = new[] { "fully_missing_prerequisites", "sdk_only_preview_status", "invalid_dotnet_pe_and_older_sdk", "complete_msvc_fallback",
+    cases = new[] { "fully_missing_prerequisites", "sdk_only_preview_status", "managed_source_edit_guard", "generated_output_ignored", "invalid_dotnet_pe_and_older_sdk", "complete_msvc_fallback",
         "complete_windows_sdk_fallback", "exact_winget_packages", "existing_visual_studio_route", "vendor_download_fallback" }
 }));
 
@@ -95,6 +113,13 @@ static void Write(string root, string relative, string text)
     var path = Path.Combine(root, relative.Replace('/', Path.DirectorySeparatorChar));
     Directory.CreateDirectory(Path.GetDirectoryName(path)!);
     File.WriteAllText(path, text);
+}
+
+static void RejectChangedSource(Action operation)
+{
+    try { operation(); }
+    catch (InvalidOperationException error) when (error.Message == ManagedPreviewInputGuard.ChangedMessage) { return; }
+    throw new InvalidOperationException("Expected the managed source guard to reject the changed input.");
 }
 
 static void Require(bool condition, string message)
