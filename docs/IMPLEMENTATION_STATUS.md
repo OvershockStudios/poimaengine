@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.564**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.565**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A [layered spillway recipe](evidence/m2-spillway-layer-recipe.md) responded to closing and reopening a real water outlet. Same-camera Windows Vulkan captures showed both spray layers clearing completely after drainage. The comparison covers three held views of the gate cycle.
 
 In [Village Crossing](evidence/m2-village-crossing.md), two NPCs resumed an interrupted greeting from a save on the Windows headless runtime. The contact-preserving checkpoint reproduced the selected game fields, routes, transforms and captions at all 23 observation points in both same-process and fresh-process restores. The default logical checkpoint restored the initial pose exactly but diverged in one vertical coordinate on the next tick.
 
@@ -14,7 +16,7 @@ An installed-layout [Windows VFX trial](WINDOWS_VFX.md) used the production inst
 
 Opt-in [cloud depth composition](VOLUMETRIC_CLOUDS.md#reproduce-cloud-overlap-with-an-opaque-ridge) clips the cloud integral at opaque geometry. In an isolated Windows 0.0.528-based RTX build, three views showed the distant ridge taking on cloud radiance, and foreground patches in front of the layer matched the control exactly. Water, aerial perspective, reconstruction and multisampling currently use the sky-only fallback. The public comparison includes a below-layer optical approximation that exceeded its provisional CPU tolerance. [Images and measurements](evidence/m2-cloud-opaque-depth-prototype-528.json)
 
-In an unoptimized Linux build, two workers reduced median snow preparation time for a two-tile stamp from 19.22 ms to 9.96 ms. The candidate reproduced identical collision observations and save archives with zero, one and two workers. Optimized game frame times remain unmeasured. [Workload and results](JOBS.md#snow-seam-timing)
+In an unoptimized Linux build, two workers reduced median snow preparation time for a two-tile stamp from 19.22 ms to 9.96 ms. The candidate reproduced identical collision observations and save archives with zero, one and two workers. In a separate optimized Linux headless trial, median preparation fell from 1.453 ms to 0.812 ms. These timings cover the two-tile workload. [Workload and results](JOBS.md#snow-seam-timing)
 
 Windows Home enters Creator directly when SDK detection returns no installation. A Windows UI trial with that detection result supplied by a fixture selected the precompiled profile. A second trial with normal tool detection selected the installed development toolchain. Both closed normally using updated managed components over the 0.0.520 native runtime. [Home workflow](WINDOWS_LAUNCHER.md)
 

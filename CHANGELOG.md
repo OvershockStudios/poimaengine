@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.565
+
+- Agents can [attach layered spray to a water outlet](examples/vfx/README.md#spillway-landing-spray). The authoring tool checks that the outlet exists. Droplets and mist follow its discharge and clear as their lifetimes expire.
+
 ## 0.0.564
 
 - The [Village Crossing example](examples/village-crossing/README.md) lets two NPCs interrupt their daily routes for a greeting and resume according to their current schedules.
