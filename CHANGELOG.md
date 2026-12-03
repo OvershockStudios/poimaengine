@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.557
+
+- A [layered VFX recipe](packages/vfx/README.md) can place or spawn several emitters together. Its flash can follow a moving source while sparks and mist continue through the world.
+
 ## 0.0.556
 
 - Agents with Windows shell access can [edit, build and playtest starter C# gameplay](docs/AGENT_CLIENTS.md#build-and-playtest-starter-c-from-a-windows-shell) from the project directory. A failed compile preserves the last prepared assembly.

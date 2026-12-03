@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.556**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.557**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+[Layered particle recipes](../packages/vfx/README.md) bind cooked textures and can be previewed and applied as placed effects or spawn templates. The Beacon pulse qualification checked motion, timing and expiry on Linux and Windows. On AMD Vulkan a freshly loaded game reproduced the active mist frame exactly. [Captured stages and qualification](evidence/m2-layered-vfx-author.md)
 
 The [Windows starter command](AGENT_CLIENTS.md#build-and-playtest-starter-c-from-a-windows-shell) runs the Creator C# edit, build and headless playtest workflow from a project shell. An installed-layout trial used the 0.0.520 native runtime with updated managed tools. After a failed build and source restoration, two fresh processes loaded the previously prepared assembly. The idle run registered zero Use inputs and the moving run registered two across 16 ticks.
 
