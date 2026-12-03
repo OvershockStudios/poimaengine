@@ -27,6 +27,17 @@ Clients on earlier builds can send the same arguments as `params` in a
 `poima_call` for `world.reference`.
 
 
+## Bake localized indoor lighting
+
+From an authoring-enabled Windows install, use `poima-room-bake.cmd` beside
+`poima.exe` and follow the offline `lighting/README.md`. List the authored
+lighting environment, static box occluders and point lights before baking.
+The command reads a saved world and emits a `world.transact` request with the
+saved revision. Review the new volume bounds and submit the request through
+the current world owner. If the revision changes, bake again from the latest
+saved world. The bundled two-zone example can run in a separate starter
+project without modifying the creator's game.
+
 ## Choose and place an asset
 
 List the project's cooked assets before importing another copy. Discover

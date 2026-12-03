@@ -244,6 +244,13 @@ the recipe path, texture binding and authored revision. Preview the resulting
 operations before applying them.
 [Windows recipe walkthrough](WINDOWS_VFX.md)
 
+### Bake room irradiance from a Windows shell
+
+Use `poima-room-bake.cmd` beside `poima.exe` in an authoring-enabled install.
+It reads the saved world and emits a guarded transaction for review. See
+the installed `lighting/README.md` for a working two-zone starter and project
+instructions. [Windows room irradiance walkthrough](WINDOWS_ROOM_IRRADIANCE.md)
+
 ## Claude Code in Poima
 
 Select **Claude Code** in the Windows creator or the editor’s Agent window

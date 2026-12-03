@@ -281,6 +281,13 @@ The authoring-enabled preview includes the Beacon pulse and Spillway spray
 recipes, a sample texture and an offline particle recipe guide at `vfx/README.md` in the
 installation.
 
+## Bake indoor lighting
+
+Run `poima-room-bake.cmd` from the installed authoring-enabled preview to
+prepare room irradiance for one or more zones in a saved scene. The bundled
+walkthrough at `lighting/README.md` sets up a warm alcove and a shaded alcove
+and shows how to review and apply the revision-guarded edit.
+
 ## Change the game splash
 
 Open the **Project settings** icon to choose whether exported games open with

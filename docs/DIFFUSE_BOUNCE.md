@@ -159,6 +159,13 @@ hidden and compares the frame to the authored capture.
 
 ### Place probes in several authored zones
 
+In an authoring-enabled Windows install, run `poima-room-bake.cmd` with the
+same bake arguments. The installed `lighting/README.md` has a complete
+two-zone sample. Run `tests/installed_room_irradiance.ps1 -Engine <directory>
+-Output <new-directory>` from a source checkout to check an installed
+command against the sample and native revision guard.
+[Windows walkthrough](WINDOWS_ROOM_IRRADIANCE.md)
+
 Use a repeatable `--zone X_MIN Y_MIN Z_MIN X_MAX Y_MAX Z_MAX` in place of
 `--probe`, `--minimum` and `--maximum`. Give the doorway side and the
 shaded alcove separate bounds. Use the same selected static `--box` and

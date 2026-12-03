@@ -46,6 +46,15 @@ def vfx_authoring_files(source):
     return {name: path.read_bytes() for name, path in files.items()}
 
 
+def room_irradiance_files(source):
+    return {name: (source/path).read_bytes() for name, path in {
+        'poima-room-bake.cmd': 'scripts/poima-room-bake.cmd',
+        'lighting/bake.py': 'examples/room-irradiance/bake.py',
+        'lighting/README.md': 'docs/WINDOWS_ROOM_IRRADIANCE.md',
+        'lighting/examples/two-zone-starter.jsonl': 'examples/room-irradiance/two-zone-starter.jsonl',
+    }.items()}
+
+
 def embedded_python_files(path):
     if digest(path) != PYTHON_EMBED_SHA256:
         raise ValueError('Embedded Python differs from the pinned official x64 archive.')
@@ -100,7 +109,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
     if desktop_manifest.get('native_version') != version:
         raise ValueError('The desktop build must match the selected engine version.')
     preview_paths = {'samples', 'start.md', 'authoring', 'publisher-python', 'reference', 'diagnostics',
-                     'poima-starter.cmd', 'poima-vfx.cmd', 'vfx'}
+                     'poima-starter.cmd', 'poima-vfx.cmd', 'vfx', 'poima-room-bake.cmd', 'lighting'}
     if any(name.split('/')[0].casefold() in preview_paths for name in files):
         raise ValueError('The desktop input already includes preview content.')
     manifest = json.loads((sample/'game.json').read_text(encoding='utf-8'))
@@ -148,6 +157,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
         readme_files.update({f'{prefix}/{name}': data for name, data in replay_diagnostic_files(python_files).items()})
         readme_files[f'{prefix}/poima-starter.cmd'] = Path(__file__).with_name('poima-starter.cmd').read_bytes()
         readme_files.update({f'{prefix}/{name}': data for name, data in vfx_authoring_files(source).items()})
+        readme_files.update({f'{prefix}/{name}': data for name, data in room_irradiance_files(source).items()})
     with tempfile.TemporaryDirectory(prefix='.poima-preview-', dir=output.parent) as directory:
         staged = Path(directory)/'preview.zip'
         with ZipFile(staged, 'x', compression=ZIP_DEFLATED, compresslevel=6) as archive:
