@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.574**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.575**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The Windows room-bake command accepted a static spotlight in a two-zone test over the 0.0.528 native authoring host. The lit zone reached 0.74724 red irradiance, while the excluded neighbor and a turned-away spotlight control both gave zero. The command committed the resulting room volume at revision 5. This is an offline bake with box geometry.
 
 In a Windows Creator test over the retained 0.0.548 native runtime, revision 2 failed its movement check. Restoring revision 1 from the results created an editable copy with a new project ID and the verified world bytes. Revision 2 kept its edits. Changing the retained checkpoint while the dialog was open caused recovery to refuse the stale selection.
 
