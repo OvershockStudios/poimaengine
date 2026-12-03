@@ -49,7 +49,7 @@ missing Claude Code or Antigravity executable, Creator exposed the install
 action and the editable path while preserving the project. The run ended
 before installation or account sign-in. The [approved-brief restart check](evidence/m2-creator-approved-brief-restart.md)
 then corrected the executable, reopened the project, and dispatched the
-same approved brief after manual provider reselection using three local peers.
+same approved brief to three local provider peers. In the [follow-up trial](evidence/m2-creator-approved-brief-restart.md#remembered-connection), reopening restored the last successful provider and executable. Each peer received the brief only after the creator chose to connect and send it.
 
 The [0.0.301 Windows trial](evidence/m2-creator-references-301.json) exercised
 those steps with an automated creator and the installed Codex client.

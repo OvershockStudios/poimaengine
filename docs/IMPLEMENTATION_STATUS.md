@@ -4,7 +4,7 @@ Updated 2026-12-03 for **0.0.590**. Capability discovery reports what is availab
 
 ## Current limits
 
-Through a configured MCP connection, an agent listed and installed the optional C# AI and weather sources without a shell. The installer published each package directory atomically, recognized identical existing sources and rejected conflicting files. The native project-tool trial used a Linux 0.0.572 host with the updated catalog and package code. All 13 C# sources also [matched the packaged Windows sources byte for byte](evidence/m2-source-package-authoring-parity.json). See the [creator gameplay guide](CREATOR_GAMEPLAY.md#use-the-optional-ai-and-weather-sources).
+Through a configured MCP connection, an agent listed and installed the optional C# AI and weather sources without a shell. The installer published each package directory atomically, recognized identical existing sources and rejected conflicting files. The native project-tool trial used a Linux 0.0.572 host with the updated catalog and package code. The [initial package comparison](evidence/m2-source-package-authoring-parity.json) covered the 13 sources then available. The [Cart Crossing comparison](evidence/m2-cart-crossing.md) covered its additional AI helper and verified rejection of the older package digest on a fresh project. See the [creator gameplay guide](CREATOR_GAMEPLAY.md#use-the-optional-ai-and-weather-sources).
 
 An opt-in [live swing-clearance rule](../examples/traversal-yard/README.md#enable-live-swing-clearance) in Traversal Yard raised the lowest sampled swinging-foot marker from 6.98 mm inside a 100 mm tread to 7.21 mm above it. On a 110 mm tread with a later dispatch, the lowest marker moved from 27.62 mm inside to 4.86 mm above it. Each run saved during the lift and matched 16 selected observations in a fresh Windows 0.0.548 CoreCLR process. The trials cover the authored courier and supports; visible motion still needs a normal-speed review.
 
@@ -20,6 +20,8 @@ same committed weather sample. Reversing the gust reversed the plant’s bend.
 Direct control and compiled CoreCLR weather each reproduced their own final
 save after a fresh-process restore. Six focused CTests passed. Rendering,
 shadow motion and draw culling under weather wind still need a Vulkan run.
+
+In [Underwater School](evidence/m2-underwater-school.md), five swimmers made four coordinated turns at solid walls in a surveyed basin. A mid-turn checkpoint reproduced 27 sampled observations through tick 720 in a fresh process. The sample uses stock geometry and fixed water bounds.
 
 In [Cart Crossing](evidence/m2-cart-crossing.md), three pedestrians yielded while a cart occupied their crossing. All three resumed their original routes and reached their destinations. Restoring mid-crossing reproduced 21 sampled observations in both the running process and a fresh process. The test uses a single translating cart on one walking level.
 
