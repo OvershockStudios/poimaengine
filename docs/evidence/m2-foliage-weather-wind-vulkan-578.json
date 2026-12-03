@@ -1,0 +1,478 @@
+{
+  "format": "poima.m2-foliage-weather-wind-vulkan.v1",
+  "passed": true,
+  "engine_version": "0.0.578",
+  "discovery_revision": 280,
+  "source": "78ce6c3be8e8d12c1388517a4ecc77aa2728fade",
+  "executable": {
+    "bytes": 67689984,
+    "sha256": "af68f2d0f566d46b89da1eef8936f416381caaf629935c6f2b785f65b37ea1c2"
+  },
+  "build": {
+    "platform": "Windows x86_64",
+    "compiler": "LLVM-MinGW Clang 23.1.2",
+    "retained_source": "2ca9520e6081fab3c2bd2bbe1a09d87bb73fd608",
+    "reused_objects": 761,
+    "rebuilt_objects": 140,
+    "reused_input_policy": "Normalized compiler commands and recorded header/input fingerprints",
+    "single_compiler_worker": true,
+    "linked_working_tree_bytes": 585811895
+  },
+  "render": {
+    "backend": "Vulkan",
+    "lighting_path": "deferred",
+    "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+    "gpu_index": 1,
+    "hardware": true,
+    "samples": 1,
+    "width": 640,
+    "height": 360,
+    "presented_frames": 5,
+    "nvrhi_errors": 0,
+    "camera_position_m": [
+      0,
+      3.15,
+      7
+    ],
+    "camera_pitch_deg": -20,
+    "response_s": 0.2,
+    "center_max_tip_m": 0.7,
+    "edge_max_tip_m": 1.25,
+    "center_root_world_m": [
+      -2.2,
+      0.4,
+      0
+    ],
+    "edge_root_world_m": [
+      7.5,
+      0.4,
+      0
+    ],
+    "wind_xz_m_s": {
+      "omitted": [
+        0,
+        0
+      ],
+      "calm": [
+        0,
+        0
+      ],
+      "gust": [
+        12,
+        0
+      ],
+      "reverse": [
+        -12,
+        0
+      ],
+      "paused": [
+        -12,
+        0
+      ]
+    },
+    "fixed_camera": true,
+    "native_owners_closed": 2,
+    "analytic_motion_uv": {
+      "gust": [
+        -0.04230928449666997,
+        0.0
+      ],
+      "reverse": [
+        0.08593841774100985,
+        0.0
+      ],
+      "edge": [
+        0.1558183330154998,
+        0.0
+      ]
+    },
+    "frames": {
+      "omitted": {
+        "tick": 0,
+        "frame_presented": 1,
+        "renderer_reused": false,
+        "bmp": {
+          "bytes": 921738,
+          "sha256": "618b5f7210ab8a2a317c14d3d39bb5f11cf6fd3ad8b134485891f74815fcb821"
+        },
+        "camera_culled": 1,
+        "camera_draws": 3,
+        "shadow_draws": 9,
+        "center": {
+          "pixel": [
+            212,
+            130
+          ],
+          "hdr_rgb": [
+            0.01800537109375,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            0.0,
+            0.0
+          ],
+          "motion_valid": false
+        },
+        "edge": {
+          "pixel": [
+            634,
+            135
+          ],
+          "hdr_rgb": [
+            0.024993896484375,
+            0.03497314453125,
+            0.05499267578125
+          ],
+          "motion_uv": [
+            0.0,
+            0.0
+          ],
+          "motion_valid": false
+        },
+        "fixed_control": {
+          "pixel": [
+            412,
+            134
+          ],
+          "hdr_rgb": [
+            0.0179901123046875,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            0.0,
+            0.0
+          ],
+          "motion_valid": false
+        },
+        "shadow_receiver_hdr_r": {
+          "positive": 0.4169921875,
+          "negative": 0.417236328125,
+          "lit": 0.416748046875
+        }
+      },
+      "calm": {
+        "tick": 0,
+        "frame_presented": 1,
+        "renderer_reused": false,
+        "bmp": {
+          "bytes": 921738,
+          "sha256": "618b5f7210ab8a2a317c14d3d39bb5f11cf6fd3ad8b134485891f74815fcb821"
+        },
+        "camera_culled": 1,
+        "camera_draws": 3,
+        "shadow_draws": 9,
+        "center": {
+          "pixel": [
+            212,
+            130
+          ],
+          "hdr_rgb": [
+            0.01800537109375,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            0.0,
+            0.0
+          ],
+          "motion_valid": false
+        },
+        "edge": {
+          "pixel": [
+            634,
+            135
+          ],
+          "hdr_rgb": [
+            0.024993896484375,
+            0.03497314453125,
+            0.05499267578125
+          ],
+          "motion_uv": [
+            0.0,
+            0.0
+          ],
+          "motion_valid": false
+        },
+        "fixed_control": {
+          "pixel": [
+            412,
+            134
+          ],
+          "hdr_rgb": [
+            0.0179901123046875,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            0.0,
+            0.0
+          ],
+          "motion_valid": false
+        },
+        "shadow_receiver_hdr_r": {
+          "positive": 0.4169921875,
+          "negative": 0.417236328125,
+          "lit": 0.416748046875
+        }
+      },
+      "gust": {
+        "tick": 2,
+        "frame_presented": 1,
+        "renderer_reused": true,
+        "bmp": {
+          "bytes": 921738,
+          "sha256": "e4eab6c0d55929d35d4066fbc6da2c9166ce40964cce47b2dada0a40050cb2a9"
+        },
+        "camera_culled": 2,
+        "camera_draws": 3,
+        "shadow_draws": 9,
+        "center": {
+          "pixel": [
+            240,
+            137
+          ],
+          "hdr_rgb": [
+            0.0179901123046875,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            -0.042308975011110306,
+            2.7310385064538423e-09
+          ],
+          "motion_valid": true
+        },
+        "edge": {
+          "pixel": [
+            634,
+            135
+          ],
+          "hdr_rgb": [
+            0.024993896484375,
+            0.03497314453125,
+            0.05499267578125
+          ],
+          "motion_uv": [
+            0.0,
+            0.0
+          ],
+          "motion_valid": false
+        },
+        "fixed_control": {
+          "pixel": [
+            412,
+            134
+          ],
+          "hdr_rgb": [
+            0.0179901123046875,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            4.547732856963194e-09,
+            -5.261414415258514e-09
+          ],
+          "motion_valid": true
+        },
+        "shadow_receiver_hdr_r": {
+          "positive": 0.01299285888671875,
+          "negative": 0.417236328125,
+          "lit": 0.416748046875
+        },
+        "off_camera_burst_particle": {
+          "age_ticks": 1,
+          "position_m": [
+            -29.993333333333332,
+            3.0166666666666666,
+            0.0
+          ],
+          "velocity_m_s": [
+            0.4,
+            1.0,
+            0.0
+          ]
+        }
+      },
+      "reverse": {
+        "tick": 3,
+        "frame_presented": 1,
+        "renderer_reused": true,
+        "bmp": {
+          "bytes": 921738,
+          "sha256": "01e7e95f08ed32b36d05d7d65250b4e9b5de2d0f85f808752e1a48af105da988"
+        },
+        "camera_culled": 1,
+        "camera_draws": 4,
+        "shadow_draws": 9,
+        "center": {
+          "pixel": [
+            185,
+            136
+          ],
+          "hdr_rgb": [
+            0.0180206298828125,
+            0.83984375,
+            0.032012939453125
+          ],
+          "motion_uv": [
+            0.0859377384185791,
+            -8.52963033537435e-10
+          ],
+          "motion_valid": true
+        },
+        "edge": {
+          "pixel": [
+            634,
+            135
+          ],
+          "hdr_rgb": [
+            0.0179901123046875,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            0.15581704676151276,
+            2.9100242215918115e-09
+          ],
+          "motion_valid": true
+        },
+        "fixed_control": {
+          "pixel": [
+            412,
+            134
+          ],
+          "hdr_rgb": [
+            0.0179901123046875,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            4.547732856963194e-09,
+            -5.261414415258514e-09
+          ],
+          "motion_valid": true
+        },
+        "shadow_receiver_hdr_r": {
+          "positive": 0.4169921875,
+          "negative": 0.01299285888671875,
+          "lit": 0.416748046875
+        },
+        "off_camera_burst_particle": {
+          "age_ticks": 2,
+          "position_m": [
+            -29.993333333333332,
+            3.033333333333333,
+            0.0
+          ],
+          "velocity_m_s": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      },
+      "paused": {
+        "tick": 3,
+        "frame_presented": 1,
+        "renderer_reused": true,
+        "bmp": {
+          "bytes": 921738,
+          "sha256": "01e7e95f08ed32b36d05d7d65250b4e9b5de2d0f85f808752e1a48af105da988"
+        },
+        "camera_culled": 1,
+        "camera_draws": 4,
+        "shadow_draws": 9,
+        "center": {
+          "pixel": [
+            185,
+            136
+          ],
+          "hdr_rgb": [
+            0.0180206298828125,
+            0.83984375,
+            0.032012939453125
+          ],
+          "motion_uv": [
+            4.390033225831758e-09,
+            -8.52963033537435e-10
+          ],
+          "motion_valid": true
+        },
+        "edge": {
+          "pixel": [
+            634,
+            135
+          ],
+          "hdr_rgb": [
+            0.0179901123046875,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            1.203895294565882e-08,
+            2.9100242215918115e-09
+          ],
+          "motion_valid": true
+        },
+        "fixed_control": {
+          "pixel": [
+            412,
+            134
+          ],
+          "hdr_rgb": [
+            0.0179901123046875,
+            0.83984375,
+            0.031982421875
+          ],
+          "motion_uv": [
+            4.547732856963194e-09,
+            -5.261414415258514e-09
+          ],
+          "motion_valid": true
+        },
+        "shadow_receiver_hdr_r": {
+          "positive": 0.4169921875,
+          "negative": 0.01299285888671875,
+          "lit": 0.416748046875
+        },
+        "off_camera_burst_particle": {
+          "age_ticks": 2,
+          "position_m": [
+            -29.993333333333332,
+            3.033333333333333,
+            0.0
+          ],
+          "velocity_m_s": [
+            0.0,
+            1.0,
+            0.0
+          ]
+        }
+      }
+    }
+  },
+  "controls": {
+    "omitted_profile_matches_calm_bitmap": true,
+    "paused_matches_reversed_bitmap": true,
+    "positive_and_negative_shadow_receivers_exchange": true,
+    "edge_reentry_uses_previous_accepted_pose": true,
+    "fixed_drawable_max_abs_motion_uv": 5.261414415258514e-09,
+    "paused_drawable_max_abs_motion_uv": 1.203895294565882e-08
+  },
+  "unc": {
+    "project_authoring_and_render_capture_from_wsl_tmpfs": true,
+    "save_root_allowed_in_tested_wsl_tmpfs_path": false,
+    "save_root_failure": "Save root requires existing ordinary directories without symbolic links.",
+    "negative_receipt": {
+      "sha256": "7ba5e19ac3a1e5a68fcf8593953627738550587fe3bdc2e49c075bbaf1a26cf2",
+      "bytes": 4497
+    }
+  },
+  "retained_capture_and_rpc_wire_archive": {
+    "bytes": 29387,
+    "sha256": "efb4b67745cd948ac7fd05f370e661daffab4b47b27db8e604b4a2737651b557"
+  },
+  "scope": "One original fixed-camera analytic scene on the development laptop. No Windows save continuation or larger foliage-scene performance claim."
+}

@@ -259,6 +259,20 @@ advertising `foliage_weather_wind`. Use
 `python3 tests/foliage_weather_wind.py POIMA --output DIRECTORY` to
 check gust reversal, periodic and calm controls, and cold continuation.
 
+On Windows, Poima 0.0.578 presented five frames from the same fixed camera.
+Reversing the wind from +12 to −12 m/s along X moved the foliage shadow
+between two measured receiver points and brought a previously culled
+blade into view. The motion vectors matched the previous accepted
+pose. Repeating the reversed tick produced the same bitmap, with motion
+below 0.00000002 in normalized screen coordinates. The same wind changed the X velocity of an off-camera detached
+burst particle from 0.4 to 0 m/s, while calm matched the frame with no
+weather profile.
+
+The test authored and rendered the project from a WSL RAM-backed UNC path.
+A separate save setup on that path was refused by the ordinary-directory
+guard. The render test ran without configuring a save root.
+[Windows Vulkan qualification](evidence/m2-foliage-weather-wind-vulkan-578.json)
+
 Run `python3 tests/foliage_motion_contract.py POIMA --output DIRECTORY`
 for the headless checks. Run
 `python3 tests/foliage_water_current.py POIMA --output DIRECTORY` for the
