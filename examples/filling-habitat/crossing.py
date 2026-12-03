@@ -61,6 +61,9 @@ class Crossing(Habitat):
             box(n, "Bank trail marker", [x, BANK_HEIGHT + .34, -1.54], [.15, .68, .15], [.60, .37, .22])
             component(n, "BoxCollider", half_extents=[.5] * 3, motion="static", mass=1, friction=.7, restitution=0)
         box(6, "Delivery landing", [3.16, .07, .96], [.26, .14, .26], [.78, .53, .14])
+        if scenario == "partial":
+            box(7, "Disconnected landing", [8, -.10, .5], [2, .20, 2], [.78, .53, .14])
+            component(7, "BoxCollider", half_extents=[.5] * 3, motion="static", mass=1, friction=.7, restitution=0)
         entity(ACTOR, "Courier", [-2.5, 0, .5])
         component(ACTOR, "CharacterController", radius=.26, height=1.65, speed=2, jump_speed=4, camera=None)
         box(41, "Courier work coat", [0, .89, 0], [.40, 1.23, .34], [.93, .47, .16], ACTOR)
@@ -101,6 +104,13 @@ class Crossing(Habitat):
         plan = self.call("world.water.plan", **water)
         assert self.call("world.water.cook", **water, expected_plan_sha256=plan["plan_sha256"]) == plan
         self.transact(dict(op="water.set", asset=plan["plan_sha256"]))
+
+    def bind_navigation(self):
+        revision = self.call("world.inspect")["revision"]
+        bake = self.call("world.navigation.bake", revision=revision,
+                         profile=dict(radius=.26, height=1.65, climb=.15, slope=35, cell_size=.10, cell_height=.05))
+        self.transact(dict(op="navigation.set", asset=bake["asset"]))
+        return bake["asset"]
 
     def pose(self):
         return self.call("runtime.entity", session_id=self.session, tick=self.tick, id=uid(ACTOR))
@@ -191,17 +201,76 @@ def ford_depth(run):
     return max(depths[:len(PROBES)]), depths[len(PROBES):]
 
 
+def navigation_trial(run, disconnected):
+    asset = run.bind_navigation()
+    run.start_runtime()
+    game = run.call("runtime.gameplay.load", session_id=run.session, request_id=ticket(),
+                    expected_tick=0, expected_revision=0, values=dict(Disconnected=int(disconnected)),
+                    **run.module("FloodNavigationGame"))
+    assert game["module"]["backend"] == "coreclr", game
+    selected, previous, minimum_margin = {}, run.pose()["world_matrix"][12:15], float("inf")
+    fork = None
+    for _ in range(330 if not disconnected else 100):
+        if fork is None and math.hypot(previous[0] + .65, previous[2] - .5) < .06:
+            goal = [8, 0, .5] if disconnected else [3.1, 0, .5]
+            native = run.call("runtime.navigation.path", session_id=run.session, tick=run.tick,
+                              structure_revision=0, entity=uid(ACTOR), goal=goal,
+                              extents=[.45, .65, .45], max_corners=24)
+            fork = dict(tick=run.tick, path=native["path"], edge_depths=ford_depth(run)[1])
+        run.step()
+        pose = run.pose()
+        x, y, z = pose["world_matrix"][12:15]
+        assert abs(y - bed(z)) < .035 and math.dist(previous, [x, y, z]) < .081, (previous, pose)
+        previous = [x, y, z]
+        margin = math.hypot(max(0, -x, x - 2), max(0, -z, z - 1)) - .26
+        minimum_margin = min(minimum_margin, margin)
+        if run.tick % 10 == 0:
+            selected[run.tick] = run.snapshot()
+    final = selected[run.tick]["state"]
+    assert fork is not None and len(fork["path"]["corners"]) == final["PrimaryCorners"], (fork, final)
+    assert max(fork["edge_depths"]) <= .02, fork
+    if disconnected:
+        assert fork["path"]["status"] == "partial" and fork["path"]["projected_end"] is not None, fork
+        assert final["PrimaryStatus"] == 1 and final["PrimaryCorners"] > 1, final
+        assert final["PrimaryWater"] == 0 and final["PrimaryReads"] == 0 and final["Refused"] == 1, final
+        assert final["Route"] == 0 and final["HasCorner"] == 0 and final["Plans"] == 1, final
+        assert selected[70]["matrix"] == selected[100]["matrix"], selected
+    else:
+        assert fork["path"]["status"] == "complete", fork
+        assert final["PrimaryStatus"] == 0 and final["PrimaryCorners"] > 1 and final["PrimaryReads"] > 2, final
+        assert final["PrimaryDepth"] > .10 and final["PrimaryWater"] == 2, final
+        assert final["Route"] == 2 and final["Arrived"] == 1 and final["Refused"] == 0 and final["Plans"] >= 5, final
+        assert final["BankPaths"] >= 4 and final["BankReads"] > 4, final
+        assert minimum_margin > .25 and math.dist(previous, [3.1, 0, .5]) < .1, previous
+    return dict(navigation_asset=asset, fork=fork, observations=selected, minimum_capsule_clearance_m=minimum_margin)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for field in ("binary", "hostfxr", "bridge", "assembly", "output"):
         parser.add_argument("--" + field, required=True, type=lambda value: Path(value).resolve())
-    parser.add_argument("--play", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--play", action="store_true")
+    mode.add_argument("--navigation", action="store_true", help="Run the headless Detour route and partial-path trial.")
     parser.add_argument("--windows-interop", action="store_true")
     parser.set_defaults(native_descriptor=None)
     args = parser.parse_args()
     if not __debug__:
         parser.error("Verification requires Python assertions.")
     args.output.mkdir()
+    if args.navigation:
+        evidence = {}
+        for label in ("interior", "partial"):
+            world = args.output / (label + "-world")
+            world.mkdir()
+            with Crossing(args, world, label) as run:
+                discovery = run.call("world.describe")
+                if not discovery["navigation"]["runtime_available"]:
+                    raise RuntimeError("This runtime needs committed water sampling and a native navigation backend.")
+                run.author(label)
+                evidence[label] = navigation_trial(run, label == "partial")
+        (args.output / "navigation-summary.json").write_text(json.dumps(evidence, indent=2) + "\n")
+        return 0
     worlds = ["rising"] if args.play else ["rising", "dry", "interior", "receding"]
     evidence = {}
     for label in worlds:

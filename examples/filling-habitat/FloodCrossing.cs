@@ -14,11 +14,11 @@ public struct FloodCrossingState
 [GameModule("poima.example.flood-crossing")]
 public sealed class FloodCrossingGame : Game<FloodCrossingState>, IWaterSampleGame, ICharacterInputGame
 {
-    private static readonly EntityId Courier = new(0, 40);
-    private static readonly Vector3d Fork = new(-.65, 0, .5);
-    private static readonly Vector3d Delivery = new(3.1, 0, .5);
-    private static readonly Vector3d[] Ford = [Delivery];
-    private static readonly Vector3d[] Bank = [new(-.65, .35, -1), new(2.65, .35, -1), new(2.65, 0, .5), Delivery];
+    internal static readonly EntityId Courier = new(0, 40);
+    internal static readonly Vector3d Fork = new(-.65, 0, .5);
+    internal static readonly Vector3d Delivery = new(3.1, 0, .5);
+    internal static readonly Vector3d[] Ford = [Delivery];
+    internal static readonly Vector3d[] Bank = [new(-.65, .35, -1), new(2.65, .35, -1), new(2.65, 0, .5), Delivery];
     private static readonly Vector3d[] FordRoute = [Fork, Delivery];
     private static readonly Vector3d[] BankRoute = [Fork, .. Bank];
     private const double MaximumFordDepth = .10;
@@ -71,7 +71,7 @@ public sealed class FloodCrossingGame : Game<FloodCrossingState>, IWaterSampleGa
         context.SetCharacterInput(Courier, 0, 0);
     }
 
-    private static bool Walk(GameContext context, WorldTransform pose, Vector3d target)
+    internal static bool Walk(GameContext context, WorldTransform pose, Vector3d target)
     {
         double dx = target.X - pose.Position.X;
         double dz = target.Z - pose.Position.Z;

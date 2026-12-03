@@ -78,3 +78,20 @@ watch the orange courier from the visitor's starting position. Use
 through WSL. The renderer needs to be enabled in the chosen runtime.
 
 [Native replay evidence](../../docs/evidence/m2-flood-crossing.md)
+
+### Detour route trial
+
+Run `crossing.py --navigation` with the same CoreCLR options and a runtime
+with simulation, committed water sampling and the native navigation
+backend. This headless trial bakes and binds the authored collision mesh
+before starting gameplay. The courier queries Detour from its current
+controller position, assesses the complete ford path, and queries and
+follows each leg of the raised alternative when the ford is too deep.
+The bank waypoints identify route goals, while the movement targets are
+corners returned by each native query.
+
+A separate scenario requests a destination on a disconnected landing.
+The verifier compares the compiled query result with a native
+`runtime.navigation.path` observation. Its checks require a partial path
+with a projected destination, zero water reads for that route, no accepted
+corner and a stationary courier after refusal.

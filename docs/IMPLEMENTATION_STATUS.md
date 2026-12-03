@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.617**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.618**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+In the [Flood Crossing navigation trial](evidence/m2-flood-crossing.md), compiled C# gameplay checked Detour paths against live water depth and guided a courier around a flooded ford. A combined Linux development host ran the navigation trial. The Windows water qualification below covers a separate workload.
 
 Two clients exercised VFX recipe revision against a shared Linux headless host. The second client observed the new layer size, received a conflict for its older draft and remained connected after an exact retry. This run used the native service directly. Desktop interaction remains to be checked.
 

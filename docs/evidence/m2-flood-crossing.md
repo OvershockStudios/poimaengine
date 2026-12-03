@@ -102,3 +102,53 @@ with a bound navigation runtime to assess Detour corners.
 The updated managed assembly SHA-256 is
 `6a92acdf28c773f294fb99e8c4d172cc6f0bb835e20327804310c09bc596f46d`.
 The Windows frames above used the earlier assembly.
+
+## Native navigation trial
+
+The `--navigation` variant bakes the same authored collision geometry and
+binds it to the game. Compiled gameplay evaluates the returned ford corners
+and, when they are blocked by water, follows Detour corners toward each
+bank waypoint. A separate case requests a destination across a gap and
+traces whether a partial route reached the movement controller.
+
+A Linux topology preflight used retained Poima 0.0.370 to query the authored
+collision geometry. Detour returned two corners for the direct ford and
+complete paths for all four bank legs. It projected the destination on the
+detached landing and returned a two-corner partial route ending on the near
+side of the gap. Sampling these returned corners on the retained Linux
+water-capable 0.0.592 host, with the same interior-patch recipe, measured
+0.130 m above the ford's navigation surface and zero along all sampled
+bank legs.
+
+The topology and water preflights used separate hosts. The subsequent
+combined gameplay run used a private Linux relink from retained 0.0.572
+objects. It replaced six engine translation units with the committed water
+ABI patch applied, and linked the pinned Recast/Detour backend in place of
+the navigation stub. The executable reported both features available.
+This is a development relink, with no installed release descriptor.
+
+Two native processes completed the combined trial with 984 requests.
+At tick 55 both edge probes read 0.012 m. Detour returned a complete
+two-corner path through the ford. Compiled gameplay took 17 samples on
+that path, measured a maximum water depth of 0.130 m above the navigation
+surface and rejected the route. It evaluated and accepted four complete
+bank routes, using 34 additional reads over four queries. The courier
+followed those corners with the native controller, kept at least
+0.37293 m of capsule clearance from the water footprint and arrived by
+the sampled tick 260.
+
+On the disconnected landing, Detour produced a projected destination
+and a two-corner partial path. Compiled gameplay issued zero water reads,
+accepted zero movement corners and remained at its fork pose. The original
+authored-route and Filling Habitat replays passed on the combined host.
+The separate dynamic-navigation contract passed with 25 native requests
+and two clean process exits.
+
+The limited relink compiled 25 objects with one worker. The largest
+compiler process recorded 1.18 GiB of RSS and no process swaps. The
+original donor executable and archive hashes were unchanged.
+
+| Artifact | SHA-256 |
+|---|---|
+| Combined Linux executable | `e3baffa2c6f282d89a2c5aa4f29a886a89e35c88c43bbf27a6110969d624a68e` |
+| Managed assembly | `7c3c02bab50b4f359491f100bb44cf8efdb2d001547999c83257a1711b013c49` |
