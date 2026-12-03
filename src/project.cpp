@@ -811,8 +811,8 @@ Json runtime_spec(const std::string& bytes,std::string_view expected_version=bui
         (features.at("simulation")==true && features.value("water_regions",false)),
         "Runtime currents require simulation and water regions.");
     require(!features.value("foliage_weather_wind",false) ||
-        (features.value("foliage_motion",false) && features.at("simulation")==true),
-        "Runtime foliage weather wind needs simulation and foliage motion.");
+        (features.value("foliage_motion",false) && features.at("simulation")==true && features.at("renderer")==true),
+        "Runtime foliage weather wind needs simulation and a foliage renderer.");
     require(!features.value("foliage_water_current",false) ||
         (features.value("foliage_motion",false) && features.value("water_currents",false)),
         "Runtime current-driven foliage requires foliage motion and water currents.");

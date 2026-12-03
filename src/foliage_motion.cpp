@@ -93,7 +93,7 @@ FoliageMotionSample sample_foliage_motion(const FoliageMotion& motion, const Mat
         x*=4/combined;
         z*=4/combined;
     }
-    const double requested=std::min(combined,4.);
+    const double requested=std::hypot(x,z);
     if(requested==0)return result;
 
     // Project the world direction onto the plant's local bending plane.
