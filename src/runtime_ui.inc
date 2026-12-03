@@ -14,10 +14,11 @@
         // Truncate rays at the native query boundary. A short Use edge near the
         // boundary can still reach a nearer target and must never fail the step.
         const double length=std::hypot(query.direction[0],query.direction[1],query.direction[2]);
-        if(length<1e-12)return {};
+        if(!std::isfinite(length) || length<1e-12)return {};
+        for(auto& axis:query.direction)axis/=length;
         for(std::size_t i=0;i<3;++i) {
             if(std::abs(query.origin[i])>1e6)return {};
-            const auto direction=query.direction[i]/length;
+            const auto direction=query.direction[i];
             if(direction!=0) {
                 const auto boundary=std::copysign(1e6,direction);
                 const auto limit=(boundary-query.origin[i])/direction;
