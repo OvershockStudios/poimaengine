@@ -234,6 +234,9 @@ class ProjectContract(unittest.TestCase):
         destination = self.root/'bad-export'
         before = tree(self.project)
         self.run_cli('project', 'build', native(self.manifest), '--output', native(destination), '--runtime', native(runtime), success=False)
+        message = CALLS[-1]['reply']['diagnostics'][0]['message']
+        self.assertIn('runtime.json', message)
+        self.assertNotIn('Collection Room', message)
         self.assertEqual(tree(self.project), before)
         self.assertFalse(destination.exists(), 'Failed preflight published a partial game bundle.')
 
@@ -253,6 +256,44 @@ class ProjectContract(unittest.TestCase):
                     target_os=target, target_arch='x86_64', executable=executable,
                     features=dict(simulation=True, renderer=True, audio=False, managed=False, editor=False))
         return runtime, spec
+
+    def test_creator_preview_runtime_argument_points_to_explicit_path(self):
+        preview = self.root/'Creator Preview'
+        runtime = preview/'samples/Collection Room/runtime'
+        runtime.parent.mkdir(parents=True)
+        (preview/'START.md').write_text('# Poima for Windows\n')
+        (preview/'Poima.Editor.exe').write_text('Metadata-only fixture. Never executed.\n')
+        (preview/'poima-desktop-build.json').write_text('{"format":"poima.desktop-build","version":1}')
+        fixture, spec = self.metadata_runtime()
+        fixture.rename(runtime)
+        descriptor = runtime/'runtime.json'
+        output = self.root/'Standalone Game'
+        source = tree(self.project)
+
+        def build(root, *, success=False):
+            self.run_cli('project', 'build', native(self.manifest), '--output', native(output),
+                         '--runtime', native(root), success=success)
+
+        expected = '--runtime "'+native(runtime).replace('\\', '/')+'"'
+        cases = [('missing', None), ('tampered', '{"format":"tampered"}'), ('valid', json.dumps(spec))]
+        for case, contents in cases:
+            with self.subTest(descriptor=case):
+                if contents is not None:
+                    descriptor.write_text(contents)
+                before = tree(preview)
+                build(preview)
+                message = CALLS[-1]['reply']['diagnostics'][0]['message']
+                self.assertIn(expected, message)
+                self.assertFalse(output.exists())
+                if case != 'valid':
+                    build(runtime)
+                    self.assertNotIn('Poima Creator installation', CALLS[-1]['reply']['diagnostics'][0]['message'])
+                    self.assertFalse(output.exists())
+                self.assertEqual(tree(preview), before)
+
+        build(runtime, success=True)
+        self.run_cli('game', 'inspect', native(output/'game.json'))
+        self.assertEqual(tree(self.project), source)
 
     def test_legacy_runtime_descriptor_remains_usable_without_gameplay(self):
         runtime, spec = self.metadata_runtime()

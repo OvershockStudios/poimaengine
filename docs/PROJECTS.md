@@ -163,6 +163,10 @@ saved scene and any already attached compiled gameplay. It requires no C++
 or C# build tools. To test player behavior, use the [game verification suite
 guide](GAME_VERIFICATION.md#run-and-inspect) with the exported executable.
 
+If you pass the Creator installation folder itself, the CLI points to the
+sample runtime. Use that directory explicitly to retry. If the sample files
+are missing or damaged, restore the matching preview package.
+
 ### Build and install a runtime from source
 
 Build a renderer-and-simulation configuration and install it into a dedicated prefix. For the existing Windows cross-build route:

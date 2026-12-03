@@ -1470,7 +1470,21 @@ Reply adopt_project_gameplay(const std::string& manifest,const std::string& arti
 }
 Reply build_project(const std::string& manifest,const std::string& output,const std::string& runtime_root) {
     return operation("project.build",[&] {
-        const auto p=project(manifest);require(fs::is_directory(fs::symlink_status(path_of(runtime_root))),"Runtime root must be a directory without symlink.");const auto runtime_path=fs::canonical(path_of(runtime_root));const auto descriptor=read(contained(runtime_path,"runtime.json"),65536);const auto runtime=runtime_spec(descriptor);
+        const auto p=project(manifest);
+        require(fs::is_directory(fs::symlink_status(path_of(runtime_root))),"Runtime root must be a directory without symlink.");
+        const auto runtime_path=fs::canonical(path_of(runtime_root));
+        std::error_code status_error;
+        const auto descriptor_status=fs::symlink_status(project_io_path(runtime_path/"runtime.json"),status_error);
+        if(descriptor_status.type()==fs::file_type::not_found
+            && fs::is_regular_file(fs::symlink_status(project_io_path(runtime_path/"START.md"),status_error))
+            && fs::is_regular_file(fs::symlink_status(project_io_path(runtime_path/"Poima.Editor.exe"),status_error))
+            && fs::is_regular_file(fs::symlink_status(project_io_path(runtime_path/"poima-desktop-build.json"),status_error))) {
+            const auto sample_runtime=runtime_path/"samples"/"Collection Room"/"runtime";
+            throw std::runtime_error("This looks like a Poima Creator installation. Use --runtime \""+text(sample_runtime)
+                +"\". Restore the matching preview package if its sample runtime is missing or damaged.");
+        }
+        const auto descriptor=read(contained(runtime_path,"runtime.json"),65536);
+        const auto runtime=runtime_spec(descriptor);
         require(!p.content.needs_navigation || runtime.at("features").value("navigation",false),"Project requires a navigation-enabled runtime.");
         require(p.content.provenance_records.empty() || runtime.at("features").value("asset_provenance",false),"Project requires an asset-provenance-enabled runtime.");
         require(!(p.content.needs_audio || p.spec.value("audio",false)) || runtime.at("features").at("audio")==true,"Project requires an audio-enabled runtime.");
