@@ -2739,7 +2739,7 @@ function Restore-OlderBuild($Project, $Older, $Latest) {
     $window = $creatorWindow
     Complete-GameZipPicker $creator $null
     $null = Wait-For 'ready after cancelling earlier game ZIP' { Find-Control 'Build history' -Enabled }
-    if ((Find-Control 'Open ZIP folder') -or (Test-Path -LiteralPath $archive)) {
+    if ((Find-Control 'Show ZIP in Explorer') -or (Test-Path -LiteralPath $archive)) {
         throw 'Cancelling earlier game ZIP unexpectedly published an archive.'
     }
 
@@ -2750,7 +2750,7 @@ function Restore-OlderBuild($Project, $Older, $Latest) {
     $window = $creatorWindow
     Complete-GameZipPicker $creator $archive
     $null = Wait-For 'the earlier archive was saved' {
-        (Test-Path -LiteralPath $archive -PathType Leaf) -and (Find-Control 'Open ZIP folder' -Enabled)
+        (Test-Path -LiteralPath $archive -PathType Leaf) -and (Find-Control 'Show ZIP in Explorer' -Enabled)
     } 60
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zip = [IO.Compression.ZipFile]::OpenRead($archive)
@@ -3159,12 +3159,12 @@ try {
         $archive = Join-Path $run ('Recipient & Game ' + [char]0x03a9 + '.zip')
         Save-GameZip $null
         $null = Wait-For 'creator ready after cancelling save' { Find-Control 'Save game ZIP' -Enabled }
-        if ((Find-Control 'Open ZIP folder') -or (Test-Path -LiteralPath $archive)) {
+        if ((Find-Control 'Show ZIP in Explorer') -or (Test-Path -LiteralPath $archive)) {
             throw 'Cancelling the dialog unexpectedly published a game ZIP.'
         }
         Save-GameZip $archive
-        $null = Wait-For 'the saved ZIP and its folder button' {
-            (Test-Path -LiteralPath $archive -PathType Leaf) -and (Find-Control 'Open ZIP folder' -Enabled)
+        $null = Wait-For 'the saved ZIP and its Explorer action' {
+            (Test-Path -LiteralPath $archive -PathType Leaf) -and (Find-Control 'Show ZIP in Explorer' -Enabled)
         } 60
         $report.checks.share_zip = [ordered]@{
             cancelled_without_output = $true

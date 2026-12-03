@@ -31,7 +31,7 @@ internal sealed class CreatorWindow : Window
     private readonly Button playVerified = new() { Content = "Play verified build", IsVisible = false };
     private readonly Button showExport = new() { Content = "Open build folder", IsVisible = false };
     private readonly Button shareExport = new() { Content = "Save game ZIP", IsVisible = false };
-    private readonly Button showSharedZip = new() { Content = "Open ZIP folder", IsVisible = false };
+    private readonly Button showSharedZip = new() { IsVisible = false };
     private readonly Button showChecks = new() { Content = "View playtest results", IsVisible = false };
     private readonly Button keepTestedBuild = new() { Content = "Keep tested build", IsVisible = false };
     private readonly Button buildHistory = new() { Content = "Build history", IsVisible = false };
@@ -190,18 +190,7 @@ internal sealed class CreatorWindow : Window
         playVerified.Click += async (_, _) => await PlayVerifiedAsync();
         showExport.Click += (_, _) => OpenExportItem(exportedFolder, Directory.Exists);
         shareExport.Click += async (_, _) => await ShareVerifiedAsync();
-        showSharedZip.Click += (_, _) =>
-        {
-            if (sharedZip is not null && File.Exists(sharedZip))
-                OpenExportItem(Path.GetDirectoryName(sharedZip), Directory.Exists);
-            else
-            {
-                sharedZip = null;
-                shareNotice = null;
-                error = "The game ZIP has moved or been removed.";
-                UpdateControls();
-            }
-        };
+        showSharedZip.Click += (_, _) => RevealSharedZip();
         exportDevelopment.Click += async (_, _) => await ExportDevelopmentAsync();
         keepManaged.Click += async (_, _) => await KeepManagedAsync();
         playKeptBuild.Click += async (_, _) => await PlayKeptBuildAsync();
@@ -391,6 +380,10 @@ internal sealed class CreatorWindow : Window
         var sharing = new WrapPanel { ItemSpacing = 8, LineSpacing = 8 };
         sharing.Children.Add(showExport);
         sharing.Children.Add(shareExport);
+        var revealZipLabel = OperatingSystem.IsWindows() ? "Show ZIP in Explorer" : "Open ZIP folder";
+        showSharedZip.Content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6,
+            Children = { EditorIcons.Make("folder"), new TextBlock { Text = revealZipLabel } } };
+        AutomationProperties.SetName(showSharedZip, revealZipLabel);
         sharing.Children.Add(showSharedZip);
         result.Children.Add(sharing);
         result.Children.Add(new WrapPanel { ItemSpacing = 8, LineSpacing = 8, Children = { showChecks, keepTestedBuild, buildHistory } });
@@ -1180,6 +1173,29 @@ internal sealed class CreatorWindow : Window
 
     private string EarlierExportMessage() => exportedFolder is null ? "" :
         $" The earlier export of revision {exportedRevision} is still available.";
+
+    private void RevealSharedZip()
+    {
+        if (closing || exporting || sharedZip is not { } path) return;
+        if (!File.Exists(path))
+        {
+            sharedZip = null;
+            shareNotice = null;
+            error = "The game ZIP has moved or been removed.";
+            UpdateControls();
+            return;
+        }
+        try
+        {
+            if (OperatingSystem.IsWindows()) WindowsExplorer.RevealFile(path);
+            else OpenExportItem(Path.GetDirectoryName(path), Directory.Exists);
+        }
+        catch (Exception failure)
+        {
+            error = $"Could not show the game ZIP in Explorer. {failure.Message}";
+            UpdateControls();
+        }
+    }
 
     private void OpenExportItem(string? path, Func<string, bool> exists)
     {

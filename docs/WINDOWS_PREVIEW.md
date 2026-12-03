@@ -31,7 +31,8 @@ after the loader is available, the desktop controls can use software.
   saved project. Stop Play and finish the agent turn first. Creator runs the
   project's saved playtest suite against the export. Use **View playtest
   results** to inspect the checks, **Keep tested build** to keep a pass, then
-  **Save game ZIP** to share it. Extract the ZIP and run `launch.cmd`.
+  **Save game ZIP** to share it. Select **Show ZIP in Explorer** to locate
+  the saved archive. Extract the ZIP and run `launch.cmd`.
   Existing projects without a suite still export and can be opened with
   **Open build folder**.
 
