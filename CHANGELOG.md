@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.561
+
+- A cloud layer can [obscure opaque terrain](docs/VOLUMETRIC_CLOUDS.md#reproduce-cloud-overlap-with-an-opaque-ridge) when it sits between the camera and the ground. Authors can opt into depth composition for single-sample views.
+
 ## 0.0.560
 
 - Snow deformation can use two workers when a stamp crosses a tile seam. Collision and visible geometry commit together after both tiles finish. [Timing and replay checks](docs/JOBS.md#snow-seam-timing)

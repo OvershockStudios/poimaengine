@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.560**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.561**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Opt-in [cloud depth composition](VOLUMETRIC_CLOUDS.md#reproduce-cloud-overlap-with-an-opaque-ridge) clips the cloud integral at opaque geometry. In an isolated Windows 0.0.528-based RTX build, three views showed the distant ridge taking on cloud radiance, and foreground patches in front of the layer matched the control exactly. Water, aerial perspective, reconstruction and multisampling currently use the sky-only fallback. The public comparison includes a below-layer optical approximation that exceeded its provisional CPU tolerance. [Images and measurements](evidence/m2-cloud-opaque-depth-prototype-528.json)
 
 In an unoptimized Linux build, two workers reduced median snow preparation time for a two-tile stamp from 19.22 ms to 9.96 ms. The candidate reproduced identical collision observations and save archives with zero, one and two workers. Optimized game frame times remain unmeasured. [Workload and results](JOBS.md#snow-seam-timing)
 
