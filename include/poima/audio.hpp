@@ -11,6 +11,7 @@ inline constexpr std::uint32_t audio_rate=48000, audio_block=512, max_audio_clip
 inline constexpr std::size_t max_audio_sources=64, max_audio_triangles=131072;
 struct AudioClip { std::vector<float> samples; }; // Mono 48 kHz, finite [-1,1].
 std::shared_ptr<const AudioClip> decode_wave(std::span<const std::byte> bytes);
+std::shared_ptr<const AudioClip> decode_wave(std::span<const std::byte> bytes, std::uint32_t loop_crossfade_frames);
 std::string encode_audio(const AudioClip& clip);
 std::shared_ptr<const AudioClip> decode_audio(const std::string& bytes);
 std::string audio_wave(std::span<const float> interleaved,std::uint16_t channels);

@@ -901,9 +901,17 @@ public:
         try {
             LoadedAudio loaded;
             if(method=="asset.audio.import") {
-                fields(params,{"source"},{"source"});require(params.at("source").is_string(),"WAV source must be a path.");
+                fields(params,{"source","loop_crossfade_frames"},{"source"});
+                require(params.at("source").is_string(),"WAV source must be a path.");
+                std::uint32_t loop_crossfade_frames=0;
+                if (params.contains("loop_crossfade_frames")) {
+                    const auto& frames=params.at("loop_crossfade_frames");
+                    require(frames.is_number_integer() && frames>=2 && frames<=max_audio_clip_frames/2,
+                        "Loop crossfade must be an integer in [2,1440000] frames.");
+                    loop_crossfade_frames=frames.get<std::uint32_t>();
+                }
                 const auto text=params.at("source").get<std::string>();require(!text.empty() && text.find('\0')==std::string::npos,"Invalid WAV source path.");
-                auto source=fs::path(std::u8string(text.begin(),text.end()));if(source.is_relative())source=path_.parent_path()/source;loaded=store_audio_asset(asset_directory(),source);
+                auto source=fs::path(std::u8string(text.begin(),text.end()));if(source.is_relative())source=path_.parent_path()/source;loaded=store_audio_asset(asset_directory(),source,loop_crossfade_frames);
             } else { fields(params,{"asset"},{"asset"});require(params.at("asset").is_string(),"Audio asset must be a hash.");loaded=read_audio_asset(asset_directory(),params.at("asset")); }
             return {{"asset",loaded.id},{"format","poima.audio.v1"},{"bytes",loaded.bytes},{"sample_rate",audio_rate},{"channels",1},{"frames",loaded.clip->samples.size()},{"duration_seconds",double(loaded.clip->samples.size())/audio_rate}};
         }catch(const Error&) { throw; }catch(const std::exception& e) { throw Error(-32050,e.what()); }

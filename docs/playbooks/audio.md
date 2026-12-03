@@ -9,6 +9,7 @@ For spillway, sluice or pipe audio, see [water-driven sound](water.md#choose-a-d
 | Task | Start with | Check in the game |
 | --- | --- | --- |
 | Audio and mixing | [Audio capture and playback](../AUDIO.md) and [runtime sound events](../AUDIO_EVENTS.md) | Listen to isolated cues and the full mix. Check repetition, spatial transitions, and the actual playback device for a device issue. |
+| Smooth a click when ambience repeats | [Prepare a looping ambience clip](../AUDIO.md#prepare-a-looping-ambience-clip) | Capture several repeats after playing the source once. Check the join, repeat period and cue in the full mix. |
 | Play footsteps that match the ground | [Planted footsteps](../FOOT_PLANTING.md#play-audio-from-a-plant-acquisition) | Walk from one surface onto another, pause on a moving support, then lift the foot. Match each new voice to the foot, support, and acquisition tick. Listen for a repeated take or a second footfall while the same foot stays planted. |
 | Hear a source through a doorway or corridor | [Doorway acoustics](../AUDIO.md#route-sound-through-a-doorway) | Inspect each crossing and compare the stereo return as the same panels close, open and restore from a save. |
 | Give an interior its own tail | [Room reverb](../AUDIO.md#give-a-room-a-reverberant-tail) | Inspect the room at each doorway, then compare the return after a short sound with the dry mix. Check the tail across an exit. |

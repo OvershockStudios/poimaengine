@@ -138,11 +138,12 @@ inline LoadedAudio read_audio_asset(const std::filesystem::path& directory,const
     if(!input.read(bytes.data(),static_cast<std::streamsize>(length)) || content_hash(bytes)!=id)throw std::runtime_error("Audio content hash mismatch or read failure.");
     return {id,bytes.size(),decode_audio(bytes)};
 }
-inline LoadedAudio store_audio_asset(const std::filesystem::path& directory,const std::filesystem::path& source) {
+inline LoadedAudio store_audio_asset(const std::filesystem::path& directory,
+                                    const std::filesystem::path& source,std::uint32_t loop_crossfade_frames=0) {
     const auto length=std::filesystem::file_size(source);if(length>32*1024*1024)throw std::runtime_error("WAV source exceeds 32 MiB.");
     std::string encoded(static_cast<std::size_t>(length),'\0');std::ifstream input(source,std::ios::binary);
     if(!input.read(encoded.data(),static_cast<std::streamsize>(length)))throw std::runtime_error("WAV source read failed.");
-    const auto imported=decode_wave(std::as_bytes(std::span(encoded.data(),encoded.size())));const auto bytes=encode_audio(*imported);
+    const auto imported=decode_wave(std::as_bytes(std::span(encoded.data(),encoded.size())),loop_crossfade_frames);const auto bytes=encode_audio(*imported);
     const auto clip=decode_audio(bytes);const auto id=content_hash(bytes);std::filesystem::create_directories(directory);
     // Match model/image admission: never follow a linked store or truncate a
     // pre-existing staging entry, including dangling links.

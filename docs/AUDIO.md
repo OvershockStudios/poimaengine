@@ -34,6 +34,32 @@ An audio-enabled simulation can blend the spatial mix through an authored low-pa
 
 Import writes a canonical `poima.audio.v1` package beside the world's existing asset store, identified by its SHA-256. Reimporting equivalent samples gives the same identity. `asset.audio.inspect {"asset":"<64 lowercase hex digits>"}` returns format, package bytes, frames, duration, channel count and sample rate. Loading verifies the package hash; the original WAV can be removed after import. The version-one binary contains the eight-byte `PAUDIO1\0` signature, a little-endian uint32 frame count and mono IEEE float32 samples at 48 kHz. Signed zero is canonicalized on import.
 
+### Prepare a looping ambience clip
+
+A recording that ends at a different sample value from where it begins can
+click each time it repeats. Import it with an overlap using
+`asset.audio.import {"source":"wind.wav","loop_crossfade_frames":480}`.
+At 48 kHz, 480 frames span 10 ms. The importer blends the tail into the
+head with a smoothstep weight and uses the first sample of the tail at the
+start of the cooked clip. Repetition then joins the adjacent samples at
+the start of the original tail. Choose the overlap by listening to the result,
+especially if the recording contains recognizable transients or rhythms.
+
+Use an integer from 2 through half the source frames. A clip of N frames
+with F overlap frames has an N−F frame playback period at 48 kHz. In the
+example the repeat period shortens by 10 ms. Set `AudioEmitter.loop` to true
+and play the ambience once. The overlap is baked
+into an ordinary audio asset, so playing it as a one-shot plays the same
+baked samples once. Import the original without the option if you also need
+the full recording as a one-shot.
+
+`asset.audio.inspect` reports the cooked frame count and duration. Capture at
+least two repeat boundaries via `runtime.audio.replay` and check the isolated
+cue as well as its place in the mix. The asset hash identifies the cooked
+samples. To switch an existing emitter to the baked recording, update its
+asset reference and start a new play session. Saves with an active sound
+require the original frozen world and cooked asset.
+
 ### Publication and recovery
 
 Audio publication requires a regular asset-store directory. Symbolic links and

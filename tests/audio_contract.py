@@ -125,6 +125,160 @@ class AudioContract(unittest.TestCase):
         original=asset.read_bytes();self.assertEqual(hashlib.sha256(original).hexdigest(),self.asset)
         asset.write_bytes(original[:-1]+bytes([original[-1]^1]));r=self.requests([rpc('asset.audio.inspect',{'asset':self.asset})]);self.error(r[0],-32050)
 
+    def test_loop_crossfade_import_and_admission(self):
+        plain = self.import_clip([.5, .4, .3, .2, -.2, -.3, -.4, -.5])
+        source = native(self.directory / 'original.wav')
+        request = rpc('asset.audio.import', {'source': source, 'loop_crossfade_frames': 3})
+        replies = self.requests([request, request] + [
+            rpc('asset.audio.import', {'source': source, 'loop_crossfade_frames': value})
+            for value in (None, True, -1, 0, 1, 3.0, 2**64-1, 5)
+        ])
+        info = self.result(replies[0])
+        self.assertEqual(info, self.result(replies[1]))
+        self.assertNotEqual(info['asset'], plain['asset'])
+        self.assertEqual(info['frames'], 5)
+        for reply in replies[2:-1]:
+            self.error(reply, -32602)
+        self.error(replies[-1], -32050)
+        packages = sorted(self.directory.rglob('*.paudio'))
+        self.assertEqual(len(packages), 2)
+        baked = next(path for path in packages if path.stem == info['asset']).read_bytes()
+        self.assertEqual(hashlib.sha256(baked).hexdigest(), info['asset'])
+        self.assertEqual(struct.unpack_from('<5f', baked, 12),
+                         struct.unpack('<5f', struct.pack('<5f', -.3, 0, .3, .2, -.2)))
+        (self.directory / 'original.wav').unlink()
+        self.assertEqual(self.result(self.requests([
+            rpc('asset.audio.inspect', {'asset': info['asset']})
+        ])[0]), info)
+        pcm16 = self.directory / 'pcm16.wav'
+        pcm16.write_bytes(wave([16384, 8192, -8192, -16384], kind=1))
+        two_frames = self.result(self.requests([rpc('asset.audio.import', {
+            'source': native(pcm16), 'loop_crossfade_frames': 2,
+        })])[0])
+        self.assertEqual(two_frames['frames'], 2)
+        artifact = next(self.directory.rglob(two_frames['asset'] + '.paudio')).read_bytes()
+        self.assertEqual(struct.unpack_from('<2f', artifact, 12), (-.25, .25))
+
+    @unittest.skipUnless(CAPS['simulation'] and CAPS['audio_capture'], 'Native audio/simulation not built')
+    def test_loop_crossfade_reduces_native_stereo_wrap(self):
+        source_frames, overlap, ticks = 5401, 480, 28
+        period = source_frames - overlap
+        frames = ticks * 800
+        source = struct.unpack(f'<{source_frames}f', struct.pack(
+            f'<{source_frames}f', *(.5 - i / (source_frames - 1) for i in range(source_frames))))
+        base = self.directory
+        plain = self.import_clip(source)
+        baked = self.result(self.requests([rpc('asset.audio.import', {
+            'source': native(base / 'original.wav'), 'loop_crossfade_frames': overlap,
+        })])[0])
+        self.assertEqual(baked['frames'], period)
+        self.assertEqual(baked['sample_rate'], 48000)
+        self.assertEqual(baked['duration_seconds'], period / 48000)
+        (base / 'original.wav').unlink()
+        # Independent cubic overlap, expanded before ordinary one-shot
+        # import so the oracle never uses the runtime loop cursor.
+        mixed = []
+        for i in range(overlap):
+            t = i / (overlap - 1)
+            mixed.append(source[period + i] * (1 + t*t*(2*t-3)) +
+                         source[i] * t*t*(3-2*t))
+        cycle = mixed + list(source[overlap:period])
+
+        def render(label, asset, loop, clip_frames):
+            self.directory = base / label
+            self.directory.mkdir()
+            self.world = self.directory / 'world.json'
+            if asset is None:
+                reference = cycle * (frames // period + 1)
+                asset = self.import_clip(reference)['asset']
+            else:
+                store = Path(f'{self.world}.assets')
+                store.mkdir()
+                artifact = base / 'world.json.assets' / f'{asset}.paudio'
+                (store / artifact.name).write_bytes(artifact.read_bytes())
+            self.asset = asset
+            record = self.replay_audio(label, 0, [{'ticks': ticks, 'sounds': [self.play_sound()]}])
+            authored, source_info, started, observed, replayed, voices = self.requests([
+                self.room(False, source=(0, 1.5, 1), loop=loop), self.inspect(),
+                self.start(), record, record, self.voices(ticks)])
+            self.result(authored)
+            inspected, = self.result(source_info)['sources']
+            self.assertEqual(inspected['loop'], loop)
+            self.assertEqual(inspected['clip_frames'], clip_frames)
+            self.result(started)
+            report = self.result(observed)
+            self.assertTrue(report['success'], report)
+            self.assertEqual(report['stream']['voices_started'], 1)
+            self.assertEqual(self.result(replayed), report | {'replayed': True})
+            if loop:
+                active = self.result(voices)
+                self.assertEqual((active['emitting'], active['next_voice']), (1, 2))
+                self.assertEqual(active['voices'][0]['clip_frame'], frames % clip_frames)
+            else:
+                self.assertEqual(self.result(voices)['emitting'], int(frames < clip_frames))
+            if label == 'baked':
+                slots = self.directory / 'saves'
+                slots.mkdir()
+                configure = lambda: rpc('save.configure', {
+                    'request_id': uuid.uuid4().hex, 'expected_generation': 0, 'root': native(slots)})
+                saved = rpc('save.write', {
+                    'request_id': uuid.uuid4().hex, 'configuration_generation': 1, 'slot': 'loop',
+                    'expected_generation': 0, 'session_id': uid(900), 'expected_tick': ticks,
+                    'expected_gameplay_revision': 0, 'expected_structure_revision': 0})
+                warm = self.replay_audio('warm', ticks, [{'ticks': 12}])
+                # The original service exits after a request list. Save from the
+                # owner holding the running voice before opening a cold owner.
+                saved_owner = self.requests([
+                    configure(), self.start(),
+                    self.step_sound(0, ticks, [self.play_sound()]),
+                    self.voices(ticks), saved, warm, self.voices(ticks + 12)])
+                for reply in saved_owner:
+                    self.result(reply)
+                restored = rpc('save.load', {
+                    'request_id': uuid.uuid4().hex, 'configuration_generation': 1, 'slot': 'loop',
+                    'expected_generation': 1, 'revision': 1, 'expected_session_id': uid(900),
+                    'expected_tick': 0, 'expected_gameplay_revision': 0, 'expected_structure_revision': 0,
+                    'new_session_id': uid(901)})
+                cold = self.replay_audio('cold', ticks, [{'ticks': 12}])
+                before, after = self.voices(ticks), self.voices(ticks + 12)
+                for rpc_request in (before, cold, after):
+                    rpc_request['params']['session_id'] = uid(901)
+                cold_owner = self.requests([configure(), self.start(), restored, before, cold, after])
+                self.assertEqual(self.result(cold_owner[2])['tick'], ticks)
+                self.assertEqual(self.result(cold_owner[3]), self.result(saved_owner[3]) |
+                                 {'session_id': uid(901)})
+                self.assertTrue(self.result(cold_owner[4])['success'])
+                self.assertEqual(self.result(cold_owner[5]), self.result(saved_owner[6]) |
+                                 {'session_id': uid(901)})
+                self.assertEqual((self.directory / 'warm.wav').read_bytes(),
+                                 (self.directory / 'cold.wav').read_bytes())
+            samples = pcm(self.directory / (label + '.wav'))
+            self.assertEqual(len(samples), 2 * frames)
+            return samples
+
+        hard = render('hard', plain['asset'], True, source_frames)
+        smooth = render('baked', baked['asset'], True, period)
+        independent = render('unrolled', None, False, period * (frames // period + 1))
+        one_shot = render('baked-once', baked['asset'], False, period)
+        self.assertLess(max(abs(a - b) for a, b in zip(
+            smooth[:2*period], one_shot[:2*period])), 2e-6)
+        self.assertLess(max(abs(value) for value in one_shot[2*(period + 2048):]), 1e-7)
+        error = max(abs(actual - expected) for actual, expected in zip(smooth, independent))
+        self.assertLess(error, 2e-6)
+        onset = round(48000 / 343)
+        def seam_steps(samples, size):
+            return [max(abs(samples[2*i + ear] - samples[2*(i-1) + ear])
+                        for i in range(onset + repeat*size, onset + repeat*size + 512)
+                        for ear in range(2)) for repeat in (1, 2, 3)]
+        hard_steps, smooth_steps = seam_steps(hard, source_frames), seam_steps(smooth, period)
+        self.assertGreater(min(hard_steps), .05)
+        self.assertLess(max(smooth_steps), min(hard_steps) / 30)
+        (base / 'measurements.json').write_text(json.dumps({
+            'frames': frames, 'source_frames': source_frames, 'cooked_period': period,
+            'hard_stereo_steps': hard_steps, 'smoothed_stereo_steps': smooth_steps,
+            'maximum_stereo_oracle_error': error,
+        }, indent=2) + '\n')
+
     def publication_fixture(self):
         info=self.import_clip([-.5,0,.5]);self.result(self.requests([self.room(False)])[0])
         package=Path(str(self.world)+'.assets')/(self.asset+'.paudio')

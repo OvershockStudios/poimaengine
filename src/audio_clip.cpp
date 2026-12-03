@@ -24,6 +24,9 @@ void valid(const AudioClip& clip) {
 }
 }
 std::shared_ptr<const AudioClip> decode_wave(std::span<const std::byte> b) {
+    return decode_wave(b,0);
+}
+std::shared_ptr<const AudioClip> decode_wave(std::span<const std::byte> b, std::uint32_t loop_crossfade_frames) {
     check(b.size()>=12 && b.size()<=32*1024*1024,"WAV source must contain 12 bytes..32 MiB.");
     check(std::memcmp(b.data(),"RIFF",4)==0 && std::memcmp(b.data()+8,"WAVE",4)==0 && u32(b,4)==b.size()-8,"Expected a complete little-endian RIFF/WAVE file.");
     std::span<const std::byte> format,data;bool has_format=false,has_data=false;
@@ -43,7 +46,22 @@ std::shared_ptr<const AudioClip> decode_wave(std::span<const std::byte> b) {
     check(!data.empty() && data.size()%stride==0 && data.size()/stride<=max_audio_clip_frames,"WAV sample count exceeds clip bounds.");
     auto clip=std::make_shared<AudioClip>();clip->samples.resize(data.size()/stride);
     for(std::size_t i=0;i<clip->samples.size();++i)clip->samples[i]=type==1 ? float(std::bit_cast<std::int16_t>(u16(data,i*2)))/32768.0f : std::bit_cast<float>(u32(data,i*4));
-    valid(*clip);return clip;
+    valid(*clip);
+    if (loop_crossfade_frames != 0) {
+        auto& samples=clip->samples;
+        check(loop_crossfade_frames>=2 && loop_crossfade_frames<=samples.size()/2,
+            "Loop crossfade needs 2 frames through half the source clip.");
+        const auto period=samples.size()-loop_crossfade_frames;
+        // The new loop starts in the old tail, blends into the head, and
+        // wraps just before that tail begins. The two source windows do not overlap.
+        for (std::size_t i=0;i<loop_crossfade_frames;++i) {
+            const double t=static_cast<double>(i)/(loop_crossfade_frames-1);
+            const double weight=t*t*(3-2*t);
+            samples[i]=static_cast<float>(std::lerp(double(samples[period+i]),double(samples[i]),weight));
+        }
+        samples.resize(period);
+    }
+    return clip;
 }
 std::string encode_audio(const AudioClip& clip) {
     valid(clip);std::string result("PAUDIO1\0",8);put(result,static_cast<std::uint32_t>(clip.samples.size()));

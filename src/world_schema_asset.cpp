@@ -4,6 +4,7 @@
 #include "material_service.hpp"
 #include "model_import.hpp"
 #include "poima/animation.hpp"
+#include "poima/audio.hpp"
 
 #include <utility>
 
@@ -12,7 +13,11 @@ void add_asset_method_schemas(Json& result, const Json& id, const Json& rev,
                               const Json& asset_id, const Json& model_node,
                               const Json& number) {
     auto& methods = result.at("methods");
-    methods["asset.audio.import"]=object_schema({{"source",{{"type","string"},{"minLength",1}}}}, {"source"});
+    methods["asset.audio.import"]=object_schema({
+        {"source",{{"type","string"},{"minLength",1}}},
+        {"loop_crossfade_frames",{{"type","integer"},{"minimum",2},{"maximum",max_audio_clip_frames/2},
+            {"description","Bake a smooth overlap between the WAV tail and head for looping ambience. Up to half the source frames. The overlap shortens the cooked clip by this many frames."}}}
+    }, {"source"});
     methods["asset.audio.inspect"]=object_schema({{"asset",asset_id}}, {"asset"});
     methods.update(materials::Service::schemas());
     methods["asset.image.import"]=object_schema({{"source",{{"type","string"},{"minLength",1}}},{"color_space",{{"enum",{"srgb","linear"}}}},
