@@ -13,6 +13,8 @@ def number(x):
 
 
 def review(data):
+    if not isinstance(data, dict):
+        raise ValueError('Input must be an object.')
     if data.get('format') != 'poima.camera-framing.samples.v1':
         raise ValueError('Expected poima.camera-framing.samples.v1.')
     samples = data.get('samples')
@@ -21,9 +23,11 @@ def review(data):
     results = []
     seen = set()
     for sample in samples:
+        if not isinstance(sample, dict):
+            raise ValueError('Each sample must be an object.')
         tick, phase = sample['tick'], sample['phase']
-        if type(tick) is not int or tick in seen or not isinstance(phase, str) or not phase:
-            raise ValueError('Ticks must be unique integers and phases nonempty strings.')
+        if type(tick) is not int or tick < 0 or tick in seen or not isinstance(phase, str) or not phase:
+            raise ValueError('Ticks must be unique nonnegative integers and phases nonempty strings.')
         seen.add(tick)
         origin, axes = frame(sample['camera_world'], rigid=True)
         lens = sample['lens']
