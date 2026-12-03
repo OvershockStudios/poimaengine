@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "poima/render_schedule.hpp"
+#include "poima/water_foam_bed.hpp"
 #include "poima/atmosphere_dimensions.hpp"
 #include "../src/render_media_timing.hpp"
 #include <iostream>
@@ -1434,6 +1435,34 @@ void height_fog_contracts() {
         candidate.validate();++accepted;
         erase_access(candidate,PassId::height_fog,water.f.water_sheets,Use::storage_read);
         rejects("water optics lose the falling sheet input",[&]{candidate.validate();});
+    }
+    {
+        auto patch=water;
+        const auto bed=patch.f.water_foam_bed=patch.add(Kind::buffer,Lifetime::shared);
+        auto& resource=patch.f.resources[bed];
+        resource.bytes=resource.allocation_bytes=poima::water::max_foam_bed_buffer_bytes;
+        const auto prepared=patch.plan();
+        prepared.validate();++accepted;
+        auto missing=prepared;
+        erase_access(missing,PassId::skinning,bed,Use::upload);
+        rejects("new foam bathymetry lacks upload",[&]{missing.validate();});
+        resource.initialized=true;
+        auto reused=patch.plan();
+        reused.validate();++accepted;
+        check(std::ranges::none_of(pass(reused,PassId::skinning).accesses,[&](const auto& access){
+            return access.resource==bed;}),"cached foam bathymetry is uploaded again");
+        erase_access(reused,PassId::height_fog,bed,Use::storage_read);
+        rejects("foam bathymetry absent in composition",[&]{reused.validate();});
+        const auto omitted=water.plan();
+        omitted.validate();++accepted;
+        check(omitted.frame.water_foam_bed==none,"omitted world owns a foam bathymetry binding");
+        resource.identity+=1000;resource.initialized=false;
+        auto next_generation=patch.plan();
+        next_generation.validate();++accepted;
+        check(std::ranges::any_of(pass(next_generation,PassId::skinning).accesses,[&](const auto& access){
+            return access.resource==bed && access.use==Use::upload;}),"new or reset foam bathymetry misses its upload");
+        resource.bytes+=sizeof(float);resource.allocation_bytes=resource.bytes;
+        rejects("foam bathymetry exceeds upload budget",[&]{patch.plan().validate();});
     }
     for(bool deferred:{false,true}) {
         auto receiving=forward;

@@ -27,6 +27,11 @@ struct SurfaceEntry {
     std::optional<std::string_view> reservoir{};
 };
 
+struct FoamDepthReference {
+    double coarse_bed_height_m, visual_bed_height_m, depth_m, bathymetry_weight;
+    bool depth_eligible;
+};
+
 struct Displacement {
     double volume_m3=0;
     std::array<double,3> center_offset_m{};
@@ -85,6 +90,9 @@ public:
     void restore(const nlohmann::json& saved, std::uint64_t expected_tick,
                  std::optional<std::uint64_t> next_quantum = {});
 
+    const std::shared_ptr<const FoamBed>& foam_bed() const noexcept { return foam_bed_; }
+    std::optional<FoamDepthReference> foam_depth_reference(const SurfaceEntry& entry) const;
+
 private:
     Grid grid_;
     std::vector<double> initial_depths_m_;
@@ -120,6 +128,7 @@ private:
     std::uint32_t last_rain_nm_ = 0;
     std::optional<std::uint64_t> first_rain_quantum_;
     double rain_volume_m3(std::uint64_t depth_nm) const noexcept;
+    std::shared_ptr<const FoamBed> foam_bed_;
 };
 
 }

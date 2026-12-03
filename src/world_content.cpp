@@ -476,6 +476,7 @@ FrozenContent freeze_world_content(const Json& source, const fs::path& directory
             asset.definition.optics->screen_space_underwater_tir;
         result.needs_water_caustics=asset.definition.optics && asset.definition.optics->caustics_strength>0;
         result.needs_water_shore_foam=asset.definition.optics && asset.definition.optics->shore_foam.has_value();
+        result.needs_water_foam_bathymetry=bool(asset.definition.foam_bed);
         result.needs_water_foam_transport=asset.definition.foam_transport.has_value();
         result.needs_water_continuous_surface=asset.definition.optics &&
             asset.definition.optics->continuous_surface.has_value();

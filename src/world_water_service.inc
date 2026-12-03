@@ -34,7 +34,7 @@
         fields(params, {"revision", "terrain", "expected_terrain_recipe_sha256", "expected_plan_sha256", "tile_entities",
             "grid", "initial_depths_m", "faces", "exchanges", "rain_cells", "surface_ripples", "surface_wave_layers",
             "surface_swell", "swell_variation", "listener_audio", "optics", "currents", "surface_wakes", "body_displacement",
-            "storage", "foam_transport"},
+            "storage", "foam_transport", "foam_bathymetry"},
             {"revision", "terrain", "expected_terrain_recipe_sha256", "tile_entities", "grid"});
         require(cook == params.contains("expected_plan_sha256"), "Water cooking requires a reviewed plan SHA-256.");
         current_revision(params);
@@ -88,6 +88,7 @@
             if (params.contains("storage")) result["storage"] = params.at("storage");
             if (params.contains("foam_transport") && params.at("foam_transport").at("source_strength").get<double>() > 0)
                 result["foam_transport"] = params.at("foam_transport");
+            if (params.contains("foam_bathymetry")) result["foam_bathymetry"]=params.at("foam_bathymetry");
             if (params.contains("body_displacement")) result["body_displacement"] = params.at("body_displacement");
             if (params.contains("optics")) {
                 auto optics=params.at("optics");
@@ -105,7 +106,7 @@
     }
 
     Json water_inspect(const Json& params) const {
-        fields(params, {"session_id", "tick", "cells", "points", "segments", "bodies", "structure_revision", "current_faces"}, {"session_id", "tick"});
+        fields(params, {"session_id", "tick", "cells", "points", "segments", "visual_foam", "bodies", "structure_revision", "current_faces"}, {"session_id", "tick"});
         runtime_guard(params);
         const auto tick = runtime_->inspect().tick;
         require(revision(params.at("tick")) == tick, "Runtime tick conflict.", -32009);
@@ -134,6 +135,11 @@
         }
         if (params.contains("cells")) require(params.at("cells").is_array() && params.at("cells").size() <= 64,
             "Water observation accepts at most 64 cells.");
+        if (params.contains("visual_foam"))
+            require(params.at("visual_foam").is_boolean() && params.contains("segments"),
+                "Water visual_foam requires a Boolean value and a segments query.");
+        const bool observe_foam=params.value("visual_foam",false);
+        if (observe_foam) result["visual_foam"]=Json::array();
         if (params.contains("segments")) {
             const auto& segments=params.at("segments");
             require(segments.is_array() && segments.size()<=64,"Water observation accepts at most 64 segments.");
@@ -153,6 +159,19 @@
                 fields(segment,{"from_world","to_world"},{"from_world","to_world"});
                 const auto from=endpoint(segment.at("from_world")),to=endpoint(segment.at("to_world"));
                 const auto hit=region ? region->surface_entry(from,to) : std::nullopt;
+                if (observe_foam) {
+                    Json foam;
+                    if (!hit) foam={{"reason","no_entry"}};
+                    else if (hit->reservoir) foam={{"reason","reservoir"}};
+                    else if (!hit->cell) foam={{"reason","offshore"}};
+                    else if (const auto sample=region->foam_depth_reference(*hit))
+                        foam={{"reason",sample->depth_eligible ? "depth_eligible" : "depth_ineligible"},
+                            {"coarse_bed_height_m",sample->coarse_bed_height_m},
+                            {"visual_bed_height_m",sample->visual_bed_height_m},
+                            {"depth_m",sample->depth_m},{"bathymetry_weight",sample->bathymetry_weight}};
+                    else foam={{"reason","disabled"}};
+                    result["visual_foam"].push_back(std::move(foam));
+                }
                 if(!hit) {hits.push_back(nullptr);continue;}
                 const auto cell=hit->cell ? Json::array({hit->cell->x,hit->cell->z}) : Json(nullptr);
                 hits.push_back({{"fraction",hit->fraction},{"position_m",hit->position_m},

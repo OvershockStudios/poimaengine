@@ -9,6 +9,8 @@
 #include "poima/height_fog_clouds_cs.hpp"
 #include "poima/height_fog_water_cs.hpp"
 #include "poima/height_fog_water_aerial_cs.hpp"
+#include "poima/height_fog_water_bed_cs.hpp"
+#include "poima/height_fog_water_bed_aerial_cs.hpp"
 #include "poima/render_schedule.hpp"
 #include "poima/scene.hpp"
 #include "render_embedded_shader.hpp"
@@ -88,6 +90,7 @@ nvrhi::BindingSetDesc fog_binding_desc(const Inputs& inputs, nvrhi::ITexture* de
             .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(10,inputs.water_reservoirs))
             .addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(11,inputs.water_sheets));
     }
+    if (inputs.water_foam_bed) desc.addItem(nvrhi::BindingSetItem::StructuredBuffer_SRV(15,inputs.water_foam_bed));
     return desc;
 }
 
@@ -331,8 +334,8 @@ nvrhi::BufferHandle allocate_water_sheets(nvrhi::IDevice& device) {
     return buffer;
 }
 
-const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water, bool clouds) {
-    auto& selected=compositors_[variant(aerial,water,clouds)];
+const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aerial, bool water, bool clouds, bool bed) {
+    auto& selected=compositors_[bed ? (aerial ? 6u : 5u) : variant(aerial,water,clouds)];
     if (selected.handle) return selected;
     nvrhi::BindingLayoutDesc desc;
     desc.setVisibility(nvrhi::ShaderType::Compute)
@@ -361,8 +364,10 @@ const Pass::Pipeline& Pass::prepare_compositor(nvrhi::IDevice& device, bool aeri
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(10))
             .addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(11));
     }
+    if (bed) desc.addItem(nvrhi::BindingLayoutItem::StructuredBuffer_SRV(15));
     auto layout = device.createBindingLayout(desc);
-    auto pipeline=clouds ? make_pipeline(device,layout,poima_height_fog_clouds_cs) : water ?
+    auto pipeline=bed ? (aerial ? make_pipeline(device,layout,poima_height_fog_water_bed_aerial_cs)
+                               : make_pipeline(device,layout,poima_height_fog_water_bed_cs)) : clouds ? make_pipeline(device,layout,poima_height_fog_clouds_cs) : water ?
         (aerial ? make_pipeline(device,layout,poima_height_fog_water_aerial_cs)
                 : make_pipeline(device,layout,poima_height_fog_water_cs)) :
         (aerial ? make_pipeline(device,layout,poima_height_fog_aerial_cs)
@@ -460,7 +465,10 @@ void Pass::prepare(nvrhi::IDevice& device, const Inputs& inputs) {
         throw std::runtime_error("Water optics require the prepared environment descriptors.");
     if (inputs.cloud_prefix && (!inputs.cloud_sampler || inputs.atmosphere_density || inputs.water_columns))
         throw std::runtime_error("Opaque-depth cloud composition requires a dry air-only media pass.");
-    const auto& compositor=prepare_compositor(device,inputs.atmosphere_density,inputs.water_columns,inputs.cloud_prefix);
+    if (inputs.water_foam_bed && !inputs.water_columns)
+        throw std::runtime_error("Foam bathymetry requires committed optical columns.");
+    const auto& compositor=prepare_compositor(device,inputs.atmosphere_density,inputs.water_columns,
+        inputs.cloud_prefix,inputs.water_foam_bed);
     auto bindings = device.createBindingSet(
         fog_binding_desc(inputs, target, aerial_scattering_, aerial_transmittance_, aerial_sampler_), compositor.layout);
     if (!bindings) throw std::runtime_error("Atmospheric media compositor bindings creation failed.");
@@ -514,7 +522,8 @@ void Pass::verify_bindings(const render_schedule::Schedule& plan) const {
         .water_sheets=frame.water_sheets!=render_schedule::none ? buffer(frame.water_sheets) : inputs_.water_sheets,
         .water_atmosphere_view=plan.settings.water_atmosphere_reflection ? texture(frame.atmosphere_view) : nullptr,
         .cloud_prefix=plan.settings.cloud_depth ? texture(frame.cloud_prefix) : nullptr,
-        .cloud_sampler=inputs_.cloud_sampler
+        .cloud_sampler=inputs_.cloud_sampler,
+        .water_foam_bed=frame.water_foam_bed!=render_schedule::none ? buffer(frame.water_foam_bed) : nullptr
     };
     const auto scattering = aerial ? texture(frame.aerial_scattering) : nullptr;
     const auto transmittance = aerial ? texture(frame.aerial_transmittance) : nullptr;

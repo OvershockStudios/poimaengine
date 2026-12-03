@@ -79,6 +79,7 @@ struct WorldPackageContent {
     bool needs_water_screen_space_underwater_tir=false;
     bool needs_water_caustics=false;
     bool needs_water_shore_foam=false;
+    bool needs_water_foam_bathymetry=false;
     bool needs_water_foam_transport=false;
     bool needs_water_continuous_surface=false;
     bool needs_water_foam_surface=false;

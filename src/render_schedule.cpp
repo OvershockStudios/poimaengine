@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "poima/render_schedule.hpp"
+#include "poima/water_foam_bed.hpp"
 #include "poima/atmosphere_dimensions.hpp"
 
 #include <algorithm>
@@ -497,6 +498,17 @@ void Schedule::validate(bool before_acquire) const {
                 fail("invalid falling water buffer");
             require_distinct_roles(frame.water_sheets,none,"falling water buffer aliases another resource role");
         }
+        if(frame.water_foam_bed!=none) {
+            const auto& bed=resource(frame.water_foam_bed);
+            const auto uses=use_bit(Use::upload)|use_bit(Use::storage_read);
+            if(frame.water_columns==none || frame.water_foam_bed==frame.water_columns ||
+               frame.water_foam_bed==frame.water_reservoirs || frame.water_foam_bed==frame.water_sheets || bed.kind!=Kind::buffer || bed.lifetime!=Lifetime::shared ||
+               bed.region!=Region::prefix || bed.late_bound || (bed.supported&uses)!=uses ||
+               bed.bytes<sizeof(float)*(water::foam_bed_header_words+9) || bed.bytes%sizeof(float)!=0 ||
+               bed.bytes!=bed.allocation_bytes || bed.allocation_bytes>water::max_foam_bed_buffer_bytes)
+                fail("invalid foam bathymetry buffer");
+            require_distinct_roles(frame.water_foam_bed,none,"foam bathymetry aliases another resource role");
+        }
         if(settings.water_caustics && frame.water_columns==none)
             fail("water caustics require committed optical columns");
         if(settings.water_shore_foam_sun && frame.water_columns==none)
@@ -509,7 +521,7 @@ void Schedule::validate(bool before_acquire) const {
                 fail("invalid world media lighting inputs");
         }
     } else if(frame.fogged_hdr!=none || world_media_reads_lighting(settings) || frame.water_columns!=none ||
-        frame.water_reservoirs!=none || frame.water_sheets!=none || settings.water_caustics)
+        frame.water_reservoirs!=none || frame.water_sheets!=none || frame.water_foam_bed!=none || settings.water_caustics)
         fail("world media resources without world media pass");
     if(settings.depth_of_field) {
         const auto& hdr=resource(frame.hdr);
@@ -986,7 +998,7 @@ void Schedule::validate(bool before_acquire) const {
                 (settings.screen_reflections && !screen_reflected))fail("unexpected or premature height fog pass");
             const auto inputs=4u+(world_media_reads_lighting(settings) ? 2u : 0u)+(settings.aerial_perspective ? 2u : 0u)+
                 (frame.water_columns!=none ? 3u : 0u)+(frame.water_reservoirs!=none ? 1u : 0u)+
-                (frame.water_sheets!=none ? 1u : 0u)+(settings.water_atmosphere_reflection ? 1u : 0u) + (settings.cloud_depth ? 1u : 0u);
+                (frame.water_sheets!=none ? 1u : 0u)+(frame.water_foam_bed!=none ? 1u : 0u)+(settings.water_atmosphere_reflection ? 1u : 0u) + (settings.cloud_depth ? 1u : 0u);
             if(pass.accesses.size()!=inputs ||
                 !has(surface_radiance(frame,settings),Use::sampled) || !has(frame.depth,Use::sampled) ||
                 !has(frame.frame,Use::constant) || !has(frame.fogged_hdr,Use::image_write))fail("invalid height fog bindings");
@@ -1001,6 +1013,8 @@ void Schedule::validate(bool before_acquire) const {
                 fail("missing optical reservoirs");
             if(frame.water_sheets!=none && !has(frame.water_sheets,Use::storage_read))
                 fail("missing falling water input");
+            if(frame.water_foam_bed!=none && !has(frame.water_foam_bed,Use::storage_read))
+                fail("missing optical foam bathymetry");
             if(settings.water_atmosphere_reflection && !has(frame.atmosphere_view,Use::sampled))
                 fail("missing water atmosphere reflection");
             if(settings.cloud_depth && !has(frame.cloud_prefix,Use::sampled))fail("missing cloud prefix composition input");
@@ -1237,6 +1251,10 @@ void Schedule::validate(bool before_acquire) const {
                 !((pass.id==PassId::height_fog || (pass.id==PassId::particle_sprites && water_filtered_sprites(frame,settings))) &&
                     a.use==Use::storage_read && !a.initialize))
                 fail("bounded water media used outside their scheduled upload and optical consumers");
+            if(frame.water_foam_bed!=none && a.resource==frame.water_foam_bed &&
+                !(pass.id==PassId::skinning && a.use==Use::upload && a.initialize && !r.initialized) &&
+                !(pass.id==PassId::height_fog && a.use==Use::storage_read && !a.initialize))
+                fail("foam bathymetry used outside its scheduled upload and optical pass");
             if(settings.spatial_aa && a.resource==frame.display_ldr &&
                 !(pass.id==PassId::output && a.use==Use::color_overwrite && a.initialize) &&
                 !(pass.id==PassId::spatial_aa && a.use==Use::sampled && !a.initialize))
@@ -1485,6 +1503,8 @@ Schedule build(FrameResources frame,Settings settings) {
     add(skin,f.water_columns,Use::upload,true);
     add(skin,f.water_reservoirs,Use::upload,true);
     add(skin,f.water_sheets,Use::upload,true);
+    if(f.water_foam_bed!=none && !result.resource(f.water_foam_bed).initialized)
+        add(skin,f.water_foam_bed,Use::upload,true);
     if(settings.viewmodel) {add(skin,f.viewmodel_frame,Use::upload,true);add(skin,f.viewmodel_objects,Use::upload,true);}
     if(settings.ambient_occlusion)add(skin,f.ao_constants,Use::upload,true);
     if(!f.skins.empty()) {
@@ -1611,6 +1631,7 @@ Schedule build(FrameResources frame,Settings settings) {
             add(fog,f.water_columns,Use::storage_read);
             add(fog,f.water_reservoirs,Use::storage_read);
             add(fog,f.water_sheets,Use::storage_read);
+            add(fog,f.water_foam_bed,Use::storage_read);
             add(fog,f.ibl_specular,Use::sampled);
             add(fog,f.ibl_brdf,Use::sampled);
             if(settings.water_atmosphere_reflection)add(fog,f.atmosphere_view,Use::sampled);
