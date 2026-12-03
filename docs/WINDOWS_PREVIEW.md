@@ -38,6 +38,7 @@ You can also open a project directly from PowerShell.
 
 The included editor, CLI, sample, and Windows exporter run without compiling
 Poima or installing a separate .NET runtime.
+For a direct CLI export, use the [runtime included with Collection Room](PROJECTS.md#use-the-windows-creator-package).
 
 **Play** waits for the first Vulkan frame before resuming gameplay. If the
 renderer fails during startup, the creator stops that preview and shows the

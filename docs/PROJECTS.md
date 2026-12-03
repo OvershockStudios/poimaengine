@@ -143,7 +143,29 @@ world-service profiles and the separately authorized MCP build tool.
 
 ## Install a runtime and export
 
-Export takes an installed runtime tree, not a raw build directory. Build a renderer-and-simulation configuration and install it into a dedicated prefix. For the existing Windows cross-build route:
+Export takes an installed runtime tree. Its root contains `runtime.json`.
+
+### Use the Windows Creator package
+
+The Windows Creator preview includes an export-ready runtime in
+`samples\Collection Room\runtime`. Use the CLI and runtime from the same
+package. From PowerShell in the installed engine folder, export an existing
+project into a new folder:
+
+```powershell
+.\poima.exe project build "D:\Projects\MyRoom\project.poimaproject" `
+  --output "D:\Games\MyRoom" --runtime ".\samples\Collection Room\runtime"
+.\poima.exe game inspect "D:\Games\MyRoom\game.json"
+```
+
+The output folder's parent must already exist. This route uses the project's
+saved scene and any already attached compiled gameplay. It requires no C++
+or C# build tools. To test player behavior, use the [game verification suite
+guide](GAME_VERIFICATION.md#run-and-inspect) with the exported executable.
+
+### Build and install a runtime from source
+
+Build a renderer-and-simulation configuration and install it into a dedicated prefix. For the existing Windows cross-build route:
 
 ```sh
 cmake --build build/windows-runtime --target poima poima_desktop
