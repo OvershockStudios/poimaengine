@@ -52,8 +52,15 @@ checkpoint observation and ten further steps matched the continuous run.
 The Windows proof used local NTFS save storage. These checks exercised
 the native gameplay callback headlessly.
 
+The 0.0.602 Windows install repeated the same check with the same DLL and
+descriptor. Both sessions exited normally after 131 requests in total.
+The 18 selected observations matched the 0.0.597 run, including tick 8
+and the continuation through tick 18. Creating a fresh world produced a
+different world ID and therefore different hashes in the saved checkpoint.
+
 | Artifact | SHA-256 |
 |---|---|
+| Windows 0.0.602 executable | `9c94931ab4a65fb2dee3f0de874307be712d3945bbdd7e419ffc9aaadea0602e` |
 | Windows 0.0.597 executable | `9d9c9b6bac3e75e16c9e32e3b22cf58844a1ee1af6a1e2416072138afee5d7f6` |
 | Windows Native AOT gameplay DLL | `faeaf5e16ca2134358971102fd4a7a0d5e48a3fc68f72f48c9096491b9e5519d` |
 | Linux exact-source executable | `911c359bd4079553cc870bcbf35500f370addce71b2ed3ea48f6c21789c1aea4` |
