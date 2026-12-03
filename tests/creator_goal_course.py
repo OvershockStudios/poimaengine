@@ -66,7 +66,7 @@ def relocated_standalone(project, bundle, expected_suite_sha256):
 
 
 
-def verify_completion_save(executable, game, arrival, finish_id, hud_ids, output, native):
+def verify_completion_save(executable, game, arrival, finish_id, hud_ids, output, native, *, instruction_id=None):
     """Replay the authored arrival, then restore its save in a second exported host."""
     sys.path.insert(0, str(ROOT/'tools/python'))
     from poima_client import RpcError, WorldClient
@@ -135,7 +135,7 @@ def verify_completion_save(executable, game, arrival, finish_id, hud_ids, output
         completed, completion_guard, expected = capture(call)
         finish = expected['ui'][finish_id]
         assert finish['effective_visible'] and completed['tick'] == tick
-        instruction_id = finish['goal'].get('hide_label')
+        assert finish['goal'].get('hide_label') == instruction_id
         if instruction_id:
             assert instruction_id in hud_ids and instruction_id != finish_id
             assert expected['ui'][instruction_id]['effective_visible'] is False
@@ -437,7 +437,8 @@ def main():
             receipt('standalone', result)
             if args.verify_completed_save:
                 continuation = verify_completion_save(relocated/game_spec['engine']['executable'],
-                    game, suite['groups'][1], finish_id, expected_ui_ids, args.output/'save-continuation', native)
+                    game, suite['groups'][1], finish_id, expected_ui_ids, args.output/'save-continuation', native,
+                    instruction_id=hud['id'] if transition else None)
                 assert not project.exists() and hashlib.sha256(game.read_bytes()).hexdigest() == bundle_sha256
                 receipt('save-continuation', continuation)
     assert descriptor_path.read_bytes() == descriptor_bytes
