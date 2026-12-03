@@ -39,7 +39,7 @@ struct FoliageMotionSample {
     std::array<float, 4> deformation{};
     std::array<double, 3> world_tip_offset_m{};
     double touch_weight=0;
-    std::optional<std::array<double, 3>> water_velocity_m_s;
+    std::optional<std::array<double, 3>> water_velocity_m_s{};
 };
 
 double foliage_wind_tip_speed(const FoliageMotion& motion, const std::array<double, 16>& world, std::uint64_t tick);

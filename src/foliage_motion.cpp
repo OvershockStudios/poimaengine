@@ -71,7 +71,7 @@ FoliageMotionSample sample_foliage_motion(const FoliageMotion& motion, const Mat
     }
     if(const auto& current=motion.current) {
         result.water_velocity_m_s=water_velocity_m_s;
-        const auto [vx,vy,vz]=water_velocity_m_s;
+        const double vx=water_velocity_m_s[0],vz=water_velocity_m_s[2];
         const double speed=std::hypot(vx,vz);
         if(speed>0) {
             const double scale=std::min(current->response_s,current->max_tip_m/speed);
