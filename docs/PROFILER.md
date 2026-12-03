@@ -247,12 +247,23 @@ initialization and shadow-map work that a held repeat can reuse. Asset
 preparation and separate GPU upload command lists can appear in CPU scopes
 outside the scheduled GPU span.
 
-For a moving-workload comparison, keep the same renderer with
-`reuse_renderer: true`, warm it first, and capture one submission per
-distinct camera and simulation tick. Qualify that replay recipe separately
-from any original take that created a new renderer per capture. Report the
-capture readback separately from rendering passes. Neither the timestamp
-span nor an encoded video’s playback rate measures sustained game FPS.
+A single native process can still create a fresh renderer for every
+capture. In 0.0.602, a live session can keep one renderer by passing
+`reuse_renderer: true` on successive `runtime.capture` calls. Keep the
+render options identical, including `profile` and the probe list. The
+tick, output path, frame count and revision guards can change without
+invalidating the reuse key. Check `renderer_reused` and
+`render_diagnostics.frame_execution.renderer_id` in the receipts. Use
+`runtime.capture.release` before stopping the runtime when the take ends.
+
+For a moving-workload comparison, warm the retained renderer first and
+capture one submission per distinct camera and simulation tick. Qualify
+this recipe separately from a fresh-renderer take. Retained history can
+alter the output even at matching camera poses and ticks. Keep the same
+capture frame count when comparing initialization costs, and compare the
+color images before replacing an existing take. Report capture readback
+separately from rendering passes. GPU timestamp durations and an encoded
+video’s playback rate do not measure sustained game FPS.
 
 ### Compare moving-capture arms
 
