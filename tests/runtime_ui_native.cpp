@@ -192,6 +192,21 @@ void use_goal_completion() {
     Runtime occluded(blocked);
     occluded.step(40,{});occluded.step(1,{use});
     check(!inspect(occluded,108).visible,"Use passed through the nearer collider.");
+    blocked.entities.pop_back();
+    Runtime clear(blocked);
+    clear.step(40,{});clear.step(1,{use});
+    check(inspect(clear,108).visible,"Removing only the screen did not restore the same reachable focus.");
+
+    auto offset=blocked;
+    offset.entities[2].transform.position[0]=1;
+    offset.entities[3].transform.position[0]=1;
+    Runtime offset_camera(offset);
+    offset_camera.step(40,{});offset_camera.step(1,{use});
+    check(inspect(offset_camera,108).visible,"Focused Use ignored the camera offset from the controller.");
+    offset.entities[2].transform.position[0]=0;
+    Runtime actor_axis(offset);
+    actor_axis.step(40,{});actor_axis.step(1,{use});
+    check(!inspect(actor_axis,108).visible,"The same target was hit along the unshifted controller axis.");
 }
 void legacy_without_ui() {
     auto authored=definition();authored.ui.clear();Runtime runtime(authored);runtime.step(2,{});
