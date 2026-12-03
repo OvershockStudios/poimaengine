@@ -26,6 +26,7 @@ struct SpriteSample {
     float size_m=0,opacity=0;
     std::array<std::uint32_t,4> texel_rect{};
     std::optional<std::uint32_t> frame;
+    std::array<float,3> linear_rgb{};
     bool visible() const { return size_m > 0 && opacity > 0; }
 };
 SpriteSample sample_sprite(const Instance& particle, const RuntimeParticleSprite& sprite, const TextureMip& base);

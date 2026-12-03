@@ -1249,6 +1249,9 @@ Json describe(const Json& sky_defaults, std::uint64_t max_revision, std::size_t 
     result["weather_wind"]={{"available",Runtime::available()},{"axes",{"x","z"}},
         {"maximum_axis_m_s",weather_wind_axis_limit_m_s},{"step_method","runtime.weather.step"},
         {"inspect_method","runtime.weather.inspect"},{"particle_response","ParticleEmitter.wind_response_s_inv"}};
+    result["particle_tint_gradients"]={{"available",Runtime::available()},
+        {"component","ParticleEmitter.sprite.tint_over_life"},{"observation","runtime.particles.inspect"},
+        {"runtime_feature","scene_particle_tint_gradients"}};
     result["particle_ribbons"]={{"available",Runtime::available()},{"component","ParticleEmitter.ribbon"},
         {"observation","runtime.particles.inspect"},{"runtime_feature","scene_particle_ribbons"},
         {"sample_rate_hz",particles::ticks_per_second},{"max_samples_per_source",max_ribbon_samples},

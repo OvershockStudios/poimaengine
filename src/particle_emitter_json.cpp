@@ -63,16 +63,17 @@ particles::Space space(const Json& value) {
     return value == "local" ? particles::Space::Local : particles::Space::World;
 }
 
-std::vector<RuntimeParticleCurveKnot> parse_curve(const Json& value, double max_multiplier) {
+template<class Knot, class ReadMultiplier>
+std::vector<Knot> parse_curve(const Json& value, ReadMultiplier read_multiplier) {
     require(value.is_array() && value.size() >= 2 && value.size() <= max_runtime_particle_curve_knots,
         "Particle sprite lifetime curves require 2..8 knots.");
-    std::vector<RuntimeParticleCurveKnot> result;
+    std::vector<Knot> result;
     result.reserve(value.size());
     for (const auto& knot : value) {
         require(knot.is_array() && knot.size() == 2, "Particle sprite curve knots require [phase, multiplier].");
         const auto phase = number(knot[0], 0, 1);
         require(result.empty() || phase > result.back().phase, "Particle sprite curve phases must strictly increase.");
-        result.push_back({phase, number(knot[1], 0, max_multiplier)});
+        result.push_back({phase, read_multiplier(knot[1])});
     }
     require(result.front().phase == 0 && result.back().phase == 1, "Particle sprite curves require phases 0 and 1 at the endpoints.");
     return result;
@@ -119,11 +120,12 @@ Json range(const char* type, double minimum, double maximum) {
 Json vec_schema(double minimum, double maximum) {
     return {{"type", "array"}, {"items", range("number", minimum, maximum)}, {"minItems", 3}, {"maxItems", 3}};
 }
-Json curve_schema(double max_multiplier) {
+Json curve_schema(Json multiplier, const char* description =
+    "Linear [phase, multiplier] knots with phases strictly increasing from exactly 0 to 1. Phase is committed age divided by lifetime. Omission uses multiplier 1.") {
     const Json knot = {{"type", "array"}, {"minItems", 2}, {"maxItems", 2},
-        {"prefixItems", {range("number", 0, 1), range("number", 0, max_multiplier)}}};
+        {"prefixItems", {range("number", 0, 1), std::move(multiplier)}}};
     return {{"type", "array"}, {"items", knot}, {"minItems", 2}, {"maxItems", max_runtime_particle_curve_knots},
-        {"description", "Linear [phase, multiplier] knots with phases strictly increasing from exactly 0 to 1. Phase is committed age divided by lifetime. Omission uses multiplier 1."}};
+        {"description", description}};
 }
 }
 
@@ -246,7 +248,7 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
     }
     if (value.contains("sprite")) {
         const auto& sprite = value.at("sprite");
-        fields(sprite, {"texture"}, {"opacity", "depth_fade_m", "size_over_life", "opacity_over_life", "flipbook", "spotlight"});
+        fields(sprite, {"texture"}, {"opacity", "depth_fade_m", "size_over_life", "opacity_over_life", "tint_over_life", "flipbook", "spotlight"});
         const auto& texture = sprite.at("texture");
         require(texture.is_string(), "Particle sprite texture must be a lowercase cooked image SHA-256.");
         const auto& digest = texture.get_ref<const std::string&>();
@@ -268,8 +270,15 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
                 "Particle spotlight requires a lowercase authored entity ID.");
             style.spotlight_gain = static_cast<float>(number(spotlight.at("gain"), 0, 1));
         }
-        if (sprite.contains("size_over_life")) style.size_over_life = parse_curve(sprite.at("size_over_life"), 8);
-        if (sprite.contains("opacity_over_life")) style.opacity_over_life = parse_curve(sprite.at("opacity_over_life"), 1);
+        if (sprite.contains("size_over_life"))
+            style.size_over_life = parse_curve<RuntimeParticleCurveKnot>(sprite.at("size_over_life"),
+                [](const Json& weight) { return number(weight, 0, 8); });
+        if (sprite.contains("opacity_over_life"))
+            style.opacity_over_life = parse_curve<RuntimeParticleCurveKnot>(sprite.at("opacity_over_life"),
+                [](const Json& weight) { return number(weight, 0, 1); });
+        if (sprite.contains("tint_over_life"))
+            style.tint_over_life = parse_curve<RuntimeParticleTintKnot>(sprite.at("tint_over_life"),
+                [](const Json& weight) { return vector(weight, 0, 1); });
         if (sprite.contains("flipbook")) style.flipbook = parse_flipbook(sprite.at("flipbook"));
     }
     if (value.contains("rain")) {
@@ -305,6 +314,7 @@ RuntimeParticleEmitter parse_particle_emitter(const Json& value) {
         require(config.spawn_space == particles::Space::World && config.simulation_space == particles::Space::World &&
             result.sprite && !result.sprite->flipbook && result.sprite->spotlight_entity.empty(),
             "A ribbon needs world spaces and a sprite without flipbook or spotlight.");
+        require(result.sprite->tint_over_life.empty(), "Particle tint over life requires a billboard sprite.");
         for (const auto* field : {"seed", "particles_per_second", "live_limit", "offset_m", "velocity_m_s",
             "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow"})
             require(!value.contains(field), "Ribbon sources cannot use billboard emission fields.");
@@ -336,7 +346,10 @@ Json particle_emitter_schema() {
     auto sprite = object({{"texture", {{"type", "string"}, {"pattern", "^[0-9a-f]{64}$"}}},
         {"opacity", range("number", 0, 1)}, {"depth_fade_m", range("number", 0, 10)},
         {"spotlight", object({{"entity", Json{{"type", "string"}, {"pattern", "^[0-9a-f]{32}$"}}},
-            {"gain", range("number", 0, 1)}}, {"entity", "gain"})}, {"size_over_life", curve_schema(8)}, {"opacity_over_life", curve_schema(1)}, {"flipbook", std::move(flipbook)}}, {"texture"});
+            {"gain", range("number", 0, 1)}}, {"entity", "gain"})}, {"size_over_life", curve_schema(range("number", 0, 8))},
+        {"opacity_over_life", curve_schema(range("number", 0, 1))},
+        {"tint_over_life", curve_schema(vec_schema(0, 1),
+            "Billboard-only [phase, linear RGB multiplier] knots. Phase increases from exactly 0 to 1 and equals committed age divided by lifetime. Multiplies emitter linear_rgb without changing opacity. Omission uses [1,1,1].")}, {"flipbook", std::move(flipbook)}}, {"texture"});
     sprite["properties"]["opacity"]["default"] = 1;
     sprite["properties"]["depth_fade_m"]["default"] = 0;
     auto rain = object({{"nm_per_particle", range("integer", 1, wetness::max_rain_nm)},
@@ -439,7 +452,8 @@ Json particle_emitter_schema() {
         "acceleration_m_s2", "burst", "rain", "surface_collision", "water_contact", "impact_burst", "impact_mark", "water_flow"})
         ribbon_exclusions.push_back({{"required", {field}}});
     Json ribbon_sprite;
-    ribbon_sprite["not"]["anyOf"] = {Json{{"required", {"flipbook"}}}, Json{{"required", {"spotlight"}}}};
+    ribbon_sprite["not"]["anyOf"] = {Json{{"required", {"flipbook"}}}, Json{{"required", {"spotlight"}}},
+        Json{{"required", {"tint_over_life"}}}};
     const Json ribbon_fields = {
         {"spawn_space", {{"const", "world"}}},
         {"simulation_space", {{"const", "world"}}},

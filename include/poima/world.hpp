@@ -39,6 +39,7 @@ struct WorldPackageContent {
     bool needs_particle_emission_toggle=false;
     bool needs_particle_weather_wind=false;
     bool needs_particle_spotlights=false;
+    bool needs_particle_tint_gradients=false;
     bool needs_particle_collisions=false;
     bool needs_particle_impact_bursts=false;
     bool needs_particle_impact_marks=false;
