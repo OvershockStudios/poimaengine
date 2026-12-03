@@ -1,0 +1,194 @@
+{
+  "version": "0.0.572",
+  "discovery_revision": 279,
+  "source": "a34ffce54daaa686d1db7817611a3ce1cfea5e31",
+  "baseline": "29acfd127d8d0ee420789886dd563a19714b0ae5",
+  "binary": {
+    "sha256": "c88a74429d4fd9c2a13688727b4b8823df8b501b1f4f6c692aba8dfc49b3b21b",
+    "bytes": 30826480
+  },
+  "incremental_build": {
+    "reused": 264,
+    "rebuilt": 8,
+    "verified_commands_and_dependencies": {
+      "sha256": "c605a6fe82a5476671bed434ce8d40d5a20d152a23c1583bb50ac8c417cda1f8",
+      "bytes": 115197
+    },
+    "natural_owner_exit": 0
+  },
+  "focused_ctests": [
+    "particles_native",
+    "project_water_flow_repair",
+    "particle_weather_wind_contract",
+    "world_particles_contract",
+    "gameplay_compatibility_policy",
+    "contact_shadow_contract",
+    "asset_references_contract"
+  ],
+  "checks": {
+    "project_repair": {
+      "passed": true,
+      "evidence": {
+        "sha256": "ffacb3b18aef3f0db46129f7bc3b806269de726dd80118d9d6356584b4f14008",
+        "bytes": 40903
+      }
+    },
+    "wind": {
+      "passed": true,
+      "evidence": {
+        "sha256": "7ef0f63a00fe1ef13e3621f777944f28c799bf813d761d80a1f247b1ec92d9df",
+        "bytes": 104274
+      },
+      "replayed_archive_sha256": "72ff8812d15688028060cdad006543179683bb3bd4bc2ab69a96663b6fb7495a",
+      "committed_samples": {
+        "1": null,
+        "2": {
+          "sample_tick": 2,
+          "velocity_m_s": [
+            6.0,
+            -3.0
+          ]
+        },
+        "3": {
+          "sample_tick": 2,
+          "velocity_m_s": [
+            6.0,
+            -3.0
+          ]
+        },
+        "4": {
+          "sample_tick": 4,
+          "velocity_m_s": [
+            -3.0,
+            6.0
+          ]
+        },
+        "5": {
+          "sample_tick": 5,
+          "velocity_m_s": [
+            0.0,
+            0.0
+          ]
+        },
+        "6": {
+          "sample_tick": 5,
+          "velocity_m_s": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "repair_wind_direct": {
+      "passed": true,
+      "evidence": {
+        "sha256": "b48ecd5bac6ad807b88336603c790c7028eea4ff209dce074dc261ccbde74e50",
+        "bytes": 114561
+      },
+      "binding": {
+        "staged_revision": 3,
+        "repaired_revision": 4,
+        "wind_revision": 5,
+        "blocked": "Water-driven particle emitter references an unknown storage port: spill."
+      },
+      "replayed_archive_sha256": "c668233cb9388ed78d267b87272664e32de2b76d75b16024a953b03a88e7b99d",
+      "committed_samples": {
+        "1": null,
+        "2": {
+          "sample_tick": 2,
+          "velocity_m_s": [
+            6.0,
+            -3.0
+          ]
+        },
+        "3": {
+          "sample_tick": 2,
+          "velocity_m_s": [
+            6.0,
+            -3.0
+          ]
+        },
+        "4": {
+          "sample_tick": 4,
+          "velocity_m_s": [
+            -3.0,
+            6.0
+          ]
+        },
+        "5": {
+          "sample_tick": 5,
+          "velocity_m_s": [
+            0.0,
+            0.0
+          ]
+        },
+        "6": {
+          "sample_tick": 5,
+          "velocity_m_s": [
+            0.0,
+            0.0
+          ]
+        }
+      }
+    },
+    "repair_wind_coreclr": {
+      "passed": true,
+      "evidence": {
+        "sha256": "c1897248991c233679264e842e90af027c31c252f3dfb0e7089982c2c829e011",
+        "bytes": 121667
+      },
+      "binding": {
+        "staged_revision": 3,
+        "repaired_revision": 4,
+        "wind_revision": 5,
+        "blocked": "Water-driven particle emitter references an unknown storage port: spill."
+      },
+      "replayed_archive_sha256": "11de28d60fc7f5652443f578433af258c92408b675ef3b96ff3eed62ac915f7d",
+      "committed_samples": {
+        "1": {
+          "sample_tick": 1,
+          "velocity_m_s": [
+            -12.798344728394413,
+            -4.22451909563806
+          ]
+        },
+        "2": {
+          "sample_tick": 2,
+          "velocity_m_s": [
+            -12.798344728394413,
+            -4.22451909563806
+          ]
+        },
+        "3": {
+          "sample_tick": 3,
+          "velocity_m_s": [
+            5.997074488752028,
+            18.000421578008126
+          ]
+        },
+        "4": {
+          "sample_tick": 4,
+          "velocity_m_s": [
+            5.997074488752028,
+            18.000421578008126
+          ]
+        },
+        "5": {
+          "sample_tick": 5,
+          "velocity_m_s": [
+            15.206172297833017,
+            -0.37712578354751386
+          ]
+        },
+        "6": {
+          "sample_tick": 6,
+          "velocity_m_s": [
+            15.206172297833017,
+            -0.37712578354751386
+          ]
+        }
+      }
+    }
+  },
+  "scope": "Linux x86_64 headless. No graphical or Windows qualification in this run."
+}

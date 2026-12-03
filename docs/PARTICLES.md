@@ -176,6 +176,8 @@ the positions and velocities already produced by that state. Projects
 that explicitly author the response require
 `features.particle_weather_wind` for export.
 
+In a [Linux headless trial](evidence/m2-water-flow-repair-wind-572.json), the project service reopened a spray emitter before its outlet existed. Play reported the missing outlet by name. Attaching the outlet, then enabling wind, made the spray respond to gusts. Both direct input and a compiled C# weather schedule reproduced their final save bytes after a fresh-process replay.
+
 ## Place a roof-aware rain source
 
 Give an authored world entity a `ParticleEmitter` with world spawn and
