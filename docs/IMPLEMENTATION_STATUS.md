@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.541**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.542**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+Windows Creator can run a prepared C# preview in a separate headless session. A scripted Codex peer tested the same build with two input sequences. At tick 16 the moving player had advanced 0.93 m and incremented the starter’s Use counter twice; the idle control retained its horizontal position and initial count. Neither run started live playback. The test used the SDK-only fixture configuration with the 0.0.520 native Windows package. [Creator workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 
 In a headless stock Windows experiment, fitting four articulated pads to planar handle faces reduced the peak held-out gap from over 11 mm to below 0.5 mm on each of two changed geometries. Camera, wrist and prop motion matched the controls. Connected hand skin, curved handles and player-visible motion remain unqualified. [Grip experiment and reproduction](evidence/hand-contact-fit.md)
 
