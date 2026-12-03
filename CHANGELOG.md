@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.601
+
+- In [Flood Crossing](docs/evidence/m2-flood-crossing.md), a courier samples the ford before crossing. When rising water covers the low route, it takes the raised bank and resumes the detour after a save.
+
 ## 0.0.600
 
 - [Pickup Station](examples/authored-pickup/README.md) can replay a retained Windows export with a selected engine and check that its contents stay intact. [Filling Habitat](examples/filling-habitat/README.md) also accepts a Native AOT descriptor for testing compiled water reads.
