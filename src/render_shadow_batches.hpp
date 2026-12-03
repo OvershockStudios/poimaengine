@@ -31,29 +31,38 @@ inline render_shadow_index_ranges::Range range_at(const Caster& caster, std::siz
     return caster.ranges.empty() ? render_shadow_index_ranges::Range{0, caster.key.count} : caster.ranges[layer];
 }
 
-inline std::vector<std::vector<render_batches::Batch>> plan(
-    std::span<const Caster> input, std::uint32_t layer_count, bool instancing) {
+inline std::uint32_t checked_layer_mask(std::size_t count, std::uint32_t layer_count) {
     static_assert(max_shadow_views < std::numeric_limits<std::uint32_t>::digits);
     if (layer_count > max_shadow_views)
         throw std::invalid_argument("Shadow batch layer count exceeds the shadow view limit.");
-    if (input.size() > std::numeric_limits<std::uint32_t>::max())
+    if (count > std::numeric_limits<std::uint32_t>::max())
         throw std::length_error("Shadow batch candidate count exceeds UINT32_MAX.");
+    return (std::uint32_t{1} << layer_count) - 1;
+}
 
-    const std::uint32_t valid_mask = (std::uint32_t{1} << layer_count) - 1;
+inline void validate_membership(const Caster& caster, std::uint32_t layer_count, std::uint32_t valid_mask) {
+    if (caster.layer_mask & ~valid_mask)
+        throw std::invalid_argument("Shadow batch caster mask names an unavailable view.");
+    if (!caster.ranges.empty() && caster.ranges.size() != layer_count)
+        throw std::invalid_argument("Shadow batch index ranges must cover its view slots.");
+}
+
+inline std::vector<std::vector<render_batches::Batch>> plan_direct(
+    std::span<const Caster> input, std::uint32_t layer_count, bool instancing,
+    std::uint32_t valid_mask, std::span<const std::uint8_t> grouped) {
     std::vector<std::vector<render_batches::Batch>> result(layer_count);
     for (std::size_t i = 0; i < input.size(); ++i) {
         const auto& current = input[i];
         auto remaining = current.layer_mask;
-        if (remaining & ~valid_mask)
-            throw std::invalid_argument("Shadow batch caster mask names an unavailable view.");
-        if (!current.ranges.empty() && current.ranges.size() != layer_count)
-            throw std::invalid_argument("Shadow batch index ranges must cover its view slots.");
+        validate_membership(current, layer_count, valid_mask);
         if (!remaining) continue;
+        const bool aliased = !grouped.empty() && grouped[i];
+        if (aliased && current.ranges.empty()) continue;
 
         // A batch can extend only across adjacent source slots that share
         // this layer, the exact resource key and consecutive object indices.
         std::uint32_t adjacent_layers = 0;
-        if (instancing && i != 0) {
+        if (instancing && i != 0 && (grouped.empty() || !grouped[i - 1])) {
             const auto& previous = input[i - 1];
             adjacent_layers = remaining & previous.layer_mask;
             if (adjacent_layers &&
@@ -68,13 +77,20 @@ inline std::vector<std::vector<render_batches::Batch>> plan(
             if (!current.ranges.empty() && (!range.count || range.first > current.key.count ||
                 range.count > current.key.count - range.first || range.first % 3 || range.count % 3))
                 throw std::invalid_argument("Shadow batch index range is outside its original triangle list.");
-            if ((adjacent_layers & (std::uint32_t{1} << layer)) && range == range_at(input[i - 1], layer))
-                ++batches.back().count;
-            else batches.push_back({static_cast<std::uint32_t>(i), 1});
+            if (!aliased) {
+                if ((adjacent_layers & (std::uint32_t{1} << layer)) && range == range_at(input[i - 1], layer))
+                    ++batches.back().count;
+                else batches.push_back({static_cast<std::uint32_t>(i), 1});
+            }
             remaining &= remaining - 1;
         }
     }
     return result;
+}
+
+inline std::vector<std::vector<render_batches::Batch>> plan(
+    std::span<const Caster> input, std::uint32_t layer_count, bool instancing) {
+    return plan_direct(input, layer_count, instancing, checked_layer_mask(input.size(), layer_count), {});
 }
 
 struct Batch {
@@ -98,15 +114,16 @@ struct GroupKey {
 
 inline GroupedPlan plan_grouped(std::span<const Caster> input, std::uint32_t layer_count,
                                 bool instancing, std::size_t alias_budget) {
-    // Shared validation and the reference adjacent path.
-    auto direct = plan(input, layer_count, instancing);
+    const auto valid_mask = checked_layer_mask(input.size(), layer_count);
     GroupedPlan result{.views = std::vector<std::vector<Batch>>(layer_count), .aliases = {}};
+    std::vector<std::uint8_t> grouped;
     if (instancing && alias_budget >= 2) {
         std::map<GroupKey, std::size_t> indices;
         std::vector<std::vector<std::uint32_t>> members;
         for (std::uint32_t i = 0; i < input.size(); ++i) {
             const auto& caster = input[i];
             if (!caster.groupable || !caster.layer_mask) continue;
+            validate_membership(caster, layer_count, valid_mask);
             GroupKey key{.geometry = caster.key, .layer_mask = caster.layer_mask};
             for (auto mask = caster.layer_mask; mask; mask &= mask - 1) {
                 const auto layer = std::countr_zero(mask);
@@ -117,7 +134,6 @@ inline GroupedPlan plan_grouped(std::span<const Caster> input, std::uint32_t lay
             members[entry->second].push_back(i);
         }
 
-        std::vector<Caster> remaining;
         for (const auto& group : members) {
             if (group.size() < 2 || group.size() > alias_budget - result.aliases.size()) continue;
             const auto first = group.front();
@@ -133,27 +149,27 @@ inline GroupedPlan plan_grouped(std::span<const Caster> input, std::uint32_t lay
             }
             // Preserve the existing upload and commands for dense adjacent runs.
             if (adjacent) continue;
-            if (remaining.empty()) remaining.assign(input.begin(), input.end());
+            if (grouped.empty()) grouped.resize(input.size());
             const auto offset = static_cast<std::uint32_t>(result.aliases.size());
             for (auto index : group) {
                 result.aliases.push_back(input[index].object_index);
-                remaining[index].layer_mask = 0;
+                grouped[index] = 1;
             }
             for (auto mask = input[first].layer_mask; mask; mask &= mask - 1) {
                 const auto layer = std::countr_zero(mask);
                 result.views[layer].push_back({first, static_cast<std::uint32_t>(group.size()), offset});
             }
         }
-        if (!remaining.empty()) direct = plan(remaining, layer_count, instancing);
     }
 
+    auto direct = plan_direct(input, layer_count, instancing, valid_mask, grouped);
     for (std::size_t layer = 0; layer < direct.size(); ++layer) {
         auto& view = result.views[layer];
-        const auto grouped = view.size();
-        view.reserve(grouped + direct[layer].size());
+        const auto alias_batches = view.size();
+        view.reserve(alias_batches + direct[layer].size());
         for (const auto& batch : direct[layer])
             view.push_back({batch.first, batch.count, std::nullopt});
-        std::inplace_merge(view.begin(), view.begin() + grouped, view.end(),
+        std::inplace_merge(view.begin(), view.begin() + alias_batches, view.end(),
                            [](const Batch& a, const Batch& b) { return a.first < b.first; });
     }
     return result;

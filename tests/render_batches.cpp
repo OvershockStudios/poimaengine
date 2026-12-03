@@ -345,6 +345,13 @@ void shadow_index_range_keys() {
         try {(void)shadows::plan(input,1,true);}
         catch(const std::invalid_argument&) {invalid=true;}
         check(invalid,"Invalid selected shadow index range was accepted.");
+        const std::array<shadows::Caster,2> group{{
+            {0,1,value,selection,true}, {2,1,value,selection,true}
+        }};
+        invalid=false;
+        try {(void)shadows::plan_grouped(group,1,true,2);}
+        catch(const std::invalid_argument&) {invalid=true;}
+        check(invalid,"An aliased caster bypassed selected index range validation.");
     };
     rejects(original,{0,0});
     rejects(original,{1,18});
@@ -353,11 +360,15 @@ void shadow_index_range_keys() {
     auto maximum=original;maximum.count=std::numeric_limits<std::uint32_t>::max();
     rejects(maximum,{maximum.count-3,6});
 
-    const std::array<shadows::Caster,1> missing_slot{{{0,2,original,first}}};
+    const std::array<shadows::Caster,1> missing_slot{{{0,2,original,first,true}}};
     bool incomplete=false;
     try {(void)shadows::plan(missing_slot,2,true);}
     catch(const std::invalid_argument&) {incomplete=true;}
     check(incomplete,"Shadow range span omitted a requested layer slot.");
+    incomplete=false;
+    try {(void)shadows::plan_grouped(missing_slot,2,true,2);}
+    catch(const std::invalid_argument&) {incomplete=true;}
+    check(incomplete,"Grouping indexed a range span that omitted a view slot.");
 }
 void displacement_groups() {
     using namespace poima::render_displacement;
