@@ -50,6 +50,33 @@ def rotation_distance(a, b):
     return 4 * math.asin(min(1., math.dist(a, aligned) / 2))
 
 
+def rigid_marker(frame, name):
+    bindings, *_ = sole.parse_marker(frame.fit["markers"][name])
+    if any(joint != "end" for joint, _, _ in bindings):
+        raise ValueError("The support roll pivot and center must follow the end joint")
+    return tuple(math.fsum(offset[axis] * weight for _, offset, weight in bindings)
+                 for axis in range(3))
+
+
+def support_roll_rotation(orientation, right_axis, angle):
+    axis = sole.normalized(right_axis)
+    turn = (*sole.scale(axis, math.sin(angle / 2)), math.cos(angle / 2))
+    return sole.product(turn, orientation)
+
+
+def prepare_roll(frame, center, orientation, pivot, supports):
+    local = sole.subtract(rigid_marker(frame, pivot), rigid_marker(frame, "center"))
+    point = sole.add(center, sole.rotate(orientation, local))
+    support = sole.sample_surface(point, supports)
+    if support is None:
+        return None, "roll_pivot_outside_sampled_support"
+    forward = local if pivot == "toe" else sole.scale(local, -1)
+    axis = sole.cross(support[1], sole.rotate(orientation, forward))
+    if math.hypot(*axis) <= sole.EPSILON:
+        return None, "roll_pivot_axis_undefined"
+    return (point, sole.normalized(axis)), None
+
+
 def sample_frame(frame):
     sole.fields(frame, "tick", "origin", "orientation", "pole", "fit", "stance_supported")
     tick = count(frame["tick"], 0, 2**53 - 1)
@@ -107,11 +134,21 @@ def fit_frame(frame, center, orientation, supports, returning_weight=None):
 
 
 def plan(profile):
-    sole.fields(profile, "frames", "supports", "landings", "swing_ticks", "hold_ticks",
+    required = ("frames", "supports", "landings", "swing_ticks", "hold_ticks",
                 "return_ticks", "max_marker_step_m", "max_rotation_step_rad")
+    has_roll = isinstance(profile, dict) and "hold_roll" in profile
+    sole.fields(profile, *required, *(("hold_roll",) if has_roll else ()))
     swing = count(profile["swing_ticks"], 2, MAX_TICKS)
     hold = count(profile["hold_ticks"], 1, MAX_TICKS)
     returning = count(profile["return_ticks"], 2, MAX_TICKS)
+    if has_roll:
+        roll = profile["hold_roll"]
+        sole.fields(roll, "ticks", "pivot", "pitch_rad")
+        roll_ticks = count(roll["ticks"], 2, hold)
+        pivot = roll["pivot"]
+        if pivot not in ("heel", "toe"):
+            raise ValueError("The hold roll pivot must be heel or toe")
+        pitch = sole.number(roll["pitch_rad"], -.8, .8)
     duration = swing + hold + returning
     max_step = sole.number(profile["max_marker_step_m"], .001, .2)
     max_rotation = sole.number(profile["max_rotation_step_rad"], .001, 1.)
@@ -142,7 +179,14 @@ def plan(profile):
             rejected.append(dict(landing=index, status="outside_sampled_support"))
             continue
         target, target_rotation, height = landing
+        roll_state = None
+        if has_roll:
+            roll_state, failure = prepare_roll(frames[swing], target, target_rotation, pivot, triangles)
+            if failure:
+                rejected.append(dict(landing=index, status=failure))
+                continue
         commands = []
+        departure, departure_rotation = target, target_rotation
         last_positions, last_rotation = start_positions, start_rotation
         last_joints = start_command["fit"]["joints"]
         for i, frame in enumerate(frames[1:], 1):
@@ -157,12 +201,20 @@ def plan(profile):
             elif i <= swing + hold:
                 phase = "hold"
                 center, orientation = target, target_rotation
+                if roll_state and i > swing + hold - roll_ticks:
+                    phase = "roll"
+                    point, axis = roll_state
+                    progress = smooth((i - swing - hold + roll_ticks) / roll_ticks)
+                    orientation = support_roll_rotation(target_rotation, axis, pitch * progress)
+                    local = sole.subtract(rigid_marker(frame, pivot), rigid_marker(frame, "center"))
+                    center = sole.subtract(point, sole.rotate(orientation, local))
+                    departure, departure_rotation = center, orientation
             else:
                 phase = "return"
                 weight = smooth((i - swing - hold) / returning)
-                center = interpolate(target, frame.center, weight)
-                orientation = blend_rotation(target_rotation, frame.orientation, weight)
-            if phase != "hold" and not frame.stance_supported:
+                center = interpolate(departure, frame.center, weight)
+                orientation = blend_rotation(departure_rotation, frame.orientation, weight)
+            if phase not in ("hold", "roll") and not frame.stance_supported:
                 rejected.append(dict(landing=index, tick=frame.tick, phase=phase, status="stance_unavailable"))
                 break
             command, failure, positions = fit_frame(frame, center, orientation, supports, weight)

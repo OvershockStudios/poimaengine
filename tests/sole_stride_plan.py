@@ -200,7 +200,7 @@ def stop(session, owner):
     assert session.owner["natural_exit"] and session.owner["exit_code"] == 0
 
 
-def verify(replay, baseline, planned, directory):
+def verify(replay, baseline, planned, directory, support_roll=False):
     assert all(row["actor"] == baseline[tick]["actor"] and row["right"] == baseline[tick]["right"]
                for tick, row in replay.items())
     feet = [row["right"]["planting"] for row in replay.values()]
@@ -239,17 +239,44 @@ def verify(replay, baseline, planned, directory):
     assert replay[LAST]["markers"] == baseline[LAST]["markers"]
     landed = FIRST + SWING
     holds = [replay[tick]["markers"]["center"] for tick in range(landed, landed + HOLD + 1)]
-    assert max(math.dist(holds[0], item) for item in holds) < POSITION_EPSILON
+    if support_roll:
+        assert [commands[tick]["phase"] for tick in range(landed + 1, landed + HOLD + 1)] == ["roll"] * HOLD
+        toe = replay[landed]["markers"]["toe"]
+        drift = max(math.dist(toe, replay[tick]["markers"]["toe"])
+                    for tick in range(landed + 1, landed + HOLD + 1))
+        heel_lift = replay[landed + HOLD]["markers"]["heel"][1] - replay[landed]["markers"]["heel"][1]
+        assert drift < POSITION_EPSILON and heel_lift > .010
+    else:
+        assert max(math.dist(holds[0], item) for item in holds) < POSITION_EPSILON
     swing_lift = max(replay[tick]["clearances"]["center"] for tick in range(FIRST, landed+1))
     assert swing_lift > .035
     final_markers = replay[LAST]["markers"]
     stride_distance = math.dist(holds[0], replay[FIRST]["markers"]["center"])
     assert .10 < stride_distance < .18
-    assert math.dist(final_markers["center"], holds[-1]) < .003
+    assert math.dist(final_markers["center"], holds[0] if support_roll else holds[-1]) < .003
     report = dict(minimum_clearance_m=min_clearance, maximum_marker_step_m=max_step,
                   maximum_joint_rotation_step_rad=max_rotation_step, largest_prediction_error_m=max_error, left_stride_m=stride_distance,
                   swing_lift_m=swing_lift, right_anchor=anchor, released_tick=LAST)
+    if support_roll:
+        report.update(toe_drift_m=drift, heel_lift_m=heel_lift)
     (directory / "measurements.json").write_text(json.dumps(report, indent=2) + "\n")
+
+
+def replay_stride(path, world, revision, probes, oracle, planned, baseline, frames, gpu, support_roll=False):
+    authored = world.read_bytes()
+    replay = native.Session(path, world=world)
+    try:
+        owner = start(replay, revision)
+        data = sample_stride(replay, owner, probes, oracle,
+                            planned={row["tick"]: row["ik"] for row in planned["commands"]},
+                            frames=frames, gpu=gpu)
+        manual = replay.rpc("runtime.ik", dict(session_id=owner, tick=LAST, entity=RIG, slot=1))["state"]
+        assert manual["enabled"] is False
+        stop(replay, owner)
+        verify(data, baseline, planned, replay.directory, support_roll)
+    finally:
+        replay.close()
+    assert replay.world.read_bytes() == authored
 
 
 def run(args):
@@ -277,19 +304,27 @@ def run(args):
     declined = run_planner(unsupported, profile(modified, supports))
     assert declined["status"] == "no_solution" and not declined["commands"], declined
     assert declined["rejected"][-1]["status"] == "stance_unavailable", declined
-    replay = native.Session(args.output / "replay", world=preview.world)
-    try:
-        owner = start(replay, revision)
-        data = sample_stride(replay, owner, probes, oracle,
-                            planned={row["tick"]: row["ik"] for row in planned["commands"]},
-                            frames=frames, gpu=args.gpu)
-        manual = replay.rpc("runtime.ik", dict(session_id=owner, tick=LAST, entity=RIG, slot=1))["state"]
-        assert manual["enabled"] is False
-        stop(replay, owner)
-        verify(data, baseline, planned, replay.directory)
-    finally:
-        replay.close()
-    assert replay.world.read_bytes() == authored
+    replay_stride(args.output / "replay", preview.world, revision, probes, oracle,
+                  planned, baseline, frames, args.gpu)
+
+    roll = dict(ticks=HOLD, pivot="toe", pitch_rad=.04)
+    blocked_roll = args.output / "blocked-roll"
+    blocked_roll.mkdir()
+    declined_roll = run_planner(blocked_roll, dict(profile(frames, supports), hold_roll=roll))
+    assert declined_roll["status"] == "no_solution" and not declined_roll["commands"]
+    assert declined_roll["rejected"][-1]["phase"] == "roll"
+
+    # Allow the free heel to lift. Keep the original toe, center and joint limits.
+    rolled_frames = json.loads(json.dumps(frames))
+    for frame in rolled_frames[SWING + 1:]:
+        frame["fit"]["markers"]["heel"]["clearance_m"][1] = .065
+    roll_trial = args.output / "toe-roll"
+    roll_trial.mkdir()
+    planned_roll = run_planner(roll_trial, dict(profile(rolled_frames, supports), hold_roll=roll))
+    assert planned_roll["status"] == "fit" and planned_roll["landing"] == 1
+    replay_stride(roll_trial / "replay", preview.world, revision, probes, oracle,
+                  planned_roll, baseline, rolled_frames, None, support_roll=True)
+    assert preview.world.read_bytes() == authored
 
     adverse = native.Session(args.output / "raised-edge")
     try:
@@ -310,7 +345,7 @@ def run(args):
         assert adverse.world.read_bytes() == authored
     finally:
         adverse.close()
-    print(f"Short stride, support hold and pose handback verified from {len(native.REPORT['calls'])} native calls.")
+    print(f"Short stride, support hold, toe roll and pose handback verified from {len(native.REPORT['calls'])} native calls.")
 
 
 def main():

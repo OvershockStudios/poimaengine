@@ -449,6 +449,14 @@ allow lift in swing and require contact near landing. Supply fixed world-space
 `supports` and ordered `landings`, each with `x`, `z`, `clearance_m`,
 world end-joint `orientation` and `swing_height_m`. Set
 `max_marker_step_m` and `max_rotation_step_rad` for the fixed tick rate.
+An optional `hold_roll` object applies a roll during the last `ticks` of support.
+Set `pivot` to `"toe"` or `"heel"` and `pitch_rad` within ±0.8 radians.
+The pivot and center markers must follow the end joint. The roll pins that
+pivot on the measured landing support and uses its surface normal to orient
+the roll axis. On a flat patch with an upright sole, a positive pitch at the
+toe raises the heel. Allow the free end to lift in that frame's marker
+clearance interval. The planner still checks all marker and joint limits and
+starts the return from the rolled pose.
 
 A successful plan contains one complete native `ik` entry per commanded tick.
 Replay the same actor inputs and prepared source poses with guarded
@@ -462,7 +470,8 @@ its original Idle pose plays under a procedural short stride. It traces the
 moving foot through contact, a hold while the actor is still advancing, and
 an eight-tick handback. It checks the opposite native plant, actual skinned
 markers, joint limits and joint steps on every committed tick. It also tests
-a raised edge and a missing stance during handback.
+a reachable toe roll, a roll rejected by the heel clearance limit, a raised
+edge and a missing stance during handback.
 
 ```sh
 python3 tests/sole_stride_plan.py --binary /path/to/poima \
