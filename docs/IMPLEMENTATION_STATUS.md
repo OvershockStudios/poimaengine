@@ -8,7 +8,7 @@ A [moving particle emitter](PARTICLES.md#slow-spray-and-mist-after-birth) exerci
 
 The [imported hand limit check](../examples/hand-grip/README.md#review-wrist-and-finger-limits-against-neutral) measured a static pose on a retained Linux headless runtime. A known-good wrist and finger passed. In the deliberately broken pose it identified a wrist swing violation and a fingertip with both off-axis swing and excess twist. The sequence check also stepped an imported clip. In a separate control on the same rig, both endpoints passed while the fingertip first exceeded its limit at tick 4. Rendered grip quality remains a separate review.
 
-The [failed-playtest results check](evidence/m2-creator-verified-play-selection.md) exercised the Avalonia dialog on Linux with a test history feed and launcher. It checked that a different revision could never replace the selected one during that interaction. End-to-end Windows playback from this dialog remains pending.
+After a failed playtest, the [Windows Creator recovery trial](evidence/m2-creator-verified-play-selection.md#windows-creator-follow-up) launched the selected verified revision, presented 26 frames, and restored that revision into a separate editable project. Withdrawing the selected checkpoint prevented launch. This used the 0.0.548 native engine and bridge with the updated managed Creator. The Linux modal trial separately checked same-path replacements.
 
 In the [Flood Crossing navigation trial](evidence/m2-flood-crossing.md), compiled C# gameplay checked Detour paths against live water depth and guided a courier around a flooded ford. A combined Linux development host ran the navigation trial. The Windows water qualification below covers a separate workload.
 
