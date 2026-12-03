@@ -130,8 +130,19 @@ The shortest signed chart step is one candidate for net unwrapped twist.
 Each other candidate differs by a multiple of 360°. Gaps report how many
 ticks lack observations. Use `--max-twist-degrees-per-tick` only if an
 independent constraint bounds total absolute twist-chart travel per tick
-and the chart remains defined between the samples. An observed endpoint
+for every selected joint and the motion stays continuous in the same defined
+chart between observations. For a relative rotation `[x, y, z, w]`, the twist
+comes from the angle of `[w, x]`. Near a perpendicular half-turn, that pair
+can be very small, so a small change in joint orientation can produce a
+large change in twist. A joint angular velocity limit alone cannot bound
+chart travel through arbitrary three-dimensional swing. An observed endpoint
 step or a maximum measured from the same take cannot establish that bound.
+
+Review one chronological take per runtime session. Decreasing observation
+ticks are rejected. Split at a known interruption that jumps the pose,
+changes the reference, or passes through an undefined chart before using
+a travel bound. Even consecutive ticks cannot establish what happened
+between them.
 
 - `unbounded` means no such independent bound was supplied.
 - `unique_net_twist` means one alias falls within the supplied bound.
@@ -155,5 +166,8 @@ python3 tests/joint_twist_review.py --binary build/linux-game/poima \
 The native fixture observes an original strip rig with three 120° steps.
 Sampling only the start and end hides the full turn. A separate joint
 crosses the signed cut by 20° and a perpendicular half-turn tests the
-indeterminate chart. The exact antipodal quaternion case is a synthetic
-math check because the native joint method canonicalizes its samples.
+indeterminate chart. Only the pure-twist joint uses the travel bound, which
+comes from its authored key sequence. The swing witness is reviewed without
+a bound even when both sparse endpoints have a defined chart. The exact
+antipodal quaternion case is a synthetic math check because the native joint
+method canonicalizes its samples.

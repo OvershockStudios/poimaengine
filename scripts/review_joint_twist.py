@@ -61,7 +61,8 @@ def parse_joint(row):
 def collect(args):
     wanted = set(args.node)
     samples = {node: {} for node in args.node}
-    for _, request, result in guarded_results(args, {METHOD}):
+    previous_tick = None
+    for line, request, result in guarded_results(args, {METHOD}):
         params = request["params"]
         if params.get("rig") != args.rig:
             continue
@@ -71,7 +72,11 @@ def collect(args):
         returned = [row["node"] for row in result["joints"]]
         if any(type(node) is not int for node in expected + returned) or expected != returned:
             raise ValueError("Joint pose response differs from the requested nodes.")
-        key = (params["tick"], params["structure_revision"], result["authored_revision"])
+        tick = params["tick"]
+        if previous_tick is not None and tick < previous_tick:
+            raise ValueError(f"Joint observation tick decreased on line {line}. Select one chronological take.")
+        previous_tick = tick
+        key = (tick, params["structure_revision"], result["authored_revision"])
         for row in result["joints"]:
             if row["node"] in wanted:
                 saved = (key, row)
@@ -102,8 +107,7 @@ def review_joint(args, observations):
         raise ValueError("Select a joint observation at both endpoints.")
     steps = []
     parsed = None
-    for tick in sorted(observations):
-        (_, structure, revision), row = observations[tick]
+    for tick, ((_, structure, revision), row) in observations.items():
         rotation, reference, frame, twist = parse_joint(row)
         identity = (row["entity"], row["parent"], revision)
         if parsed is not None:
@@ -148,7 +152,7 @@ def main():
     parser.add_argument("--last", type=int, required=True)
     parser.add_argument("--large-step-degrees", type=float, default=90)
     parser.add_argument("--max-twist-degrees-per-tick", type=float,
-                        help="Independent upper bound on absolute unwrapped chart travel per tick.")
+                        help="Independent upper bound on absolute unwrapped chart travel per tick for each selected joint.")
     args = parser.parse_args()
     if any(re.fullmatch("[0-9a-f]{32}", key) is None for key in (args.session, args.rig)):
         parser.error("Rig and session IDs must be 32 lowercase hexadecimal characters.")
