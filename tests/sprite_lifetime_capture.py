@@ -63,7 +63,7 @@ def sprite_presentation(texture, name, age, tint=False):
     rect = [0, 0, 4, 4] if frame is None else FRAME_RECTS[frame]
     result = dict(texture=texture, size_m=size, opacity=opacity, texel_rect=rect, frame=frame,
                   visible=size > 0 and opacity > 0)
-    if tint and name == 'loop':
+    if tint and name in ('loop', 'hold'):
         result['linear_rgb'] = list(TINT_AT_AGE[age])
     return result
 
@@ -82,6 +82,9 @@ def probe_points(age, tint=False):
                                  for rgb in (loop_left,loop_right)]
     loop_middle = tuple((a+b)/2 for a, b in zip(loop_left, loop_right, strict=True))
     hold_left, hold_right = FRAME_TEXELS[hold_frame]
+    if tint and active:
+        hold_left, hold_right = [tuple(a*b for a,b in zip(rgb,TINT_AT_AGE[age],strict=True))
+                                 for rgb in (hold_left,hold_right)]
     hold_middle = tuple((a+b)/2 for a, b in zip(hold_left, hold_right, strict=True))
     x, y = EMITTERS['loop']
     hx, hy = EMITTERS['hold']
@@ -137,6 +140,7 @@ class SpriteLifetimeCapture(ParticleContract):
                       static=dict(texture=self.texture))
         if self.args.tint_gradient:
             styles['loop']['tint_over_life'] = TINT_CURVE
+            styles['hold']['tint_over_life'] = TINT_CURVE
         self.entities, effects = {}, {}
         for index, (name, pixel) in enumerate(EMITTERS.items()):
             self.entities[name] = entity = uid(100+index)
@@ -144,6 +148,8 @@ class SpriteLifetimeCapture(ParticleContract):
                          linear_rgb=[1, 1, 1] if name in styles else list(BLUE), burst=dict(action=BURST, count=1))
             if name in styles:
                 value['sprite'] = styles[name]
+            if self.args.tint_gradient and name == 'hold':
+                value.update(spawn_space='local', simulation_space='local')
             effects[name] = value
             ops.extend([dict(op='entity.create', id=entity, name=name),
                         component(entity, 'Transform', transform(point(pixel, DEPTH))),
