@@ -152,3 +152,23 @@ original donor executable and archive hashes were unchanged.
 |---|---|
 | Combined Linux executable | `e3baffa2c6f282d89a2c5aa4f29a886a89e35c88c43bbf27a6110969d624a68e` |
 | Managed assembly | `7c3c02bab50b4f359491f100bb44cf8efdb2d001547999c83257a1711b013c49` |
+
+### Direct route and refusal review
+
+The same combined Linux runtime ran the expanded verifier before and
+after the managed change. The dry courier arrived by the sampled tick
+170 with one plan and no backward step. The disconnected courier held
+the same matrix for 45 consecutive ticks after its partial path was
+refused. Its plan count stayed at one, and its accepted-corner and water
+read counts stayed at zero. The flooded courier still arrived by tick
+260 after four bank paths, with 0.37293 m of clearance.
+
+The original authored ford had just the delivery waypoint. In a separate
+temporary fixture, adding an authored ford waypoint at X = 0.30 m
+made the old navigation game walk 3.33 cm back toward it in one tick
+after nearly reaching the delivery. The updated navigation game keeps
+the accepted primary query's original goal. It passed the same added
+waypoint control with no backward step and the same dry arrival.
+
+The updated unmodified managed assembly SHA-256 is
+`5d5753b850e3d2031d1e28ce14e5b952154bc3ac3b6dfdc0c1db98851b735a5f`.

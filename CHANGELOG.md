@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.620
+
+- The Flood Crossing courier follows the dry navigation route to its original destination even when the authored ford has extra waypoints. [Native route checks](docs/evidence/m2-flood-crossing.md)
+
 ## 0.0.619
 
 - After a failed playtest, Creator offers to play the earlier verified revision directly from the results. It rechecks the selected revision, manifest and build hash before launch. [Recovery workflow](docs/WINDOWS_PREVIEW.md)

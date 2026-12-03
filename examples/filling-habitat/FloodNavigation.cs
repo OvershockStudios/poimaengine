@@ -28,27 +28,26 @@ public sealed class FloodNavigationGame : Game<FloodNavigationState>, IWaterSamp
         }
 
         var pose = context.Get(FloodCrossingGame.Courier).Transform;
+        Vector3d directGoal = state.Disconnected == 0 ? FloodCrossingGame.Delivery : DetachedGoal;
         if (state.Route == 0)
         {
             if (FloodCrossingGame.Walk(context, pose, FloodCrossingGame.Fork))
                 return;
-            Vector3d goal = state.Disconnected == 0 ? FloodCrossingGame.Delivery : DetachedGoal;
-            var primary = Plan(context, pose.Position, goal, ref state, primary: true);
+            var primary = Plan(context, pose.Position, directGoal, ref state, primary: true);
             if (primary == WaterCrossingStatus.Passable)
                 state.Route = 1;
             else if (primary == WaterCrossingStatus.Blocked && state.Disconnected == 0)
                 state.Route = 2;
             else
+            {
                 state.Refused = 1;
+                context.SetCharacterInput(FloodCrossingGame.Courier, 0, 0);
+                return;
+            }
         }
 
-        if (state.Refused != 0)
-        {
-            context.SetCharacterInput(FloodCrossingGame.Courier, 0, 0);
-            return;
-        }
-
-        ReadOnlySpan<Vector3d> legs = state.Route == 1 ? FloodCrossingGame.Ford : FloodCrossingGame.Bank;
+        // Continue the accepted primary query toward its original goal.
+        ReadOnlySpan<Vector3d> legs = state.Route == 1 ? [directGoal] : FloodCrossingGame.Bank;
         if (state.HasCorner != 0)
         {
             if (FloodCrossingGame.Walk(context, pose, new(state.CornerX, state.CornerY, state.CornerZ)))

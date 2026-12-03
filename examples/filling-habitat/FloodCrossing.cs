@@ -17,7 +17,7 @@ public sealed class FloodCrossingGame : Game<FloodCrossingState>, IWaterSampleGa
     internal static readonly EntityId Courier = new(0, 40);
     internal static readonly Vector3d Fork = new(-.65, 0, .5);
     internal static readonly Vector3d Delivery = new(3.1, 0, .5);
-    internal static readonly Vector3d[] Ford = [Delivery];
+    private static readonly Vector3d[] Ford = [Delivery];
     internal static readonly Vector3d[] Bank = [new(-.65, .35, -1), new(2.65, .35, -1), new(2.65, 0, .5), Delivery];
     private static readonly Vector3d[] FordRoute = [Fork, Delivery];
     private static readonly Vector3d[] BankRoute = [Fork, .. Bank];

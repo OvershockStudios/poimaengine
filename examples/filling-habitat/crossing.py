@@ -201,7 +201,8 @@ def ford_depth(run):
     return max(depths[:len(PROBES)]), depths[len(PROBES):]
 
 
-def navigation_trial(run, disconnected):
+def navigation_trial(run, scenario):
+    disconnected = scenario == "partial"
     asset = run.bind_navigation()
     run.start_runtime()
     game = run.call("runtime.gameplay.load", session_id=run.session, request_id=ticket(),
@@ -210,6 +211,9 @@ def navigation_trial(run, disconnected):
     assert game["module"]["backend"] == "coreclr", game
     selected, previous, minimum_margin = {}, run.pose()["world_matrix"][12:15], float("inf")
     fork = None
+    largest_backward_step = 0
+    refusal_ticks = 0
+    refusal_pose = None
     for _ in range(330 if not disconnected else 100):
         if fork is None and math.hypot(previous[0] + .65, previous[2] - .5) < .06:
             goal = [8, 0, .5] if disconnected else [3.1, 0, .5]
@@ -221,10 +225,24 @@ def navigation_trial(run, disconnected):
         pose = run.pose()
         x, y, z = pose["world_matrix"][12:15]
         assert abs(y - bed(z)) < .035 and math.dist(previous, [x, y, z]) < .081, (previous, pose)
+        if scenario == "dry":
+            largest_backward_step = max(largest_backward_step, previous[0] - x)
+            assert largest_backward_step < 1e-6 and abs(z - .5) < .025, (previous, pose)
         previous = [x, y, z]
         margin = math.hypot(max(0, -x, x - 2), max(0, -z, z - 1)) - .26
         minimum_margin = min(minimum_margin, margin)
-        if run.tick % 10 == 0:
+        if disconnected and fork is not None:
+            sample = run.snapshot()
+            state = sample["state"]
+            refusal = tuple(state[key] for key in ("Refused", "Route", "HasCorner", "Plans", "PrimaryReads"))
+            assert refusal == (1, 0, 0, 1, 0), sample
+            if refusal_pose is None:
+                refusal_pose = sample["matrix"]
+            assert sample["matrix"] == refusal_pose, sample
+            refusal_ticks += 1
+            if run.tick % 10 == 0:
+                selected[run.tick] = sample
+        elif run.tick % 10 == 0:
             selected[run.tick] = run.snapshot()
     final = selected[run.tick]["state"]
     assert fork is not None and len(fork["path"]["corners"]) == final["PrimaryCorners"], (fork, final)
@@ -233,16 +251,22 @@ def navigation_trial(run, disconnected):
         assert fork["path"]["status"] == "partial" and fork["path"]["projected_end"] is not None, fork
         assert final["PrimaryStatus"] == 1 and final["PrimaryCorners"] > 1, final
         assert final["PrimaryWater"] == 0 and final["PrimaryReads"] == 0 and final["Refused"] == 1, final
-        assert final["Route"] == 0 and final["HasCorner"] == 0 and final["Plans"] == 1, final
-        assert selected[70]["matrix"] == selected[100]["matrix"], selected
+        assert refusal_ticks == run.tick - fork["tick"] and refusal_ticks >= 40, refusal_ticks
     else:
         assert fork["path"]["status"] == "complete", fork
         assert final["PrimaryStatus"] == 0 and final["PrimaryCorners"] > 1 and final["PrimaryReads"] > 2, final
-        assert final["PrimaryDepth"] > .10 and final["PrimaryWater"] == 2, final
-        assert final["Route"] == 2 and final["Arrived"] == 1 and final["Refused"] == 0 and final["Plans"] >= 5, final
-        assert final["BankPaths"] >= 4 and final["BankReads"] > 4, final
-        assert minimum_margin > .25 and math.dist(previous, [3.1, 0, .5]) < .1, previous
-    return dict(navigation_asset=asset, fork=fork, observations=selected, minimum_capsule_clearance_m=minimum_margin)
+        assert final["Arrived"] == 1 and final["Refused"] == 0 and math.dist(previous, [3.1, 0, .5]) < .1, final
+        if scenario == "dry":
+            assert final["PrimaryDepth"] <= .10 and final["PrimaryWater"] == 1, final
+            assert (final["Route"], final["Leg"], final["Plans"], final["BankReads"]) == (1, 1, 1, 0), final
+        else:
+            assert final["PrimaryDepth"] > .10 and final["PrimaryWater"] == 2, final
+            assert final["Route"] == 2 and final["Plans"] >= 5, final
+            assert final["BankPaths"] >= 4 and final["BankReads"] > 4 and minimum_margin > .25, final
+    return dict(navigation_asset=asset, fork=fork, observations=selected,
+                minimum_capsule_clearance_m=minimum_margin if scenario == "interior" else None,
+                largest_backward_step_m=largest_backward_step if scenario == "dry" else None,
+                stationary_refusal_ticks=refusal_ticks)
 
 
 def main():
@@ -260,7 +284,7 @@ def main():
     args.output.mkdir()
     if args.navigation:
         evidence = {}
-        for label in ("interior", "partial"):
+        for label in ("dry", "interior", "partial"):
             world = args.output / (label + "-world")
             world.mkdir()
             with Crossing(args, world, label) as run:
@@ -268,7 +292,7 @@ def main():
                 if not discovery["navigation"]["runtime_available"]:
                     raise RuntimeError("This runtime needs committed water sampling and a native navigation backend.")
                 run.author(label)
-                evidence[label] = navigation_trial(run, label == "partial")
+                evidence[label] = navigation_trial(run, label)
         (args.output / "navigation-summary.json").write_text(json.dumps(evidence, indent=2) + "\n")
         return 0
     worlds = ["rising"] if args.play else ["rising", "dry", "interior", "receding"]

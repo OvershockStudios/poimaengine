@@ -90,8 +90,9 @@ follows each leg of the raised alternative when the ford is too deep.
 The bank waypoints identify route goals, while the movement targets are
 corners returned by each native query.
 
-A separate scenario requests a destination on a disconnected landing.
-The verifier compares the compiled query result with a native
-`runtime.navigation.path` observation. Its checks require a partial path
-with a projected destination, zero water reads for that route, no accepted
-corner and a stationary courier after refusal.
+The dry scenario checks that the accepted direct route uses one plan and
+makes no backward step. A separate scenario requests a destination on a
+disconnected landing. The verifier compares the compiled query result with
+a native `runtime.navigation.path` observation. It checks every tick after
+refusal for an unchanged pose, one total plan, zero water reads and no
+accepted movement corner.
