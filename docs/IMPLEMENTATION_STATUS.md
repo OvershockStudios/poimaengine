@@ -12,7 +12,7 @@ CoreCLR replay restores the clock, interruption and in-progress route in the
 same and a fresh process. Four NVIDIA Vulkan readbacks place the keeper at
 the expected station. The sample covers one active NPC. [Replay evidence](evidence/m2-routine-yard.md)
 
-An opt-in geometry trace recorded 696 bytes of cold geometry copies, 156 bytes on a later LOD reveal and zero bytes on warm reuse in a small fixture on AMD forward and NVIDIA deferred. Images matched with tracing on and off. These observations cover the profiler candidate on the 0.0.523 source base. Representative scene overhead still needs measurement. [Profiler](PROFILER.md)
+The opt-in geometry trace on the exact 0.0.528 Windows source checkpoint recorded 696 bytes of cold geometry copies, 156 bytes on an LOD reveal and zero bytes on warm reuse in a small fixture on AMD forward and NVIDIA deferred. All 12 captures matched the earlier 0.0.523 candidate images, with zero dropped profiler records and clean synchronization validation in both settings. Representative scene overhead still needs measurement. [Profiler](PROFILER.md) · [Qualification](evidence/m2-geometry-upload-attribution.md#exact-00528-checkpoint)
 
 An uneven-rock placement fixture on Windows 0.0.523 raised one embedded rock by 6.5 cm and preserved an intentional clearance. The planner declined two placements with missing or conflicting support. A separate dense-mesh review sampled 32 of 625 near-base footprints per placement, detected a 0.35 m central gap and reported missing support at a terrain edge. These checks cover sampled contacts. [Uneven-rock workflow](GROUND_PLACEMENTS.md)
 

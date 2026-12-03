@@ -95,3 +95,46 @@ synchronization validation active with no findings. The SDK reopened the
 routed file on renderer recreation, so the clean scans of those original
 files cover the attributed arm. The reproduction fixture preserves the
 routed log after each arm and checks both copies.
+
+## Exact 0.0.528 checkpoint
+
+The scoped Windows Vulkan and simulation build from source
+`c5ab5e019ac8b1370ee02430177530f827474341` used Clang 23.1.2. Its executable
+SHA-256 is `6a4e5d235af14781dba47de37105a5eff0082198f60d382140bdf58a27abef81`.
+
+AMD forward and NVIDIA deferred each copied 696 B cold, 156 B on LOD reveal
+and 0 B warm. All 12 BMPs and selected draw counts matched the earlier
+candidate. Both settings on both adapters reported zero dropped profiler
+records and preserved separate, clean synchronization validation logs.
+
+The same executable passed all 32 project tests, including the Creator
+export hint for the explicit bundled runtime path, and all 135 profiler
+protocol calls. In six separate displacement captures per adapter, the
+disconnected overload kept 20,480 patches and rejected 163,840. The
+connected overload kept zero and rejected 184,320. Each overload matched
+its corresponding control image and sampled scene products.
+
+Run these regressions from the 0.0.528 source checkout with its scoped
+runtime installed, before enabling the Vulkan layer environment above.
+Use the same binary for the geometry reproduction above. From the
+0.0.528 checkout, save the validation-log harness with
+`git show 37f584b3:tests/geometry_upload_attribution.py > "$output/geometry_upload_attribution.py"`
+and run that copy with `PYTHONPATH="$PWD/tests"`.
+
+```bash
+runtime=/mnt/d/poima-528-runtime
+binary="$runtime/bin/poima.exe"
+output=/mnt/d/poima-528-checks
+mkdir -p "$output"
+python3 tests/project_contract.py "$binary" --windows-interop \
+    --runtime "$runtime" --evidence "$output/project-contract.json"
+python3 tests/profiler_contract.py "$binary" --windows-interop \
+    --output "$output/profiler"
+for gpu in 0 1; do
+    lighting=forward
+    if [[ "$gpu" == 1 ]]; then lighting=deferred; fi
+    python3 tests/material_displacement_budget_capture.py "$binary" \
+        --windows-interop --runtime-root "$runtime" --output "$output/displacement" \
+        --gpu "$gpu" --lighting-path "$lighting" || exit "$?"
+done
+```
