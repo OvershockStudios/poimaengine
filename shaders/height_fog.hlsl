@@ -245,8 +245,9 @@ void compute_main(uint3 dispatch_id : SV_DispatchThreadID) {
     const bool has_water=path.length_m>0.0 || path.interface_m>=0.0;
     const bool split_air=has_water && connected_water_span(path);
     const WaterAirTransport air={split_air,depth>=0.0 && depth<1.0,uv,water_end};
-    surface.rgb=compose_water_path(fog.water,surface.rgb,ray,path,uint2(width,height),air);
-    if (split_air) {
+    bool terminal_water_reflection;
+    surface.rgb=compose_water_path(fog.water,surface.rgb,ray,path,uint2(width,height),air,terminal_water_reflection);
+    if (split_air || terminal_water_reflection) {
         fogged_radiance[pixel]=surface;
         return;
     }

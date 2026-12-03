@@ -336,9 +336,12 @@ float3 water_tir_radiance(WaterConstants water, float3 interface_offset, float3 
 
 float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,WaterPath path,uint2 extent
 #if defined(POIMA_WATER_AIR_TRANSPORT)
-    , WaterAirTransport air
+    , WaterAirTransport air, out bool terminal_water_reflection
 #endif
 ) {
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+    terminal_water_reflection=false;
+#endif
     const float3 eye = water.camera_cell_size.xyz;
     const float interface_at = path.interface_m;
     if (path.length_m == 0.0 && interface_at < 0.0) return input_radiance;
@@ -384,6 +387,13 @@ float3 compose_water_path(WaterConstants water,float3 input_radiance,float3 ray,
             fresnel=saturate(f0*f0*response.x+response.y);
         }
         const float before_m = max(path.water_before_interface_m, 0.0);
+#if defined(POIMA_WATER_AIR_TRANSPORT)
+        // A fully reflected sightline ends at the exit. A later dry gap and
+        // wet span on the discarded primary ray cannot add air over it.
+        terminal_water_reflection=!from_air && fresnel==1.0 &&
+            path.sheet_side==0 && !path.reservoir_interface && !path.offshore_interface &&
+            path.wet_span.x<=.002 && abs(before_m-interface_at)<=.004;
+#endif
 #ifndef POIMA_WATER_STRAIGHT_SURFACE
         [branch] if (path.sheet_side==0 && (water.dimensions & (1u << 16u)) != 0u && fresnel < 0.999) {
             const float3 transmitted = refract(ray, normal, from_air ? 1.0 / 1.333 : 1.333);
