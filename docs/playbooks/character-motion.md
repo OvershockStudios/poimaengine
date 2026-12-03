@@ -223,3 +223,28 @@ the same path and control input in matched side and three-quarter views
 with one captured frame per fixed tick. Keep the headless measurements
 as the contact record for those timings.
 [Measured Knight stop example](../evidence/m2-knight-stop-contact.json)
+
+## Review player-camera framing from sampled vertices
+
+`python3 scripts/review_camera_framing.py samples.json --output report.json` checks
+labeled world-space points against the actual perspective camera at each
+sampled tick. Supply `format: "poima.camera-framing.samples.v1"` and a
+`samples` array. Each sample has a unique integer `tick`, nonempty `phase`,
+column-major rigid `camera_world` matrix, `lens` (`vertical_fov_degrees`,
+`aspect`, `near`, `far`), and `groups`, an object mapping labels to nonempty
+arrays of world-space `[x,y,z]` points. Use the effective player or viewmodel
+lens and same-boundary camera and deformed vertex observations; retain their
+native request, response, session and revision identities separately. For example, a single point one metre ahead of the camera can be recorded as follows.
+
+
+```json
+{"format":"poima.camera-framing.samples.v1","samples":[{"tick":1,"phase":"draw","camera_world":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],"lens":{"vertical_fov_degrees":60,"aspect":1.7777777778,"near":0.02,"far":100},"groups":{"hand":[[0,0,-1]]}}]}
+```
+
+The report counts points outside each plane and the fraction inside all
+planes for each group and phase-labeled tick. Plane counts overlap. Interpret point coverage separately from pixel coverage because triangles can cross a plane when their
+vertices do not all lie inside, and sampling density affects the fraction.
+Frustum inclusion does not establish visibility through other geometry,
+backface culling or material transparency. Inspect matching native rendered
+frames and normal-speed action separately, and check sampling and observation
+identity before comparing takes.

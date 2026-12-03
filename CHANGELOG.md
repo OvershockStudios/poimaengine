@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.567
+
+- [Aquatic foliage](docs/FOLIAGE_SCATTER.md) bends with local water velocity. Each plant can sample the current at an authored height and limit its tip displacement.
+- In [Doorway Crossing](examples/doorway-crossing/README.md), two scheduled NPCs take turns through a single-lane passage and remember whose turn it is across a save.
+- The stride planner can roll a held foot around its heel or toe before returning to the source animation. A [camera framing tool](docs/playbooks/character-motion.md#review-player-camera-framing-from-sampled-vertices) reports which sampled hand or prop vertices leave the player’s view during an action.
+
 ## 0.0.566
 
 - Windows authoring packages include [Spillway spray](docs/WINDOWS_VFX.md#add-spillway-spray-to-a-water-port). The installed command prepares the sample texture and checks the chosen water port before applying either layer.

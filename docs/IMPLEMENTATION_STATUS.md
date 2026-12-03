@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.566**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.567**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+[Current-driven foliage](evidence/m2-foliage-water-current-560.json) followed opposing native water flows and stayed still above the surface. In three matched NVIDIA views, the median projected tip displacement among 24 aquatic plants was 36–42 pixels between strong current response and zero response. The pumped scene also exposed seams in the upper water surface in both settings.
+
+[Doorway Crossing](evidence/m2-doorway-crossing.md) drove two NPC capsules through a narrow doorway in both directions. After saving while one NPC yielded, same-process and fresh-process restores reproduced all 790 selected snapshots. The example uses two known participants and authored waiting and clearance points.
 
 The Windows installer activated a 540-file authoring package assembled over the retained 0.0.520 native runtime. With only Windows system directories on PATH, the installed [Spillway command](WINDOWS_VFX.md#add-spillway-spray-to-a-water-port) cooked the texture, previewed the bound outlet with identical world bytes, advanced the project from revision 19 to 20 on apply, and replayed the original receipt on retry.
 
@@ -12,7 +16,7 @@ In [Village Crossing](evidence/m2-village-crossing.md), two NPCs resumed an inte
 
 A Windows Creator session driven by a scripted local agent peer hid Play, Keep and Export after a C# edit and subsequent compiler error. Recover remained available. Reverting the source to the tested bytes restored those actions without another build.
 
-A recovered Windows starter accepted a second C# revision, passed its own headless playtest, and exported the later assembly. In a separate receiving folder, with the authored project and Creator hidden, two fresh native processes loaded that assembly and reached the same Use count and player position at tick 16. The trial used updated managed Creator tools over the 0.0.520 native runtime and a runtime-only .NET installation for the recipient. [Development build workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
+A recovered Windows starter accepted a second C# revision, passed its own headless playtest, and exported the later assembly. In a separate receiving folder, with the authored project and Creator hidden, two fresh native processes loaded that assembly and reached the same Use count and player position at tick 16. The relocated Play.cmd also presented 16 frames at 960 × 540 on the RTX 4070 Laptop GPU and reproduced the change from 73 to 77 uses. The trial used updated managed Creator tools over the 0.0.520 native runtime and a runtime-only .NET installation for the recipient. [Development build workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 
 An installed-layout [Windows VFX trial](WINDOWS_VFX.md) used the production installer and a repackaged 0.0.520 runtime. With only system directories on PATH, it cooked the sample texture, previewed without changing the world, applied once, replayed the receipt and rejected a stale revision. A fresh native session observed six particles after one press.
 
