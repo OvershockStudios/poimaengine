@@ -6,7 +6,7 @@ Updated 2026-12-02 for **0.0.523**. Capability discovery reports what is availab
 
 Creator reference arrows passed a Windows pointer and preview test at 125% display scaling. Applying the arrow preserved the full image, and undo restored the original bytes. Codex and ACP attachment checks exercised retry payloads separately. [Creator reference images](DESKTOP_EDITOR.md)
 
-The private 0.0.520 Windows portable package passed a 519-file installation check, first Play on NVIDIA, asset selection, compiler-free verification and standalone save continuation on the existing development workstation. Fresh-machine installation is a separate Alpha gate.
+The private 0.0.520 Windows portable package passed a 519-file installation check, first Play on NVIDIA, asset selection, compiler-free verification and standalone save continuation on the existing development workstation. Fresh-machine installation is a separate Alpha gate. [Windows package checks](evidence/m2-windows-creator-package-520.md)
 
 Foliage-driven audio gain passed a native Linux offline stereo check. An independent calculation matched 192,000 sample values to within 2.6 × 10⁻⁷. Device playback and listening quality remain unqualified. [Rustle controls](AUDIO_EVENTS.md#drive-a-continuous-rustle-from-local-wind)
 
