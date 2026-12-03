@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.615
+
+- A Python replay can [profile selected camera captures](docs/PROFILER.md#profile-a-camera-take) while preserving the authored camera and tick. It can save per-pass GPU traces and retain a partial trace when a capture fails.
+
 ## 0.0.614
 
 - [Fingertip probes](examples/hand-grip/README.md#probe-a-fingertip-against-a-planar-handle) select a connected patch from imported skin weights and measure where its samples touch or cross a finite handle face. Windows authoring packages expose the probe through `poima-hand.cmd probe`.

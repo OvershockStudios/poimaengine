@@ -214,6 +214,44 @@ investigating this scene, then check a longer matched flight before changing
 shadow coverage or quality. The composite interval alone cannot identify the
 most expensive water or fog branch.
 
+### Profile a camera take
+
+Normal `runtime.capture` receipts report draw counts and accepted frames.
+Request `profile: true` to collect the coarse CPU and GPU timing fields.
+From a Python replay in the repository, the helper can save a detailed
+trace for selected captures in the same native session.
+
+```python
+from tools.performance.capture_gpu_profile import CaptureGpuProfile
+
+profiler = CaptureGpuProfile(client)
+receipt = profiler.capture(capture_parameters)
+detail = profiler.capture(other_capture_parameters, trace_path="held-tick.json")
+```
+
+The helper preserves the camera, tick, output path, sample count, renderer
+reuse and capture frame count supplied by the caller. It starts and stops a
+detailed recorder around one capture call. Start with a profiler it owns in
+that native session. Use a new trace destination for each capture. The
+export retains recorder status, including dropped events. Start the trace
+after stepping the simulation to avoid spending its event budget on the
+preceding replay steps.
+
+If a capture submits two frames at one tick, inspect their
+`render_submission` pairs separately. The render-report timings combine
+the samples in that call. Capture readback may occur only on the final
+submission. The first submission of a fresh renderer can include
+initialization and shadow-map work that a held repeat can reuse. Asset
+preparation and separate GPU upload command lists can appear in CPU scopes
+outside the scheduled GPU span.
+
+For a moving-workload comparison, keep the same renderer with
+`reuse_renderer: true`, warm it first, and capture one submission per
+distinct camera and simulation tick. Qualify that replay recipe separately
+from any original take that created a new renderer per capture. Report the
+capture readback separately from rendering passes. Neither the timestamp
+span nor an encoded video’s playback rate measures sustained game FPS.
+
 ### Compare moving-capture arms
 
 Use saved native capture receipts to compare a stock, candidate, candidate,
