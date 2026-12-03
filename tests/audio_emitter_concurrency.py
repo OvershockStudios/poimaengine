@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 
@@ -19,7 +20,13 @@ from poima_client import RpcError, WorldClient, new_id
 LOOP, CRITICAL, BURST = 2, 3, 4
 
 
-def qualify(binary, root):
+def native_path(path, windows):
+    if windows:
+        return subprocess.check_output(['wslpath','-w',str(path)],text=True).strip()
+    return str(path)
+
+
+def qualify(binary, root, windows=False):
     world = root / 'world.json'
     slots = root / 'saves'
     slots.mkdir()
@@ -27,7 +34,7 @@ def qualify(binary, root):
 
     @contextmanager
     def owner(label):
-        with WorldClient.open(binary, str(world), trace_directory=root / (label + '-wire')) as client:
+        with WorldClient.open(binary, native_path(world,windows), trace_directory=root / (label + '-wire')) as client:
             yield client
             assert client.call('session.close')['closed']
         assert client.transport.returncode == 0 and client.cleanup_error is None
@@ -44,7 +51,7 @@ def qualify(binary, root):
     def replay(client, session, tick, events, label):
         path = root / (label + '.wav')
         params = dict(session_id=session, request_id=new_id(), expected_tick=tick, listener=uid(1),
-                      sequence=events, path=str(path))
+                      sequence=events, path=native_path(path,windows))
         result = client.call('runtime.audio.replay', params)
         assert result['success'] and result['capture']['frames'] == 800 * sum(e['ticks'] for e in events), result
         assert result['capture']['sha256'] == hashlib.sha256(path.read_bytes()).hexdigest()
@@ -61,7 +68,7 @@ def qualify(binary, root):
         return dict(op='stop', voice=voice)
 
     with owner('dry-and-room-controls') as client:
-        fixture = Fixture(client, root, False, new_id, RpcError)
+        fixture = Fixture(client, root, windows, new_id, RpcError)
         caps = client.call('world.describe.select', dict(components=['AudioEmitter'],
                                                         sections=['audio_emitter_concurrency']))
         assert caps['sections']['audio_emitter_concurrency']['available']
@@ -174,7 +181,7 @@ def qualify(binary, root):
         client.call('runtime.stop',dict(session_id=session))
 
     with owner('warm') as client:
-        client.call('save.configure',dict(request_id=new_id(),expected_generation=0,root=str(slots)))
+        client.call('save.configure',dict(request_id=new_id(),expected_generation=0,root=native_path(slots,windows)))
         session=start(client,revision)
         prefix=[dict(ticks=5,sounds=[play(LOOP,.4),play(LOOP,2)])]
         _,stream=replay(client,session,0,prefix,'checkpoint-prefix')
@@ -194,7 +201,7 @@ def qualify(binary, root):
         assert stream['voices_suppressed_by_emitter_limit']==1
         terminal=write(client,session,15,'warm-tail')
     with owner('cold') as client:
-        client.call('save.configure',dict(request_id=new_id(),expected_generation=0,root=str(slots)))
+        client.call('save.configure',dict(request_id=new_id(),expected_generation=0,root=native_path(slots,windows)))
         session=new_id()
         client.call('save.load',dict(request_id=new_id(),configuration_generation=1,slot='checkpoint',
             expected_generation=1,revision=revision,expected_session_id=None,expected_tick=None,
@@ -210,15 +217,16 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary',type=Path)
     parser.add_argument('--output',type=Path)
+    parser.add_argument('--windows-interop',action='store_true',help='Use Windows paths for a native PE driven from WSL.')
     args=parser.parse_args()
     if args.output:
         args.output.mkdir(exist_ok=True)
         directory=Path(tempfile.mkdtemp(prefix='audio-emitter-concurrency-',dir=args.output))
-        report=qualify(args.binary.resolve(),directory)
+        report=qualify(args.binary.resolve(),directory,args.windows_interop)
         (directory/'evidence.json').write_text(json.dumps(report,indent=2)+'\n')
     else:
         with tempfile.TemporaryDirectory(prefix='audio-emitter-concurrency-') as directory:
-            qualify(args.binary.resolve(),Path(directory))
+            qualify(args.binary.resolve(),Path(directory),args.windows_interop)
 
 
 if __name__=='__main__':
