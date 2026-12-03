@@ -1351,10 +1351,13 @@ tool and a feature-capable installed Windows runtime.
 ```sh
 python3 tests/world_water_contract.py ./path/to/poima.exe \
   --runtime-root ./path/to/installed-runtime --foam-bathymetry \
-  --evidence ./foam-bed-export.json
+  --work-output ./foam-bed-export
 ```
 
-Add `--windows-interop` from WSL. The test exercises guarded plan and
+Add `--windows-interop` from WSL. Give `--work-output` a new directory
+under an existing parent. It keeps the bundle, raw wire and
+`evidence.json` even on failure. Omit it for temporary scratch and an
+optional standalone `--evidence` report. The test exercises guarded plan and
 cook, rejects runtime manifests with the feature missing or disabled,
 checks the exported asset hash and opens the relocated game with the
 source recipe and original project path unavailable. It compares the

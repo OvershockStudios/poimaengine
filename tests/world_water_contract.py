@@ -802,7 +802,10 @@ def main():
     parser.add_argument('--foam-bathymetry', action='store_true', help='Run the opt-in clean-export foam-bed case.')
     parser.add_argument('--runtime-root', type=Path, help='Matching installed standalone runtime.')
     parser.add_argument('--windows-interop', action='store_true')
-    parser.add_argument('--capture-output', type=Path, help='Retain closed and opened Windows Vulkan water and particle captures.')
+    retained = parser.add_mutually_exclusive_group()
+    retained.add_argument('--capture-output', type=Path, help='Retain closed and opened Windows Vulkan water and particle captures.')
+    retained.add_argument('--work-output', type=Path,
+                          help='Retain the headless fixture, bundle, wire and evidence in a new directory.')
     parser.add_argument('--gpu', type=int, default=0)
     parser.add_argument('--evidence', type=Path)
     args = parser.parse_args()
@@ -812,6 +815,9 @@ def main():
         parser.error('--foam-bathymetry requires --runtime-root and native simulation without --capture-output.')
     if args.capture_output and not (args.runtime_root and args.runtime):
         parser.error('--capture-output requires --runtime-root and native simulation.')
+
+    if args.work_output and args.evidence:
+        parser.error('--work-output writes its own evidence.json. Omit --evidence.')
 
     def execute(directory):
         test = WaterContract(args, Path(directory))
@@ -826,14 +832,24 @@ def main():
             record = dict(passed=passed, runtime=bool(args.runtime), calls=test.calls, measurements=test.measurements)
             if failure:
                 record['failure'] = failure
-            paths = {args.evidence, Path(directory)/'evidence.json' if args.capture_output else None} - {None}
+            retained_evidence = Path(directory)/'evidence.json' if args.capture_output or args.work_output else None
+            paths = {args.evidence, retained_evidence} - {None}
             for path in paths:
-                path.write_text(json.dumps(record, indent=2)+'\n', encoding='utf-8')
+                with path.open('x' if args.work_output else 'w', encoding='utf-8') as stream:
+                    stream.write(json.dumps(record, indent=2)+'\n')
                 print(f'Evidence file {path}')
 
     if args.capture_output:
         args.capture_output.mkdir(parents=True, exist_ok=True)
         execute(tempfile.mkdtemp(prefix=f'water-gpu-{args.gpu}-', dir=args.capture_output.resolve()))
+    elif args.work_output:
+        try:
+            args.work_output.mkdir()
+        except FileExistsError:
+            parser.error('--work-output requires a directory that does not exist.')
+        except OSError as exc:
+            parser.error(f'Cannot create --work-output. {exc}')
+        execute(args.work_output.resolve())
     else:
         scratch = Path(__file__).resolve().parents[1]/'build'/'world-water-contract'
         scratch.mkdir(parents=True, exist_ok=True)
