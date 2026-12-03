@@ -40,7 +40,7 @@ water sampling. Recompiling that test alone against the unchanged runtime
 archive passed the policy checks and bounded legacy callback view.
 
 The Native AOT generator emitted epoch 7, 616 bytes and the named baseline,
-reservoir exchange and water sample requirements. Native AOT execution of
+reservoir exchange and water sample requirements. The Windows Native AOT build produced a seven-file module with DLL SHA-256 `faeaf5e16ca2134358971102fd4a7a0d5e48a3fc68f72f48c9096491b9e5519d`. The retained 608-byte Windows host refused its required service prefix, then loaded the older wind module and ran a tick in the same session. Native AOT execution of
 this new water module, packaged Windows execution, renderer presentation
 and performance with large query counts require separate qualification.
 
