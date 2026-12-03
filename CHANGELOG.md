@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.569
+
+- In [Doorway Crossing](examples/doorway-crossing/README.md), an NPC stops for a visitor blocking its route, keeps its turn through the passage, and resumes when the path clears.
+- On [Home](docs/WINDOWS_PREVIEW.md), you can choose **Edit scenes in the full editor** before creating a project. Creator remains the default.
+- Windows Native AOT publishing from a source distribution uses separate build intermediates so a previous Linux gameplay build can coexist in the same checkout.
+
 ## 0.0.568
 
 - Creator can [play a kept C# build](docs/WINDOWS_PREVIEW.md#build-c-gameplay) in its own window while a newer edit is broken. Closing the player returns to the original project with that edit intact.

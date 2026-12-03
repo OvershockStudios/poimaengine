@@ -1,14 +1,16 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.568**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.569**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+The [installed Windows 0.0.548 runtime](evidence/m2-windows-preview-548-package.md) created a starter with no gameplay module attached. A manual scene edit survived a fresh open at revision 2, and the player moved 1.07 m forward in 16 headless ticks. A separate Avalonia fixture exercised both Home creation routes. For authored C# games, the source-distribution publisher built Collection Room as a Windows x64 Native AOT library from a WSL ext4 checkout containing Linux build outputs. All seven published inventory entries matched their recorded hashes and the existing Linux intermediates retained their contents.
 
 In a [Windows Creator recovery trial](WINDOWS_PREVIEW.md#build-c-gameplay), the original project held a failed C# edit while a separate player loaded the kept assembly and presented three frames. Stop closed that player normally. Reopening Creator and altering the kept DLL made playback fail before a player window opened. The source, scene and project manifest retained their hashes throughout. The trial paired updated managed components with the 0.0.520 native runtime. Five separate child-process tests cover missing readiness, early exit, explicit cancellation and successful presentation.
 
 [Current-driven foliage](evidence/m2-foliage-water-current-560.json) followed opposing native water flows and stayed still above the surface. In three matched NVIDIA views, the median projected tip displacement among 24 aquatic plants was 36–42 pixels between strong current response and zero response. The pumped scene also exposed seams in the upper water surface in both settings.
 
-[Doorway Crossing](evidence/m2-doorway-crossing.md) drove two NPC capsules through a narrow doorway in both directions. After saving while one NPC yielded, same-process and fresh-process restores reproduced all 790 selected snapshots. The example uses two known participants and authored waiting and clearance points.
+[Doorway Crossing](evidence/m2-doorway-crossing.md) drove two NPC capsules through a narrow doorway in both directions. After saving while one NPC yielded, same-process and fresh-process restores reproduced all 790 selected snapshots. A separate visitor-blocked run reproduced 782 selected snapshots on each restore. The approaching NPC kept its turn and resumed when the visitor cleared the passage. These runs use two scheduled participants and authored waiting and clearance points.
 
 The Windows installer activated a 540-file authoring package assembled over the retained 0.0.520 native runtime. With only Windows system directories on PATH, the installed [Spillway command](WINDOWS_VFX.md#add-spillway-spray-to-a-water-port) cooked the texture, previewed the bound outlet with identical world bytes, advanced the project from revision 19 to 20 on apply, and replayed the original receipt on retry.
 
