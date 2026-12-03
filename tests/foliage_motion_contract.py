@@ -122,7 +122,10 @@ class Contract:
         assert discovered['schema_revision'] >= 277, discovered
         schema = discovered['components']['StaticMesh']['properties']['foliage_motion']
         assert schema['additionalProperties'] is False and set(schema['required']) == {'root_y', 'tip_y'}
-        assert {tuple(rule['required']) for rule in schema['anyOf']} == {('wind',), ('touch',), ('current',)}
+        profiles = {('wind',), ('touch',), ('current',)}
+        if discovered['schema_revision'] >= 280:
+            profiles.add(('weather_wind',))
+        assert {tuple(rule['required']) for rule in schema['anyOf']} == profiles
         assert 'foliage_motion' not in owner.call('world.describe',
             dict(view='component', name='SkinnedMesh'))['components']['SkinnedMesh']['properties']
         method = owner.call('world.describe', dict(view='method', name='runtime.foliage.inspect'))['methods']
