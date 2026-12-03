@@ -1,8 +1,10 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.562**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.563**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+A recovered Windows starter accepted a second C# revision, passed its own headless playtest, and exported the later assembly. In a separate receiving folder, with the authored project and Creator hidden, two fresh native processes loaded that assembly and reached the same Use count and player position at tick 16. The trial used updated managed Creator tools over the 0.0.520 native runtime and a runtime-only .NET installation for the recipient. [Development build workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 
 An installed-layout [Windows VFX trial](WINDOWS_VFX.md) used the production installer and a repackaged 0.0.520 runtime. With only system directories on PATH, it cooked the sample texture, previewed without changing the world, applied once, replayed the receipt and rejected a stale revision. A fresh native session observed six particles after one press.
 

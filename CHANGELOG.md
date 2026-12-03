@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.563
+
+- Creator shows which C# preview it built and whether that preview passed its playtest after editing a recovered project.
+
 ## 0.0.562
 
 - Creators can [approve their own game brief](docs/GAME_BRIEF.md) before connecting Codex, Claude Code or Antigravity. Approval saves the brief for the first build request.
