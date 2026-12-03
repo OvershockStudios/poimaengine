@@ -244,6 +244,12 @@ poima project package install project.poimaproject --request package-install.jso
 Use the owned service for an open project. The install copies source
 compiled into the selected engine build. It makes no dependency resolution
 or network requests.
+
+To check the native CLI, run
+`python3 tests/source_package_install.py <poima> --output <new-directory>`.
+The test races package installs, compares the resulting source inventories
+against independent installs, and checks guarded retries and creator edits.
+
 [Installed source package checks](evidence/m2-installed-animation-source-498.md)
 
 ## Publish and attach

@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from threading import Barrier
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/python"))
@@ -21,14 +22,173 @@ def require(condition, message):
         raise AssertionError(message)
 
 
+def check_directory_packages(output, packages, cli, run, keep):
+    ai, weather = (packages[name] for name in ("poima.ai", "poima.weather"))
+    references = {}
+    observations = {}
+
+    def create(label):
+        root = output / label
+        manifest = Path(cli(f"{label}-create", "project", "create", root, "--name", label, "--gameplay")["manifest"])
+        identity = cli(f"{label}-inspect", "project", "inspect", manifest)
+        return root, manifest, identity
+
+    def entries(root):
+        return {path.relative_to(root).as_posix(): path.read_bytes()
+                for path in root.rglob("*") if path.is_file()}
+
+    def record(label, root, expected):
+        source = root / "gameplay-src"
+        require(entries(source) == expected, f"{label} changed the source inventory")
+        directories = {path.relative_to(source).as_posix() for path in source.rglob("*") if path.is_dir()}
+        expected_directories = {folder.as_posix() for name in expected for folder in Path(name).parents if folder != Path(".")}
+        require(directories == expected_directories, f"{label} changed the source directories")
+        require(not list(root.rglob(".poima-source-*")), f"{label} left package staging behind")
+        observations[label] = {path: dict(bytes=len(data), sha256=sha256(data).hexdigest())
+                               for path, data in sorted(expected.items())}
+
+    def request(label, package, identity, **overrides):
+        path = output / f"{label}.json"
+        guards = dict(package=package["id"], expected_package_sha256=package["sha256"],
+                      expected_project_sha256=identity["manifest_sha256"], expected_revision=identity["revision"])
+        path.write_text(json.dumps({**guards, **overrides}) + "\n", encoding="utf-8")
+        return path
+
+    def install(label, manifest, path, error=None):
+        return cli(label, "project", "package", "install", manifest, "--request", path, error=error)
+
+    def check_receipt(label, receipt, package, identity, changed):
+        require(receipt["package"] == package and receipt["path"] == package["path"] and
+                receipt["sha256"] == package["sha256"] and type(receipt["changed"]) is bool and receipt["changed"] == changed and
+                receipt["project_id"] == identity["project_id"] and receipt["revision"] == identity["revision"] and
+                receipt["manifest_sha256"] == identity["manifest_sha256"], f"{label}: incorrect package or project receipt")
+
+    canonical, manifest, identity = create("directory-reference")
+    expected = entries(canonical / "gameplay-src")
+    for guard, wrong in (
+        ("expected_package_sha256", weather["sha256"]),
+        ("expected_project_sha256", "0" * 64),
+        ("expected_revision", identity["revision"] + 1),
+    ):
+        label = f"directory-wrong-{guard}"
+        install(label, manifest, request(label, ai, identity, **{guard: wrong}), error=-32009)
+        record(label, canonical, expected)
+    for selected in (ai, weather):
+        label = f"directory-reference-{selected['id']}"
+        case_request = request(label, selected, identity)
+        check_receipt(label, install(label, manifest, case_request), selected, identity, True)
+        folder = canonical / selected["path"]
+        files = selected["files"]
+        require(len(files) > 1 and sum(file["bytes"] for file in files) == selected["bytes"] and
+                sha256(json.dumps(files, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+                == selected["sha256"], f"{label}: invalid directory catalog")
+        contents = entries(folder)
+        require(set(contents) == {file["path"] for file in files} and
+                all(len(contents[file["path"]]) == file["bytes"] and
+                    sha256(contents[file["path"]]).hexdigest() == file["sha256"] for file in files),
+                f"{label}: native files differ from catalog")
+        references[selected["id"]] = contents
+        expected.update({f"{folder.name}/{name}": data for name, data in contents.items()})
+    record("directory-reference", canonical, expected)
+    require(cli("directory-reference-inspect-after", "project", "inspect", manifest) == identity,
+            "Installing packages changed the authored project")
+
+    for label, participants in (("directory-same-race", (ai, ai)),
+                                ("directory-mixed-race", (ai, weather, ai, weather))):
+        root, manifest, identity = create(label)
+        expected = entries(root / "gameplay-src")
+        creator_path = root / "gameplay-src" / "CreatorNote.cs"
+        creator_path.write_bytes(b"// Creator keeps this alongside the installed packages.\n")
+        expected[creator_path.name] = creator_path.read_bytes()
+        barrier = Barrier(len(participants), timeout=10)
+        lanes = [(f"{label}-{i}", selected, request(f"{label}-{i}", selected, identity))
+                 for i, selected in enumerate(participants)]
+
+        def publish(lane):
+            name, _, path = lane
+            barrier.wait()
+            return run(name, "project", "package", "install", manifest, "--request", path)
+
+        with ThreadPoolExecutor(len(lanes)) as workers:
+            results = list(workers.map(publish, lanes))
+        changed = {}
+        requests = {}
+        for (_, selected, path), call in zip(lanes, results, strict=True):
+            package_id = selected["id"]
+            requests[package_id] = (selected, path)
+            changed.setdefault(package_id, 0)
+            if call[2] == 0:
+                receipt = keep(call)
+                check_receipt(call[0], receipt, selected, identity, receipt["changed"])
+                changed[package_id] += receipt["changed"]
+            else:
+                keep(call, -32009)
+        require(1 <= sum(changed.values()) and all(count <= 1 for count in changed.values()),
+                f"{label}: expected at least one publisher and at most one per package")
+        for package_id, (selected, path) in requests.items():
+            retry = install(f"{label}-{package_id}-retry", manifest, path)
+            check_receipt(label, retry, selected, identity, changed[package_id] == 0)
+            contents = references[package_id]
+            folder = (root / selected["path"]).name
+            expected.update({f"{folder}/{name}": data for name, data in contents.items()})
+        record(label, root, expected)
+        require(cli(f"{label}-inspect-after", "project", "inspect", manifest) == identity,
+                f"{label} changed the authored project")
+
+    weather_files = references[weather["id"]]
+    first_name, first_bytes = next(iter(weather_files.items()))
+    for label, incoming in (
+        ("directory-partial-creator", {first_name: first_bytes}),
+        ("directory-extra-creator", {**weather_files, "CreatorExtension.cs": b"// Local extension.\n"}),
+        ("directory-edited-creator", {**weather_files, first_name: first_bytes + b"\n// Local revision.\n"}),
+    ):
+        root, manifest, identity = create(label)
+        expected = entries(root / "gameplay-src")
+        target = root / weather["path"]
+        target.mkdir()
+        for name, data in incoming.items():
+            (target / name).write_bytes(data)
+            expected[f"{target.name}/{name}"] = data
+        conflict = install(label, manifest, request(label, weather, identity), error=-32009)
+        require("Keep your edits" in conflict, f"{label}: did not explain the creator source conflict")
+        record(label, root, expected)
+        require(cli(f"{label}-inspect-after", "project", "inspect", manifest) == identity,
+                f"{label} changed the authored project")
+
+    root, manifest, identity = create("directory-stale")
+    expected = entries(root / "gameplay-src")
+    original = request("directory-stale-ai", ai, identity)
+    check_receipt("directory-stale-prepare", install("directory-stale-prepare", manifest, original), ai, identity, True)
+    folder = (root / ai["path"]).name
+    expected.update({f"{folder}/{name}": data for name, data in references[ai["id"]].items()})
+    cli("directory-stale-manifest-edit", "project", "splash", manifest, "--enabled", "false",
+        "--expected-manifest-sha256", identity["manifest_sha256"])
+    edit = dict(jsonrpc="2.0", id=1, method="world.transact", params=dict(request_id=uuid.uuid4().hex,
+        base_revision=identity["revision"], ops=[dict(op="entity.rename", id=identity["entry"]["camera"],
+                                                     name="New camera name")]))
+    response = keep(run("directory-stale-world-edit", "world", root / "world.json", data=json.dumps(edit) + "\n"))
+    require(response["committed"], "Fixture edit did not advance the world revision")
+    updated = cli("directory-stale-current", "project", "inspect", manifest)
+    require(updated["revision"] == identity["revision"] + 1 and
+            updated["manifest_sha256"] != identity["manifest_sha256"], "Fixture guards did not both advance")
+    check_receipt("directory-stale-exact-retry", install("directory-stale-exact-retry", manifest, original),
+                  ai, updated, False)
+    install("directory-stale-missing-rejected", manifest,
+            request("directory-stale-missing", weather, identity), error=-32009)
+    record("directory-stale", root, expected)
+    require(cli("directory-stale-inspect-after", "project", "inspect", manifest) == updated,
+            "The stale requests changed the authored project")
+    (output / "directory-inventories.json").write_text(json.dumps(observations, indent=2) + "\n", encoding="utf-8")
+
+
 def main(binary, output, previous_binary=None):
     output.mkdir(exist_ok=True)
     require(not any(output.iterdir()), "Use an empty evidence directory.")
     evidence = []
 
-    def run(label, *args, executable=None):
+    def run(label, *args, executable=None, data=None):
         completed = subprocess.run([executable or binary, *args], cwd=output, capture_output=True,
-                                   text=True, encoding="utf-8", timeout=30)
+                                   text=True, encoding="utf-8", input=data, timeout=30)
         reply = json.loads(completed.stdout)
         return (label, tuple(map(str, args)), completed.returncode, reply, completed.stderr)
 
@@ -234,6 +394,7 @@ def main(binary, output, previous_binary=None):
                 "Installing current source must preserve hand edits to the previous version")
         require(cli("inspect-previous-after", "project", "inspect", legacy_manifest) == legacy_before,
                 "An upgrade conflict changed the authored world or project")
+    check_directory_packages(output, packages, cli, run, keep)
     (output / "cli.json").write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(dict(passed=True, packages={entry["id"]: entry["sha256"] for entry in catalog},
                           scenarios=len(evidence))))
