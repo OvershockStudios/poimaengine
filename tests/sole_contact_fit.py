@@ -59,6 +59,10 @@ def author(session, source, oracle, case):
         operations.append(native.component(RIG, "Transform", dict(position=[0, .12, 0],
             rotation=[0, 0, 0, 1], scale=[1, 1, 1])))
     revision = native.transact(session, operations, 0)["revision"]
+    return revision, boot_probes(session, asset, oracle)
+
+
+def boot_probes(session, asset, oracle):
     path = Path(str(session.world) + ".assets") / (asset + ".pmodel")
     _, meshes, _ = decode_cooked(path.read_bytes(), oracle)
     boot_node = 54
@@ -72,7 +76,7 @@ def author(session, source, oracle, case):
         triangle = mesh["indices"].index(source_vertex) // 3
         probes[name] = dict(source=dict(entity=draw, vertex=vertex),
                             target=dict(entity=draw, triangles=[triangle]))
-    return revision, probes
+    return probes
 
 
 def observe_boot(session, guard, probes):
@@ -81,8 +85,8 @@ def observe_boot(session, guard, probes):
     return {name: row["source"]["point_m"] for name, row in zip(probes, rows, strict=True)}
 
 
-def fit_profile(oracle, session, guard, probes, case):
-    local, _, world = oracle.pose()
+def sampled_leg(oracle, session, guard, probes, shift, clip=None, clip_time=0.):
+    local, _, world = oracle.pose(clip, clip_time)
     absolute = {}
 
     def frame(node):
@@ -96,7 +100,6 @@ def fit_profile(oracle, session, guard, probes, case):
     nodes = [node_id(RIG, node) for node in bones]
     observed = session.rpc("runtime.observe", guard | dict(ids=nodes, entity_fields=["world_matrix"]))["entities"]
     matrices = {row["id"]: row["state"]["world_matrix"] for row in observed}
-    shift = (0., .12, 0.) if case == "tread" else (0., 0., 0.)
     positions = [sole.subtract(matrices[key][12:15], shift) for key in nodes]
     for node, position in zip(bones, positions, strict=True):
         assert math.dist(world[node][12:15], position) < POSITION_EPSILON
@@ -124,12 +127,9 @@ def fit_profile(oracle, session, guard, probes, case):
         marker_bindings[name] = parts
     marker_bindings["center"] = [dict(joint="end", offset=calibration["sole_offset"], weight=1)]
     limits = [(-1.1, 1.1, .5), (-.35, 2.45, .4), (-1.4, 1.1, .55)]
-    measured = [dict(position=pos, rotation=frame(node), reference_rotation=local[node]["rotation"],
+    measured = [dict(position=pos, rotation=frame(node), reference_rotation=oracle.nodes[node].get("rotation", [0., 0., 0., 1.]),
         limit_frame=[0, 0, 0, 1], limits=dict(twist_min=low, twist_max=high, swing_y=swing, swing_z=swing))
         for node, pos, (low, high, swing) in zip(bones, positions, limits, strict=True)]
-    supports = patch(.06)
-    if case == "cross-edge":
-        supports.extend(patch(.18, .1, 1.5))
     for name, world_point in current.items():
         predicted = (0., 0., 0.)
         for binding in marker_bindings[name]:
@@ -139,18 +139,28 @@ def fit_profile(oracle, session, guard, probes, case):
         assert math.dist(world_point, predicted) < POSITION_EPSILON
     markers = {name: dict(bindings=bindings, clearance_m=[.003, .026], max_normal_angle_rad=.1)
                for name, bindings in marker_bindings.items()}
+    result = dict(entity=RIG, slot=slot, root_parent_rotation=frame(oracle.parents[root]),
+                  joints=measured, markers=markers, sole_up=calibration["sole_up"])
+    return result, sole_center
+
+
+def fit_profile(oracle, session, guard, probes, case):
+    shift = (0., .12, 0.) if case == "tread" else (0., 0., 0.)
+    profile, sole_center = sampled_leg(oracle, session, guard, probes, shift)
+    supports = patch(.06)
+    if case == "cross-edge":
+        supports.extend(patch(.18, .1, 1.5))
     position = [sole_center[0], .067, sole_center[2]]
-    pole = sole.add(positions[1], (0., .0, .5))
-    excessive = sole.product(frame(ankle), (math.sin(1.), 0., 0., math.cos(1.)))
-    foot_offset = calibration["sole_offset"]
-    goal = sole.subtract(position, sole.rotate(frame(ankle), foot_offset))
+    pole = sole.add(profile["joints"][1]["position"], (0., .0, .5))
+    end_orientation = profile["joints"][-1]["rotation"]
+    excessive = sole.product(end_orientation, (math.sin(1.), 0., 0., math.cos(1.)))
+    foot_offset = CALIBRATION[0]["sole_offset"]
+    goal = sole.subtract(position, sole.rotate(end_orientation, foot_offset))
     excessive_center = sole.add(goal, sole.rotate(excessive, foot_offset))
-    return dict(entity=RIG, slot=slot, root_parent_rotation=frame(oracle.parents[root]),
-                joints=measured, markers=markers, sole_up=calibration["sole_up"],
-                supports=supports, candidates=[
-                    dict(center=[position[0], 1.5, position[2]], rotation=frame(ankle), pole=pole),
+    return dict(profile, supports=supports, candidates=[
+                    dict(center=[position[0], 1.5, position[2]], rotation=end_orientation, pole=pole),
                     dict(center=excessive_center, rotation=excessive, pole=pole),
-                    dict(center=position, rotation=frame(ankle), pole=pole),
+                    dict(center=position, rotation=end_orientation, pole=pole),
                 ])
 
 

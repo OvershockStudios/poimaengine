@@ -426,6 +426,54 @@ python3 tests/sole_contact_fit.py --binary /path/to/poima \
 
 Use the pinned [original inputs](../../docs/CHARACTER_LIBRARY.md#original-source).
 
+#### Plan a short, guarded stride
+
+[`plan_sole_stride.py`](plan_sole_stride.py) runs the placement fitter across a
+short sequence. It selects a reachable landing on measured collision support,
+raises the sole through a smooth swing, holds its world-space placement, and
+returns it to the sampled free pose before disabling the manual slot. It
+checks the heel, center and toe, local rotations of the three joints, the
+boot's per-tick displacement, and the opposite stance during swing and return.
+
+```sh
+python3 examples/locomotion-yard/plan_sole_stride.py stride-profile.json > stride-plan.json
+```
+
+Include the starting frame followed by the consecutive frames for
+`swing_ticks`, `hold_ticks` and `return_ticks`. Each frame carries `tick`, the
+measured world `origin` and upright XYZW `orientation` of the rig, the rig-frame
+knee `pole`, and the sampled sole fitter `fit` fields without `supports` or
+`candidates`. Set `stance_supported` from the other foot's recorded support
+decision for that frame. Use frame-specific marker clearance intervals to
+allow lift in swing and require contact near landing. Supply fixed world-space
+`supports` and ordered `landings`, each with `x`, `z`, `clearance_m`,
+world end-joint `orientation` and `swing_height_m`. Set
+`max_marker_step_m` and `max_rotation_step_rad` for the fixed tick rate.
+
+A successful plan contains one complete native `ik` entry per commanded tick.
+Replay the same actor inputs and prepared source poses with guarded
+`runtime.step` calls. Match the support and playback state from the preview
+before applying the plan. The last entry disables the manual slot, after the
+return converges to the incoming sampled pose. A failure returns no commands
+and keeps the first failed check for each landing.
+
+The pinned Knight fixture runs the same kinematic body motion twice while
+its original Idle pose plays under a procedural short stride. It traces the
+moving foot through contact, a hold while the actor is still advancing, and
+an eight-tick handback. It checks the opposite native plant, actual skinned
+markers, joint limits and joint steps on every committed tick. It also tests
+a raised edge and a missing stance during handback.
+
+```sh
+python3 tests/sole_stride_plan.py --binary /path/to/poima \
+  --source /path/to/Knight.glb --license /path/to/LICENSE.txt \
+  --output /path/to/fresh-results
+```
+
+Select `--gpu 0 --windows-interop` when running the Windows Vulkan CLI from
+WSL to retain the matched side frames. The fixture keeps its prepared
+profile and command plan alongside the original native wire logs.
+
 ## Verify the Kenney profile headlessly
 
 The existing `locomotion_yard_contract.py` and `locomotion_yard_bundle.py`

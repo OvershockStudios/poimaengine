@@ -103,18 +103,18 @@ def parse_joint(row):
 
 def joint_result(joint, absolute, parent):
     _, _, reference, frame, lower, upper, swing_y, swing_z = joint
-    local = product(conjugate(parent), absolute)
+    local = normalized(product(conjugate(parent), absolute))
     relative = normalized(product(conjugate(frame), product(conjugate(reference), product(local, frame))))
     x, y, z, w = relative
     chart = math.hypot(x, w)
     if chart <= EPSILON:
-        return dict(status="indeterminate", twist_radians=None, swing_ratio=None)
+        return dict(status="indeterminate", twist_radians=None, swing_ratio=None, local_rotation=local)
     twist = (2 * math.atan2(x, w) + math.pi) % math.tau - math.pi
     ratio = math.hypot((w * y - x * z) / (chart * math.sin(swing_y / 2)),
                        (w * z + x * y) / (chart * math.sin(swing_z / 2)))
     inside = lower - EPSILON <= twist <= upper + EPSILON and ratio <= 1 + EPSILON
     return dict(status="within_limits" if inside else "outside_limits",
-                twist_radians=twist, swing_ratio=ratio)
+                twist_radians=twist, swing_ratio=ratio, local_rotation=local)
 
 
 def solve_chain(joints, goal, pole):
