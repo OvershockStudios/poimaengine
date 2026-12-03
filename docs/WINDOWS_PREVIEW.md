@@ -85,6 +85,13 @@ and leaves projects without a suite as they are.
 
 ## Build C# gameplay
 
+After you approve a brief, Creator shows which gameplay work is available
+with your current tools. You can edit scenes, play, export, and verify
+built-in gameplay. Use **Build C# and play** for local C# preview when it
+is available. Choose **Set up gameplay builds** to add C# compilation or
+set up standalone C# publishing. You can open setup and return to your
+approved brief and current request. [Windows build setup trial](evidence/m2-creator-approved-brief-build-tools.md)
+
 The creator package includes Poima's C# authoring SDK and its Python publisher.
 A project created with the package includes `gameplay-src/Game.cs` and
 `gameplay-src/Game.csproj`. Install the x64 .NET 10 SDK, edit the starter C# in

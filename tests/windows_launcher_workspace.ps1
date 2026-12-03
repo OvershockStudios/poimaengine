@@ -572,6 +572,28 @@ function New-WorkspaceFromHome {
             $report.checks.project_precompiled_verification_configured = $true
             $null = Wait-For 'setup available in the created project' { Element $workspace 'Set up gameplay builds' }
             $report.checks.project_created_without_tools = $true
+            if ($ExpectToolsOptional) {
+                $brief = Wait-For 'game brief field' { Element $workspace 'Game brief' }
+                Set-Field $brief 'A room with a lantern that toggles using C# gameplay when the player presses Use.'
+                Invoke-Button $workspace 'Approve brief'
+                $null = Wait-For 'approved brief shows how to add C# compilation' {
+                    Visible-Element $workspace 'You can edit scenes, play, and verify built-in gameplay now. Choose Set up gameplay builds to add C# compilation.'
+                }
+                $briefPath = Join-Path (Split-Path -Parent $projectPath) 'Game brief.md'
+                $world = Join-Path (Split-Path -Parent $projectPath) 'world.json'
+                $beforeSetup = @($briefPath, $projectPath, $world | ForEach-Object { Hash $_ })
+                Invoke-Button $workspace 'Set up gameplay builds'
+                $setup = Wait-For 'build setup after approving a brief' { Window $creator 'Set up gameplay builds' }
+                Invoke-Button $setup 'Done'
+                $null = Wait-For 'approved workspace after leaving build setup' { Element $workspace 'Revise brief' }
+                $afterSetup = @($briefPath, $projectPath, $world | ForEach-Object { Hash $_ })
+                $draft = (Element $workspace 'Agent prompt').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+                if (($beforeSetup -join ',') -cne ($afterSetup -join ',') -or
+                    $draft.Current.Value -cne 'Build the approved game brief.') {
+                    throw 'Opening setup changed the approved brief, project, or pending request.'
+                }
+                $report.checks.approved_brief_build_setup_preserved_request = $true
+            }
         }
     }
     if ($WithStarterVerification) { Check-StarterVerification $workspace $projectPath }

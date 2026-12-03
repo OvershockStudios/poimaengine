@@ -24,6 +24,7 @@ internal sealed class AgentChat : UserControl
     private readonly string projectRoot, endpoint;
     private readonly bool creator;
     private readonly string? gameplayToolContext, replayToolContext;
+    private string? approvedBuildGuidance;
     private readonly CreatorBriefStore? brief;
     private readonly Func<long>? readPlanningRevision;
     private readonly StackPanel briefPanel = new() { Spacing = 4, IsVisible = false };
@@ -113,10 +114,12 @@ internal sealed class AgentChat : UserControl
         string? gameplayToolStatus = null, string? gameplayToolContext = null, CreatorConversationStore? conversationStore = null,
         Func<CodexWorkerRequest, CancellationToken, Task<JsonObject>>? coordinateWorkers = null,
         CreatorBriefStore? brief = null, Func<long>? readPlanningRevision = null,
-        Func<ManagedPreviewRequest, CancellationToken, Task<JsonObject>>? managedPreview = null)
+        Func<ManagedPreviewRequest, CancellationToken, Task<JsonObject>>? managedPreview = null,
+        string? approvedBuildGuidance = null)
     {
         this.projectRoot = projectRoot; this.endpoint = endpoint; this.creator = creator;
         this.gameplayToolContext = gameplayToolContext;
+        this.approvedBuildGuidance = approvedBuildGuidance;
         replayToolContext = creator ? WindowsGameplayTools.ReplayDiagnosticContext() : null;
         this.conversationStore = conversationStore;
         this.coordinateWorkers = coordinateWorkers;
@@ -496,6 +499,12 @@ internal sealed class AgentChat : UserControl
         UpdateConversationButtons();
         UpdateBriefControls();
     }
+    internal void ShowApprovedBuildGuidance(string guidance)
+    {
+        approvedBuildGuidance = guidance;
+        UpdateBriefControls();
+    }
+
     private void UpdateBriefControls()
     {
         var reviewing = brief?.Planning == true;
@@ -504,8 +513,9 @@ internal sealed class AgentChat : UserControl
         briefPanel.IsVisible = reviewing || approved || briefProblem is not null;
         if (!briefPanel.IsVisible) return;
         var canChoose = !closing && !Busy;
-        briefMessage.IsVisible = reviewing || briefProblem is not null;
-        briefMessage.Text = briefProblem ?? brief?.InitializationError ?? (revising
+        var buildGuidance = approved && !reviewing ? approvedBuildGuidance : null;
+        briefMessage.IsVisible = reviewing || briefProblem is not null || buildGuidance is not null;
+        briefMessage.Text = briefProblem ?? brief?.InitializationError ?? buildGuidance ?? (revising
             ? "Review the new scope. Agent edits resume after you approve the revised brief."
             : SupportsInterview
                 ? $"Plan your game with {ProviderName}, or write your own brief below."

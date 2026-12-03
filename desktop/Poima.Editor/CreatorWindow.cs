@@ -56,6 +56,15 @@ internal sealed class CreatorWindow : Window
         File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject)) && ManagedPreviewSource.CanEdit(project);
 
     private readonly Button setupBuilds = new() { Content = "Set up gameplay builds", IsVisible = false };
+    private bool CanOfferBuildSetup => OperatingSystem.IsWindows() && WindowsGameplayTools.HasAuthoringPack &&
+        options.DevelopmentProfiles is null && !options.InstalledGameplayBuildToolsReady;
+    private string? ApprovedBuildGuidance => !CanOfferBuildSetup || options.InstalledDevelopmentProfiles is null ? null :
+        options.InstalledManagedPreviewSdk is null
+            ? "You can edit scenes, play, and verify built-in gameplay now. Choose Set up gameplay builds to add C# compilation."
+            : File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject))
+                ? "You can edit scenes, play, and verify built-in gameplay now. Use Build C# and play for a local preview. Choose Set up gameplay builds to publish C# in a standalone game."
+                : "You can edit scenes, play, and verify built-in gameplay now. Choose Set up gameplay builds to publish C# in a standalone game.";
+
     private readonly Button projectSettings = new() { Content = EditorIcons.Make("settings") };
     private readonly Button importAssets = new() { Content = "Import assets…" };
     private readonly Button reviewSpecialists = new() { Content = "Specialist reviews" };
@@ -126,7 +135,8 @@ internal sealed class CreatorWindow : Window
                 gameplayToolStatus: options.GameplayToolStatus, gameplayToolContext: options.GameplayToolContext,
                 conversationStore: conversations, coordinateWorkers: CoordinateWorkersAsync,
                 brief: brief, readPlanningRevision: () => host.Call("world.inspect")["revision"]!.GetValue<long>(),
-                managedPreview: SupportsAgentManagedPreview ? HandleManagedPreviewAsync : null);
+                managedPreview: SupportsAgentManagedPreview ? HandleManagedPreviewAsync : null,
+                approvedBuildGuidance: ApprovedBuildGuidance);
             if (draft is not null) chat.RestoreDraft(draft);
             Content = BuildContent();
         }
@@ -227,8 +237,7 @@ internal sealed class CreatorWindow : Window
         ToolTip.SetTip(projectSettings, "Project settings");
         ToolTip.SetTip(reviewSpecialists, "Connect the main Codex chat to open independent scene reviews.");
         ToolTip.SetTip(addBuildWorker, "Give a Codex worker its own editable draft.");
-        setupBuilds.IsVisible = OperatingSystem.IsWindows() && WindowsGameplayTools.HasAuthoringPack &&
-            options.DevelopmentProfiles is null && !options.InstalledGameplayBuildToolsReady;
+        setupBuilds.IsVisible = CanOfferBuildSetup;
         setupBuilds.Click += async (_, _) =>
         {
             if (toolsReadyForReopen)
@@ -252,6 +261,7 @@ internal sealed class CreatorWindow : Window
             {
                 toolsReadyForReopen = true;
                 setupBuilds.Content = "Reopen with build tools";
+                chat.ShowApprovedBuildGuidance("Choose Reopen with build tools to activate them and keep your approved brief.");
                 error = "Reopen to activate the installed tools and keep your draft.";
                 UpdateControls();
             }

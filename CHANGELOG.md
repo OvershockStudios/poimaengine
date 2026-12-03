@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.609
+
+- After brief approval, the Windows Creator shows which gameplay work is available with the installed tools and where to enable C# builds. Opening and closing setup preserves the brief and pending request. [Windows trial](docs/evidence/m2-creator-approved-brief-build-tools.md)
+
 ## 0.0.608
 
 - Agents can [measure an imported hand pose](examples/hand-grip/README.md#measure-a-named-imported-hand-pose) relative to each wrist, compare two poses and identify missing or misassigned finger joints before authoring a grip.
