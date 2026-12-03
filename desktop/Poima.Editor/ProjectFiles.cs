@@ -122,10 +122,10 @@ internal static class ProjectFiles
         bool allowFailedVerification = false, CancellationToken cancellation = default, VerifiedPlayback? playback = null,
         Action? launched = null, string? standardInput = null)
     {
-        cancellation.ThrowIfCancellationRequested();
         var info = StartInfo(executable, playback is null && standardInput is null ? null : Encoding.UTF8, arguments);
         if (standardInput is not null)
         {
+            cancellation.ThrowIfCancellationRequested();
             info.RedirectStandardInput = true;
             info.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         }
@@ -142,19 +142,19 @@ internal static class ProjectFiles
                 await process.StandardInput.WriteLineAsync(standardInput.AsMemory(), cancellation).ConfigureAwait(false);
                 process.StandardInput.Close();
             }
-            await process.WaitForExitAsync(cancellation).ConfigureAwait(false);
+            await process.WaitForExitAsync(cancellation);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
             // The standard-input catalog reader never starts another process.
             try { if (!process.HasExited) process.Kill(entireProcessTree: standardInput is null); }
             catch (InvalidOperationException) when (process.HasExited) { }
-            await process.WaitForExitAsync().ConfigureAwait(false);
-            await Task.WhenAll(output, error).ConfigureAwait(false);
+            await process.WaitForExitAsync();
+            await Task.WhenAll(output, error);
             throw;
         }
-        var body = await output.ConfigureAwait(false);
-        var stderr = await error.ConfigureAwait(false);
+        var body = await output;
+        var stderr = await error;
         var code = unchecked((uint)process.ExitCode);
         if (string.IsNullOrWhiteSpace(body))
             throw InvalidResult(code, stderr, "Poima returned no result.");
