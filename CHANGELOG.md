@@ -2,6 +2,11 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.564
+
+- The [Village Crossing example](examples/village-crossing/README.md) lets two NPCs interrupt their daily routes for a greeting and resume according to their current schedules.
+- Creator hides the tested C# preview actions when it observes a source edit. Restoring the exact tested source makes those actions available again.
+
 ## 0.0.563
 
 - Creator shows which C# preview it built and whether that preview passed its playtest after editing a recovered project.

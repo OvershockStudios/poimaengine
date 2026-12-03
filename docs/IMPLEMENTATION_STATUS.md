@@ -1,8 +1,12 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.563**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.564**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+In [Village Crossing](evidence/m2-village-crossing.md), two NPCs resumed an interrupted greeting from a save on the Windows headless runtime. The contact-preserving checkpoint reproduced the selected game fields, routes, transforms and captions at all 23 observation points in both same-process and fresh-process restores. The default logical checkpoint restored the initial pose exactly but diverged in one vertical coordinate on the next tick.
+
+A Windows Creator session driven by a scripted local agent peer hid Play, Keep and Export after a C# edit and subsequent compiler error. Recover remained available. Reverting the source to the tested bytes restored those actions without another build.
 
 A recovered Windows starter accepted a second C# revision, passed its own headless playtest, and exported the later assembly. In a separate receiving folder, with the authored project and Creator hidden, two fresh native processes loaded that assembly and reached the same Use count and player position at tick 16. The trial used updated managed Creator tools over the 0.0.520 native runtime and a runtime-only .NET installation for the recipient. [Development build workflow](WINDOWS_PREVIEW.md#build-c-gameplay)
 
