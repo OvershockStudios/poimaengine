@@ -1,0 +1,90 @@
+{
+  "scope": "Matched one fixed and two approaching underwater holds, isolated air-off control, and portable synthetic water-air fixtures.",
+  "baseline_source": "a613d43a",
+  "candidate_source": "2ca9520e",
+  "version": "0.0.560",
+  "baseline_executable_sha256": "646a23d61b73caf3174b7bcad796234152df2a38819bcc09aca239d0887c8d1b",
+  "candidate_executable_sha256": "d089b70213963cba1d06c177bb0ca8bb4592de6a9e9b1cffe702f8bfcf9af3cf",
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU",
+  "render_path": "deferred Vulkan",
+  "viewport": [
+    960,
+    540
+  ],
+  "primary_rays_per_hold": 61,
+  "retained_gpu_captures": 8,
+  "frames_per_capture": 2,
+  "nvrhi_errors": 0,
+  "primary_hold_ticks": [
+    318,
+    386,
+    464
+  ],
+  "no_shader_feature_or_package_revision_change": true,
+  "ray_camera_opaque_depth_and_opaque_hdr_equal": true,
+  "tick_318_control": {
+    "rgb_threshold_channel_values": 5,
+    "right_band_pixels": 7600,
+    "stock_pixels_changed_vs_air_off": 863,
+    "candidate_pixels_changed_vs_air_off": 0,
+    "stock_without_probe_frame_sha256": "286c0e7cf59822fd2707bf58029fd82a5228e7a1a15e84a2bb73ef79107f318e",
+    "stock_with_probe_frame_sha256": "286c0e7cf59822fd2707bf58029fd82a5228e7a1a15e84a2bb73ef79107f318e",
+    "candidate_frame_sha256": "827284e0ed0ae2edd8185e52f199c691bb53f4cfd08eeeff894a7bd5d3b21da4",
+    "bed_edge_unchanged": true
+  },
+  "sparse_controls": [
+    {
+      "mode": "primary",
+      "tick": 318,
+      "primary_rays": 61,
+      "resolved_probes_changed": 18,
+      "multiple_wet_intervals": 18
+    },
+    {
+      "mode": "primary",
+      "tick": 386,
+      "primary_rays": 61,
+      "resolved_probes_changed": 0,
+      "multiple_wet_intervals": 0
+    },
+    {
+      "mode": "primary",
+      "tick": 464,
+      "primary_rays": 61,
+      "resolved_probes_changed": 0,
+      "multiple_wet_intervals": 0
+    },
+    {
+      "mode": "no_aerial_or_height_fog",
+      "tick": 318,
+      "primary_rays": 61,
+      "resolved_probes_changed": 0,
+      "multiple_wet_intervals": 18
+    }
+  ],
+  "synthetic": {
+    "expected_baseline_split_tir_failure": true,
+    "baseline_split_tir_receipt_sha256": "eee449d44f4085daf1816cd363abc20d7f730f5d4c4d2c66ad14dadc0a706a8f",
+    "candidate_split_tir_receipt_sha256": "725b12c8fdd4433af90adbc3d778fbdcf89ed73110323dbf83d7567a885705a8",
+    "candidate_split_tir_fallback_counts": [
+      6,
+      6
+    ],
+    "candidate_connected_receipt_sha256": "596e5ca4d99c8037806eefd386058836d53b20408c996491c97a0dbfecf8fdc4",
+    "candidate_connected_oracle_cases": {
+      "above": {
+        "dry": 18,
+        "entry": 19
+      },
+      "below": {
+        "exit": 1,
+        "total-internal-reflection": 3,
+        "submerged": 2
+      },
+      "unbound": {
+        "dry": 41
+      }
+    }
+  },
+  "limitation": "The engine change removes an erroneous downstream-air stripe on a completely reflected primary ray. Real far-bed silhouette edges remain. One shot at three poses is not a finished motion take or lighting qualification."
+}

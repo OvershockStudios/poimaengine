@@ -904,8 +904,11 @@ submerged sightline retains water extinction and in-scattering without
 integrating air fog through the same span. For an accepted exiting refraction,
 height fog follows its bent outgoing ray. Aerial perspective estimates that
 dry leg from the cumulative lookup at the selected depth pixel. Disconnected
-wet spans still use the earlier compositor. This change adds no project or
-water profile fields. [Windows acceptance checks](evidence/m2-connected-water-air-transport.md)
+wet spans still use the earlier compositor. When a contiguous eye-side water
+segment reaches a local surface in total internal reflection, farther air
+and water on the primary ray cannot add air fog over the reflected radiance.
+This behavior needs no project or water profile fields.
+[Terminal-reflection qualification](evidence/m2-water-terminal-reflection-air.json) [Windows acceptance checks](evidence/m2-connected-water-air-transport.md)
 [Grid traversal](https://par.cse.nsysu.edu.tw/resource/paper/2024/241022/A%20Fast%20Voxel%20Traversal%20Algorithm.pdf)
 [Water optics reference](https://developer.nvidia.com/gpugems/gpugems/part-i-natural-effects/chapter-2-rendering-water-caustics)
 
