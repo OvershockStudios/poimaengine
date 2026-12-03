@@ -103,7 +103,7 @@ public sealed class ProbeApp : Application
         var conversation=Make("CreatorConversationStore", Path.Combine(folder,"project.poimaproject"), "project-"+name,stateFolder);
         var conversationPath=(string)conversation.GetType().GetProperty("FilePath")!.GetValue(conversation)!;
         var brief=Make("CreatorBriefStore",folder,conversationPath,fresh);
-        var chat=(Control)Make("AgentChat",folder,"poima-ui-fake",true,null,null,conversation,null,brief,(Func<long>)(()=>7));
+        var chat=(Control)Make("AgentChat",folder,"poima-ui-fake",true,null,null,conversation,null,brief,(Func<long>)(()=>7),null);
         Set(chat,"executable",Path.Combine(root,"fake-provider"));
         Set(chat,"engine",Path.Combine(root,"fake-provider"));
         Set(chat,"claudeExecutable",Path.Combine(root,"fake-provider"));
@@ -269,7 +269,7 @@ public sealed class ProbeApp : Application
             SelectProvider(direct, "Antigravity");
             await Task.Delay(90);
             Need(!Enabled(direct,"connect") && !Enabled(direct,"approveBrief") &&
-                Enabled(direct,"buildDirect") && Text(direct,"briefMessage").Contains("Choose Codex or Claude Code for the guided interview"),
+                Enabled(direct,"buildDirect") && Text(direct,"briefMessage").Contains("Write and approve your brief below to connect to Antigravity"),
                 "Alternative provider did not offer an explicit direct choice.");
             Record("alternate guided choice",direct);
             Click(direct,"buildDirect");
@@ -291,8 +291,115 @@ public sealed class ProbeApp : Application
             Record("Antigravity explicit direct authoring", direct);
         }
         finally { await Close(direct); }
-        Console.WriteLine("Actual Avalonia Creator interview, image retry, draft restoration and direct-build controls passed.");
+        await VerifyManualBrief(window);
+        Console.WriteLine("Actual Avalonia Creator interview, manual brief, image retry, draft restoration and direct-build controls passed.");
     }
+
+    private async Task VerifyManualBrief(Window window)
+    {
+        const string draft = "Explore an observatory.\nLight the beacon before walking back.";
+        const string changed = "Explore an observatory.\nBring the lantern to the door.";
+        const string revised = "Explore an observatory.\nBring two lanterns to the door.";
+        var (chat, _) = NewChat(window, "written", true);
+        var folder = Path.Combine(root, "written");
+        var briefPath = Path.Combine(folder, "Game brief.md");
+        var sourcePath = Path.Combine(folder, "project.poimaproject");
+        var statePath = Directory.GetFiles(Path.Combine(root, "written-settings"), "*.brief", SearchOption.AllDirectories).Single();
+        byte[] source = [0, 12, 33, 255];
+        File.WriteAllBytes(sourcePath, source);
+        var opened = Requests("session/new").Length;
+        var sent = Requests("session/prompt").Length;
+        var codexTurns = Sends();
+
+        string CheckApproval(string text)
+        {
+            var bytes = File.ReadAllBytes(briefPath);
+            var digest = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(bytes));
+            Need(bytes.SequenceEqual(System.Text.Encoding.UTF8.GetBytes(text + "\n")) &&
+                File.ReadAllText(statePath).EndsWith("\n" + digest, StringComparison.Ordinal) &&
+                File.ReadAllBytes(sourcePath).SequenceEqual(source), "Approval changed project source or saved the wrong brief identity.");
+            return digest;
+        }
+
+        async Task SendApproved(string provider, string text, string digest)
+        {
+            Click(chat, "connect");
+            await Until(() => Enabled(chat, "send") && Text(chat, "status") == $"Connected to {provider}.",
+                $"Authoring did not connect to {provider}.");
+            Need(Requests("session/new").Length == ++opened && Requests("session/prompt").Length == sent &&
+                Sends() == codexTurns, "Connection started an unsolicited turn.");
+            var session = Requests("session/new").Last().GetProperty("params");
+            Need(!session.TryGetProperty("_meta", out _) &&
+                !session.GetProperty("mcpServers")[0].GetProperty("args").EnumerateArray()
+                    .Any(argument => argument.GetString() == "--review-revision"),
+                "The approved brief opened a restricted interview session.");
+            Set(chat, "prompt", "Implement the approved scope.");
+            Click(chat, "send");
+            await Until(() => Requests("session/prompt").Length == sent + 1 &&
+                Enabled(chat, "send") && DraftText(chat, "prompt") == "", "Authoring prompt did not finish.");
+            sent++;
+            var payload = Requests("session/prompt").Last().GetProperty("params")
+                .GetProperty("prompt")[0].GetProperty("text").GetString()!;
+            Need(payload.StartsWith("Implement the approved scope.\n", StringComparison.Ordinal) &&
+                payload.Contains("The creator approved this brief (SHA-256 " + digest + ").", StringComparison.Ordinal) &&
+                payload.EndsWith("\n" + text + "\n", StringComparison.Ordinal),
+                "The normal authoring session did not receive the exact approved context.");
+        }
+
+        try
+        {
+            SelectProvider(chat, "Antigravity");
+            Set(chat, "briefDraft", " ");
+            Need(!Enabled(chat, "approveBrief") && !Enabled(chat, "connect") && !Enabled(chat, "signIntoAntigravity"),
+                "An empty brief enabled approval or unlocked Antigravity during planning.");
+            Set(chat, "briefDraft", draft);
+            await Until(() => Enabled(chat, "approveBrief"), "Antigravity did not allow approving a written brief offline.");
+            Need(!Enabled(chat, "connect") && !File.Exists(briefPath), "An unapproved draft unlocked authoring or wrote a source file.");
+            Click(chat, "approveBrief");
+            await Until(() => Enabled(chat, "connect"), "Offline approval did not unlock Antigravity.");
+            var originalHash = CheckApproval(draft);
+            Need(Requests("session/new").Length == opened && Requests("session/prompt").Length == sent,
+                "Offline approval opened a session or started a turn.");
+            Record("Antigravity written brief approved offline", chat);
+            await SendApproved("Antigravity", draft, originalHash);
+
+            Click(chat, "disconnect");
+            await Until(() => Enabled(chat, "connect"), "Antigravity did not disconnect.");
+            await SendApproved("Antigravity", draft, originalHash);
+
+            Click(chat, "reviseBrief");
+            await Until(() => Enabled(chat, "approveBrief") && !Enabled(chat, "connect"),
+                "Antigravity revision did not retire authoring and load the approved text.");
+            Need(DraftText(chat, "briefDraft") == draft + "\n" && Requests("session/new").Length == opened,
+                "Revising opened an unsupported interview or loaded the wrong draft.");
+            var guardedState = File.ReadAllText(statePath);
+            File.WriteAllText(briefPath, changed + "\n");
+            Set(chat, "briefDraft", revised);
+            Click(chat, "approveBrief");
+            await Until(() => Text(chat, "status").Contains("changed while you were reviewing", StringComparison.Ordinal),
+                "Approval did not detect an external edit during review.");
+            Need(File.ReadAllText(briefPath) == changed + "\n" && File.ReadAllText(statePath) == guardedState &&
+                !Enabled(chat, "connect"), "A conflicted approval overwrote the source, changed the review state or unlocked authoring.");
+            Click(chat, "reviseBrief");
+            await Until(() => DraftText(chat, "briefDraft") == changed + "\n", "Review did not load the changed brief.");
+            Set(chat, "briefDraft", revised);
+            Click(chat, "approveBrief");
+            await Until(() => Enabled(chat, "connect"), "The revised approval did not unlock authoring.");
+            var revisedHash = CheckApproval(revised);
+            Need(revisedHash != originalHash && Requests("session/new").Length == opened &&
+                Requests("session/prompt").Length == sent, "Revision approval started a session or failed to update the identity.");
+            await Close(chat);
+
+            chat = NewChat(window, "written", false).Chat;
+            SelectProvider(chat, "Claude Code");
+            await Until(() => Enabled(chat, "connect"), "Reopening with another provider lost the approved state.");
+            await SendApproved("Claude Code", revised, revisedHash);
+            CheckApproval(revised);
+            Record("Manual revision reloaded in another provider", chat);
+        }
+        finally { await Close(chat); }
+    }
+
 }
 
 public class Picker : DispatchProxy

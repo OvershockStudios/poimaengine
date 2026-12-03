@@ -107,8 +107,9 @@ World-space emitters can leave [timed impact marks](PARTICLES.md#place-a-timed-m
 
 A fresh Windows Creator project can start with a read-only Codex or Claude
 Code interview. Approval opens a new Claude Code authoring chat and waits
-for the creator to send the build request. Antigravity uses direct
-authoring. Build history can open verified combined games from earlier
+for the creator to send the build request. A creator can also approve a
+written brief before connecting Codex, Claude Code, or Antigravity. The
+first explicit authoring message includes the approved brief. Build history can open verified combined games from earlier
 worker rounds. A [Windows recovery check](evidence/m2-creator-earlier-combined.md)
 reopened an earlier game with its working source hidden. The inactive player
 presented five paused frames, and a separate headless run passed both gameplay

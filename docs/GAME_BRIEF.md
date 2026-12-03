@@ -63,14 +63,19 @@ answer for each question, or write your own when the card offers that choice.
 Select **Send answers** to continue the interview. For clients that present
 the questions in chat, reply with the numbered choices or your own answers.
 
-When you create a project from Creator Home, connect Codex or the supported
-Claude Code adapter to start the interview. The agent uses read-only Poima
-tools while you plan. Once it summarizes the game, select **Use last reply**,
-revise the text if needed, and choose **Approve brief**. Creator saves the
-agreed text as `Game brief.md`. Codex resumes the same chat with authoring
-tools. Claude Code opens a new chat and receives the approved brief with
-your next message. Individual tool approvals still apply. Choose **Build
-without interview** for an already-defined task or to start with Antigravity.
+After creating a blank project from Creator Home, write a brief in the
+**Game brief** field and choose **Approve brief** before connecting any agent.
+For a guided interview, connect Codex or the supported Claude Code adapter.
+The interview uses read-only Poima tools. Select **Use last reply** when the
+agent summarizes your game, edit the text if needed, and approve it.
+
+Creator saves the approved text as `Game brief.md`. Codex can resume the
+interview chat with authoring tools, and Claude Code opens a new authoring
+chat after its interview. Connect Antigravity after approving your written
+brief. Creator includes the approved text in your first message to the
+authoring chat. Select **Send** when you want the agent to begin. Individual
+tool approvals still apply. You can also choose **Build without interview** to
+start authoring without an approved brief.
 
 A verified revision can show **Approved brief** and its hash when its checked
 snapshot contains the exact approved text. Read the playtest results and

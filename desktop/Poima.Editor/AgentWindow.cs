@@ -210,8 +210,8 @@ internal sealed class AgentChat : UserControl
             useLastReply.Click += (_, _) => { if (completedBriefReply is { } reply) briefDraft.Text = reply; };
             briefDraft.TextChanged += (_, _) => UpdateBriefControls();
             reviseBrief.Click += async (_, _) => await (connectingTask = ReviseBrief());
-            approveBrief.Click += async (_, _) => await (connectingTask = FinishInterview(useBrief: true));
-            buildDirect.Click += async (_, _) => await (connectingTask = FinishInterview(useBrief: false));
+            approveBrief.Click += async (_, _) => await (connectingTask = FinishBriefPlanning(useBrief: true));
+            buildDirect.Click += async (_, _) => await (connectingTask = FinishBriefPlanning(useBrief: false));
         }
         var composer = new StackPanel { Spacing = 6, Children = { briefPanel, imageRetryNotice, imageChips, prompt } };
         Grid.SetRow(composer, 4); root.Children.Add(composer);
@@ -424,7 +424,7 @@ internal sealed class AgentChat : UserControl
         connect.IsEnabled = !Busy && session is null && !closing && briefProblem is null &&
             (!interviewing || SupportsInterview);
         getAgent.IsEnabled = signIntoClaude.IsEnabled = connect.IsEnabled;
-        signIntoAntigravity.IsEnabled = !Busy && !closing;
+        signIntoAntigravity.IsEnabled = !Busy && !closing && !interviewing && briefProblem is null;
         disconnect.IsEnabled = live && !Busy;
         if (creator)
         {
@@ -453,14 +453,15 @@ internal sealed class AgentChat : UserControl
         if (!briefPanel.IsVisible) return;
         var canChoose = !closing && !Busy;
         briefMessage.IsVisible = reviewing || briefProblem is not null;
-        briefMessage.Text = briefProblem ?? brief?.InitializationError ?? (SupportsInterview
-            ? revising ? "Review the new scope. Agent edits resume after you approve the revised brief."
-                : $"Plan your game with {ProviderName}. Agent edits start after you approve a brief."
-            : "Choose Codex or Claude Code for the guided interview, or continue directly.");
+        briefMessage.Text = briefProblem ?? brief?.InitializationError ?? (revising
+            ? "Review the new scope. Agent edits resume after you approve the revised brief."
+            : SupportsInterview
+                ? $"Plan your game with {ProviderName}, or write your own brief below."
+                : "Write and approve your brief below to connect to Antigravity. Choose Codex or Claude Code for a guided interview.");
         briefDraft.IsVisible = useLastReply.IsVisible = approveBrief.IsVisible = reviewing && !briefReopenRequired;
         useLastReply.IsEnabled = canChoose && completedBriefReply is not null;
         briefDraft.IsReadOnly = !canChoose;
-        approveBrief.IsEnabled = canChoose && SupportsInterview && !string.IsNullOrWhiteSpace(briefDraft.Text);
+        approveBrief.IsEnabled = canChoose && !string.IsNullOrWhiteSpace(briefDraft.Text);
         reviseBrief.IsVisible = (approved || revising) && !briefReopenRequired;
         reviseBrief.Content = briefProblem is not null || revising ? "Review saved brief" : "Revise brief";
         reviseBrief.IsEnabled = canChoose;
@@ -507,7 +508,7 @@ internal sealed class AgentChat : UserControl
         }
     }
 
-    private async Task FinishInterview(bool useBrief)
+    private async Task FinishBriefPlanning(bool useBrief)
     {
         if (brief is not { } currentBrief || Busy || closing ||
             (!currentBrief.Planning && (useBrief || currentBrief.ApprovedHash is null))) return;
@@ -522,7 +523,7 @@ internal sealed class AgentChat : UserControl
             pendingBriefReply = null;
             briefDraft.Text = "";
             var continueChat = session is not null;
-            if (session is { } current) await Retire(current, "Interview finished.", keepDraftImages: true);
+            if (session is { } current) await Retire(current, "Brief planning finished.", keepDraftImages: true);
             if (closing) return;
             if (useBrief && string.IsNullOrWhiteSpace(prompt.Text)) prompt.Text = "Build the approved game brief.";
             if (!useBrief && !continueChat && priorBriefProblem is not null && status.Text == priorBriefProblem)

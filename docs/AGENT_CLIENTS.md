@@ -282,8 +282,11 @@ conversation and keeps your draft and attachments.
 Poima runs the installed client with your project as its working directory
 and supplies an MCP connection to the open native world. The chat streams
 text, displays once-only tool approval choices, and can request cancellation.
-For a fresh Creator project with Antigravity, choose **Build without interview**. Antigravity uses its own credentials, model and permission settings. It starts
-a new conversation each time you connect. [ACP v1](https://agentclientprotocol.com/protocol/v1/session-setup)
+For a fresh Creator project with Antigravity, write and approve a brief
+before connecting, or choose **Build without interview**. Your first sent
+message includes the approved brief when one is saved. Antigravity uses its
+own credentials, model and permission settings. It starts a new conversation
+each time you connect. [ACP v1](https://agentclientprotocol.com/protocol/v1/session-setup)
 
 To use the standalone Antigravity App, IDE or CLI, add a server to the
 project's `.agents/mcp_config.json`.
