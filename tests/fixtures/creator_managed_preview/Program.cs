@@ -31,7 +31,7 @@ internal static class Program
             [new[] { Path.GetDirectoryName(dotnet)! }]) as string;
         if (sdk is null || !string.Equals(sdk, dotnet, StringComparison.OrdinalIgnoreCase))
             throw new ArgumentException("Select a supported installed x64 .NET 10 SDK.", nameof(dotnet));
-        var project = AwaitResult(EditorType("ProjectFiles").GetMethod("Open", Static)!.Invoke(null, [manifest]));
+        var project = AwaitResult(EditorType("ProjectFiles").GetMethod("Open", Static)!.Invoke(null, [manifest, CancellationToken.None]));
         var launch = EditorType("LaunchOptions").GetMethod("Parse", Static)!.Invoke(null,
             [new[] { manifest, "--samples", "1", "--software-ui", "--endpoint", endpoint,
                 "--projects", Path.GetDirectoryName(Path.GetDirectoryName(manifest))! }, project, true]);

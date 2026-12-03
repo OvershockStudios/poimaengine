@@ -70,10 +70,31 @@ function Exercise-ManagedPreview {
         if ($receipt.state -cne 'built' -or $receipt.playtest -cne 'not_run' -or
             $receipt.assembly_sha256 -cnotmatch '^[0-9a-f]{64}$' -or $receipt.project_id -cne $actual.project_id -or
             $receipt.revision -ne $actual.revision -or $receipt.manifest_sha256 -cne $actual.manifest_sha256 -or
+            $receipt.world_sha256 -cne $actual.world_sha256 -or
             $receipt.source_sha256 -cne (Get-FileHash -LiteralPath $source).Hash.ToLowerInvariant()) {
             throw "Build $Label did not bind the on-disk source, project and untested assembly."
         }
         return $receipt
+    }
+
+    function Read-Headless($Label, $Built) {
+        $observation = Get-Content -LiteralPath (Join-Path $trace "headless-$Label.json") -Raw | ConvertFrom-Json
+        if ($observation.state -cne 'completed' -or $observation.mode -cne 'headless' -or
+            $observation.ticks -ne 16 -or ($observation.step_end_ticks -join ',') -cne '1,15,16') {
+            throw "Invalid native headless completion for $Label."
+        }
+        foreach ($field in @('project_id', 'revision', 'manifest_sha256', 'world_sha256', 'source_sha256', 'assembly_sha256')) {
+            if ($observation.$field -cne $Built.$field) { throw "Headless $Label did not bind build B's $field." }
+        }
+        $entry = (Inspect-Project).entry.controller
+        if ($observation.initial_values.Uses -ne 43 -or $observation.initial_player.entity -cne $entry -or
+            $observation.observed_player.entity -cne $entry -or $observation.initial_player.tick -ne 0 -or
+            $observation.observed_player.tick -ne 16 -or $observation.initial_player.state -cne 'present' -or
+            $observation.observed_player.state -cne 'present' -or $observation.initial_player.position.Count -ne 3 -or
+            $observation.observed_player.position.Count -ne 3) {
+            throw "Headless $Label did not observe the same live starter controller and state."
+        }
+        return $observation
     }
 
     $owner = $null
@@ -103,7 +124,13 @@ function Exercise-ManagedPreview {
         $null = Wait-For 'the disabled peer to retire' { Find-Control 'Agent Connect' -Enabled }
         $expander.Expand()
         $setting = Wait-For 'managed preview permission' { Find-Control 'Agent allow managed preview' -Enabled }
+        $shell = Wait-For 'shell access option' { Find-Control 'Allow Codex shell access' -Enabled }
+        $shellToggle = $shell.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern)
+        $shellToggle.Toggle()
         $setting.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle()
+        if ($shell.Current.IsEnabled -or $shellToggle.Current.ToggleState -ne [Windows.Automation.ToggleState]::Off) {
+            throw 'Headless gameplay permission did not clear shell access.'
+        }
         $expander.Collapse()
         Invoke-Control 'New chat'
 
@@ -118,19 +145,40 @@ function Exercise-ManagedPreview {
         Invoke-Control 'Play C# preview'
         $null = Wait-For 'stale C# preview refusal' {
             $status = Find-ControlId 'preview-status'
-            $status -and $status.Current.Name -like 'The starter C# source changed after the agent built*'
+            $status -and $status.Current.Name -like 'The starter C# source changed after the preview was built*'
         }
         $stale = Read-ManagedNative 'desktop.inspect' @{} 'managed-stale'
         if ($stale.playback.state -cne 'stopped' -or $stale.views.game.frames_presented -ne 0 -or $stale.gameplay.profile) {
             throw 'Creator loaded or presented the stale agent build.'
         }
 
-        Send-ManagedPrompt 'Build my external edit.' 'SDK_PREVIEW_BUILT_B'
+        Send-ManagedPrompt 'Build my external edit.' 'SDK_PREVIEW_BUILT_AND_PLAYTESTED_B'
         $b = Read-Build 'b'
         $report.checks.managed_preview.build_b = $b
         if ($a.revision -ne $b.revision -or $a.source_sha256 -ceq $b.source_sha256 -or $a.assembly_sha256 -ceq $b.assembly_sha256) {
             throw 'The rebuilt preview does not reflect the new source at the same scene revision.'
         }
+        $idle = Read-Headless 'idle' $b
+        $moving = Read-Headless 'movement' $b
+        $idleStart = $idle.initial_player.position
+        $idleEnd = $idle.observed_player.position
+        $moveStart = $moving.initial_player.position
+        $moveEnd = $moving.observed_player.position
+        $forward = $moveStart[2] - $moveEnd[2]
+        if (($idleStart -join ',') -cne ($moveStart -join ',') -or
+            [Math]::Abs($idleEnd[0] - $idleStart[0]) -gt 0.000001 -or
+            [Math]::Abs($idleEnd[2] - $idleStart[2]) -gt 0.000001 -or
+            [Math]::Abs($moveEnd[1] - $idleEnd[1]) -gt 0.00001 -or
+            $forward -lt 0.5 -or $forward -gt 1.2 -or
+            $idle.observed_values.Uses -ne 43 -or $moving.observed_values.Uses -ne 45) {
+            throw 'The matched headless movement and idle runs did not produce the expected input-dependent results.'
+        }
+        $desktop = Read-ManagedNative 'desktop.inspect' @{} 'managed-after-headless'
+        if ($desktop.playback.state -cne 'stopped' -or $desktop.views.game.frames_presented -ne 0 -or $desktop.gameplay.profile) {
+            throw 'The headless tests changed the separate desktop playback owner.'
+        }
+        $report.checks.managed_preview.headless = @{ idle = $idle; movement = $moving; forward_metres = $forward }
+
         Invoke-Control 'Play C# preview'
         $null = Wait-For 'a presented managed frame' {
             $status = Find-ControlId 'preview-status'
