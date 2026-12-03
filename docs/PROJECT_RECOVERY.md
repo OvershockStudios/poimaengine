@@ -92,6 +92,9 @@ creating the copy. Use **Older** and **Newer** to move between pages.
 ## Share a playable ZIP
 
 Choose **Save game ZIP** to save the same build used by **Play verified build**.
+To share an earlier build, open **Build history**, select the retained passing
+version, and choose **Save this build as ZIP**. This saves the selected build
+without restoring its source or rebuilding the game.
 Pick a new filename in a local folder outside the editable project and its
 history. Sharing rechecks the build's identity and includes only the standalone
 game's manifest and files, including the player, assets, gameplay and notices.

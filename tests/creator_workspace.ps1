@@ -26,7 +26,7 @@
 # -WithExport requires a packaged sample runtime and plays a relocated export.
 # -WithPlaytestResults checks passing and failed reports, reopening, recovery and keeping a completed candidate.
 # -WithShareZip also exercises the owned save dialog and plays the unpacked ZIP.
-# -WithBuildHistory creates two passing versions and restores the older one through the history dialog.
+# -WithBuildHistory saves and restores an older passing version through the history dialog.
 # -VerifiedPlayChat tests live workspace chat and native candidate publication while playing a verified build.
 # -VerifiedPlayWithCodex uses an installed, signed-in Codex model to author and retain a new version during playback.
 # -ObserveVerifiedPlayback checks the live progress and closure read through the same project endpoint.
@@ -2698,14 +2698,19 @@ function Restore-OlderBuild($Project, $Older, $Latest) {
     $creatorWindow = $window
     $previous = @(Get-ChildItem -LiteralPath $projects -Directory -Filter "$name - Recovered *" | ForEach-Object FullName)
     $creator = [IntPtr]$window.Current.NativeWindowHandle
-    Invoke-Control 'Build history'
-    $handle = Wait-For 'build history window' {
-        $found = [CreatorTestWindow]::FindDialog($creator, 'Build history')
-        if ($found -ne [IntPtr]::Zero) { $found }
+    function Open-HistoryWindow {
+        $window = $creatorWindow
+        Invoke-Control 'Build history'
+        Wait-For 'build history window' {
+            $found = [CreatorTestWindow]::FindDialog($creator, 'Build history')
+            if ($found -ne [IntPtr]::Zero) { $found }
+        }
     }
+    $handle = Open-HistoryWindow
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
     Select-BuildVersion $Latest.latest_check
-    if (Find-Control 'Restore this version as copy' -Enabled) { throw 'Build history offered to restore a failed version.' }
+    if ((Find-Control 'Restore this version as copy' -Enabled) -or
+        (Find-Control 'Save this build as ZIP' -Enabled)) { throw 'Build history offered to restore or share a failed version.' }
     Invoke-Control 'View checks'
     $detail = Wait-For 'historical playtest results' {
         $found = [CreatorTestWindow]::FindDialog($handle, 'Playtest results')
@@ -2717,6 +2722,39 @@ function Restore-OlderBuild($Project, $Older, $Latest) {
         Invoke-Control 'Done'
     }
     $null = Wait-For 'return to build history' { Find-Control 'View checks' -Enabled }
+    Select-BuildVersion $Older.latest_check
+    $archive = Join-Path $run 'Earlier verified game.zip'
+    Invoke-Control 'Save this build as ZIP'
+    $window = $creatorWindow
+    Complete-GameZipPicker $creator $null
+    $null = Wait-For 'ready after cancelling earlier game ZIP' { Find-Control 'Build history' -Enabled }
+    if ((Find-Control 'Open ZIP folder') -or (Test-Path -LiteralPath $archive)) {
+        throw 'Cancelling earlier game ZIP unexpectedly published an archive.'
+    }
+
+    $handle = Open-HistoryWindow
+    $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
+    Select-BuildVersion $Older.latest_check
+    Invoke-Control 'Save this build as ZIP'
+    $window = $creatorWindow
+    Complete-GameZipPicker $creator $archive
+    $null = Wait-For 'the earlier archive was saved' {
+        (Test-Path -LiteralPath $archive -PathType Leaf) -and (Find-Control 'Open ZIP folder' -Enabled)
+    } 60
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+    try {
+        $member = $zip.GetEntry('game.json').Open()
+        try { $archivedBundle = (Get-FileHash -InputStream $member).Hash.ToLowerInvariant() }
+        finally { $member.Dispose() }
+    }
+    finally { $zip.Dispose() }
+    if ($archivedBundle -cne $Older.latest.bundle_sha256 -or $archivedBundle -ceq $Latest.latest.bundle_sha256) {
+        throw 'Build history saved a different game bundle.'
+    }
+    $null = Wait-For 'history ready after sharing' { Find-Control 'Build history' -Enabled }
+    $handle = Open-HistoryWindow
+    $window = [System.Windows.Automation.AutomationElement]::FromHandle($handle)
     Select-BuildVersion $Older.latest_check
     Invoke-Control 'Restore this version as copy'
     $window = $creatorWindow
@@ -2742,6 +2780,9 @@ function Restore-OlderBuild($Project, $Older, $Latest) {
     }
     return [ordered]@{
         failed_version_disabled_restore = $true
+        failed_version_disabled_share = $true
+        share_cancelled_without_output = $true
+        archived_bundle_sha256 = $archivedBundle
         failed_checks_opened = $true
         restored_revision = $restored.revision
         newer_passing_revision = $Latest.latest.revision
@@ -2755,6 +2796,10 @@ function Restore-OlderBuild($Project, $Older, $Latest) {
 function Save-GameZip($Archive) {
     $creator = [IntPtr]$window.Current.NativeWindowHandle
     Invoke-Control 'Save game ZIP'
+    Complete-GameZipPicker $creator $Archive
+}
+
+function Complete-GameZipPicker([IntPtr]$creator, $Archive) {
     $handle = [IntPtr](Wait-For 'the owned game ZIP save dialog' {
         $found = [CreatorTestWindow]::FindDialog($creator, 'Save game ZIP')
         if ($found -ne [IntPtr]::Zero) { $found }

@@ -633,9 +633,12 @@ internal sealed class CreatorWindow : Window
         try
         {
             var selected = await new BuildHistoryWindow(ReadHistoryPage, verifiedBundleHash, exportedRevision, ApprovedBriefForAttempt)
-                .ShowDialog<BuildHistoryEntry?>(this);
-            if (selected is not null && buildHistory.IsEnabled)
-                await RestoreCheckpointAsync(selected.Checkpoint, selected.Snapshot);
+                .ShowDialog<BuildHistorySelection?>(this);
+            if (selected is null || !buildHistory.IsEnabled) return;
+            var entry = selected.Entry;
+            if (selected.Action == BuildHistoryAction.Share)
+                await ShareBuildAsync(entry.Checkpoint, entry.Attempt.Build, entry.Attempt.Revision);
+            else await RestoreCheckpointAsync(entry.Checkpoint, entry.Snapshot);
         }
         catch (Exception failure) { error = failure.Message; UpdateControls(); }
     }
@@ -743,11 +746,12 @@ internal sealed class CreatorWindow : Window
         });
     }
 
-    private async Task ShareVerifiedAsync()
-    {
-        if (!shareExport.IsEnabled || verifiedCheckpoint is not { } checkpoint || verifiedBundleHash is not { } bundle)
-            return;
-        await ProjectWork("Choose where to save the game…", async () =>
+    private Task ShareVerifiedAsync() =>
+        shareExport.IsEnabled && verifiedCheckpoint is { } checkpoint && verifiedBundleHash is { } bundle
+            ? ShareBuildAsync(checkpoint, bundle, exportedRevision) : Task.CompletedTask;
+
+    private Task ShareBuildAsync(string checkpoint, string bundle, long revision) =>
+        ProjectWork("Choose where to save the game…", async () =>
         {
             var leaf = Path.GetFileName(project.Root);
             var name = leaf.Length <= 100 ? leaf : "Poima Game";
@@ -755,7 +759,7 @@ internal sealed class CreatorWindow : Window
             {
                 Title = "Save game ZIP",
                 SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(ProjectParent()),
-                SuggestedFileName = $"{name} r{exportedRevision}",
+                SuggestedFileName = $"{name} r{revision}",
                 DefaultExtension = "zip",
                 FileTypeChoices = [new FilePickerFileType("ZIP archive") { Patterns = ["*.zip"] }],
                 ShowOverwritePrompt = false,
@@ -770,7 +774,6 @@ internal sealed class CreatorWindow : Window
             sharedZip = result.GetProperty("archive").GetString()!;
             shareNotice = $"Saved {Path.GetFileName(sharedZip)}. Extract the ZIP and open launch.cmd to play.";
         });
-    }
 
     private static bool IsInside(string file, string directory)
     {
