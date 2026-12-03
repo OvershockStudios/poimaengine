@@ -71,8 +71,9 @@ internal static class ProjectFiles
         var parameters = new Dictionary<string, string>();
         if (name is not null) parameters["name"] = name;
         if (after is not null) parameters["after"] = after;
-        return RunCommand(Path.Combine(AppContext.BaseDirectory, "poima.exe"), ["asset-catalog", world],
-            cancellation: cancellation, standardInput: JsonSerializer.Serialize(parameters));
+        var request = JsonSerializer.Serialize(parameters);
+        return Task.Run(() => RunCommand(Path.Combine(AppContext.BaseDirectory, "poima.exe"), ["asset-catalog", world],
+            cancellation: cancellation, standardInput: request), cancellation);
     }
 
     internal static Task<JsonElement> InspectGameAsync(string manifest, string bundle, CancellationToken cancellation) =>
