@@ -6,8 +6,10 @@ the sun direction, season, rain, cloud cover, wind, a wetness target and timed
 lightning strikes. It can also measure accumulated rain across a fast-forward
 interval by integrating the same rain rate used by the forecast.
 
-Reference `packages/weather/Poima.Weather.csproj` from a Poima C# project. The
-package targets .NET 10 and has no engine ABI or external dependency. A game can
+From a Windows Creator installation, copy the supplied weather C# files as
+described in [Use the optional AI and weather sources](CREATOR_GAMEPLAY.md#use-the-optional-ai-and-weather-sources).
+From a source checkout, reference `packages/weather/Poima.Weather.csproj`.
+The package targets .NET 10 and has no engine ABI or external dependency. A game can
 use it from its compiled update, a headless replay or an editor preview. The game
 owns the clock and applies the results to its scene, environment audio and water
 simulation. Drive the visible sun with [solar lighting](#drive-the-sun-and-sky).

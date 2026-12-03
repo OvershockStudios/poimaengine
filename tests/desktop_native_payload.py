@@ -10,11 +10,13 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from zipfile import ZipFile
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/'scripts'))
 import build_windows_release as release
+from authoring_pack import PAYLOAD_ROLES
 from package_windows_preview import package_preview, verify_runtime_selection
 from distribution_build import compiler_arguments
 spec = importlib.util.spec_from_file_location('desktop_payload_under_test', ROOT/'scripts/build_desktop.py')
@@ -324,6 +326,61 @@ class InstalledPayloadTests(unittest.TestCase):
         self.assertEqual(control.read_bytes(), planned.read_bytes())
         self.assertEqual(desktop.inventory(self.install), prebuilt.hashes)
         self.assertFalse((detached/'poima.exe').exists())
+
+    def test_authoring_preview_ships_optional_gameplay_sources(self):
+        stage, sample, authoring = (self.root/name for name in ('desktop', 'sample', 'authoring'))
+        stage.mkdir()
+        (stage/'Poima.Editor.exe').write_bytes(b'editor')
+        (stage/'poima.exe').write_bytes(b'cli')
+        (stage/desktop.MANIFEST).write_text(json.dumps({
+            'format': 'poima.desktop-build', 'version': 1, 'native_version': VERSION,
+            'files': desktop.inventory(stage),
+        }))
+        shutil.copytree(self.install, sample/'runtime')
+        (sample/'content').mkdir()
+        (sample/'content/world.json').write_text('{}')
+        (sample/'game.json').write_text(json.dumps({
+            'format': 'poima.game', 'name': 'Collection Room',
+            'engine': dict(version=VERSION, target_os='Windows', target_arch='x86_64',
+                           executable='runtime/bin/poima.exe'),
+        }))
+        payloads = []
+        for name, role in sorted(PAYLOAD_ROLES.items()):
+            path = authoring/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b'fixture')
+            payloads.append(dict(path=name, size=7, sha256=desktop.digest(path), role=role))
+        (authoring/'authoring.json').write_text(json.dumps({
+            'format': 'poima.authoring-tools', 'version': 1, 'engine_version': VERSION,
+            'framework': 'net10.0', 'language': '14.0', 'files': payloads,
+        }))
+        embed = self.root/'embedded.zip'
+        with ZipFile(embed, 'x') as bundle:
+            bundle.writestr('python.exe', b'publisher')
+            bundle.writestr('LICENSE.txt', b'notice')
+        full, plain = self.root/'creator.zip', self.root/'preview.zip'
+        with mock.patch('package_windows_preview.source_engine_version', return_value=VERSION), \
+                mock.patch('package_windows_preview.PYTHON_EMBED_SHA256', desktop.digest(embed)):
+            package_preview(stage, sample, full, authoring, embed)
+            package_preview(stage, sample, plain)
+        prefix = f'Poima-{VERSION}-Windows-x64/'
+        with ZipFile(full) as bundle:
+            for name in ('ai', 'weather'):
+                project_sources = sorted((ROOT/'packages'/name).glob('*.cs'))
+                self.assertTrue(project_sources)
+                base = prefix+f'authoring-sources/{name}/'
+                self.assertEqual(sorted(Path(path).name for path in bundle.namelist()
+                                        if path.startswith(base) and path.endswith('.cs')),
+                                 [path.name for path in project_sources])
+                for source in project_sources:
+                    self.assertEqual(bundle.read(base+source.name), source.read_bytes())
+            for guide in ('WEATHER_CYCLE.md', 'NAVIGATION.md'):
+                self.assertEqual(bundle.read(prefix+'reference/'+guide), (ROOT/'docs'/guide).read_bytes())
+            self.assertIn(b'authoring-sources/ai', bundle.read(prefix+'reference/CREATOR_GAMEPLAY.md'))
+            self.assertEqual(bundle.read(prefix+'authoring/authoring.json'),
+                             (authoring/'authoring.json').read_bytes())
+        with ZipFile(plain) as bundle:
+            self.assertFalse(any(path.startswith(prefix+'authoring-sources/') for path in bundle.namelist()))
 
     def test_main_rejects_bad_install_before_managed_publish_or_activation(self):
         checkout = self.root/'checkout'

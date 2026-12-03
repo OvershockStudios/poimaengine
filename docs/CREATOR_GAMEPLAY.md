@@ -77,6 +77,28 @@ the target material slot or audio emitter component before assigning the
 cooked ID. A cooked model can reopen after its original import file is moved
 if the editable project retains its cooked asset store.
 
+## Use the optional AI and weather sources
+
+The authoring-enabled Windows package includes `authoring-sources/ai` and
+`authoring-sources/weather` beside `poima.exe`. To add either package to
+an editable project, copy its top-level `.cs` files into a new subfolder
+under the project's `gameplay-src` directory. Keep the authored project
+portable by copying the files into it. The starter's SDK-style
+`Game.csproj` automatically compiles those sources. Projects that list
+their C# inputs explicitly need to add the copied files to that list.
+Store changing clocks and NPC progress in the game's native-owned state.
+For fixed configuration, declare immutable helpers such as
+`WeatherSchedule` and `DailyRoutine` as `static readonly` fields.
+
+Read `authoring-sources/ai/README.md` for deterministic NPC helpers and
+`reference/WEATHER_CYCLE.md` for weather scheduling, solar time and rain.
+Use `reference/NAVIGATION.md` for native navigation binding and queries.
+Check the live owner and target runtime before using an engine service.
+Native navigation requires a navigation-enabled runtime and a compatible
+baked binding. C# route queries use `INavigationGame`. C# wind staging
+uses `IWeatherWindGame` and a runtime with `weather_wind_v1`. The
+weather schedule and AI decision helpers can run as ordinary C# code.
+
 ## Write compiled C# gameplay
 
 In a new packaged creator project, start by editing `gameplay-src/Game.cs`.

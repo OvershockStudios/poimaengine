@@ -16,6 +16,7 @@ from build_desktop import MANIFEST, digest, inventory, prebuilt_desktop_inputs, 
 PYTHON_EMBED_SHA256 = '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38'
 CREATOR_REFERENCE = (
     'CREATOR_GAMEPLAY.md', 'MANAGED_GAMEPLAY.md', 'GAME_UI.md', 'GAME_VERIFICATION.md',
+    'WEATHER_CYCLE.md', 'NAVIGATION.md',
 )
 
 
@@ -55,6 +56,19 @@ def room_irradiance_files(source):
         'lighting/README.md': 'docs/WINDOWS_ROOM_IRRADIANCE.md',
         'lighting/examples/two-zone-starter.jsonl': 'examples/room-irradiance/two-zone-starter.jsonl',
     }.items()}
+
+
+def optional_gameplay_sources(source):
+    files = {}
+    for name in ('ai', 'weather'):
+        directory = source/'packages'/name
+        sources = sorted(directory.glob('*.cs'))
+        if not sources or any(path.is_symlink() or not path.is_file() for path in sources):
+            raise ValueError('Missing or linked optional gameplay source: '+name)
+        files.update({f'authoring-sources/{name}/{path.name}': path.read_bytes() for path in sources})
+    for name in ('README.md', 'BEHAVIOR_TREE.md'):
+        files[f'authoring-sources/ai/{name}'] = (source/'packages/ai'/name).read_bytes()
+    return files
 
 
 def embedded_python_files(path):
@@ -126,7 +140,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
         raise ValueError('Supply a complete Poima desktop build.')
     if desktop_manifest.get('native_version') != version:
         raise ValueError('The desktop build must match the selected engine version.')
-    preview_paths = {'samples', 'start.md', 'authoring', 'publisher-python', 'reference', 'diagnostics',
+    preview_paths = {'samples', 'start.md', 'authoring', 'authoring-sources', 'publisher-python', 'reference', 'diagnostics',
                      'poima-starter.cmd', 'poima-vfx.cmd', 'vfx', 'poima-room-bake.cmd', 'lighting'}
     if any(name.split('/')[0].casefold() in preview_paths for name in files):
         raise ValueError('The desktop input already includes preview content.')
@@ -178,6 +192,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
         readme_files[f'{prefix}/poima-starter.cmd'] = Path(__file__).with_name('poima-starter.cmd').read_bytes()
         readme_files.update({f'{prefix}/{name}': data for name, data in vfx_authoring_files(source).items()})
         readme_files.update({f'{prefix}/{name}': data for name, data in room_irradiance_files(source).items()})
+        readme_files.update({f'{prefix}/{name}': data for name, data in optional_gameplay_sources(source).items()})
     with tempfile.TemporaryDirectory(prefix='.poima-preview-', dir=output.parent) as directory:
         staged = Path(directory)/'preview.zip'
         with ZipFile(staged, 'x', compression=ZIP_DEFLATED, compresslevel=6) as archive:
