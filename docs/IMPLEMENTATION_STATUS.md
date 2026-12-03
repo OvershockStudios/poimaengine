@@ -4,7 +4,7 @@ Updated 2026-12-03 for **0.0.570**. Capability discovery reports what is availab
 
 ## Current limits
 
-Native project creation now writes three starter movement checks alongside the scene. A Linux candidate created the suite through the CLI. A Windows Creator trial using the 0.0.548 runtime exercised equivalent checks through export and produced a game ZIP. Removing forward and jump input caused those two checks to fail while the floor check still passed.
+Native project creation now writes three starter movement checks alongside the scene. A Linux candidate created the suite through the CLI. The installed Windows 0.0.548 verifier passed the exact native-generated suite. In a separate Creator trial, a managed test overlay supplied equivalent checks to that runtime. The exported ZIP ran from a separate folder with no SDK on PATH. Its bundled launcher presented 16 Vulkan frames on the RTX 4070 Laptop GPU and moved the player 1.07 m forward, matching the native headless replay. Removing forward and jump input caused those two checks to fail while the floor check still passed.
 
 A [water-flow authoring regression](evidence/project-water-flow-repair.md) covers reopening a project or worker draft with an unresolved particle or sound outlet, attaching the outlet and reopening again. The Linux candidate also refused to start or export the incomplete world.
 
