@@ -184,11 +184,10 @@ a tight space. `--report-probes` writes the source revision, sample count,
 bounds and chosen points as separate JSON on standard error. Keep that
 report alongside the generated transaction when the bake needs review.
 
-Choose bounds that correspond to meaningful differences in indirect light.
-Automatic placement uses the selected geometry for clearance and does
-one bake per zone. It does not detect room boundaries, doorway states, or
-where illumination changes within the zone. This option retains the same
-four-volume limit, output format and runtime lookup as manual placement.
+Choose bounds that correspond to meaningful differences in indirect light
+and select geometry for the intended doorway state. Automatic placement uses
+that geometry for clearance and bakes one sample per zone. The four-volume
+limit, output format and runtime lookup are shared with manual placement.
 If the source revision advances before applying the request, inspect the
 new scene and regenerate the bake.
 
