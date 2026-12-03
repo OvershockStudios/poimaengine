@@ -70,7 +70,8 @@ include optional `reference_guides`. Pass any listed ID to
 metadata is available from the CLI catalog too. The package digest still
 identifies the source inventory, and installation receipts use that
 unchanged identity.
-[Install built-in gameplay source](CREATOR_GAMEPLAY.md#install-built-in-gameplay-source)
+[Install built-in gameplay source](CREATOR_GAMEPLAY.md#install-built-in-gameplay-source) ·
+[Windows 0.0.586 MCP qualification](evidence/m2-windows-586-source-package-mcp.md)
 
 ### Change the startup splash
 

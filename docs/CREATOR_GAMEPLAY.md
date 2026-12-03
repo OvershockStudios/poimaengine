@@ -259,7 +259,8 @@ To check the native CLI, run
 The test races package installs, compares the resulting source inventories
 against independent installs, and checks guarded retries and creator edits.
 
-[Installed source package checks](evidence/m2-installed-animation-source-498.md)
+[Installed source package checks](evidence/m2-installed-animation-source-498.md) ·
+[Windows 0.0.586 MCP qualification](evidence/m2-windows-586-source-package-mcp.md)
 
 ## Publish and attach
 
