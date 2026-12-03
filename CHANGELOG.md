@@ -2,6 +2,12 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.640
+
+- [Room lighting](docs/DIFFUSE_BOUNCE.md) can follow the sun through the day using baked directional samples. Rooms without a solar track retain their authored lighting.
+- Default [HUD labels and buttons](docs/GAME_UI.md) wrap whole words and split a word when it exceeds the available width.
+- Failed [playtest checks](docs/GAME_VERIFICATION.md) can show the expected value or range alongside the observed result in the report and Creator.
+
 ## 0.0.639
 
 - [Shoreline foam](docs/SHALLOW_WATER.md) can use a bounded cooked bed patch for local water depth. Foam leaves an emerged portion of that bed clear.
