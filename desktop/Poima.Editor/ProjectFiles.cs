@@ -123,7 +123,11 @@ internal static class ProjectFiles
     {
         cancellation.ThrowIfCancellationRequested();
         var info = StartInfo(executable, playback is null && standardInput is null ? null : Encoding.UTF8, arguments);
-        info.RedirectStandardInput = standardInput is not null;
+        if (standardInput is not null)
+        {
+            info.RedirectStandardInput = true;
+            info.StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+        }
         if (playback is not null) info.Environment["POIMA_VERIFIED_PLAY_SHA256"] = playback.BundleHash;
         using var process = Launch(info);
         playback?.Started(process.Id);
@@ -141,7 +145,8 @@ internal static class ProjectFiles
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            try { if (!process.HasExited) process.Kill(entireProcessTree: true); }
+            // The standard-input catalog reader never starts another process.
+            try { if (!process.HasExited) process.Kill(entireProcessTree: standardInput is null); }
             catch (InvalidOperationException) when (process.HasExited) { }
             await process.WaitForExitAsync().ConfigureAwait(false);
             await Task.WhenAll(output, error).ConfigureAwait(false);

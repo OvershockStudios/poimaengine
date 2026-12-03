@@ -47,8 +47,8 @@ internal sealed class CreatorAssetWindow : Window
     private readonly Button more = new() { Content = "Load more" };
     private readonly TextBox search = new() { PlaceholderText = "Search assets by name", MaxLength = 128 };
     private readonly DispatcherTimer searchTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
-    private readonly CancellationTokenSource catalogLifetime = new();
     private CancellationTokenSource? activeRead;
+    private Task readCancellation = Task.CompletedTask;
     private string activeName = "";
     private string? nextPage;
     private int queryGeneration;
@@ -103,8 +103,7 @@ internal sealed class CreatorAssetWindow : Window
         {
             closed = true;
             searchTimer.Stop();
-            catalogLifetime.Cancel();
-            if (!reading && !busy) catalogLifetime.Dispose();
+            CancelRead();
         };
 
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,Auto"), RowSpacing = 12, Margin = new Thickness(20) };
@@ -125,7 +124,7 @@ internal sealed class CreatorAssetWindow : Window
         if (current == activeName) return;
         activeName = current;
         ++queryGeneration;
-        activeRead?.Cancel();
+        CancelRead();
         pendingReset = false;
         nextPage = null;
         imported.Clear();
@@ -141,7 +140,7 @@ internal sealed class CreatorAssetWindow : Window
         if (reset)
         {
             ++queryGeneration;
-            activeRead?.Cancel();
+            CancelRead();
             searchTimer.Stop();
             nextPage = null;
             pendingReset = true;
@@ -160,35 +159,51 @@ internal sealed class CreatorAssetWindow : Window
         reading = true;
         pendingReset = false;
         var generation = queryGeneration;
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(catalogLifetime.Token);
-        activeRead = request;
         UpdateControls();
         try
         {
-            var result = await FetchPageAsync(reset ? null : nextPage, request.Token);
+            var result = await FetchPageAsync(reset ? null : nextPage);
             if (closed || generation != queryGeneration) return;
             ApplyPage(result, reset);
         }
-        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception error)
         {
             if (!closed && generation == queryGeneration) status.Text = error.Message;
         }
         finally
         {
-            activeRead = null;
             reading = false;
-            if (closed) catalogLifetime.Dispose();
-            else if (pendingReset) _ = ReadPageAsync(reset: true);
-            else UpdateControls();
+            if (!closed)
+            {
+                if (pendingReset) _ = ReadPageAsync(reset: true);
+                else UpdateControls();
+            }
         }
     }
 
-    private Task<JsonElement> FetchPageAsync(string? after, CancellationToken cancellation)
+    private void CancelRead()
+    {
+        if (activeRead is { IsCancellationRequested: false } request)
+            readCancellation = request.CancelAsync();
+    }
+
+    private async Task<JsonElement> FetchPageAsync(string? after)
     {
         if (Encoding.UTF8.GetByteCount(activeName) > 128)
             throw new ArgumentException("Shorten the asset search to 128 UTF-8 bytes.");
-        return ProjectFiles.ReadAssetCatalogAsync(host.WorldPath, activeName.Length == 0 ? null : activeName, after, cancellation);
+        using var request = new CancellationTokenSource();
+        activeRead = request;
+        readCancellation = Task.CompletedTask;
+        try
+        {
+            return await ProjectFiles.ReadAssetCatalogAsync(host.WorldPath, activeName.Length == 0 ? null : activeName,
+                after, request.Token);
+        }
+        finally
+        {
+            try { await readCancellation; }
+            finally { activeRead = null; }
+        }
     }
 
     private void ApplyPage(JsonElement result, bool reset)
@@ -264,7 +279,7 @@ internal sealed class CreatorAssetWindow : Window
                 search.Text = "";
                 try
                 {
-                    var result = await FetchPageAsync(null, catalogLifetime.Token);
+                    var result = await FetchPageAsync(null);
                     if (closed) return;
                     ApplyPage(result, reset: true);
                 }
@@ -280,8 +295,7 @@ internal sealed class CreatorAssetWindow : Window
         finally
         {
             busy = false;
-            if (closed) catalogLifetime.Dispose();
-            else UpdateControls();
+            if (!closed) UpdateControls();
         }
     }
 

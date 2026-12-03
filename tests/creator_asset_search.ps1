@@ -9,6 +9,8 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
 Add-Type @'
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class AssetSearchTestWindow {
@@ -20,6 +22,38 @@ public static class AssetSearchTestWindow {
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)]
     private static extern int GetWindowText(IntPtr window, StringBuilder text, int capacity);
+
+    [DllImport("kernel32.dll", SetLastError=true)] private static extern IntPtr OpenThread(uint access, bool inherit, int tid);
+    [DllImport("kernel32.dll")] private static extern uint GetProcessIdOfThread(IntPtr thread);
+    [DllImport("kernel32.dll", SetLastError=true)] private static extern uint SuspendThread(IntPtr thread);
+    [DllImport("kernel32.dll", SetLastError=true)] private static extern uint ResumeThread(IntPtr thread);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
+
+    public static IntPtr[] HoldChild(Process child) {
+        var held = new List<IntPtr>();
+        try {
+            foreach (ProcessThread info in child.Threads) {
+                var thread = OpenThread(0x0002 | 0x0800, false, info.Id);
+                if (thread == IntPtr.Zero || GetProcessIdOfThread(thread) != child.Id || SuspendThread(thread) == uint.MaxValue) {
+                    if (thread != IntPtr.Zero) CloseHandle(thread);
+                    throw new InvalidOperationException("The owned catalog thread exited before it could be held.");
+                }
+                held.Add(thread);
+            }
+            if (held.Count == 0 || child.HasExited) throw new InvalidOperationException("No live catalog thread was held.");
+            return held.ToArray();
+        } catch {
+            ReleaseChild(held.ToArray());
+            throw;
+        }
+    }
+
+    public static void ReleaseChild(IntPtr[] held) {
+        foreach (var thread in held) {
+            ResumeThread(thread);
+            CloseHandle(thread);
+        }
+    }
 
     public static IntPtr FindDialog(IntPtr parent, string title) {
         IntPtr match = IntPtr.Zero;
@@ -190,25 +224,60 @@ try {
             [IO.File]::WriteAllBytes($candidate,[byte[]]@())
             [IO.File]::WriteAllText("$candidate.label",'"Unrelated stress image"')
         }
-        $value.SetValue('unmatched abandoned search')
-        $child = Wait-AssetCondition 'a live native catalog child' { Find-CatalogChild }
+        $null = Wait-AssetCondition 'the reopened catalog child to finish' {
+            $prior = Find-CatalogChild
+            if ($prior) { $prior.Dispose(); return $false }
+            return $true
+        }
+        $value.SetValue('unmatched natural search')
+        $child = Wait-AssetCondition 'a live native catalog child for the natural search' { Find-CatalogChild }
         try {
+            $report.natural_query_pid = $child.Id
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $value.SetValue('Shelf Zulu')
-            $report.replacement_input_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
-            if (!$child.WaitForExit(10000) -or $child.ExitCode -eq 0) { throw 'The superseded catalog child was not cancelled.' }
-            $report.superseded_native_exit = $child.ExitCode
+            $report.natural_replacement_input_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
+            if (!$child.WaitForExit(10000)) { throw 'The replaced natural catalog reader did not exit.' }
+            $report.natural_replaced_exit = $child.ExitCode
         } finally { $child.Dispose() }
-        $match = Wait-AssetCondition 'the newest result after retiring a live native query' { Find-AssetControl $dialog 'Shelf Zulu (image)' }
+        $match = Wait-AssetCondition 'the newest result after replacing a natural native query' { Find-AssetControl $dialog 'Shelf Zulu (image)' }
         if ($match.Current.HelpText -cne $ids[64]) { throw 'The newest query lost its cooked identity.' }
+
+        $value.SetValue('unmatched controlled replacement')
+        $child = Wait-AssetCondition 'a live native child for controlled replacement' { Find-CatalogChild }
+        $held = $null
+        try {
+            $held = [AssetSearchTestWindow]::HoldChild($child)
+            $report.controlled_query_pid = $child.Id
+            $report.controlled_query_held_threads = $held.Count
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $value.SetValue('Other photo')
+            $report.controlled_replacement_input_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
+            if (!$child.WaitForExit(10000) -or $child.ExitCode -eq 0) { throw 'The held catalog reader was not cancelled.' }
+            $report.controlled_replaced_exit = $child.ExitCode
+            $report.controlled_replaced_retirement_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
+        } finally {
+            if ($held) { [AssetSearchTestWindow]::ReleaseChild($held) }
+            $child.Dispose()
+        }
+        $match = Wait-AssetCondition 'the newest result after retiring a held native query' { Find-AssetControl $dialog 'Other photo (image)' }
+        if ($match.Current.HelpText -cne $ids[65]) { throw 'The replacement query lost its cooked identity.' }
 
         $value.SetValue('unmatched search before closing')
         $child = Wait-AssetCondition 'a live native child before closing the dialog' { Find-CatalogChild }
+        $held = $null
         try {
+            $held = [AssetSearchTestWindow]::HoldChild($child)
+            $report.close_query_pid = $child.Id
+            $clock = [Diagnostics.Stopwatch]::StartNew()
             Invoke-AssetButton (Find-AssetControl $dialog 'Done')
+            $report.close_input_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
             if (!$child.WaitForExit(10000) -or $child.ExitCode -eq 0) { throw 'The asset window left an active native query.' }
             $report.closed_native_exit = $child.ExitCode
-        } finally { $child.Dispose() }
+            $report.close_retirement_ms = [Math]::Round($clock.Elapsed.TotalMilliseconds,1)
+        } finally {
+            if ($held) { [AssetSearchTestWindow]::ReleaseChild($held) }
+            $child.Dispose()
+        }
     } else {
         Invoke-AssetButton (Find-AssetControl $dialog 'Done')
     }
