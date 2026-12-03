@@ -45,6 +45,12 @@ hashes matched before and after. The first headless harness failed to
 resolve an overloaded method by name. Selecting its actual signature
 allowed the same installed backend to run without changing the package.
 
+The exact installed Editor opened a starter on a WSL share in a
+windowed check. Creator reported that C# gameplay source changed during
+the preview build and did not start a CoreCLR preview within 150 seconds.
+The checked source retained its intended contents, and the trigger for
+the guard remains unverified.
+
 The feed, installed backend and archive checks ran on an existing
 Windows development machine. Public download, clean-machine installation
 and first-time Creator use remain separate qualification.
