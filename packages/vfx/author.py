@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""Plan, preview and publish layered particle effects through Poima authoring."""
+"""Plan, publish and diagnose layered particle effects through Poima authoring."""
 import argparse
 from copy import deepcopy
 import hashlib
@@ -47,6 +47,10 @@ def transform(position, rotation=IDENTITY):
     require(vector(rotation, 4) and math.isclose(math.hypot(*rotation), 1, abs_tol=1e-6),
             'Rotation must be a unit XYZW quaternion.')
     return dict(position=list(position), rotation=list(rotation), scale=[1, 1, 1])
+
+
+def layer_entity(namespace, key):
+    return uuid.uuid5(namespace, 'layer/' + key).hex
 
 
 def flow_profile(value, port):
@@ -113,7 +117,7 @@ def plan(recipe, effect_id, bindings, *, mode='place', parent=None, position=(0,
         else:
             emitter['water_flow'] = flow_profile(layer['flow'], port)
             count = emitter['water_flow']['max_particles_per_tick']
-        node = uuid.uuid5(namespace, 'layer/' + key).hex
+        node = layer_entity(namespace, key)
         roles[key] = node
         nodes[node] = dict(name=key, parent=root, components={
             'Transform': transform(layer.get('position_m', (0, 0, 0)), layer.get('rotation', IDENTITY)),
@@ -208,8 +212,134 @@ def texture_bindings(entries):
     return bindings
 
 
+def flow_issue(source, flow, profile, port, spawned, dropped):
+    if not source['emitting']:
+        return 'emission_disabled'
+    if port is None:
+        return 'runtime_port_missing'
+    discharge = port['discharge_m3_s']
+    if discharge == 0:
+        return 'no_port_transfer'
+    if (profile.get('direction', 'forward') == 'forward' and discharge < 0
+            or profile.get('direction') == 'reverse' and discharge > 0):
+        return 'transfer_opposes_direction'
+    if flow['volume_microlitres'] == 0:
+        return 'transfer_below_volume_resolution'
+    if dropped:
+        return 'births_dropped'
+    if flow['scheduled_births'] == 0:
+        return 'accumulating_flow_credit'
+    if flow['volume_microlitres'] > profile['microlitres_per_particle'] * profile['max_particles_per_tick']:
+        return 'per_tick_flow_cap'
+    return 'births_observed' if spawned else 'scheduled_without_observed_births'
+
+
+def diagnose_flow(client, recipe, effect_id, ticks):
+    fields(recipe, ('format', 'version', 'name', 'layers'))
+    require(recipe['format'] == 'poima.vfx-flow' and type(recipe['version']) is int and recipe['version'] == 1,
+            'Diagnosis requires a version 1 flow recipe.')
+    require(hex_string(effect_id, 32) and int(effect_id, 16) != 0, 'Effect ID must be a nonzero lowercase UUID.')
+    layers = recipe['layers']
+    require(isinstance(layers, list) and 1 <= len(layers) <= 16, 'An effect needs 1 to 16 emitter layers.')
+    keys = [layer.get('key') if isinstance(layer, dict) else None for layer in layers]
+    require(all(name(key) for key in keys) and len(set(keys)) == len(keys), 'Each layer needs a unique stable key.')
+    require(type(ticks) is int and 1 <= ticks <= 120, 'Choose 1 to 120 simulation ticks.')
+
+    # Authoring reads are pinned to the revision that starts this fresh probe.
+    from poima_client import RpcError
+    revision = client.call('world.inspect')['revision']
+    authored = {}
+    namespace = uuid.UUID(effect_id)
+    for key in keys:
+        entity = layer_entity(namespace, key)
+        try:
+            authored[key] = (entity, client.call('entity.get', dict(id=entity, revision=revision))['value'])
+        except RpcError as error:
+            if error.code != -32004:
+                raise
+            authored[key] = (entity, None)
+
+    session = uuid.uuid4().hex
+    client.call('runtime.start', dict(session_id=session, revision=revision))
+
+    def step(before, count):
+        return client.call('runtime.step', dict(session_id=session, request_id=uuid.uuid4().hex,
+                                                expected_tick=before, ticks=count))['current_tick']
+
+    def sources(tick):
+        observed = client.call('runtime.particles.inspect', dict(session_id=session, tick=tick, limit=1))
+        return {row['entity']: row for row in observed['sources'] if not row['draining']}
+
+    before = step(0, ticks - 1) if ticks > 1 else 0
+    previous = sources(before)
+    tick = step(before, 1)
+    current = sources(tick)
+    water = client.call('runtime.water.inspect', dict(session_id=session, tick=tick))
+    ports = {port['id']: port for port in (water.get('storage') or {}).get('ports', [])}
+    result = {}
+    for key, (entity, definition) in authored.items():
+        layer = result[key] = dict(entity=entity)
+        if definition is None:
+            layer['status'] = 'layer_missing'
+            continue
+        emitter = definition['components'].get('ParticleEmitter', {})
+        profile = emitter.get('water_flow')
+        if definition.get('parent') != effect_id:
+            layer['status'] = 'unexpected_parent'
+        elif profile is None:
+            layer['status'] = 'flow_emitter_missing'
+        elif entity not in current:
+            layer['status'] = 'runtime_source_missing'
+        else:
+            source = current[entity]
+            flow = source['water_flow']
+            port = ports.get(flow['port'])
+            prior_counts = previous.get(entity, {}).get('counts', {})
+            spawned, dropped = (source['counts'][name] - prior_counts.get(name, 0) for name in ('spawned', 'dropped'))
+            status = (flow_issue(source, flow, profile, port, spawned, dropped)
+                      if flow['tick'] == tick or not source['emitting'] else 'flow_sample_not_current')
+            layer.update(status=status, emitting=source['emitting'], counts=source['counts'],
+                         spawned_last_tick=spawned, dropped_last_tick=dropped, flow=flow, budget=profile,
+                         port=None if port is None else {name: port[name] for name in ('openness', 'discharge_m3_s')},
+                         world_position_m=source['position_m'], world_rotation=source['rotation'],
+                         spawn_space=emitter['spawn_space'], simulation_space=emitter['simulation_space'],
+                         texture=emitter.get('sprite', {}).get('texture'))
+    return dict(scope='fresh_runtime_probe', revision=revision, tick=tick, effect=effect_id, layers=result)
+
+
+def diagnose(argv):
+    parser = argparse.ArgumentParser(prog=f'{Path(sys.argv[0]).name} diagnose',
+                                     description='Inspect committed flow and births for a placed effect.')
+    parser.add_argument('recipe', type=Path)
+    parser.add_argument('--id', required=True, help='Stable UUID of the placed effect.')
+    parser.add_argument('--project', required=True, type=Path)
+    parser.add_argument('--binary', required=True, type=Path)
+    parser.add_argument('--ticks', default=30, type=int, help='Sample the final tick after advancing 1 to 120 ticks.')
+    parser.add_argument('--windows-interop', action='store_true')
+    args = parser.parse_args(argv)
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]/'tools/python'))
+    from poima_client import RpcError, TransportError, WorldClient
+    try:
+        project = str(args.project.resolve())
+        if args.windows_interop:
+            project = subprocess.check_output(['wslpath', '-w', project], text=True).strip()
+        with WorldClient.open(args.binary.resolve(), project=project) as client:
+            try:
+                result = diagnose_flow(client, load_recipe(args.recipe), args.id, args.ticks)
+            finally:
+                client.call('session.close')
+    except RpcError as error:
+        print(json.dumps(dict(error=dict(code=error.code, message=error.message, data=error.data))))
+        return 1
+    except (OSError, ValueError, TransportError) as error:
+        parser.exit(2, f'{error}\n')
+    print(json.dumps(result, indent=2, allow_nan=False))
+    return 0
+
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    if sys.argv[1:2] == ['diagnose']:
+        return diagnose(sys.argv[2:])
+    parser = argparse.ArgumentParser(description=__doc__, epilog='Use diagnose --help to inspect placed flow layers.')
     parser.add_argument('command', choices=('plan', 'preview', 'apply'))
     parser.add_argument('recipe', type=Path)
     parser.add_argument('--id', required=True, help='Stable UUID for the effect or template.')

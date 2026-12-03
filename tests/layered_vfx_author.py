@@ -5,6 +5,7 @@ import argparse
 from contextlib import nullcontext
 import json
 import math
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -13,7 +14,8 @@ import tempfile
 from scene_capture import pixels
 from texture_fixture import png
 from world_particles_contract import ParticleContract, component, counters, inputs, near_vector, transform
-from world_terrain_contract import CAPTURE_LENS, CAPTURE_SIZE, file_hash, projection, success, uid
+from world_terrain_contract import CAPTURE_LENS, CAPTURE_SIZE, file_hash, projection, success, tree_hashes, uid
+from world_water_contract import TILES, WaterContract
 
 REPO = Path(__file__).resolve().parents[1]
 RECIPE = REPO/'examples/vfx/beacon-pulse.json'
@@ -261,6 +263,58 @@ class Beacon(ParticleContract):
                                              exact_cold_archive=True, cold_frame_sha256=frame)
 
 
+class FlowDiagnosis(WaterContract):
+    def probe(self, recipe, ticks):
+        before = tree_hashes(self.project)
+        argv = [sys.executable, str(AUTHOR), 'diagnose', str(recipe), '--id', EFFECT,
+                '--project', str(self.manifest), '--binary', str(self.args.binary.resolve()), '--ticks', str(ticks)]
+        if self.args.windows_interop:
+            argv.append('--windows-interop')
+        child = subprocess.run(argv, capture_output=True, encoding='utf-8', timeout=45)
+        self.calls.append(dict(argv=argv, exit=child.returncode, stdout=child.stdout, stderr=child.stderr))
+        assert child.returncode == 0, child
+        assert tree_hashes(self.project) == before
+        return json.loads(child.stdout)['layers']
+
+    def run(self):
+        bed, _, revision = self.arm_terrain()
+        image = self.project/'soft-disc.png'
+        image.write_bytes(disc_png())
+        texture = self.world_call('asset.image.import', source=image.name, color_space='srgb')['asset']
+        spillway = RECIPE.with_name('spillway-spray.json')
+        plan = runpy.run_path(str(AUTHOR))['plan']
+        effect = plan(json.loads(spillway.read_bytes()), EFFECT, {'soft-disc': texture}, port='spill')
+        breakup, mist = effect['layers']['breakup'], effect['layers']['mist']
+        emitter = {op['id']: op['value'] for op in effect['ops'] if op.get('type') == 'ParticleEmitter'}
+        emitter[breakup]['live_limit'] = 1
+        emitter[mist]['water_flow']['max_particles_per_tick'] = 1
+
+        def water(openness):
+            port = {'id': 'spill', 'from': {'reservoir': 'header'}, 'to': {'cell': [0, 0]},
+                    'sill_height_m': 0, 'conductance_m2_s': 1, 'max_flow_m3_s': .06, 'openness': openness}
+            reservoir = dict(id='header', floor_height_m=6, area_m2=1, capacity_m3=2, initial_volume_m3=1)
+            params = dict(revision=revision, terrain=dict(source=bed.name), tile_entities=TILES,
+                          expected_terrain_recipe_sha256=self.terrain['recipe_sha256'],
+                          grid=dict(cells_x=4, cells_z=2, cell_size_m=1, origin_x_m=10, origin_z_m=-4),
+                          initial_depths_m=[.25]*8, storage=dict(reservoirs=[reservoir], ports=[port]))
+            planned = self.world_call('world.water.plan', **params)
+            self.world_call('world.water.cook', **params, expected_plan_sha256=planned['plan_sha256'])
+            return dict(op='water.set', asset=planned['plan_sha256'])
+
+        def edit(request, *ops):
+            nonlocal revision
+            revision = success(self.world_calls(self.transaction(revision, request, *ops))[0])['revision']
+
+        edit(4300, water(1), *effect['ops'])
+        first = self.probe(spillway, 1)
+        assert first['breakup']['status'] == 'births_observed' and first['breakup']['spawned_last_tick'] == 1
+        assert first['mist']['status'] == 'per_tick_flow_cap' and first['mist']['texture'] == texture
+        later = self.probe(spillway, 3)
+        assert later['breakup']['status'] == 'births_dropped' and later['breakup']['dropped_last_tick'] > 0
+        edit(4301, water(0))
+        assert all(row['status'] == 'no_port_transfer' for row in self.probe(spillway, 1).values())
+
+
 def execute(args, output):
     fixture = Beacon(args, output)
     report = dict(passed=False, calls=fixture.calls, measurements=fixture.measurements,
@@ -268,6 +322,11 @@ def execute(args, output):
                   author_sha256=file_hash(AUTHOR))
     try:
         fixture.run()
+        flow_root = output/'flow diagnosis'
+        flow_root.mkdir()
+        flow = FlowDiagnosis(args, flow_root)
+        report['flow_diagnosis_calls'] = flow.calls
+        flow.run()
         report['passed'] = True
     except BaseException as error:
         report['failure'] = repr(error)

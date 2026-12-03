@@ -60,9 +60,10 @@ if ($LASTEXITCODE -ne 0) { throw 'Could not cook the Spillway spray texture.' }
 # Set these to your authored port ID and world-space landing coordinates.
 $port = 'spill'
 $landing = @(2, 0.76, -4.92)
+$effect = [guid]::NewGuid().ToString('N')
 $arguments = @(
     $sample.recipe, '--project', $project,
-    '--id', [guid]::NewGuid().ToString('N'),
+    '--id', $effect,
     '--request-id', [guid]::NewGuid().ToString('N'),
     '--base-revision', $sample.revision,
     '--port', $port, '--texture', $sample.texture, '--position'
@@ -76,6 +77,39 @@ the operations. The port remains unchecked until preview. For a moving
 landing, pass `--parent <entity-id>` and supply the position relative to
 that entity. During play, a closed port stops new spray as the existing
 particles finish their lifetimes.
+
+### Diagnose a missing spray layer
+
+Use the effect ID from apply and sample a tick of the authored setup.
+
+```powershell
+& $vfx diagnose $sample.recipe --project $project --id $effect --ticks 30
+```
+
+The command starts a fresh headless simulation from the saved project,
+advances 1 to 120 ticks, and reports the last committed tick. It leaves
+the project unchanged. It does not connect to an already-playing game
+or replay player and gameplay input. Choose a tick at which the authored
+port has started flowing.
+
+Each expected layer is identified by its stable recipe key. A
+`layer_missing`, `unexpected_parent`, or `flow_emitter_missing` result
+points back to the placed effect's authored entities. For a registered
+source, read its `status` alongside the native port opening and signed
+discharge.
+
+- `emission_disabled` or `transfer_opposes_direction` explains why an open
+  port can have no births. `no_port_transfer` reports zero measured flow.
+- `accumulating_flow_credit` means the selected volume has yet to fund a
+  particle. Compare the remaining phase with the microlitres per particle.
+- `per_tick_flow_cap` means the native flow volume exceeded the layer's
+  authored per-tick funding limit. `births_dropped` reports native capacity
+  drops on the sampled tick. The counters do not identify which capacity
+  limit rejected a birth.
+- `births_observed` confirms native births. If the layer is still hard to see,
+  compare its world position, spawn and simulation spaces, and cooked sprite
+  digest with the intended landing and texture. Check the shot in Play for
+  visibility, depth fade and opacity.
 
 ## Use your own recipe
 
