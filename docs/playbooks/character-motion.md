@@ -62,7 +62,10 @@ calibrated for the actual prop. The tool rejects incomplete intervals,
 ambiguous revisions and changing probes. Valid observations outside the
 limit appear in the report for the caller to evaluate. Review a capture at
 one frame per fixed tick alongside this committed-pose report to see visual
-effects from presentation poses, clipping and depth.
+effects from presentation poses, clipping and depth. Use
+[patch classification](../SURFACE_MEASUREMENTS.md#classify-a-sampled-contact-patch)
+to distinguish front-side contact, separation and penetration across
+several samples on a finger or palm.
 
 When a base action displaces the fingers during a hold, sample the calibrated
 grip into an override layer on the finger joints. Place any additive grip

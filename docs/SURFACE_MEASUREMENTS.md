@@ -151,3 +151,76 @@ gap is unavailable when the selected target triangle has no usable normal.
 These sparse measurements establish local geometric witnesses. They cannot
 estimate whole-hand penetration, contact area, force or the final
 viewmodel composition. Confirm visible contact in matched native footage.
+
+## Classify a sampled contact patch
+
+Use the same paired logs with the grip review tool's `--patches PROFILE.json`
+option. Include several stable vertex or barycentric probes across each
+region of the hand that should support the item. Separate the heel of the
+palm from the fingers. Avoid counting duplicate seam vertices as independent
+samples. Each probe needs an explicit target triangle selection for the
+intended face.
+
+```json
+{
+  "penetration_mm": 1,
+  "patches": [
+    {"name": "index pad", "probes": [0, 1, 2], "outward_normal": [0, 0, 1]},
+    {"name": "palm", "probes": [3, 4], "outward_normal": [0, 0, 1]}
+  ]
+}
+```
+
+Probe numbers are zero-based in the matched request order for the chosen
+hand and item drawables. Assign each probe to at most one patch. Calibrate
+each outward unit direction in the item's orthogonal local axes. A patch
+should span one coherent surface. For opposite sides of a handle, supply
+separate patches with their corresponding directions. The same workflow
+works with a player viewmodel or a third-person camera.
+
+```sh
+python3 scripts/review_grip_motion.py requests.jsonl responses.jsonl \
+  --session "$SESSION" --camera "$CAMERA" --hand "$WRIST" \
+  --item "$HANDLE_DRAWABLE" --finger-drawable "$SKIN" \
+  --first 12 --last 24 --contact-mm 3 --patches patches.json
+```
+
+The tool checks the pairing of the committed tick, revision and selectors.
+It confirms the chosen triangle and recomputes the logged distance and
+signed gap from the returned points and normal. Each patch row gives its
+classification, per-class counts, and the distances for every sample.
+
+- `contact` means the radial distance is within `--contact-mm` and the
+  negative signed offset is within the authored penetration tolerance.
+- `separation` means the distance exceeds the contact limit without
+  meeting the penetration rule. Tangential distance beyond the contact
+  limit is separation even for a negative signed offset.
+- `penetration` means the sample lies farther behind the authored face
+  than the tolerance while its tangential gap stays within the contact
+  limit.
+- `invalid` means the selected triangle has no usable normal, or its
+  normal is outside the expected outward hemisphere. Contradictory
+  measurement fields reject the input.
+
+Both distance and penetration thresholds are inclusive on the contact side.
+A patch is invalid if any of its samples is invalid. Otherwise it reports
+penetration if any sample penetrates, contact if all samples meet the contact
+limits, `partial_contact` if some samples meet them, and separation if none
+do. This leaves the individual observations available when a patch contains
+mixed samples.
+
+The original-geometry fixture exercises these categories using actual native
+JSON-RPC, including a closest point beyond a target edge and a collapsed
+target triangle.
+
+```sh
+python3 tests/grip_patch_review_native.py --binary build/linux-game/poima \
+  --output build/grip-patch-check
+```
+
+The synthetic skinned strip checks the classification and its invalid
+cases. On an imported rig, measure several distinct points across each
+posed region and verify matched views through approach and interruption.
+This tool measures finite samples against authored surfaces. Whole-hand
+or self-intersection, contact area, forces, and visual plausibility need
+separate checks.

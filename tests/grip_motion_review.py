@@ -49,7 +49,7 @@ def samples():
 
 
 class GripReview(unittest.TestCase):
-    def run_cli(self, requests, responses, *, reach=False, clearance=False, pads=None):
+    def run_cli(self, requests, responses, *, reach=False, clearance=False, pads=None, patches=None):
         with TemporaryDirectory() as temporary:
             inputs = [Path(temporary) / name for name in ("requests.jsonl", "responses.jsonl")]
             for path, messages in zip(inputs, (requests, responses)):
@@ -62,6 +62,10 @@ class GripReview(unittest.TestCase):
                 profile = Path(temporary) / "pads.json"
                 profile.write_text(json.dumps(dict(pads=pads)), encoding="utf-8")
                 options.extend(["--pads", str(profile)])
+            if patches is not None:
+                profile = Path(temporary) / "patches.json"
+                profile.write_text(json.dumps(dict(penetration_mm=1, patches=patches)), encoding="utf-8")
+                options.extend(["--patches", str(profile)])
             return subprocess.run([sys.executable, str(ROOT / "scripts/review_grip_motion.py"), *map(str, inputs),
                 "--session", SESSION, "--camera", CAMERA, "--hand", HAND, "--item", ITEM,
                 "--first", "12", "--last", "14", *options], text=True, capture_output=True, timeout=15)
@@ -150,6 +154,29 @@ class GripReview(unittest.TestCase):
         self.assertEqual(regrip["samples"][0]["tangential_drift_mm"], 0)
         self.assertEqual(regrip["samples"][0]["signed_gap_step_mm"], 2)
         self.assertEqual(held["tangential_travel_mm"], 0)
+
+    def test_patch_classification_checks_native_point_witnesses(self):
+        asks, answers = self.pad_samples()
+        for i in (1, 3, 5):
+            sample = answers[i]["result"]["pairs"][0]
+            x, y, z = sample["source"]["point_m"]
+            sample["target"]["point_m"] = [x, y - sample["normal_offset_m"], z]
+        profile = [dict(name="index", probes=[0], outward_normal=[0, 1, 0])]
+        control = self.run_cli(asks, answers, patches=profile)
+        self.assertEqual(control.returncode, 0, control.stderr)
+        patch, = json.loads(control.stdout)["patch_contact"]["patches"]
+        self.assertEqual([row["status"] for row in patch["samples"]], ["contact"] * 3)
+
+        sample = answers[3]["result"]["pairs"][0]
+        sample["normal_offset_m"] *= -1
+        corrupted = self.run_cli(asks, answers, patches=profile)
+        self.assertNotEqual(corrupted.returncode, 0)
+        self.assertIn("Signed gap differs", corrupted.stderr)
+        sample["normal_offset_m"] *= -1
+        sample["target"]["triangle"] = 99
+        corrupted = self.run_cli(asks, answers, patches=profile)
+        self.assertNotEqual(corrupted.returncode, 0)
+        self.assertIn("Target triangle differs", corrupted.stderr)
 
     def reach_samples(self):
         requests, responses = samples()

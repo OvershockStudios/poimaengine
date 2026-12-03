@@ -65,7 +65,7 @@ def selected_samples(request, result, args):
             if type(distance) not in (float, int) or not math.isfinite(distance) or distance < 0:
                 raise ValueError("Surface measurement must report a finite nonnegative distance.")
             probe = (query, distance * 1000)
-            probes.append((*probe, row) if args.pads is not None else probe)
+            probes.append((*probe, row) if args.pads is not None or args.patches is not None else probe)
         if probes:
             return probes
     return None
@@ -270,6 +270,104 @@ def pad_report(args, joined, probes):
     return pads
 
 
+def patch_definitions(profile, probes):
+    if set(profile) != {"penetration_mm", "patches"}:
+        raise ValueError("Patch profile requires penetration_mm and patches.")
+    penetration = profile["penetration_mm"]
+    if type(penetration) not in (int, float) or not math.isfinite(penetration) or penetration < 0:
+        raise ValueError("Penetration tolerance must be finite and nonnegative.")
+    patches = profile["patches"]
+    if not isinstance(patches, list) or not 1 <= len(patches) <= len(probes):
+        raise ValueError("Select one or more patches from the matched probes.")
+    names, used = set(), set()
+    for patch in patches:
+        if set(patch) != {"name", "probes", "outward_normal"}:
+            raise ValueError("Each patch requires name, probes, and outward_normal.")
+        name, indices, normal = (patch[key] for key in ("name", "probes", "outward_normal"))
+        if not isinstance(name, str) or not name.strip() or name in names:
+            raise ValueError("Patch names must be nonempty and unique.")
+        if not isinstance(indices, list) or not indices:
+            raise ValueError("Supply at least one probe per patch.")
+        if abs(math.hypot(*pad_vector(normal)) - 1) > 1e-5:
+            raise ValueError("Patch outward_normal must have unit length.")
+        for index in indices:
+            if type(index) is not int or not 0 <= index < len(probes) or index in used:
+                raise ValueError("Patch probe indices must be distinct and in range.")
+            if not probes[index]["target"].get("triangles"):
+                raise ValueError("A patch needs a selected item triangle set for each probe.")
+            used.add(index)
+        names.add(name)
+    return penetration, patches
+
+
+def classify_patch_sample(index, sample, basis, expected_normal, contact_mm, penetration_mm):
+    selector, distance, measured = sample
+    target = measured["target"]
+    triangle = target["triangle"]
+    if type(triangle) is not int or triangle not in selector["target"]["triangles"]:
+        raise ValueError("Target triangle differs from the selected patch.")
+    source_point = pad_vector(measured["source"]["point_m"])
+    target_point = pad_vector(target["point_m"])
+    delta = [a - b for a, b in zip(source_point, target_point)]
+    if not math.isclose(math.hypot(*delta), distance / 1000, rel_tol=1e-9, abs_tol=1e-8):
+        raise ValueError("Surface distance differs from the observed patch points.")
+    normal, gap = target["normal"], measured["normal_offset_m"]
+    row = dict(probe=index, target_triangle=triangle, distance_mm=distance,
+               signed_gap_mm=None, tangential_gap_mm=None, status="invalid", invalid_reason=None)
+    if normal is None:
+        if gap is not None:
+            raise ValueError("An unavailable target normal requires a null signed gap.")
+        row["invalid_reason"] = "unavailable_target_normal"
+        return row
+    normal = pad_vector(normal)
+    if abs(math.hypot(*normal) - 1) > 1e-5:
+        raise ValueError("Observed target normal must have unit length.")
+    signed = dot(delta, normal)
+    if (type(gap) not in (int, float) or not math.isfinite(gap) or
+            not math.isclose(signed, gap, rel_tol=1e-9, abs_tol=1e-8)):
+        raise ValueError("Signed gap differs from the observed points and target normal.")
+    local_normal = [dot(axis, normal) for axis in basis]
+    if dot(expected_normal, local_normal) <= 1e-5:
+        row["invalid_reason"] = "inconsistent_target_winding"
+        return row
+    tangent = [d - signed * n for d, n in zip(delta, normal)]
+    tangent_mm = math.hypot(*tangent) * 1000
+    gap_mm = gap * 1000
+    if distance > contact_mm and tangent_mm > contact_mm:
+        status = "separation"
+    elif gap_mm < -penetration_mm:
+        status = "penetration"
+    else:
+        status = "contact" if distance <= contact_mm else "separation"
+    return dict(row, signed_gap_mm=gap_mm, tangential_gap_mm=tangent_mm, status=status)
+
+
+def patch_report(args, joined, probes):
+    profile = json.loads(args.patches.read_text(encoding="utf-8"))
+    penetration, definitions = patch_definitions(profile, probes)
+    kinds = ("contact", "separation", "penetration", "invalid")
+    patches = []
+    for patch in definitions:
+        rows = []
+        for tick, (_, (_, _, (_, basis)), contacts) in joined.items():
+            samples = [classify_patch_sample(index, contacts[index], basis, patch["outward_normal"],
+                                             args.contact_mm, penetration) for index in patch["probes"]]
+            counts = {kind: sum(row["status"] == kind for row in samples) for kind in kinds}
+            if counts["invalid"]:
+                status = "invalid"
+            elif counts["penetration"]:
+                status = "penetration"
+            elif counts["contact"] == len(samples):
+                status = "contact"
+            elif counts["contact"]:
+                status = "partial_contact"
+            else:
+                status = "separation"
+            rows.append(dict(tick=tick, status=status, counts=counts, samples=samples))
+        patches.append(dict(**patch, samples=rows))
+    return dict(penetration_mm=penetration, patches=patches)
+
+
 def read_reach(args):
     poses, outcomes = {}, {}
     joints = (args.camera, args.shoulder, args.elbow, args.hand)
@@ -389,6 +487,7 @@ def main():
     for field in ("session", "camera", "hand", "item"):
         parser.add_argument("--" + field, required=True)
     parser.add_argument("--finger-drawable")
+    parser.add_argument("--patches", type=Path, help="Classify contact across authored groups of surface probes.")
     parser.add_argument("--pads", type=Path, help="Measure authored per-pad contact phases from a JSON profile.")
     parser.add_argument("--reach", action="store_true", help="Pair an arm's pose with same-tick pickup outcomes.")
     parser.add_argument("--clearance", action="store_true", help="Join pose-clearance segment observations to a reach.")
@@ -398,7 +497,8 @@ def main():
     parser.add_argument("--last", type=int, required=True)
     parser.add_argument("--contact-mm", type=float)
     args = parser.parse_args()
-    if args.reach and (args.finger_drawable is not None or args.contact_mm is not None or args.pads is not None):
+    if args.reach and any(option is not None for option in
+                          (args.finger_drawable, args.contact_mm, args.pads, args.patches)):
         parser.error("Reach review accepts arm observations and pickup outcomes.")
     if not args.reach and (args.shoulder is not None or args.elbow is not None):
         parser.error("Shoulder and elbow require --reach.")
@@ -425,6 +525,8 @@ def main():
             result = report(args, joined)
             if args.pads is not None:
                 result["pads"] = pad_report(args, joined, result["probes"])
+            if args.patches is not None:
+                result["patch_contact"] = patch_report(args, joined, result["probes"])
     except (AttributeError, KeyError, TypeError, ValueError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(result, indent=2, allow_nan=False))
