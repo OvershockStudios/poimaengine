@@ -40,7 +40,8 @@ internal sealed class CreatorWindow : Window
     private readonly Button playAgentPreview = new() { Content = "Play C# preview", IsVisible = false };
     private readonly Button managedPreview = new() { Content = "Build C# and play", IsVisible = false };
     private WindowsManagedPreview? compiledPreview;
-    private bool agentManagedPreviewReady;
+    private sealed record AgentManagedPreviewSource(string ProjectId, long Revision, string ManifestSha256, string SourceSha256);
+    private AgentManagedPreviewSource? agentManagedPreviewSource;
     private bool SupportsAgentManagedPreview => options is
         { InstalledManagedPreviewSdk: not null, InstalledGameplayBuildToolsReady: false, DevelopmentProfiles: null } &&
         File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject)) && CanEditStarterSource(project);
@@ -163,7 +164,7 @@ internal sealed class CreatorWindow : Window
         play.Click += async (_, _) => await PlayAsync();
         playAgentPreview.Click += async (_, _) =>
         {
-            if (agentManagedPreviewReady && compiledPreview is { } candidate) await PlayAsync(candidate);
+            if (agentManagedPreviewSource is not null && compiledPreview is { } candidate) await PlayAsync(candidate);
         };
         managedPreview.IsVisible = options.InstalledManagedPreviewSdk is not null &&
             File.Exists(Path.Combine(project.Root, WindowsManagedPreview.StarterProject));
@@ -469,11 +470,11 @@ internal sealed class CreatorWindow : Window
             {
                 ["state"] = "built", ["source_sha256"] = currentSource.Sha256,
                 ["assembly_sha256"] = candidate.Sha256, ["project_id"] = current.ProjectId,
-                ["revision"] = current.Revision, ["playtest"] = "not_run"
+                ["revision"] = current.Revision, ["manifest_sha256"] = manifestHash, ["playtest"] = "not_run"
             };
             compiledPreview = candidate;
             candidate = null;
-            agentManagedPreviewReady = true;
+            agentManagedPreviewSource = new(current.ProjectId, current.Revision, manifestHash, currentSource.Sha256);
             if (previous is not null) WindowsManagedPreview.Retire(previous.Directory);
             return receipt;
         }
@@ -510,7 +511,7 @@ internal sealed class CreatorWindow : Window
             var previous = compiledPreview;
             compiledPreview = candidate;
             candidate = null;
-            agentManagedPreviewReady = false;
+            agentManagedPreviewSource = null;
             configuredPreview = true;
             if (previous is not null) WindowsManagedPreview.Retire(previous.Directory);
         });
@@ -540,9 +541,17 @@ internal sealed class CreatorWindow : Window
             if (preview is not null)
             {
                 preview.HumanSource?.RequireCurrent();
+                if (agentManagedPreviewSource is { } source)
+                {
+                    if (current.ProjectId != source.ProjectId || current.Revision != source.Revision ||
+                        WindowsManagedPreview.Hash(current.Manifest) != source.ManifestSha256)
+                        throw new InvalidOperationException("The project changed after the agent built the C# preview. Ask the agent to build it again.");
+                    if (ManagedPreviewSource.Read(current.Root).Sha256 != source.SourceSha256)
+                        throw new InvalidOperationException("The starter C# source changed after the agent built the preview. Ask the agent to build it again.");
+                }
                 if (WindowsManagedPreview.Hash(preview.Assembly) != preview.Sha256)
                     throw new InvalidOperationException("The compiled preview changed. Build C# and play again.");
-                if (configured["profile"] is null && agentManagedPreviewReady)
+                if (configured["profile"] is null && agentManagedPreviewSource is not null)
                 {
                     host.Call("desktop.gameplay.configure", preview.ConfigureRequest(configured["generation"]!));
                     configured = host.Call("desktop.gameplay.inspect");
@@ -551,7 +560,7 @@ internal sealed class CreatorWindow : Window
                     throw new InvalidOperationException("The selected gameplay profile changed. Build C# and play again.");
             }
             else if (compiledPreview is { } previous &&
-                (agentManagedPreviewReady || configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly))
+                (agentManagedPreviewSource is not null || configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly))
             {
                 if (configured["profile"]?["assembly"]?.GetValue<string>() == previous.Assembly)
                 {
@@ -559,7 +568,7 @@ internal sealed class CreatorWindow : Window
                         ["expected_generation"] = configured["generation"]!.DeepClone(), ["profile"] = null });
                     configured = host.Call("desktop.gameplay.inspect");
                 }
-                agentManagedPreviewReady = false;
+                agentManagedPreviewSource = null;
                 compiledPreview = null;
                 WindowsManagedPreview.Retire(previous.Directory);
             }
@@ -678,7 +687,7 @@ internal sealed class CreatorWindow : Window
             host.RefreshState();
             if (model.RuntimeId is not null || chat.Busy)
                 throw new InvalidOperationException("Stop the playtest and wait for the agent before exporting.");
-            if (agentManagedPreviewReady || host.Call("desktop.gameplay.inspect")["profile"] is not null)
+            if (agentManagedPreviewSource is not null || host.Call("desktop.gameplay.inspect")["profile"] is not null)
                 throw new InvalidOperationException("Clear the desktop gameplay profile and attach the published Native AOT game before exporting.");
 
             var name = Path.GetFileName(current.Root);
@@ -1076,7 +1085,7 @@ internal sealed class CreatorWindow : Window
         projectSettings.IsEnabled = ready;
         var canPreview = ready && !verifiedPlayActive && model.RuntimeId is null;
         play.IsEnabled = canPreview && !chat.Busy;
-        playAgentPreview.IsVisible = agentManagedPreviewReady;
+        playAgentPreview.IsVisible = agentManagedPreviewSource is not null;
         playAgentPreview.IsEnabled = play.IsEnabled;
         stop.IsEnabled = ready && !chat.Busy && model.RuntimeId is not null;
         stop.IsVisible = model.RuntimeId is not null;

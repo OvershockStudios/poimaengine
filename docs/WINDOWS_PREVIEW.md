@@ -73,6 +73,8 @@ The agent can prepare a fresh **Play C# preview** after each edit. Choose
 **Play C# preview** to try its result, or **Play** to open the saved project
 and leave the managed preview. A successful agent build prepares the preview
 for play. Creator reports the native preview separately after you start it.
+If the source or project revision changes before you play, ask the agent to
+build a fresh preview.
 If a write is interrupted between moving the original and installing the
 replacement, the tool restores its sole recovery copy on the next read when
 the source path is empty. If both files exist, it keeps both and asks you to
