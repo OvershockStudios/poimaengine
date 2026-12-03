@@ -1,8 +1,14 @@
 # Implementation status
 
-Updated 2026-12-03 for **0.0.637**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
+Updated 2026-12-03 for **0.0.638**. Capability discovery reports what is available in each build. The desktop editor and CLI are first-class interfaces over shared native authoring, a Vulkan renderer with forward and optional deferred opaque paths, a configurable physics runtime and a continuous native player. Headless builds run without the editor or its managed runtime. The gameplay SDK and broader production qualification remain incomplete.
 
 ## Current limits
+
+On Windows 0.0.638, a [focused Use objective](evidence/m2-compiler-free-use-goal.md) completed when the player aimed at a reachable switch and pressed Use. A nearer collider blocked it. A relocated Night Watch game passed eight checks covering approach, obstruction, completion and a separate ember action. Its [saved input profile](PROJECTS.md) mapped Use to F or gamepad West. The input checks used synthetic events.
+
+[Emitter concurrency](evidence/m2-audio-emitter-concurrency-638.md) kept repeated sounds from playing over an admitted cue. A relocated game's 9,600-frame stereo capture matched the single-cue control exactly. The [particle tint fixture](evidence/particle-lifetime-tint.md) measured color changes in local and world simulation space on the Windows deferred Vulkan path. Three restored frames matched their originals pixel for pixel.
+
+The [Trail Signal C# example](../examples/signal-feedback/README.md) connects these kinds of feedback through gameplay. On the retained Windows 0.0.602 runtime, one successful interaction changed the objective, emitted twelve embers and six sparks, and played one chime. The out-of-range and obstructed attempts produced silent captures. A fresh session restored the completed objective and did not play a second chime on repeat Use.
 
 The [Night Market replay](evidence/m2-night-market-routine.md) exercised a compiled vendor routine across midnight on a Linux headless development host. A second process restored the open stall and matched 28 selected observations through closing and the walk home.
 
