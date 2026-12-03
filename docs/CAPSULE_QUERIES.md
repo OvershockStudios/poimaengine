@@ -128,3 +128,11 @@ Minimum fish spacing was 0.642 m. The six native regression groups also
 exercise exact ties, reverse sweeps, initial overlap and mesh openings.
 Coplanar triangles can produce different floating-point hit fractions.
 Source identity breaks ties only after the geometric ordering keys match.
+
+The installed Windows x64 0.0.597 runtime repeated both sweeps on the
+original cove. It returned source triangles 18308 and 235, at 1.134207 m
+and 0.500649 m. The Linux comparison used an absolute tolerance of
+0.00002 for the numerical contact fields. Isolating the boulder preserved
+both hits, and the world file kept its original SHA-256 after the session.
+The Windows executable SHA-256 was
+`9d9c9b6bac3e75e16c9e32e3b22cf58844a1ee1af6a1e2416072138afee5d7f6`.
