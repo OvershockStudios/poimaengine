@@ -65,7 +65,7 @@ def author(session, source, oracle, raised, capture=False):
             dict(op="entity.create", id=GROUND_VISUAL, name="Stride floor"),
             native.component(GROUND_VISUAL, "Transform", dict(position=[0, -.06, 0],
                 rotation=[0, 0, 0, 1], scale=[3, .12, 3])),
-            native.component(GROUND_VISUAL, "StaticMesh", dict(primitive="box", visible=True)),
+            native.component(GROUND_VISUAL, "MeshRenderer", dict(primitive="box", visible=True, albedo=[.38,.40,.42])),
         ])
     revision = native.transact(session, operations, 0)["revision"]
     return revision, boot_probes(session, asset, oracle)
