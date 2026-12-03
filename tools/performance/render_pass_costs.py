@@ -26,7 +26,8 @@ def read_capture(path):
             raise ValueError('Capture must be sealed without recorder drops.')
         if not status['gpu_passes']:
             raise ValueError('Capture did not request GPU pass timing.')
-        events = (dict(row['args'], name=row['name'], value=row['args'].get('duration_ns'))
+        events = (dict(row['args'], name=row['name'],
+                       value=row['args'].get('duration_ns' if row['cat'] == 'gpu' else 'value'))
                   for row in trace['traceEvents'] if row['ph'] == 'C')
         return events
 
@@ -85,6 +86,8 @@ def rank(events):
             report['missing'] += 1
             continue
         total = sample.pop(TOTAL, None)
+        # The native recorder truncates each pass and the schedule total separately.
+        # Flooring n pass values can lose up to n-1 additional nanoseconds.
         if not sample or MISSING.intersection(sample) or total is None or not 0 <= total - sum(sample.values()) < len(sample):
             raise ValueError(f'GPU passes do not partition the total on submission {(renderer, submission)}.')
         report['frames'] += 1
