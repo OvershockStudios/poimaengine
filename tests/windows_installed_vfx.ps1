@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Use an authoring-enabled Windows preview installed or extracted from its release ZIP.
-param([Parameter(Mandatory)][string]$Engine, [Parameter(Mandatory)][string]$Output)
+param([Parameter(Mandatory)][string]$Engine, [Parameter(Mandatory)][string]$Output, [switch]$WithSpillway)
 $ErrorActionPreference = 'Stop'
 $Engine = (Resolve-Path -LiteralPath $Engine).Path
 New-Item -ItemType Directory -Path $Output | Out-Null
@@ -43,8 +43,21 @@ try {
     if ($stale.error.code -ne -32009 -or (Get-FileHash -LiteralPath $world).Hash -cne $after) {
         throw 'Stale apply changed the native world.'
     }
+    if ($WithSpillway) {
+        $flowSample = Invoke-Json $vfx 0 'spillway-sample' @('sample', '--recipe', 'spillway-spray', '--project', $project)
+        $flowPlan = Invoke-Json $vfx 0 'spillway-plan' @('plan', $flowSample.recipe, '--id',
+            [guid]::NewGuid().ToString('N'), '--port', 'spill', '--texture', $flowSample.texture)
+        $emitters = @($flowPlan.ops | Where-Object { $_.type -ceq 'ParticleEmitter' })
+        if ($flowSample.texture -cne $sample.texture -or $flowPlan.flow_binding.status -cne 'unchecked' -or
+            $flowPlan.port -cne 'spill' -or $emitters.Count -ne 2 -or
+            @($emitters | Where-Object { $_.value.water_flow.port -cne 'spill' }).Count -ne 0 -or
+            (Get-FileHash -LiteralPath $world).Hash -cne $after) {
+            throw 'The installed Spillway sample did not bind both layers in a nonmutating plan.'
+        }
+    }
     [ordered]@{passed=$true; engine=$Engine; project=$project; path=$env:PATH; preview_revision=$sample.revision;
-        applied_revision=$apply.transaction.revision; preview_world_sha256=$before; applied_world_sha256=$after} |
+        applied_revision=$apply.transaction.revision; preview_world_sha256=$before; applied_world_sha256=$after;
+        spillway_plan_checked=[bool]$WithSpillway} |
         ConvertTo-Json | Set-Content -LiteralPath 'report.json' -Encoding UTF8
 }
 finally {

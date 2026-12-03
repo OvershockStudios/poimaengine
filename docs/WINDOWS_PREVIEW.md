@@ -247,8 +247,8 @@ made by another client.
 ## Add a layered particle effect
 
 Run `poima-vfx.cmd` from a Windows shell with the target project manifest.
-The authoring-enabled preview includes the Beacon pulse recipe, a sample
-texture and an offline particle recipe guide at `vfx/README.md` in the
+The authoring-enabled preview includes the Beacon pulse and Spillway spray
+recipes, a sample texture and an offline particle recipe guide at `vfx/README.md` in the
 installation.
 
 ## Change the game splash

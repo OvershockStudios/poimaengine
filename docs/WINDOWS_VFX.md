@@ -41,6 +41,42 @@ a transparent edge. The `sample` command imports that image into your
 project's cooked assets and prints its binding, the recipe path
 and the current revision as JSON.
 
+## Add Spillway spray to a water port
+
+The bundled Spillway spray recipe uses the volume transferred through an
+existing water storage port to drive droplets and mist. Open your water
+region and identify the exact authored port ID. In an agent session,
+inspect the world's bound water asset with `world.inspect` and
+`world.dependencies`, then read that asset's `storage.ports` table. Use
+the landing position where your water sheet touches down.
+
+From the water project's folder, select its manifest and prepare the sample
+as above, adding `--recipe spillway-spray`. The command cooks the shared
+soft-disc image and returns the recipe path, texture binding and revision.
+
+```powershell
+$sample = & $vfx sample --recipe spillway-spray --project $project | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Could not cook the Spillway spray texture.' }
+# Set these to your authored port ID and world-space landing coordinates.
+$port = 'spill'
+$landing = @(2, 0.76, -4.92)
+$arguments = @(
+    $sample.recipe, '--project', $project,
+    '--id', [guid]::NewGuid().ToString('N'),
+    '--request-id', [guid]::NewGuid().ToString('N'),
+    '--base-revision', $sample.revision,
+    '--port', $port, '--texture', $sample.texture, '--position'
+) + $landing
+& $vfx preview @arguments
+```
+
+Use `& $vfx apply @arguments` after preview reports a verified flow binding.
+If your project has no bound water region yet, use `plan` to inspect or stage
+the operations. The port remains unchecked until preview. For a moving
+landing, pass `--parent <entity-id>` and supply the position relative to
+that entity. During play, a closed port stops new spray as the existing
+particles finish their lifetimes.
+
 ## Use your own recipe
 
 Copy `vfx\examples\vfx\beacon-pulse.json` from the engine folder into your

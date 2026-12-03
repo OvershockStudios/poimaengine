@@ -36,6 +36,7 @@ def vfx_authoring_files(source):
         'vfx/README.md': source/'docs/WINDOWS_VFX.md',
         'vfx/packages/vfx/author.py': source/'packages/vfx/author.py',
         'vfx/examples/vfx/beacon-pulse.json': source/'examples/vfx/beacon-pulse.json',
+        'vfx/examples/vfx/spillway-spray.json': source/'examples/vfx/spillway-spray.json',
         'vfx/examples/vfx/soft-disc.png': source/'examples/vfx/soft-disc.png',
     }
     client = source/'tools/python/poima_client'

@@ -10,11 +10,13 @@ import sys
 VFX = Path(__file__).resolve().parent
 BINARY = VFX.parent / 'poima.exe'
 SAMPLE = VFX / 'examples' / 'vfx'
+RECIPES = ('beacon-pulse', 'spillway-spray')
 
 
 def prepare_sample(argv):
-    parser = argparse.ArgumentParser(prog='poima-vfx.cmd sample', description='Cook the Beacon pulse sample texture.')
+    parser = argparse.ArgumentParser(prog='poima-vfx.cmd sample', description='Cook the texture for a bundled recipe.')
     parser.add_argument('--project', required=True, type=Path, help='Project manifest to receive the cooked image.')
+    parser.add_argument('--recipe', choices=RECIPES, default='beacon-pulse', help='Bundled recipe (default: beacon-pulse).')
     args = parser.parse_args(argv)
     sys.path.insert(0, str(VFX / 'tools' / 'python'))
     from poima_client import RpcError, TransportError, WorldClient
@@ -33,7 +35,7 @@ def prepare_sample(argv):
         return 1
     except (OSError, TransportError) as error:
         parser.exit(2, f'{error}\n')
-    print(json.dumps(dict(recipe=str(SAMPLE / 'beacon-pulse.json'),
+    print(json.dumps(dict(recipe=str(SAMPLE / f'{args.recipe}.json'),
                           texture=f"soft-disc={image['asset']}", revision=revision)))
     return 0
 
@@ -42,7 +44,7 @@ def main():
     if sys.argv[1:2] == ['sample']:
         return prepare_sample(sys.argv[2:])
     if len(sys.argv) == 1 or sys.argv[1:] in (['--help'], ['-h']):
-        print('poima-vfx.cmd sample --project <manifest> cooks the bundled Beacon pulse texture.')
+        print('poima-vfx.cmd sample --project <manifest> cooks the bundled sample texture.')
         print('See vfx/README.md in the Poima installation for the sample workflow.')
         if len(sys.argv) == 1:
             sys.argv.append('--help')
