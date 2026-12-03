@@ -186,6 +186,11 @@ In the creator workspace, select **Codex**, **Antigravity**, or **Claude Code**.
 If the executable field is empty or the selected file is missing, Creator
 opens **Connection settings**. Choose the installed executable there, or
 use the provider’s install button.
+
+To send an existing approved brief after reopening a project, select your
+provider, connect, then choose **Use approved brief** and **Send**. The action
+fills an empty request box. [Windows restart qualification](evidence/m2-creator-approved-brief-restart.md)
+
 For an installed Codex client, choose **Connect Codex** and use **Open sign-in
 page** if prompted. Once your browser finishes, the conversation opens in
 Poima. If the client is missing, choose **Install Codex**. Windows x64 downloads
