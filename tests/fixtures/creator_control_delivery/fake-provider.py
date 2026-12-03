@@ -44,6 +44,32 @@ def run_acp():
         print(json.dumps(dict(jsonrpc='2.0', id=request['id'], result=result)), flush=True)
 
 
+def run_project(args):
+    command, target, *options = args
+    target = Path(target)
+    if command == 'create':
+        assert options == ['--name', target.name]
+        target.mkdir()
+        target = target / 'project.poimaproject'
+        target.write_text(target.parent.name)
+        (target.parent / 'world.json').write_text('{}')
+        result = {'manifest': str(target)}
+    elif command == 'inspect':
+        assert not options
+        result = dict(manifest=str(target), name=target.read_text(), project_id='fixture-project',
+                      revision=1, entry=dict(world='world.json', camera='fixture-camera'),
+                      input_profile='settings/input.json', audio=False,
+                      manifest_sha256='manifest-fixture', world_sha256='world-fixture')
+    else:
+        raise AssertionError(f'Unexpected project command {command}')
+    print(json.dumps(dict(status='ok', result=result)))
+
+
+if sys.argv[1:2] == ['project']:
+    run_project(sys.argv[2:])
+    sys.exit(0)
+
+
 if 'app-server' not in sys.argv:
     run_acp()
     sys.exit(0)

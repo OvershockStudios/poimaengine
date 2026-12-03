@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Run from a committed source checkout with .NET 10, Python 3, Xvnc, and xdpyinfo.
+# Run from a committed source checkout with .NET 10, Python 3, Xvnc, xdpyinfo, and the system Vulkan loader.
 set -euo pipefail
 if (( $# > 1 )); then
     printf 'Usage: %s [dotnet-executable]\n' "$0" >&2
@@ -21,6 +21,15 @@ project="$scratch/source/$fixture/Poima.CreatorControls.Contract.csproj"
     cat "$scratch/build.log" >&2
     exit 1
 }
+fixture_bin="$scratch/source/$fixture/bin/Release/net10.0/linux-x64"
+# The software-only Home fixture checks that its platform loader is present.
+# Satisfy the Windows-named loader check on Linux without using the GPU.
+vulkan_loader=$(ldconfig -p | awk '/libvulkan\.so\.1 .*x86-64/ && !path { path=$NF } END { print path }')
+if [[ -z "$vulkan_loader" || ! -r "$vulkan_loader" ]]; then
+    printf '%s\n' 'The Home control fixture requires the Linux x64 Vulkan loader.' >&2
+    exit 1
+fi
+ln -s "$vulkan_loader" "$fixture_bin/vulkan-1.dll"
 cp "$scratch/source/$fixture/fake-provider.py" "$scratch/run/fake-provider"
 chmod 700 "$scratch/run/fake-provider"
 # An explicit high display also works where the local X11 socket directory
@@ -53,5 +62,5 @@ if [[ "$display_ready" == false ]]; then
 fi
 env -u WAYLAND_DISPLAY DISPLAY=":$display_number" POIMA_FAKE_ROOT="$scratch/run" \
     POIMA_FAKE_LOG="$scratch/run/provider.jsonl" "$dotnet_command" \
-    "$scratch/source/$fixture/bin/Release/net10.0/linux-x64/Poima.CreatorControls.Contract.dll" \
+    "$fixture_bin/Poima.CreatorControls.Contract.dll" \
     2>&1 | tee "$scratch/run/ui.log"

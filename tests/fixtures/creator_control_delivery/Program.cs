@@ -292,6 +292,7 @@ public sealed class ProbeApp : Application
         }
         finally { await Close(direct); }
         await VerifyManualBrief(window);
+        await VerifyHomeSceneRoute(window);
         Console.WriteLine("Actual Avalonia Creator interview, manual brief, image retry, draft restoration and direct-build controls passed.");
     }
 
@@ -399,6 +400,58 @@ public sealed class ProbeApp : Application
         }
         finally { await Close(chat); }
     }
+
+
+    private async Task VerifyHomeSceneRoute(Window owner)
+    {
+        var projects = Path.Combine(root, "empty-home", "projects");
+        var recent = Make("CreatorRecentProjects", projects);
+        var native = Path.Combine(AppContext.BaseDirectory, "poima.exe");
+        File.Copy(Path.Combine(root, "fake-provider"), native);
+        if (!OperatingSystem.IsWindows())
+            File.SetUnixFileMode(native, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        var routes = new List<(string Project, bool Advanced, bool Created)>();
+        Action<object, bool, bool> collect = (project, advanced, created) =>
+            routes.Add(((string)project.GetType().GetProperty("Name")!.GetValue(project)!, advanced, created));
+        var open = typeof(ProbeApp).GetMethod(nameof(HomeRouteCallback), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(Editor.GetType("Poima.Editor.ProjectLocation")!).Invoke(null, [collect])!;
+        var home = (Window)Make("LauncherWindow", open, projects, recent);
+        try
+        {
+            home.Show(owner);
+            var mode = Field<CheckBox>(home, "advanced");
+            var actions = Field<StackPanel>(home, "actions");
+            var create = home.GetVisualDescendants().OfType<Button>().Single(button => Equals(button.Content, "Create project"));
+            Need(!Directory.Exists(projects) && Visible(mode) && mode.IsChecked == false &&
+                Equals(mode.Content, "Edit scenes in the full editor") && actions.Children[0] == mode,
+                "Empty Home did not show the optional manual scene route before creation.");
+            Set(home, "projectName", "Creator Default");
+            create.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => create.IsEffectivelyEnabled, "Default Home create did not complete.");
+            Need(routes.Count == 1, "Default Home create did not route: " + Text(home, "status"));
+            mode.IsChecked = true;
+            Set(home, "projectName", "Manual Scene");
+            create.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Until(() => create.IsEffectivelyEnabled, "Manual scene Home create did not complete.");
+            Need(routes.Count == 2, "Manual scene Home create did not route: " + Text(home, "status"));
+            Need(routes.SequenceEqual(new[] { ("Creator Default", false, true), ("Manual Scene", true, true) }),
+                "Home creation did not route the same project operation to the selected workspace.");
+            observations.Add(new { stage = "empty Home default and manual scene creation routes",
+                routes = routes.Select(route => new { route.Project, route.Advanced, route.Created }) });
+        }
+        finally
+        {
+            home.Close();
+            File.Delete(native);
+        }
+    }
+
+    private static Func<T, bool, bool, Task> HomeRouteCallback<T>(Action<object, bool, bool> collect) =>
+        (project, advanced, created) =>
+        {
+            collect(project!, advanced, created);
+            return Task.CompletedTask;
+        };
 
 }
 

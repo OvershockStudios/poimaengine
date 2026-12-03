@@ -18,7 +18,7 @@ internal sealed class LauncherWindow : Window
     private readonly TextBox projectName = new() { PlaceholderText = "Project name", MaxLength = 96, MinHeight = 34 };
     private readonly StackPanel actions = new() { Spacing = 10 };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly CheckBox advanced = new() { Content = "Open in the full editor" };
+    private readonly CheckBox advanced = new() { Content = "Edit scenes in the full editor" };
 
     public LauncherWindow(Func<ProjectLocation, bool, bool, Task> openProject, string projectsDirectory, CreatorRecentProjects recentProjects)
     {
@@ -37,6 +37,7 @@ internal sealed class LauncherWindow : Window
         Styles.Add(new StyleInclude(new Uri("avares://Poima.Editor/"))
         { Source = new Uri("avares://Poima.Editor/Themes/CreatorControls.axaml") });
         AutomationProperties.SetName(projectName, "Project name");
+        AutomationProperties.SetName(advanced, "Edit scenes in the full editor");
         AutomationProperties.SetAutomationId(status, "creator-home-status");
 
         var logo = LauncherBackdrop.Load("Poima.png");
@@ -48,6 +49,7 @@ internal sealed class LauncherWindow : Window
         row.Children.Add(projectName);
         Grid.SetColumn(create, 1);
         row.Children.Add(create);
+        actions.Children.Add(advanced);
         actions.Children.Add(row);
         actions.Children.Add(new TextBlock { Text = this.projectsDirectory, TextWrapping = TextWrapping.Wrap,
             FontSize = 12, Foreground = EditorTheme.Brush("#B4ACB2") });
@@ -74,7 +76,6 @@ internal sealed class LauncherWindow : Window
             }));
         }
         actions.Children.Add(ActionButton("Open project from disk…", PickProject));
-        actions.Children.Add(advanced);
         actions.Children.Add(new Expander { Header = "Project location", Content = ActionButton("Create in another folder…", ChooseFolder) });
         if (CanSetUpBuilds)
             actions.Children.Add(ActionButton("Set up gameplay builds", () => new GameplaySetupWindow().ShowDialog<bool>(this)));

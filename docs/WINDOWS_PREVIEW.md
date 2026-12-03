@@ -23,8 +23,9 @@ after the loader is available, the desktop controls can use software.
   new projects.
 - **Open selected project** reopens a project from that folder.
   **Open project from disk…** accepts a `.poimaproject` or an existing `project.json`.
-- The creator workspace puts game chat beside Play and Stop. Choose
-  **Open in the full editor** for Scene and Inspector.
+- The creator workspace puts game chat beside Play and Stop. On Creator Home,
+  select **Edit scenes in the full editor** before creating or opening a
+  project to use Scene and Inspector without connecting an agent.
   [Creator guide](https://github.com/OvershockStudios/poimaengine/blob/main/docs/DESKTOP_EDITOR.md#creator-workspace)
 - **Export build** in the creator workspace makes a standalone copy of the
   saved project in a new folder beside it. Stop Play and finish the agent turn

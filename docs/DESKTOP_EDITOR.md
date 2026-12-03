@@ -130,7 +130,7 @@ Useful arguments are `--gpu N` for both native viewports, `--samples 1|4`, and a
    The recipient extracts it and opens
    `launch.cmd`. Use **Open build folder** to inspect the unpacked export.
 
-Select **Open in the full editor** in the launcher to use the same project with
+Select **Edit scenes in the full editor** in Creator Home to use the same project with
 the Scene and Inspector panels. Close the current workspace before reopening
 the project in a different window. To open the creator directly, use
 `Poima.Editor.exe --creator <path-to-project>`. To point the launcher at a
