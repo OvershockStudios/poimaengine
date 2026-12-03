@@ -172,3 +172,9 @@ frames with `profile:true`, `samples:1` and the same camera and lighting path on
 both executables. Disable validation-layer overhead for the timing run. The
 CPU preparation metric samples the initial snapshot upload and preparation
 once. Command recording is sampled every frame.
+
+## Shadow planning cost
+
+The CPU groups compatible shadow casters first and builds direct batches for the remaining casters in one pass. In a 457-mesh planner workload with reconstructed cascade masks, median planning time fell from 20.87 to 18.06 µs. A partial alias budget reduced the median from 30.48 to 27.38 µs. Ordered batches and alias indices matched across 12,000 differential cases.
+
+A separate Windows Vulkan check used the moving Tidebreak scene on an RTX 4070 Laptop GPU at 960 × 540, with deferred rendering and medium GTAO. Four alternating runs of the retained 0.0.528 renderer and the same renderer with the changed object produced matching images at all 16 camera positions and issued 295 shadow commands per frame. Whole-frame timings varied between runs. The measured speedup applies to the CPU planner.

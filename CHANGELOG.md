@@ -2,6 +2,10 @@
 
 Version numbers identify source checkpoints. Feature qualification and packaged editor availability are recorded separately in [Implementation status](docs/IMPLEMENTATION_STATUS.md). During prototype development, APIs and file formats can change between checkpoints.
 
+## 0.0.543
+
+- The renderer now plans direct shadow batches once per caster roster. [Shadow planning measurements](docs/DRAW_INSTANCING.md#shadow-planning-cost)
+
 ## 0.0.542
 
 - Codex can playtest a prepared C# starter in Windows Creator, send movement and Use inputs, and compare observed positions and gameplay values while the creator continues working. [C# preview workflow](docs/WINDOWS_PREVIEW.md#build-c-gameplay)
