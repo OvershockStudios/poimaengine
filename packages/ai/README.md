@@ -238,3 +238,21 @@ activity, the route and its cursor as well. The compiled
 [Routine Yard](../../examples/routine-yard/README.md) shows the native
 navigation and save integration. The standalone managed checks run with
 `dotnet run --project tests/ai_daily_routine/Poima.DailyRoutine.Tests.csproj -c Release`.
+
+## Paired greetings
+
+Use `PairedGreeting` for one authored pair. Choose enter and exit distances
+in metres, with the exit strictly farther away, and a positive duration in
+fixed simulation ticks. Call `Advance` once per committed tick with the
+pair's squared distance and the game's eligibility decision. At or inside
+the enter distance an eligible pair starts the exchange and returns the
+full duration. The greeting stays active while `TicksRemaining` is positive.
+After expiry the pair must separate to at least the exit distance before it
+can greet on a subsequent eligible tick. Eligibility only gates entry.
+
+Persist both fields of `GreetingState` with the pair's stable identity. Use
+the returned state to hold both actors' movement and present an authored
+exchange. The game owns actor selection, eligibility, motion, dialogue and
+what runs after the exchange. Use one shared result for the pair so both
+actors read the same decision. [Village Crossing](../../examples/village-crossing/README.md)
+shows native navigation, distinct schedules and a checkpoint during a greeting.
