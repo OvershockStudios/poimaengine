@@ -29,6 +29,22 @@ def replay_diagnostic_files(python_files):
             (json.dumps(descriptor, indent=2) + '\n').encode('utf-8')}
 
 
+def vfx_authoring_files(source):
+    files = {
+        'poima-vfx.cmd': source/'scripts/poima-vfx.cmd',
+        'vfx/command.py': source/'scripts/installed_vfx_command.py',
+        'vfx/README.md': source/'docs/WINDOWS_VFX.md',
+        'vfx/packages/vfx/author.py': source/'packages/vfx/author.py',
+        'vfx/examples/vfx/beacon-pulse.json': source/'examples/vfx/beacon-pulse.json',
+        'vfx/examples/vfx/soft-disc.png': source/'examples/vfx/soft-disc.png',
+    }
+    client = source/'tools/python/poima_client'
+    for path in sorted(client.iterdir()):
+        if path.is_file() and path.suffix in ('.py', '.json'):
+            files[f'vfx/tools/python/poima_client/{path.name}'] = path
+    return {name: path.read_bytes() for name, path in files.items()}
+
+
 def embedded_python_files(path):
     if digest(path) != PYTHON_EMBED_SHA256:
         raise ValueError('Embedded Python differs from the pinned official x64 archive.')
@@ -82,7 +98,9 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
     desktop_manifest = json.loads((desktop/MANIFEST).read_text(encoding='utf-8'))
     if desktop_manifest.get('native_version') != version:
         raise ValueError('The desktop build must match the selected engine version.')
-    if any(name.split('/')[0] in ('samples', 'START.md', 'authoring', 'publisher-python', 'reference', 'diagnostics', 'poima-starter.cmd') for name in files):
+    preview_paths = {'samples', 'start.md', 'authoring', 'publisher-python', 'reference', 'diagnostics',
+                     'poima-starter.cmd', 'poima-vfx.cmd', 'vfx'}
+    if any(name.split('/')[0].casefold() in preview_paths for name in files):
         raise ValueError('The desktop input already includes preview content.')
     manifest = json.loads((sample/'game.json').read_text(encoding='utf-8'))
     if (manifest.get('format') != 'poima.game' or manifest.get('name') != 'Collection Room' or
@@ -110,7 +128,8 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
     if any(root in output.resolve().parents for root in roots):
         raise ValueError('The archive must be outside the input trees.')
     prefix = f'Poima-{version}-Windows-x64'
-    docs = Path(__file__).resolve().parents[1]/'docs'
+    source = Path(__file__).resolve().parents[1]
+    docs = source/'docs'
     readme_files = {f'{prefix}/START.md': (docs/'WINDOWS_PREVIEW.md').read_bytes()}
     desktop_files = {name: checksum for name, checksum in files.items()
                      if name != MANIFEST and Path(name).suffix.lower() != '.pdb'}
@@ -127,6 +146,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
         readme_files.update({f'{prefix}/reference/{name}': (docs/name).read_bytes() for name in CREATOR_REFERENCE})
         readme_files.update({f'{prefix}/{name}': data for name, data in replay_diagnostic_files(python_files).items()})
         readme_files[f'{prefix}/poima-starter.cmd'] = Path(__file__).with_name('poima-starter.cmd').read_bytes()
+        readme_files.update({f'{prefix}/{name}': data for name, data in vfx_authoring_files(source).items()})
     with tempfile.TemporaryDirectory(prefix='.poima-preview-', dir=output.parent) as directory:
         staged = Path(directory)/'preview.zip'
         with ZipFile(staged, 'x', compression=ZIP_DEFLATED, compresslevel=6) as archive:
@@ -147,7 +167,7 @@ def package_preview(desktop, sample, output, authoring=None, python_embed=None, 
                     raise RuntimeError('Package input changed during assembly: '+name)
             for name, contents in readme_files.items():
                 if archive.read(name) != contents:
-                    raise RuntimeError('Archive reference or diagnostic integrity check failed: '+name)
+                    raise RuntimeError('Archive preview tooling or reference integrity check failed: '+name)
             if archive.read(f'{prefix}/{MANIFEST}') != receipt:
                 raise RuntimeError('Archive desktop receipt integrity check failed.')
             for name, contents in python_files.items():

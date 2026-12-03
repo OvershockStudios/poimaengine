@@ -195,6 +195,12 @@ It checks that the explicit setup dialog can be opened and dismissed, then
 creates a project directly from Home and checks the compiler-free profile.
 The switch also supports `-Editor` with a prepared desktop candidate.
 
+For a Windows package with `poima-vfx.cmd`, run
+`tests/windows_installed_vfx.ps1 -Engine <installed-engine-folder> -Output <new-folder>`
+to exercise the offline sample, preview, guarded apply, replay and stale rejection.
+The test runs the installed tools with no Python on PATH and saves the native
+receipts to the output folder.
+
 For 0.0.331 or later, add `-ExpectCompactStart -WithFirstPlay` to check the
 first-run actions, local package install, accessible icon names and first
 presented game frame from the installed creator.

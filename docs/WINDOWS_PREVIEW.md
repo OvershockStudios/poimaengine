@@ -244,6 +244,13 @@ Use **Load more** for additional entries and **Refresh** to pick up imports
 made by another client.
 [Supported formats and asset handoff](https://github.com/OvershockStudios/poimaengine/blob/main/docs/ASSETS.md#bring-assets-from-an-existing-library)
 
+## Add a layered particle effect
+
+Run `poima-vfx.cmd` from a Windows shell with the target project manifest.
+The authoring-enabled preview includes the Beacon pulse recipe, a sample
+texture and an offline particle recipe guide at `vfx/README.md` in the
+installation.
+
 ## Change the game splash
 
 Open the **Project settings** icon to choose whether exported games open with

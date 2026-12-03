@@ -227,6 +227,16 @@ For standalone delivery use the [Native AOT workflow](CREATOR_GAMEPLAY.md).
 The [Windows command regression](../tests/starter_preview_cli.py) runs an
 installed `poima-starter.cmd` with `--launcher` and a new `--output` directory.
 
+### Author layered particles from a Windows shell
+
+Point your local agent at `poima-vfx.cmd` in the authoring-enabled Poima
+installation and give it the intended `project.poimaproject` path. The
+command uses the bundled Python and the installed native world service.
+Start with `sample --project <manifest>` to cook the bundled texture and get
+the recipe path, texture binding and authored revision. Preview the resulting
+operations before applying them.
+[Windows recipe walkthrough](WINDOWS_VFX.md)
+
 ## Claude Code in Poima
 
 Select **Claude Code** in the Windows creator or the editor’s Agent window
