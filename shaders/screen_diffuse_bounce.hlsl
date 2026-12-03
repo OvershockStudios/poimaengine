@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "scene_frame.hlsli"
+#include "deferred_geometry.hlsli"
 
 struct DiffuseBounceSettings {
     float radius_m;
@@ -12,7 +13,7 @@ Texture2D<float4> lit_hdr : register(t0);
 Texture2D<float4> material_base : register(t1);
 Texture2D<float4> material_surface : register(t2);
 Texture2D<float> scene_depth : register(t3);
-Texture2D<float4> material_correspondence : register(t4);
+Texture2D<uint4> material_correspondence : register(t4);
 #if POIMA_DIFFUSE_HALF_RESOLVE
 Texture2D<float4> gathered_incident : register(t5);
 #else
@@ -42,7 +43,7 @@ static const float3 hemisphere[ray_count] = {
 #endif
 
 float3 geometric_normal(int2 pixel) {
-    const float2 oct = material_correspondence.Load(int3(pixel, 0)).xy;
+    const float2 oct = unpack_deferred_normal(material_correspondence.Load(int3(pixel, 0)).x);
     float3 normal = float3(oct, 1 - abs(oct.x) - abs(oct.y));
     if (normal.z < 0)
         normal.xy = (1 - abs(normal.yx)) * float2(normal.x >= 0 ? 1 : -1, normal.y >= 0 ? 1 : -1);

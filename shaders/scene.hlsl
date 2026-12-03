@@ -333,14 +333,15 @@ SceneSurface evaluate_material(VertexOutput input,bool front) {
 }
 
 #if POIMA_SCENE_DEFERRED
+#include "deferred_geometry.hlsli"
 struct ScenePixel {
     float4 base_metallic : SV_Target0;
     float4 surface : SV_Target1;
     float4 emission_roughness : SV_Target2;
 #if POIMA_SCENE_PRODUCTS
-    float4 correspondence : SV_Target3;
+    uint4 correspondence : SV_Target3;
 #else
-    float2 geometric_normal : SV_Target3;
+    uint2 geometry : SV_Target3;
 #endif
 };
 #elif POIMA_SCENE_PRODUCTS
@@ -385,12 +386,15 @@ float4 pixel_main(VertexOutput input, bool front : SV_IsFrontFace) : SV_Target0 
     // Presence and valid shading normal are distinct: bad geometry must not become sky.
     uint flags=1u | (material.legacy ? 2u : 0u) | (normal_valid ? 8u : 0u) | (material.receive_shadows ? 0u : 16u);
     flags|=(objects[input.object_index].history.y&2u)!=0u ? deferred_no_shadow_cast : 0u;
+    // Fragment position W is reciprocal clip W, before conversion to device depth.
+    const uint2 geometry=uint2(pack_deferred_normal(encode_normal(material.geometric_normal)),
+        asuint(input.position.w));
 #if POIMA_SCENE_PRODUCTS
     flags|=motion_valid ? deferred_motion_valid : 0u;
     flags|=motion_valid && marks_changed ? deferred_surface_marks_changed : 0u;
-    result.correspondence=float4(encode_normal(material.geometric_normal),motion);
+    result.correspondence=uint4(geometry,asuint(motion));
 #else
-    result.geometric_normal=encode_normal(material.geometric_normal);
+    result.geometry=geometry;
 #endif
     result.surface=float4(encode_normal(n),material.occlusion,float(flags));
     result.emission_roughness=float4(material.emission,material.roughness);

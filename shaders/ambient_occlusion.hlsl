@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 #include "scene_frame.hlsli"
+#include "deferred_geometry.hlsli"
 cbuffer AmbientOcclusion : register(b2) { float4 ao_settings; }
 Texture2D<float> ao_depth : register(t0);
 Texture2D<float4> ao_surface : register(t1);
-Texture2D<float4> ao_correspondence : register(t2);
+Texture2D<uint4> ao_correspondence : register(t2);
 [[vk::image_format("r16f")]] RWTexture2D<float> ao_output : register(u0);
 static const float ao_pi=3.14159265358979323846;
 float3 ao_normal(float2 oct) {
@@ -18,12 +19,6 @@ bool ao_load_position(int2 p,uint2 extent,out float3 position) {
     const float flags_value=ao_surface.Load(int3(p,0)).w;
     const float d=ao_depth.Load(int3(p,0));
     if(!isfinite(flags_value) || (((uint)round(flags_value)&9u)!=9u) || !isfinite(d) || d<0 || d>=1)return false;
-    // Horizon samples only use the position. This renderer-owned RGBA32
-    // correspondence texture is cleared to zero and its normal coordinates
-    // are written only by encode_normal, which guarantees finite [-1,1] oct.
-    // Such oct decodes to a vector with L1 length one, so normalization cannot
-    // become nonfinite. Future G-buffer writers must uphold this contract or
-    // restore neighbor normal validation before their buffers are admitted.
     const float z=cluster_depth.z/((1-d)+d*(cluster_depth.z/cluster_depth.w));
     const float2 uv=(pixel-cluster_viewport.xy-temporal_jitter.xy)/cluster_viewport.zw;
     position=float3(z*(uv.x*2-1)*temporal_right.w,z*(1-uv.y*2)*temporal_up.w,z);
@@ -59,8 +54,7 @@ void compute_main(uint3 id : SV_DispatchThreadID) {
     ao_output[id.xy]=1;
     float3 position;
     if(!ao_load_position(int2(id.xy),uint2(width,height),position) || position.z<=0)return;
-    const float2 oct=ao_correspondence.Load(int3(id.xy,0)).xy;
-    if(!all(isfinite(oct)))return;
+    const float2 oct=unpack_deferred_normal(ao_correspondence.Load(int3(id.xy,0)).x);
     const float3 world_normal=ao_normal(oct);
     // Deferred rendering requires a rigid camera. Rotate the center normal
     // once into the positive-forward basis used by every horizon sample.

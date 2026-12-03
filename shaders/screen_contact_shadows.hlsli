@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// A short perspective-correct segment traced through the opaque camera depth.
+// A short perspective-correct segment traced through the opaque geometry depth.
 // These textures are already bound for deferred lighting. Run one ray for
 // the selected directional light, with no separate depth pass or history.
 static const uint screen_contact_max_samples = 16;
@@ -14,19 +14,18 @@ float2 contact_project(float3 position) {
     return cluster_viewport.xy + (ndc * float2(.5, -.5) + .5) * cluster_viewport.zw + temporal_jitter.xy;
 }
 
-float3 contact_unproject(float2 pixel, float depth) {
+float3 contact_unproject(float2 pixel, float reciprocal_view_depth) {
     const float2 uv = (pixel - cluster_viewport.xy - temporal_jitter.xy) / cluster_viewport.zw;
-    const float near_plane = cluster_depth.z, far_plane = cluster_depth.w;
-    const float z = near_plane / ((1 - depth) + depth * (near_plane / far_plane));
+    const float z = rcp(reciprocal_view_depth);
     return z * float3((uv.x * 2 - 1) * temporal_right.w, (1 - uv.y * 2) * temporal_up.w, 1);
 }
 
 float screen_contact_visibility(float2 pixel, float3 geometric_normal, float3 toward_light) {
     if (dot(geometric_normal, toward_light) <= 0) return 1;
     const int2 origin = int2(pixel);
-    const float depth = scene_depth.Load(int3(origin, 0));
-    if (!isfinite(depth) || depth < 0 || depth >= 1) return 1;
-    const float3 receiver = contact_unproject(pixel, depth);
+    const float receiver_w = asfloat(correspondence_buffer.Load(int3(origin, 0)).y);
+    if (!isfinite(receiver_w) || receiver_w <= 0) return 1;
+    const float3 receiver = contact_unproject(pixel, receiver_w);
     const float3 normal = contact_view_vector(geometric_normal);
     const float thickness = screen_contact_shadows.y;
     const float bias = min(.004, thickness * .25);
@@ -58,9 +57,9 @@ float screen_contact_visibility(float2 pixel, float3 geometric_normal, float3 to
         previous = texel;
         const uint flags = uint(round(surface_buffer.Load(int3(texel, 0)).w));
         if ((flags & (9u | deferred_no_shadow_cast)) != 9u) continue;
-        const float blocker_depth = scene_depth.Load(int3(texel, 0));
-        if (!isfinite(blocker_depth) || blocker_depth < 0 || blocker_depth >= 1) continue;
-        const float3 blocker = contact_unproject(float2(texel) + .5, blocker_depth);
+        const float blocker_w = asfloat(correspondence_buffer.Load(int3(texel, 0)).y);
+        if (!isfinite(blocker_w) || blocker_w <= 0) continue;
+        const float3 blocker = contact_unproject(float2(texel) + .5, blocker_w);
         // Reject the receiver's own plane and geometry behind it. The
         // remaining visible samples represent a finite slab along view Z.
         if (dot(blocker - receiver, normal) <= bias) continue;

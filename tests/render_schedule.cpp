@@ -31,7 +31,7 @@ struct Fixture {
                 f.resources[f.hdr].format=Format::rgba16_float;
                 f.material_base=add(Kind::texture,Lifetime::shared);f.resources[f.material_base].format=Format::rgba16_float;
                 f.material_surface=add(Kind::texture,Lifetime::shared);f.resources[f.material_surface].format=Format::rgba16_float;
-                f.material_correspondence=add(Kind::texture,Lifetime::shared);f.resources[f.material_correspondence].format=s.products ? Format::rgba32_float : Format::rg32_float;
+                f.material_correspondence=add(Kind::texture,Lifetime::shared);f.resources[f.material_correspondence].format=s.products ? Format::rgba32_uint : Format::rg32_uint;
             }
             if(s.screen_diffuse_bounce) {
                 f.diffuse_donor=add(Kind::texture,Lifetime::shared);f.resources[f.diffuse_donor].format=Format::rgba16_float;

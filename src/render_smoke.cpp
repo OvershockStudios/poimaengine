@@ -1451,8 +1451,8 @@ struct Context {
         material_base=allocate(nvrhi::Format::RGBA16_FLOAT,vk::Format::eR16G16B16A16Sfloat,"Deferred base and metallic");
         material_surface=allocate(nvrhi::Format::RGBA16_FLOAT,vk::Format::eR16G16B16A16Sfloat,"Deferred normal, occlusion and flags");
         material_correspondence=scene_products_enabled
-            ? allocate(nvrhi::Format::RGBA32_FLOAT,vk::Format::eR32G32B32A32Sfloat,"Deferred geometric normal and motion")
-            : allocate(nvrhi::Format::RG32_FLOAT,vk::Format::eR32G32Sfloat,"Deferred geometric normal");
+            ? allocate(nvrhi::Format::RGBA32_UINT,vk::Format::eR32G32B32A32Uint,"Deferred geometry and motion")
+            : allocate(nvrhi::Format::RG32_UINT,vk::Format::eR32G32Uint,"Deferred geometry");
         diagnostics.deferred_buffer_bytes=std::uint64_t(hdr.width)*hdr.height*deferred_material_bytes_per_pixel();
         occlusion.clear_bindings();
         if(ao_enabled) {
@@ -3179,6 +3179,8 @@ struct Context {
             r.format=desc.format==nvrhi::Format::RGBA16_FLOAT ? rs::Format::rgba16_float : desc.format==nvrhi::Format::D32 ? rs::Format::depth32 : desc.format==nvrhi::Format::RG32_FLOAT ? rs::Format::rg32_float : desc.format==nvrhi::Format::R8_UNORM ? rs::Format::r8_unorm : rs::Format::unspecified;
             if(desc.format==nvrhi::Format::R32_FLOAT)r.format=rs::Format::r32_float;else if(desc.format==nvrhi::Format::RG16_FLOAT)r.format=rs::Format::rg16_float;else if(desc.format==nvrhi::Format::R32_UINT)r.format=rs::Format::r32_uint;
             if(desc.format==nvrhi::Format::RGBA32_FLOAT)r.format=rs::Format::rgba32_float;
+            if(desc.format==nvrhi::Format::RG32_UINT)r.format=rs::Format::rg32_uint;
+            if(desc.format==nvrhi::Format::RGBA32_UINT)r.format=rs::Format::rgba32_uint;
             if(desc.format==nvrhi::Format::RGBA8_UNORM)r.format=rs::Format::rgba8_unorm;
             if(desc.format==nvrhi::Format::R16_FLOAT)r.format=rs::Format::r16_float;
             r.lifetime=lifetime;r.initialized=initial_contents;r.width=desc.width;r.height=desc.height;
@@ -3965,7 +3967,11 @@ struct Context {
                     commands->clearTextureFloat(planned_texture(resources.motion),nvrhi::AllSubresources,nvrhi::Color(0,0,0,0));
                     commands->clearTextureFloat(planned_texture(resources.motion_valid),nvrhi::AllSubresources,nvrhi::Color(0,0,0,0));
                 }
-                if(deferred)for(auto id:{resources.material_base,resources.material_surface,resources.material_correspondence})commands->clearTextureFloat(planned_texture(id),nvrhi::AllSubresources,nvrhi::Color(0,0,0,0));
+                if(deferred) {
+                    for(auto id:{resources.material_base,resources.material_surface})
+                        commands->clearTextureFloat(planned_texture(id),nvrhi::AllSubresources,nvrhi::Color(0,0,0,0));
+                    commands->clearTextureUInt(planned_texture(resources.material_correspondence),nvrhi::AllSubresources,0);
+                }
                 if(resources.depth!=render_schedule::none)commands->clearDepthStencilTexture(planned_texture(resources.depth),nvrhi::AllSubresources,true,1.0f,false,0);
                 break;
             case render_schedule::PassId::sky:render_sky(index);break;

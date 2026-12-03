@@ -401,7 +401,7 @@ void Schedule::validate(bool before_acquire) const {
         if(pixels>budget/16 || (settings.screen_diffuse_half_resolution &&
             std::uint64_t(half_width)*half_height>(budget-16*pixels)/8))
             fail("screen diffuse bounce attachment payload exceeds limit");
-        const auto correspondence_format=settings.products ? Format::rgba32_float : Format::rg32_float;
+        const auto correspondence_format=settings.products ? Format::rgba32_uint : Format::rg32_uint;
         if(frame.hdr==frame.output || frame.hdr==frame.swapchain || !scene_image(frame.hdr,Format::rgba16_float,hdr) ||
             !scene_image(frame.depth,Format::depth32,hdr) || !scene_image(frame.material_base,Format::rgba16_float,hdr) ||
             !scene_image(frame.material_surface,Format::rgba16_float,hdr) ||
@@ -622,7 +622,7 @@ void Schedule::validate(bool before_acquire) const {
         if(!settings.scene || frame.color!=frame.hdr)fail("deferred opaque requires a single-sample scene");
         std::unordered_set<ResourceId> distinct={frame.hdr,frame.depth,frame.normal,frame.motion,frame.motion_valid,frame.output,frame.shadow,frame.swapchain};
         const ResourceId targets[]={frame.material_base,frame.material_surface,frame.material_correspondence};
-        const Format formats[]={Format::rgba16_float,Format::rgba16_float,settings.products ? Format::rgba32_float : Format::rg32_float};
+        const Format formats[]={Format::rgba16_float,Format::rgba16_float,settings.products ? Format::rgba32_uint : Format::rg32_uint};
         const auto& hdr=resource(frame.hdr);
         if(hdr.kind!=Kind::texture || hdr.samples!=1 || hdr.format!=Format::rgba16_float)fail("invalid deferred HDR target");
         for(std::size_t i=0;i<3;++i) {
