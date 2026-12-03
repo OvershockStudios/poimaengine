@@ -2256,7 +2256,7 @@ struct Runtime::Impl {
                 prune_snow_holds();
                 const auto foot_releases=prepare_footstep_releases();
                 ++tick;animation_locals(true);sync();physical_record_final();
-                reveal_ui_goals();
+                reveal_ui_goals(frame==0 ? std::span<const RuntimeInput>(inputs) : std::span<const RuntimeInput>{});
                 finish_game_attachments();
                 step_footsteps(foot_releases);
                 for(const auto e:topology->characters)registry.get<Controller>(e).character->EndTick();

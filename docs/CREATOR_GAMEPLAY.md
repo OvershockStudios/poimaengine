@@ -202,6 +202,17 @@ Pass `--legacy` with an older host that lacks goals to check discovery on
 an unchanged starter. [Course regression](../tests/creator_goal_course.py) ·
 [Native MCP goal course evidence](evidence/m2-compiler-free-goal-course.md)
 
+## Make a prop complete an objective without a compiler
+
+For a switch, bell, or other prop, use a hidden
+[`use_goal` label](GAME_UI.md#reveal-a-goal-label-when-the-player-uses-a-prop).
+Discover the label variant of `ui.element.set` and confirm it advertises
+`use_goal`. The target is the stable ID of the prop's collider entity.
+Use a reachable collider directly ahead of the player to establish a
+positive check, then add a nearer blocker and verify that the same Use
+press leaves the label hidden. Use `runtime.ui.inspect` with the stable
+label ID to assert the outcome in both cases.
+
 ## Bake localized indoor lighting
 
 From an authoring-enabled Windows install, use `poima-room-bake.cmd` beside

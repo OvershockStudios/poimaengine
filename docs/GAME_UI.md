@@ -48,6 +48,39 @@ A new game starts with the authored visibility. The label does not pause
 the game. Use `runtime.ui.inspect` to check `visible` and
 `effective_visible`, including in a headless verification suite.
 
+## Reveal a goal label when the player uses a prop
+
+Add a visible prop and give its target entity a `BoxCollider` or
+`MeshCollider`. Position it at camera height and record its stable entity ID.
+Create a hidden label with `ui.element.set` and include this property in
+the label's `element`. Use the prop's collider ID for `target`.
+
+```json
+"use_goal": {"target": "10000000000000000000000000000003", "reach": 2.5}
+```
+
+A label can use either `goal` or `use_goal`. Reach is measured in metres
+from the camera to the first collider hit, in the range 0.001 to 10000.
+On a Use press the engine casts forward from the camera linked to that
+player's controller, ignoring their own body. The target must be the
+first hit within reach. A nearer solid collider blocks it. An unlinked
+or suppressed controller cannot complete the objective. The check uses
+the committed camera and positions for the first tick of the input batch.
+
+The default starter binds Use to E and the gamepad west button. In a
+headless sequence, pass `{"entity":"PLAYER_ID","use":true}` in the
+`runtime.step` inputs. A multi-tick input consumes that edge on its first
+tick. To verify a prop that starts out of range, walk into reach in one
+step and provide a separate Use edge. Query `runtime.ui.inspect` with the
+label's stable `id` and exact tick. Verify that
+`/elements/0/effective_visible` stays false on approach without Use, or on
+Use while blocked or looking away, then becomes true on focused Use.
+
+The revealed text persists across saves and after the player walks away.
+A new game starts at the authored visibility. If a live UI edit hides
+the label, another focused Use edge can reveal it. Loading a save
+does not replay the previous input edge.
+
 ## Authoritative controls
 
 Authored world format 4 adds a separate `ui` hierarchy. Panels, labels and buttons have nonzero 32-character lowercase hexadecimal IDs, independent of world entities. Controls do not require transforms or physics objects. Definitions are frozen at runtime start and participate in packaged content identity.
